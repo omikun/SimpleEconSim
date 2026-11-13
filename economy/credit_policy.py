@@ -2,9 +2,7 @@
 
 from __future__ import annotations
 
-
-MAX_UNPROFITABLE_BORROW_TURNS = 20
-PROFITABILITY_LOOKBACK_TURNS = 3
+from world_config import MAX_UNPROFITABLE_BORROW_TURNS, PROFITABILITY_LOOKBACK_TURNS
 
 
 def actor_result(region, actor_id):
@@ -32,7 +30,25 @@ def actor_result(region, actor_id):
     return sum(values) / len(values), len(recent)
 
 
-def assessment(region, actor, turn):
+def expected_result(region, actor, turn, new_debt=0):
+    """Evidence-backed operating outlook, excluding loan/equity proceeds."""
+    if region is None or not getattr(actor, 'is_corporation', False):
+        return None
+    try:
+        from economy.elite_planning_state import _production_parameters, _market_parameters
+        from economy.production_math import output_units
+        recipe, good, output, slots, units, payroll = _production_parameters(actor, region, turn)
+        cost, price, supply, demand, _ = _market_parameters(actor, region, turn, recipe, good, output)
+    except (ValueError, AttributeError, KeyError):
+        return None
+    batches = min(slots, (actor.inv_get(good, 0) + supply) // recipe['numInput'])
+    revenue = min(demand, output_units(batches, units)) * price
+    interest = sum(loan.getInterest() for loan in getattr(actor, 'loans', ()) if not loan.isPaid())
+    interest += max(0, new_debt) * max(0, region.bank.interest_rate)
+    return revenue - batches * recipe['numInput'] * cost - payroll - interest
+
+
+def assessment(region, actor, turn, new_debt=0):
     """Describe whether this actor may borrow at this turn."""
     if getattr(actor, 'is_government', False):
         return {'allowed': True, 'profitable': True, 'result': None,
@@ -41,16 +57,17 @@ def assessment(region, actor, turn):
                 'reason': 'sovereign_fiscal_financing'}
 
     result, observations = actor_result(region, actor.id) if region is not None else (None, 0)
-    profitable = result is not None and result > 1e-9
+    expected = expected_result(region, actor, turn, new_debt)
+    profitable = (expected is not None and expected > 1e-9) or (result is not None and result > 1e-9)
     used = max(0, int(getattr(actor, 'credit_unprofitable_borrow_turns', 0)))
     same_turn = getattr(actor, 'credit_last_unprofitable_borrow_turn', None) == int(turn)
     if profitable:
-        return {'allowed': True, 'profitable': True, 'result': result,
+        return {'allowed': True, 'profitable': True, 'result': result, 'expected_result': expected,
                 'observations': observations, 'borrow_turns_used': 0,
                 'borrow_turns_remaining': MAX_UNPROFITABLE_BORROW_TURNS,
-                'reason': 'recent_operating_profit'}
+                'reason': 'expected_operating_profit' if expected is not None and expected > 1e-9 else 'recent_operating_profit'}
     allowed = same_turn or used < MAX_UNPROFITABLE_BORROW_TURNS
-    return {'allowed': allowed, 'profitable': False, 'result': result,
+    return {'allowed': allowed, 'profitable': False, 'result': result, 'expected_result': expected,
             'observations': observations, 'borrow_turns_used': used,
             'borrow_turns_remaining': max(0, MAX_UNPROFITABLE_BORROW_TURNS - used),
             'reason': ('temporary_loss_window' if allowed
@@ -60,7 +77,8 @@ def assessment(region, actor, turn):
 def record_borrow(region, actor, turn, result):
     """Count at most one loss-financed borrowing turn per actor per turn."""
     if result.get('profitable', False) or getattr(actor, 'is_government', False):
-        actor.credit_unprofitable_borrow_turns = 0
+        if result.get('result') is not None and result['result'] > 1e-9:
+            actor.credit_unprofitable_borrow_turns = 0
         return
     turn = int(turn)
     if getattr(actor, 'credit_last_unprofitable_borrow_turn', None) == turn:
@@ -72,5 +90,41 @@ def record_borrow(region, actor, turn, result):
 
 def record_turn_result(actor, result):
     """Reset the temporary-loss counter once the actor becomes profitable."""
-    if float(result) > 1e-9:
+    if result is not None and float(result) > 1e-9:
         actor.credit_unprofitable_borrow_turns = 0
+
+
+def lending_capacity(bank, withdrawal=0):
+    """A withdrawal reduces the deposits supporting lending capacity."""
+    if getattr(bank, 'is_frozen', False):
+        return 0.0
+    return max(0.0, (bank.capital + bank.total_deposits - withdrawal)
+               * (1 - bank.reserve_fraction) - bank.total_liabilities)
+
+
+def funding_quote(region, actor, target, turn):
+    """Pure quote for a target cash balance; no deposits or loans are moved."""
+    bank = getattr(region, 'bank', None)
+    cash = max(0, actor.cash)
+    deposits = max(0, bank.deposits.get(actor, 0)) if bank and not bank.is_frozen else 0
+    withdrawal = min(deposits, max(0, target - cash))
+    shortfall = max(0, target - cash - withdrawal)
+    allowed = bool(bank and assessment(region, actor, turn, shortfall)['allowed'])
+    capacity = lending_capacity(bank, withdrawal) if allowed else 0
+    return dict(withdrawal=withdrawal, borrowing=min(shortfall, capacity),
+                capacity=capacity, required=shortfall,
+                available=cash + deposits + capacity,
+                funded=shortfall <= capacity + 1e-9)
+
+
+def fund_cash(region, actor, target, turn, *, reason, partial=False):
+    """Execute one live funding quote through the existing bank writers."""
+    quote = funding_quote(region, actor, target, turn)
+    if not quote['funded'] and not partial:
+        return False
+    if quote['withdrawal']:
+        region.bank.Withdraw(actor, quote['withdrawal'], trace_region=region, t=turn, reason=reason)
+    shortfall = max(0, target - actor.cash)
+    if shortfall and quote['borrowing']:
+        region.bank.Borrow(turn, actor, min(shortfall, quote['borrowing']), trace_region=region)
+    return actor.cash + 1e-9 >= target
