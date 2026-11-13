@@ -78,7 +78,7 @@ def decide_borrow_deposit(region, agents, all_goods_price, food_price, t):
             dest = a.destination_region
             if dest is not None:
                 fee = (dest.gov.get_trade_fee_multiplier()
-                       if dest.gov is not None else region._trade_fee_mult)
+                       if dest.gov is not None else getattr(region, '_trade_fee_mult', 0.95))
                 for g in [Goods.wood, Goods.furniture]:
                     local = region.recipes.get(g, {}).get('price', 0)
                     if local <= 0:
@@ -311,7 +311,7 @@ def calculate_ask(region, agent, good, good_price, is_employee, *,
         if dest is not None:
             desk = region.forex_desks.get(dest.name) or getattr(region, 'forex', None)
             fx_rate = desk.buy_rate() if desk is not None else region.exchange_rate
-            fee = dest.gov.get_trade_fee_multiplier() if dest.gov is not None else region._trade_fee_mult
+            fee = dest.gov.get_trade_fee_multiplier() if dest.gov is not None else getattr(region, '_trade_fee_mult', 0.95)
             foreign_net = dest.recipes.get(good, {}).get('price', 0) * fee * fx_rate
             if good_price <= foreign_net:
                 return result(0, 'trader_inventory_reserved_for_route_sale')
@@ -430,7 +430,7 @@ def calculate_bid_limit(region, agent, good, ref, demand_ratio, quantity, *, use
             desk = region.forex_desks.get(dest.name) or getattr(region, 'forex', None)
             fx_rate = desk.buy_rate() if desk is not None else region.exchange_rate
             fee = (dest.gov.get_trade_fee_multiplier(include_import_tariff=False)
-                   if dest.gov is not None else region._trade_fee_mult)
+                   if dest.gov is not None else getattr(region, '_trade_fee_mult', 0.95))
             from economy.trade_costs import import_tariff_terms
             tariff, drawback, effective_tariff = import_tariff_terms(
                 dest, getattr(agent, 'home_currency', region.home_currency))
@@ -2186,7 +2186,7 @@ def trade(region, t, *, defer_food_price=False):
                     desk = region.forex_desks.get(dest.name) or getattr(region, 'forex', None)
                     fx_rate = desk.buy_rate() if desk is not None else region.exchange_rate
                     fee = (dest.gov.get_trade_fee_multiplier(include_import_tariff=False)
-                           if dest.gov is not None else region._trade_fee_mult)
+                           if dest.gov is not None else getattr(region, '_trade_fee_mult', 0.95))
                     from economy.trade_costs import import_tariff_terms
                     tariff_terms = import_tariff_terms(
                         dest, getattr(buyer, 'home_currency', region.home_currency))

@@ -40,6 +40,18 @@ class MarketRouteTests(unittest.TestCase):
             _auction_import_sales={}, pending_imports=imports,
         )
 
+    def test_opening_sale_quote_does_not_require_market_phase_fee_cache(self):
+        from region_market import calculate_ask
+        destination = SimpleNamespace(name='Lowland', gov=None,
+                                      recipes={Goods.cotton: {'price': 5.0}})
+        source = SimpleNamespace(name='Upland', destination_region=destination,
+                                 forex_desks={}, forex=None, exchange_rate=1.0)
+        trader = self._trader(source, destination)
+        with patch('abundance.enabled', return_value=False):
+            self.assertEqual(calculate_ask(source, trader, Goods.cotton, 5.0, False), 3)
+            self.assertEqual(calculate_ask(source, trader, Goods.cotton, 4.0, False), 0)
+        self.assertFalse(hasattr(source, '_trade_fee_mult'))
+
     def test_bilateral_trade_logs_only_the_imports_from_that_source(self):
         source_a = SimpleNamespace(
             name='Upland A', home_currency='A', trader_agents=[],
