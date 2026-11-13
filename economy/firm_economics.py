@@ -58,11 +58,14 @@ def market_parameters(firm, region, turn, recipe, good, output):
     ref = float(region.recipes[good]['price'])
     if ref <= 0:
         raise ValueError('invalid_input_quote')
-    suppliers = [a for a in region.agents if a is not firm and getattr(a, 'alive', True)
-                 and not getattr(a, 'is_trader', False) and a.output == good and a.inv_get(good, 0) > 0]
-    supply = sum(a.inv_get(good, 0) for a in suppliers)
+    from region_market import calculate_ask
+    suppliers = [(a, calculate_ask(region, a, good, ref, a.employer is not None))
+                 for a in region.agents if a is not firm and getattr(a, 'alive', True)]
+    suppliers = [(a, quantity) for a, quantity in suppliers if quantity > 0]
+    supply = sum(quantity for _, quantity in suppliers)
     asks = [ask_terms(ref, a.inv_get(good, 0), region.recipes[good]['maxinv'],
-                     a.hungry_steps, region.ASK_URGENCY_MIN, region.ASK_URGENCY_MAX)[0] for a in suppliers]
+                     a.hungry_steps, region.ASK_URGENCY_MIN, region.ASK_URGENCY_MAX)[0]
+            if a.output == good and not a.is_trader else ref for a, _ in suppliers]
     input_price = max([ref, *asks])
     output_price = float(recipe['price']) * region.ASK_URGENCY_MIN
     if output_price <= 0:

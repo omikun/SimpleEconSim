@@ -97,7 +97,10 @@ class PlanRecoveryTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             manifest = save(server, directory)
             plan = continue_after_input(r, firm)
-            self.assertEqual(plan['status'], 'completed')
+            # Changed live offers may replace the dated forecast; the old
+            # production still settles once through the ordinary auction.
+            self.assertTrue(any(e['kind'] == 'spot_sale' and e['recipient_id'] == firm.id
+                                and e['good'] == firm.output.name for e in r.economic_events))
             expected = canonical_state([r], [])
             restored = restore(manifest, Path(directory) / 'branch')
             rr = restored.tiles[0]

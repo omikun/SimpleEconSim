@@ -49,6 +49,18 @@ def finish_chain(region, firm, worker, supplier, buyer):
 
 
 class PlanExecutionTests(unittest.TestCase):
+    def test_other_buyers_depleting_input_offers_trigger_a_fresh_comparison(self):
+        r, firm, _, supplier, _ = start_plan()
+        plan = r.elite_planner._active_plans[firm.id]
+        auction(r, Goods.wood, supplier, firm, 2, 1)
+        supplier.inv_set(Goods.wood, 1)
+        settled = (firm.cash, firm.inv_get(Goods.wood), plan['input_cost'])
+        r._last_turn = 2
+        review_plan(r.elite_planner, firm, r, 2)
+        self.assertEqual(plan['status'], 'cancelled')
+        self.assertEqual(plan['reason'], 'replan_market_terms')
+        self.assertEqual((firm.cash, firm.inv_get(Goods.wood), plan['input_cost']), settled)
+
     def test_actual_auctions_production_and_payroll_complete_once(self):
         r, firm, worker, supplier, buyer = start_plan()
         opening = sum(a.cash for a in r.agents)

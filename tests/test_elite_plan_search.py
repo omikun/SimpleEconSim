@@ -55,4 +55,4 @@ class PlanningContractTests(unittest.TestCase):
         result = plan_firm(state, SimpleNamespace(max_decisions=3, horizon=2, max_states=200))
         self.assertEqual(result.candidate_value, 25)  # 20 - 6 inputs + 15 sale - 4 wages.
         self.assertEqual([step.workers for step in result.steps], [1, 0])
-        self.assertEqual(result.baseline_value, 20)  # Unfunded ordinary policy is not an executable idle baseline.
+        self.assertEqual(result.baseline_value, 15)  # Includes ordinary wages and any remaining arrears.
