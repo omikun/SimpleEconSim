@@ -1,5 +1,6 @@
 """Data-only plan intents replace ordinary input bids; the market settles them."""
 from world_config import elite_planning_for
+from economy.firm_economics import cash_reserve, scheduled_obligations
 
 
 def active_plan(region, actor):
@@ -19,34 +20,12 @@ def spendable_cash(region, actor):
     return max(0, actor.cash - reserve)
 
 
-def cash_reserve(actor, region):
-    from labor_contract import preview_labor_agreement
-    payroll = sum(max(0, preview_labor_agreement(w, actor).pay_rate) for w in actor.employees
-                  if w.alive and not w.is_striking and not w.in_revolt)
-    claims = sum(amount for _, amount in scheduled_obligations(actor, region, getattr(region, '_last_turn', 0)))
-    return payroll + max(0, float(getattr(actor, 'wage_arrears_balance', 0))) + claims
-
-
-def scheduled_obligations(actor, region, turn):
-    from world_config import gameplay_flags_for
-    flags = gameplay_flags_for(region)
-    return tuple((max(turn, o.due_turn), max(0, float(o.balance)) *
-                  (1 + max(0, o.interest_rate) if o.last_accrued_turn < max(turn, o.due_turn) else 1))
-                 for o in getattr(region, 'cash_obligations', ())
-                 if o.debtor_id == actor.id and o.status == 'active'
-                 and (o.origin != 'rent' or flags.land_rent)
-                 and (o.origin != 'advance' or flags.crop_credit))
-
-
 def input_bid(region, actor, good, *, submitted=False):
     plan = active_plan(region, actor)
     if not plan or getattr(good, 'name', str(good)) != plan['input_good']:
         return None
     turn = getattr(region, '_last_turn', 0)
     if plan['kind'] == 'production_hold':
-        return 0
-    if getattr(actor, 'loans', ()):
-        plan.update(status='cancelled', reason='financing_changed')
         return 0
     if (plan['deadline'] < turn or plan.get('signature') != current_signature(actor, region)
             or plan['status'] not in ('ready', 'submitted', 'waiting_input')

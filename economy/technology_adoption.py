@@ -57,22 +57,18 @@ def credit_terms(firm, region):
     bank = getattr(region, 'bank', None)
     capacity = 0.0
     if bank is not None and not getattr(bank, 'is_frozen', False):
-        capacity = max(0.0, (bank.capital + bank.total_deposits)
-                       * (1 - bank.reserve_fraction) - bank.total_liabilities)
+        capacity = bank.available_credit(getattr(region, '_last_turn', 0), firm, region)
+    from world_config import BANK_LOAN_PAYMENTS
     return {'capacity': capacity, 'interest_rate': max(0.0, float(getattr(bank, 'interest_rate', 0))),
-            'repayment_turns': 100, 'frozen': bool(getattr(bank, 'is_frozen', False))}
+            'repayment_turns': BANK_LOAN_PAYMENTS, 'frozen': bool(getattr(bank, 'is_frozen', False))}
 
 
 def available_funding(firm, region, budget, reserve):
     """Use accessible savings before debt, including their lending-capacity effect."""
-    bank = getattr(region, 'bank', None)
-    terms = credit_terms(firm, region)
-    deposits = (max(0.0, float(bank.deposits.get(firm, 0)))
-                if bank is not None and not terms['frozen'] else 0.0)
-    withdrawal = min(deposits, max(0.0, budget + reserve - firm.cash))
-    capacity = max(0.0, terms['capacity'] - withdrawal * (1 - getattr(bank, 'reserve_fraction', 0)))
-    return {'withdrawal': withdrawal, 'capacity': capacity,
-            'borrowing': max(0.0, budget + reserve - firm.cash - withdrawal)}
+    from economy.credit_policy import funding_quote
+    quote = funding_quote(region, firm, budget + reserve, getattr(region, '_last_turn', 0))
+    return {'withdrawal': quote['withdrawal'], 'capacity': quote['capacity'],
+            'borrowing': quote['required']}
 
 
 def investment_economics(*, revenue, produced, sold, operating_cost, gain_fraction,
@@ -278,13 +274,9 @@ def commission_private_adoption(system, nation, region, firm, candidate, turn, d
         firm.technology_adoption_blocked = 'Construction supplies are unavailable.'
         return None
     contractor = find_or_emerge_contractor(region, budget, turn, **contractor_args)
-    if funding['withdrawal']:
-        region.bank.Withdraw(firm, funding['withdrawal'], trace_region=region, t=turn,
-                             reason='commercial_technology_investment')
-    if shortfall > 1e-8:
-        borrowed = region.bank.Borrow(turn, firm, shortfall, trace_region=region)
-        if borrowed + 1e-8 < shortfall:
-            return None
+    from economy.credit_policy import fund_cash
+    if not fund_cash(region, firm, budget + reserve, turn, reason='commercial_technology_investment'):
+        return None
     payment_id = _pay(region, nation, firm, contractor, budget, turn, candidate['tech_id'],
                       'commercial_technology_construction', 'commission')
     ident = f'private-tech:{region.name}:{firm.id}:{turn}'

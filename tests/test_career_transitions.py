@@ -102,6 +102,7 @@ class CareerTransitionTests(unittest.TestCase):
     def test_failed_attachment_preserves_job_and_slot(self):
         region, people = fixture(8)
         employer = firm(region, cash=0)
+        region.bank.is_frozen = True  # Failed financing, rather than merely low cash.
         prepare_budgets(region, 1, {'food': 10})
         decision = LaborDecision(people[0].id, employer.id, 1, True, 'accepted', 0, 100, 0)
         self.assertFalse(attach_worker(people[0], employer, 1, decision, region))

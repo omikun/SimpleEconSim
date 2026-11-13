@@ -79,8 +79,8 @@ def voluntary(reason):
                     'debt_bound', 'penal', 'displacement', 'deserter'))
 
 
-def permit_change(region, person, good, turn, reason):
-    """Consume a slot immediately before the authoritative occupation mutation."""
+def change_allowed(region, person, good, turn, reason):
+    """Check the shared departure ledger without consuming a slot."""
     old = profession(person)
     if region is None or old is None or old == good or not voluntary(reason):
         return True
@@ -90,9 +90,19 @@ def permit_change(region, person, good, turn, reason):
     # Noncanonical callers cannot create their own second allowance. They must
     # submit proposals to the common decision phase before attempting a move.
     budget = state['budgets'].get(old.name)
-    allowed = (state['prepared'] and person.id not in state['committed'] and budget
+    return bool(state['prepared'] and person.id not in state['committed'] and budget
                and budget['used'] < budget['quota']
                and populations(region, turn).get(old.name, 0) > state['minimum'])
+
+
+def permit_change(region, person, good, turn, reason):
+    """Consume a slot immediately before the authoritative occupation mutation."""
+    old = profession(person)
+    if region is None or old is None or old == good or not voluntary(reason):
+        return True
+    allowed = change_allowed(region, person, good, turn, reason)
+    state = begin_turn(region, turn)
+    budget = state['budgets'].get(old.name)
     if not allowed:
         if budget and person.id not in state['blocked_ids']:
             budget['blocked'] += 1
@@ -142,6 +152,11 @@ def step_careers(region, turn, *, independent=True):
                     and not getattr(f, 'business_closed', False)), key=lambda f: f.id)
     tightness = calculate_labor_market_tightness(region)
     proposals, gains = [], {}
+    # Candidate observations are shared across workers; commitments recheck live funding.
+    from economy.credit_policy import funding_quote
+    from labor_choice import _input_funding_gap
+    funded = {f.id: funding_quote(region, f, (len(f.employees) + 1) * f.wage
+              + _input_funding_gap(f, region), turn)['funded'] for f in firms}
     meal_cost = max(.001, 4 * region.recipes.get(Goods.food, {}).get('price', 1.0))
     from food_access import food_surplus
     from households import human
@@ -190,7 +205,8 @@ def step_careers(region, turn, *, independent=True):
         for firm in firms:
             if firm is employer:
                 continue
-            decision = evaluate_offer(person, firm, region, turn, tightness=tightness, career_phase=True)
+            decision = evaluate_offer(person, firm, region, turn, tightness=tightness,
+                                      career_phase=True, funded=funded[firm.id])
             if not decision.accepted:
                 _record_labor_decision(region, decision)
             elif not improves(decision.offered_wage - penalty, firm.output, firm):

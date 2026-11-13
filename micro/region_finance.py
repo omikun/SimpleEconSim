@@ -38,15 +38,9 @@ def pay_wages(region, t):
                 agreement = ensure_labor_agreement(employee, a, t)
                 payroll_cash_need += max(0.0, float(agreement.pay_rate))
             if a.cash < payroll_cash_need:
-                shortfall = payroll_cash_need - a.cash
-                deposit = float(region.bank.deposits.get(a, 0.0))
-                if deposit > 0.0:
-                    region.bank.Withdraw(
-                        a, min(deposit, shortfall), trace_region=region, t=t,
-                        reason='contractual_payroll_funding')
-                if a.cash < payroll_cash_need:
-                    region.bank.Borrow(
-                        t, a, payroll_cash_need - a.cash, trace_region=region)
+                from economy.credit_policy import fund_cash
+                fund_cash(region, a, payroll_cash_need, t,
+                          reason='contractual_payroll_funding', partial=True)
             # If Truck Act enacted, pay_mode is legally mandated as 'cash'
             pay_mode = "cash" if truck_act_enacted else getattr(a, 'pay_mode', 'cash')
 

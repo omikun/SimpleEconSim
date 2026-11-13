@@ -289,7 +289,8 @@ def produce_workshop(region, agent, recipe, totals, receipt_ids, turn):
     before = agent.inv_get(input_good, 0)
     stock = agent.inv_get(agent.output, 0)
     room = max(0, recipe['maxinv'] * max(1, len(workers)) - stock)
-    units = min(max(0, int(throughput)), max(0, int((before - protected) / input_per_output)), room)
+    from economy.production_math import workshop_units
+    units = workshop_units(throughput, before, input_per_output, protected, room)
     if units <= 0:
         return
     inputs_used = math.ceil(units * input_per_output)

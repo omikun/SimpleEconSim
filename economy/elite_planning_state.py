@@ -1,5 +1,6 @@
 """Immutable, local-currency firm planning contracts; no live actor references."""
 from dataclasses import dataclass
+from economy.firm_economics import production_parameters as _production_parameters, market_parameters as _market_parameters
 
 
 @dataclass(frozen=True)
@@ -30,6 +31,19 @@ class PlanningState:
     due_schedule: tuple = ()
     demand_per_turn: float | None = None
     buyer_budget: float | None = None
+    deposits: float = 0
+    credit_capacity: float = 0
+    reserve_fraction: float = 0
+    interest_rate: float = 0
+    loans: tuple = ()  # (remaining principal, rate, installment principal)
+    credit_turns_remaining: int = 0
+    credit_profitable: bool = False
+    last_borrow_turn: int = -1
+    work_options: tuple = ()
+    workshop_ratio: float = 0
+    protected_inputs: float = 0
+    turn_sales: float = 0
+    turn_interest: float = 0
 
 
 @dataclass(frozen=True)
@@ -52,6 +66,7 @@ class CandidateStep:
     quantity: int
     limit_price: float
     turn: int
+    workers: int | None = None
 
 
 @dataclass(frozen=True)
@@ -65,73 +80,7 @@ class SearchResult:
 
 
 def derive_goal(state):
-    missing = max(0, state.input_per_slot * state.slots - state.inputs)
-    if missing <= 0 or state.slots <= 0:
-        return None
     return PlanningGoal('input_stock', state.input_per_slot * state.slots, state.turn)
-
-
-def _production_parameters(firm, region, turn):
-    from goods import Goods
-    from labor_contract import preview_labor_agreement, calculate_work_effort
-    from region_production import terrain_bonus
-    from work_allocation import main_work, available_work
-    from economy.production_math import production_per_slot
-    from abundance import enabled, proficiency
-    from engineering import production_work_share
-    recipe = region.recipes.get(getattr(firm, 'output', None), {})
-    good, output = recipe.get('input'), getattr(firm, 'output', None)
-    if (not getattr(firm, 'is_corporation', False) or not getattr(firm, 'alive', True)
-            or getattr(firm, 'business_closed', False)
-            or output in (Goods.food, Goods.prepared_food, Goods.wood, Goods.cotton, Goods.sugar, Goods.tobacco)
-            or not isinstance(good, Goods) or good in (Goods.food, Goods.prepared_food)
-            or recipe.get('numInput', 0) <= 0 or recipe.get('production', 0) <= 0
-            or (enabled(region) and recipe.get('setup_good'))
-            or getattr(firm, 'pay_mode', 'cash') != 'cash'
-            or any(c.get('lender_id') == firm.id and c.get('status') == 'active'
-                   for c in getattr(region, 'offtake_contracts', ()))):
-        raise ValueError('unsupported_production_or_financing')
-    workers = [w for w in firm.employees if getattr(w, 'alive', True)
-               and not w.is_striking and not w.in_revolt
-               and w.id not in getattr(region, 'pollution_revolt_ids', ())]
-    participant_ids = {firm.id, *(w.id for w in workers)}
-    if not workers or any(f.get('operator_id') in participant_ids or f.get('employer_id') == firm.id
-                          for f in getattr(region, 'farms', {}).values()):
-        raise ValueError('unsupported_workforce_or_crop_work')
-    efforts = []
-    for worker in workers:
-        agreement = preview_labor_agreement(worker, firm, turn)
-        work = main_work(region, worker, turn, default=max(0, available_work(region, worker, turn)
-                                                        - production_work_share(worker, turn)))
-        efforts.append(calculate_work_effort(agreement.hours, agreement.pace, 1,
-                                           getattr(worker, 'work_fatigue', 0)) * work)
-    machinery = max(0, getattr(firm, 'machinery_level', 1) - getattr(firm, 'broken_machinery', 0))
-    practice = sum(proficiency(w, output) for w in workers) / len(workers) if enabled(region) else 1
-    units = production_per_slot(recipe['production'], len(workers),
-        terrain_bonus(region, output, producer=firm), sum(efforts) / len(efforts), practice, machinery)
-    if units <= 0:
-        raise ValueError('no_productive_work')
-    payroll = sum(max(0, preview_labor_agreement(w, firm, turn).pay_rate) for w in workers)
-    return recipe, good, output, len(workers), units, payroll
-
-
-def _market_parameters(firm, region, turn, recipe, good, output):
-    from economy.market_math import ask_terms
-    ref = float(region.recipes[good]['price'])
-    if ref <= 0:
-        raise ValueError('invalid_input_quote')
-    suppliers = [a for a in region.agents if a is not firm and getattr(a, 'alive', True)
-                 and not getattr(a, 'is_trader', False) and a.output == good and a.inv_get(good, 0) > 0]
-    supply = sum(a.inv_get(good, 0) for a in suppliers)
-    asks = [ask_terms(ref, a.inv_get(good, 0), region.recipes[good]['maxinv'],
-                     a.hungry_steps, region.ASK_URGENCY_MIN, region.ASK_URGENCY_MAX)[0] for a in suppliers]
-    input_price = max([ref, *asks])
-    output_price = float(recipe['price']) * region.ASK_URGENCY_MIN
-    if output_price <= 0:
-        raise ValueError('invalid_output_quote')
-    from economy.market_math import funded_sales
-    demand, budget = funded_sales(region, firm, output, turn, output_price)
-    return input_price, output_price, supply, demand, budget
 
 
 def capture_planning_state(firm, region, turn, settings=None):
@@ -145,10 +94,25 @@ def capture_planning_state(firm, region, turn, settings=None):
     if arrears:
         due_schedule += ((turn, arrears),)
     signature = current_signature(firm, region)
+    from economy.credit_policy import assessment, lending_capacity
+    credit = assessment(region, firm, turn)
+    bank = region.bank
+    loans = tuple((max(0, loan.principle - loan.principle_paid), loan.interest_rate,
+                   loan.principle / loan.num_payments) for loan in firm.loans if not loan.isPaid())
+    from abundance import enabled
+    workshop_ratio = recipe['numInput'] / recipe['production'] if enabled(region) and recipe.get('setup_good') else 0
+    work_options = tuple((n, values[4], values[5]) for n in range(1, slots + 1)
+                         for values in [_production_parameters(firm, region, turn, n)])
     return PlanningState(firm.id, region.name, region.home_currency, turn, 'opening',
         good.name, output.name, float(firm.cash), firm.inv_get(good, 0), firm.inv_get(output, 0),
         payroll, liabilities, slots, recipe['numInput'],
         units, 1 / (1 + max(0, firm.hungry_steps) * .2),
         recipe['maxinv'] * (1 + len(firm.employees)), input_price, output_price, supply, demand,
         int(max(0, recipe['numInput'] * 2 * (1 + len(firm.employees)) - firm.inv_get(good, 0))),
-        signature, due_schedule, demand, buyer_budget)
+        signature, due_schedule, demand, buyer_budget,
+        max(0, bank.deposits.get(firm, 0)) if not bank.is_frozen else 0,
+        lending_capacity(bank), bank.reserve_fraction, bank.interest_rate, loans,
+        credit['borrow_turns_remaining'], credit['profitable'],
+        getattr(firm, 'credit_last_unprofitable_borrow_turn', -1) or -1,
+        work_options, workshop_ratio,
+        recipe['setup_units'] if workshop_ratio and recipe['setup_good'] == good else 0)

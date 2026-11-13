@@ -25,3 +25,23 @@ def success_probability(hungry_steps, stock, maximum, resource_factor=1.0):
 
 def output_units(successful_slots, units_per_slot):
     return int(successful_slots * units_per_slot)
+
+
+def workshop_units(throughput, inputs, input_ratio, protected, room):
+    return min(max(0, int(throughput)), max(0, int((inputs - protected) / input_ratio)),
+               max(0, int(room)))
+
+
+def forecast_output(workers, units, inputs, input_units, chance, stock, maximum,
+                    workshop_ratio=0, protected=0):
+    """Expected output and consumed inputs, with the live rounding rules."""
+    from math import ceil, comb
+    if workshop_ratio:
+        made = workshop_units(workers * units, inputs, workshop_ratio, protected, maximum - stock)
+        return made, ceil(made * workshop_ratio)
+    slots = active_slots(workers, inputs, input_units)
+    chance = min(1, max(0, chance * max(0, 1 - stock / maximum)))
+    outcomes = [(k, comb(slots, k) * chance ** k * (1 - chance) ** (slots - k))
+                for k in range(slots + 1)]
+    return (sum(prob * output_units(k, units) for k, prob in outcomes),
+            sum(prob * k * input_units for k, prob in outcomes if output_units(k, units) > 0))

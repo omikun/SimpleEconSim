@@ -63,11 +63,13 @@ def borrow_or_layoff(region, t):
             continue
         employees_before = len(a.employees)
         cash_before = float(a.cash)
-        total_wage = len(a.employees) * a.wage
+        from economy.firm_economics import contractual_payroll
+        from economy.credit_policy import fund_cash
+        total_wage = contractual_payroll(a, t)
         payroll_required = total_wage
         liabilities_before = region.bank.total_liabilities
         if a.cash < total_wage:
-            region.bank.Borrow(t, a, total_wage - a.cash, trace_region=region)
+            fund_cash(region, a, total_wage, t, reason='opening_payroll_funding', partial=True)
         while a.cash < total_wage and len(a.employees) > 0:
             e = a.employees.pop()
             e.employer = None
@@ -78,7 +80,7 @@ def borrow_or_layoff(region, t):
             record_labor_status(region, e, t, before='employed',
                                 after='independent', reason='payroll_layoff',
                                 employer_before=a)
-            total_wage = len(a.employees) * a.wage
+            total_wage = contractual_payroll(a, t)
         if len(a.employees) == 0 and a.cash <= 20.0:
             close_firm(region, a, t)
         from run_trace import emit
@@ -278,6 +280,12 @@ def adjust_wages(region, t):
 
     for a in region.agents:
         if not getattr(a, 'is_corporation', False):
+            continue
+
+        from economy.elite_plan_orders import active_plan
+        if active_plan(region, a):
+            if wage_cap is not None:
+                a.wage = min(a.wage, wage_cap)
             continue
 
         current_workers = len(getattr(a, 'employees', []))

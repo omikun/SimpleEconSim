@@ -56,7 +56,7 @@ class EconomicAccountingTests(unittest.TestCase):
                 else:
                     r.economic_events = []
                 observed = run_turn(r, firm, 1, FirmAccounts(firm))
-                self.assertEqual(observed['decision']['action_taken'], 'WAIT_INPUT' if action == 'wait' else 'DECLINE_INPUT')
+                self.assertEqual(observed['decision']['action_taken'], 'WAIT_INPUT' if action == 'wait' else 'PAUSE_PRODUCTION')
                 buys = [e for e in observed['events'] if e['kind'] == 'spot_sale' and e['payer_id'] == firm.id and e['good'] == 'wood']
                 self.assertFalse(buys)
                 self.assertEqual(len(firm.loans), 0)

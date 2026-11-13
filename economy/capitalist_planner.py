@@ -68,6 +68,12 @@ class EliteCapitalistPlanner:
         shadow_cash = self.calculate_shadow_price_cash(agent, region, _luxuries=luxuries)
         decision = EliteDecision(agent, region, t, shadow_cash, luxuries)
         trace = EliteDecisionTrace(decision)
+        # A firm's operating commitment owns its inputs/work before discretionary actions.
+        from economy.elite_plan_execution import review_plan
+        from world_config import elite_planning_for
+        if elite_planning_for(region).mode == 'active':
+            if decision.accept(review_plan(self, agent, region, t)):
+                return decision.result
         if purchase_luxury(decision, trace):
             return decision.result
         for evaluate in (self.evaluate_triangular_trade_voyage,

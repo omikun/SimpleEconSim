@@ -46,7 +46,8 @@ class Loan:
         self.interest_rate = interest_rate
         self.interest_paid = 0
         self.principle_paid = 0
-        self.num_payments = 100
+        from world_config import BANK_LOAN_PAYMENTS
+        self.num_payments = BANK_LOAN_PAYMENTS
 
     def isPaid(self):
         return self.principle_paid >= self.principle
@@ -58,7 +59,7 @@ class Loan:
     def getPaymentAmount(self):
         remaining_principle = self.principle - self.principle_paid
         interest = self.getInterest()
-        payment = interest + self.principle / self.num_payments
+        payment = interest + min(remaining_principle, self.principle / self.num_payments)
         return payment
 
     def pay(self, amount):

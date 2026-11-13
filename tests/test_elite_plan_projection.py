@@ -99,3 +99,42 @@ class ProjectionTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'unsupported'):
             capture_planning_state(firm, r, 1)
         self.assertEqual(firm.inv_get(Goods.wood), 0)
+
+    def test_credit_funds_inputs_and_payroll_without_creating_terminal_wealth(self):
+        from economy.elite_plan_finance import fund
+        state = snapshot(cash=0, credit_capacity=100, credit_turns_remaining=20, interest_rate=.001)
+        funded = fund(state, 10)
+        self.assertEqual(funded.cash, 10)
+        self.assertEqual(score_terminal(funded), score_terminal(state))
+        self.assertIsNotNone(finish_turn(purchase(state, 2)))
+        denied = replace(state, credit_turns_remaining=0)
+        self.assertIsNone(purchase(denied, 2))
+        self.assertIsNotNone(purchase(replace(denied, credit_profitable=True), 2))
+        last_loss_turn = finish_turn(purchase(replace(state, credit_turns_remaining=1), 2))
+        self.assertEqual(last_loss_turn.credit_turns_remaining, 0)
+        self.assertIsNone(purchase(replace(last_loss_turn, cash=0, outputs=0), 2))
+
+    def test_deposit_withdrawal_reduces_credit_and_debt_service_precedes_inputs(self):
+        from economy.elite_plan_finance import fund, service_loans
+        state = snapshot(cash=0, deposits=10, credit_capacity=10, reserve_fraction=.1,
+                         credit_turns_remaining=20, interest_rate=.01)
+        funded = fund(state, 11)
+        self.assertEqual((funded.deposits, funded.credit_capacity), (0, 0))
+        self.assertIsNone(fund(state, 12))
+        serviced = service_loans(replace(funded, loans=((10, .01, 1),)))
+        self.assertAlmostEqual(serviced.cash, 9.9)
+        self.assertEqual(serviced.loans[0][0], 9)
+
+    def test_equipped_workshop_projection_matches_live_material_rounding(self):
+        from abundance import produce_workshop
+        r, firm, worker, *_ = firm_fixture()
+        r._gameplay_flags = replace(r._gameplay_flags, abundance=True)
+        r.abundance_enabled = True
+        r.recipes[firm.output].update(setup_good=Goods.iron, setup_units=1, production=3, numInput=2)
+        firm.inv_set(Goods.iron, 1)
+        firm.inv_set(Goods.wood, 4)
+        state = capture_planning_state(firm, r, 1)
+        projected = finish_turn(replace(state, phase='inputs'))
+        produce_workshop(r, firm, r.recipes[firm.output], defaultdict(float), [], 1)
+        self.assertEqual(projected.inputs, firm.inv_get(Goods.wood))
+        self.assertEqual(projected.outputs, firm.inv_get(Goods.furniture))

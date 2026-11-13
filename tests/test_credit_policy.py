@@ -14,11 +14,12 @@ class CreditPolicyTests(unittest.TestCase):
             {'actor_id': 7, 'turn': turn, 'credit_operating_result': -2.0}
             for turn in range(3)])
 
-    def test_unprofitable_borrowing_expires_after_twenty_distinct_turns(self):
+    def test_unprofitable_credit_expires_after_twenty_consecutive_turns(self):
         for turn in range(20):
             result = assessment(self.region, self.actor, turn)
             self.assertTrue(result['allowed'])
             record_borrow(self.region, self.actor, turn, result)
+            record_turn_result(self.actor, -2, turn)
         self.assertEqual(20, self.actor.credit_unprofitable_borrow_turns)
         self.assertFalse(assessment(self.region, self.actor, 20)['allowed'])
 
@@ -26,7 +27,10 @@ class CreditPolicyTests(unittest.TestCase):
         result = assessment(self.region, self.actor, 4)
         record_borrow(self.region, self.actor, 4, result)
         record_borrow(self.region, self.actor, 4, result)
-        self.assertEqual(1, self.actor.credit_unprofitable_borrow_turns)
+        self.assertEqual(0, self.actor.credit_unprofitable_borrow_turns)
+        record_turn_result(self.actor, -2, 4)
+        record_turn_result(self.actor, -2, 4)
+        self.assertEqual(1, self.actor.credit_loss_turns)
 
     def test_recent_profit_resets_temporary_loss_counter(self):
         self.actor.credit_unprofitable_borrow_turns = 12
@@ -39,10 +43,10 @@ class CreditPolicyTests(unittest.TestCase):
         record_turn_result(self.actor, result['result'])
         self.assertEqual(0, self.actor.credit_unprofitable_borrow_turns)
 
-    def test_loss_window_allows_additional_loans_on_last_borrow_turn(self):
-        self.actor.credit_unprofitable_borrow_turns = 20
-        self.actor.credit_last_unprofitable_borrow_turn = 6
-        self.assertTrue(assessment(self.region, self.actor, 6)['allowed'])
+    def test_loss_clock_counts_turns_without_any_borrowing(self):
+        for turn in range(20):
+            record_turn_result(self.actor, -1, turn)
+        self.assertEqual(self.actor.credit_loss_turns, 20)
         self.assertFalse(assessment(self.region, self.actor, 7)['allowed'])
 
     def test_expected_profit_can_finance_recovery_after_loss_window(self):

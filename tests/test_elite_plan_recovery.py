@@ -78,6 +78,7 @@ class PlanRecoveryTests(unittest.TestCase):
         auction(r, Goods.wood, supplier, firm, 2, 1)
         plan = r.elite_planner._active_plans[firm.id]
         fill = next(e for e in r.economic_events if e.get('detail', {}).get('plan_id'))
+        r._last_turn = 2
         for _ in range(2100): record(r, 'test_observation', payer_id=buyer.id)
         self.assertNotIn(fill, r.economic_events)
         before = dict(plan)

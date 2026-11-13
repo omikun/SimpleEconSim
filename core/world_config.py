@@ -20,6 +20,7 @@ TopologyType = Literal["voronoi", "hex"]
 # Shared bank policy, not search limits or actor financial state.
 MAX_UNPROFITABLE_BORROW_TURNS = 20
 PROFITABILITY_LOOKBACK_TURNS = 3
+BANK_LOAN_PAYMENTS = 100
 
 
 @dataclass(frozen=True, slots=True)
