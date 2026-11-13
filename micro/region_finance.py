@@ -731,7 +731,8 @@ def repay_owner_loan(region, agent, owner, payroll, t=None):
 
 def pay_base_salary(region, agent, owner, payroll, t=None):
     """Pay owner's executive base salary if cash reserve allows."""
-    if agent.cash > payroll * 2 + agent.wage:
+    from economy.firm_economics import owner_salary_due
+    if owner_salary_due(agent, agent.cash, payroll):
         _trace_cash_write = _trace_public_begin(None, agent)
         agent.cash -= agent.wage
         _trace_public_finish(_trace_cash_write, 'region_finance:pay_base_salary',
@@ -816,10 +817,11 @@ def distribute_profits(region, t):
         owner = a.owner
         payroll = max(1, len(a.employees) * a.wage)
         repay_owner_loan(region, a, owner, payroll, t=t)
-        profit = max(0, a._delta_cash + a._delta_deposits)
-        if profit > 0 or a.cash > payroll * 2:
-            a.retained_earnings += profit
         pay_base_salary(region, a, owner, payroll, t=t)
+        from economy.operating_accounts import operating_result
+        events = [e for e in getattr(region, 'economic_events', ()) if e['turn'] == t]
+        profit = operating_result(events, a)
+        a.retained_earnings += profit
         pay_profit_share(region, a, owner, payroll, t=t)
         bailout_owner(region, a, owner, payroll, t=t)
 

@@ -13,7 +13,6 @@ from innovation import TECH_CATALOG
 import region_production as _prod
 from externalities import step_tile_externalities, get_tile_metabolic_state
 from imperialism import get_imperialism_manager
-from demographics_career import learned_switch_choice
 
 
 class MemoryTrace:
@@ -26,12 +25,6 @@ class MemoryTrace:
         self.rows.append({"event_id": event_id,
                           "turn": clock.get("turn", 0), **row})
         return event_id
-
-
-class DummyCtx:
-    def __init__(self, source_region):
-        self.source_region = source_region
-        self.most_demand = Goods.food
 
 
 class TestFertilizerSupplyAndBlockade(unittest.TestCase):
@@ -55,21 +48,16 @@ class TestFertilizerSupplyAndBlockade(unittest.TestCase):
         self.assertEqual(tech.era, 3)
         self.assertIn('crop_rotation', tech.required_techs)
 
-    def test_career_switch_famine_pressure(self):
+    def test_hungry_worker_enters_the_common_career_search(self):
+        from livelihood_viability import assess
         agent = Agent(1)
         initialize_agent(agent, Goods.wood, 0, 5, 20.0)
-
-        # Baseline: not depleted
-        self.tile.is_nitrate_depleted = False
-        ctx = DummyCtx(self.tile)
-        choices = [Goods.food, Goods.wood, Goods.furniture]
-        weights = [1.0, 1.0, 1.0]
-
-        # Depleted state: Turnip Winter famine
+        agent.primary_livelihood = Goods.wood
+        agent.calorie_deficit_kcal = 500
         self.tile.is_nitrate_depleted = True
-        # Verify learned_switch_choice runs without error under famine pressure
-        choice = learned_switch_choice(ctx, agent, choices, weights)
-        self.assertIn(choice, choices)
+        result = assess(self.tile, agent, 5, expected_return=0)
+        self.assertTrue(result['seeking'])
+        self.assertEqual(result['reason'], 'meal_failure')
 
     def _commit_tending(self, turn=5):
         from agriculture import commit_crop_inputs, yield_factor

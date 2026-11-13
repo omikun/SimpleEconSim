@@ -1,0 +1,6860 @@
+{
+  "scope": "Twenty paired production/supply decisions over complete declared turns",
+  "schema_version": 3,
+  "decisions_checked": 20,
+  "decision_families": {
+    "one_batch": 5,
+    "larger_batch": 5,
+    "wait": 5,
+    "decline": 5
+  },
+  "outcomes_at_manufacturing_cost": {
+    "higher": 10,
+    "lower": 7,
+    "tie": 3
+  },
+  "decisions": [
+    {
+      "case": {
+        "name": "affordable_batch_1",
+        "family": "one_batch",
+        "seed": 101,
+        "cash": 7.5,
+        "workers": 1,
+        "wage": 3,
+        "input_price": 2.0,
+        "output_price": 18,
+        "initial_inputs": 0,
+        "demand": 1,
+        "buyer_cash": 500,
+        "supply": 40,
+        "turns": 2,
+        "obligation": 0,
+        "deposits": 0,
+        "debt": 0,
+        "loss_turns": 0,
+        "frozen": false,
+        "initial_outputs": 0,
+        "food_price": null
+      },
+      "active": {
+        "mode": "active",
+        "first_decision": {
+          "action_taken": "PRODUCTION_PLAN",
+          "details": {
+            "plan_id": "Planning fixture:11488:1",
+            "cursor": 0,
+            "status": "ready",
+            "input_quantity": 2
+          }
+        },
+        "opening": {
+          "cash": 7.5,
+          "deposits": 0,
+          "bank_principal": 0,
+          "cash_obligations": 0,
+          "wage_arrears": 0,
+          "scrip_liabilities": 0,
+          "owner_loan": 0,
+          "inventory": {},
+          "net_assets_at_manufacturing_cost": 7.5,
+          "net_assets_at_common_prices": 7.5
+        },
+        "closing": {
+          "cash": 25.394167244064896,
+          "deposits": 0,
+          "bank_principal": 6.46,
+          "cash_obligations": 0,
+          "wage_arrears": 0,
+          "scrip_liabilities": 0,
+          "owner_loan": 0,
+          "inventory": {
+            "furniture": {
+              "quantity": 1,
+              "manufacturing_cost": 6.887957755935104,
+              "common_reference_value": 18
+            }
+          },
+          "net_assets_at_manufacturing_cost": 25.822125,
+          "net_assets_at_common_prices": 36.934167244064895
+        },
+        "boundary": "after_production_payroll_arrears_and_obligations",
+        "measured_turns": 2,
+        "forecast": {
+          "status": "found",
+          "steps": [
+            {
+              "quantity": 2,
+              "limit_price": 2.0,
+              "turn": 1,
+              "workers": 1
+            },
+            {
+              "quantity": 2,
+              "limit_price": 2.0,
+              "turn": 2,
+              "workers": 1
+            }
+          ],
+          "baseline_value": 18.698500000000003,
+          "candidate_value": 18.700000000000003,
+          "expanded": 25,
+          "reason": "higher_terminal_value"
+        },
+        "opening_projection": {
+          "firm_id": 11488,
+          "region": "Planning fixture",
+          "currency": "Planning fixture",
+          "turn": 1,
+          "phase": "opening",
+          "input_good": "wood",
+          "output_good": "furniture",
+          "cash": 7.5,
+          "inputs": 0,
+          "outputs": 0,
+          "payroll": 3.0,
+          "liabilities": 0,
+          "slots": 1,
+          "input_per_slot": 2,
+          "output_per_slot": 1.15,
+          "chance": 1.0,
+          "max_inventory": 200,
+          "input_price": 2.0,
+          "output_price": 12.6,
+          "supply": 40,
+          "demand": 1.0,
+          "baseline_quantity": 8,
+          "signature": [
+            "furniture",
+            "wood",
+            2,
+            1,
+            [
+              11489
+            ],
+            1,
+            [],
+            3,
+            8.0
+          ],
+          "due_schedule": [],
+          "demand_per_turn": 1.0,
+          "buyer_budget": 500.0,
+          "deposits": 0,
+          "credit_capacity": 1800.0,
+          "reserve_fraction": 0.1,
+          "interest_rate": 0.001,
+          "loans": [],
+          "credit_turns_remaining": 20,
+          "credit_profitable": true,
+          "last_borrow_turn": -1,
+          "work_options": [
+            [
+              1,
+              1.15,
+              3.0
+            ]
+          ],
+          "workshop_ratio": 0,
+          "protected_inputs": 0,
+          "turn_sales": 0,
+          "turn_interest": 0,
+          "credit_limit": 1800.0
+        },
+        "first_input_quantity": 2.0,
+        "input_quantity": 4.0,
+        "input_spend": 7.847957755935104,
+        "output_produced": 2.0,
+        "output_sold": 1.0,
+        "sale_receipts": 25.282125,
+        "wages_paid": 6.0,
+        "obligations_paid": 0,
+        "interest_paid": 0,
+        "unposted_cash_change": [
+          0.0,
+          0.0
+        ],
+        "aggregate_cash_change": 4.547473508864641e-13,
+        "turns": [
+          {
+            "turn": 1,
+            "boundary": "after_production_payroll_arrears_and_obligations",
+            "decision": {
+              "action_taken": "PRODUCTION_PLAN",
+              "details": {
+                "plan_id": "Planning fixture:11488:1",
+                "cursor": 0,
+                "status": "ready",
+                "input_quantity": 2
+              }
+            }
+          },
+          {
+            "turn": 2,
+            "boundary": "after_production_payroll_arrears_and_obligations",
+            "decision": {
+              "action_taken": "PRODUCTION_PLAN",
+              "details": {
+                "plan_id": "Planning fixture:11488:1",
+                "cursor": 1,
+                "status": "ready",
+                "input_quantity": 2
+              }
+            }
+          }
+        ],
+        "forecast_comparable_terminal_value": 31.534167244064896,
+        "forecast_error": 12.834167244064894
+      },
+      "baseline": {
+        "mode": "off",
+        "first_decision": null,
+        "opening": {
+          "cash": 7.5,
+          "deposits": 0,
+          "bank_principal": 0,
+          "cash_obligations": 0,
+          "wage_arrears": 0,
+          "scrip_liabilities": 0,
+          "owner_loan": 0,
+          "inventory": {},
+          "net_assets_at_manufacturing_cost": 7.5,
+          "net_assets_at_common_prices": 7.5
+        },
+        "closing": {
+          "cash": 22.282125,
+          "deposits": 0,
+          "bank_principal": 5.332385048588858,
+          "cash_obligations": 0,
+          "wage_arrears": 0,
+          "scrip_liabilities": 0,
+          "owner_loan": 0,
+          "inventory": {
+            "wood": {
+              "quantity": 1,
+              "manufacturing_cost": 1.9569816828629527,
+              "common_reference_value": 2.0
+            },
+            "furniture": {
+              "quantity": 1,
+              "manufacturing_cost": 6.913963365725905,
+              "common_reference_value": 18
+            }
+          },
+          "net_assets_at_manufacturing_cost": 25.820685,
+          "net_assets_at_common_prices": 36.949739951411146
+        },
+        "boundary": "after_production_payroll_arrears_and_obligations",
+        "measured_turns": 2,
+        "forecast": null,
+        "opening_projection": {
+          "firm_id": 11488,
+          "region": "Planning fixture",
+          "currency": "Planning fixture",
+          "turn": 1,
+          "phase": "opening",
+          "input_good": "wood",
+          "output_good": "furniture",
+          "cash": 7.5,
+          "inputs": 0,
+          "outputs": 0,
+          "payroll": 3.0,
+          "liabilities": 0,
+          "slots": 1,
+          "input_per_slot": 2,
+          "output_per_slot": 1.15,
+          "chance": 1.0,
+          "max_inventory": 200,
+          "input_price": 2.0,
+          "output_price": 12.6,
+          "supply": 40,
+          "demand": 1.0,
+          "baseline_quantity": 8,
+          "signature": [
+            "furniture",
+            "wood",
+            2,
+            1,
+            [
+              11489
+            ],
+            1,
+            [],
+            3,
+            8.0
+          ],
+          "due_schedule": [],
+          "demand_per_turn": 1.0,
+          "buyer_budget": 500.0,
+          "deposits": 0,
+          "credit_capacity": 1800.0,
+          "reserve_fraction": 0.1,
+          "interest_rate": 0.001,
+          "loans": [],
+          "credit_turns_remaining": 20,
+          "credit_profitable": true,
+          "last_borrow_turn": -1,
+          "work_options": [
+            [
+              1,
+              1.15,
+              3.0
+            ]
+          ],
+          "workshop_ratio": 0,
+          "protected_inputs": 0,
+          "turn_sales": 0,
+          "turn_interest": 0,
+          "credit_limit": 1800.0
+        },
+        "first_input_quantity": 3.0,
+        "input_quantity": 5.0,
+        "input_spend": 9.830945048588857,
+        "output_produced": 2.0,
+        "output_sold": 1.0,
+        "sale_receipts": 25.282125,
+        "wages_paid": 6.0,
+        "obligations_paid": 0,
+        "interest_paid": 0.0014399999999999994,
+        "unposted_cash_change": [
+          0.0,
+          0.0
+        ],
+        "aggregate_cash_change": -4.547473508864641e-13,
+        "turns": [
+          {
+            "turn": 1,
+            "boundary": "after_production_payroll_arrears_and_obligations",
+            "decision": null
+          },
+          {
+            "turn": 2,
+            "boundary": "after_production_payroll_arrears_and_obligations",
+            "decision": null
+          }
+        ]
+      },
+      "net_assets_delta": 0.0014399999999987756,
+      "common_price_net_assets_delta": -0.015572707346251491,
+      "outcome": "higher"
+    },
+    {
+      "case": {
+        "name": "affordable_batch_2",
+        "family": "one_batch",
+        "seed": 102,
+        "cash": 8.7,
+        "workers": 1,
+        "wage": 4,
+        "input_price": 2.1,
+        "output_price": 19,
+        "initial_inputs": 0,
+        "demand": 1,
+        "buyer_cash": 500,
+        "supply": 40,
+        "turns": 2,
+        "obligation": 0,
+        "deposits": 0,
+        "debt": 0,
+        "loss_turns": 0,
+        "frozen": false,
+        "initial_outputs": 0,
+        "food_price": null
+      },
+      "active": {
+        "mode": "active",
+        "first_decision": {
+          "action_taken": "PRODUCTION_PLAN",
+          "details": {
+            "plan_id": "Planning fixture:11506:1",
+            "cursor": 0,
+            "status": "ready",
+            "input_quantity": 2
+          }
+        },
+        "opening": {
+          "cash": 8.7,
+          "deposits": 0,
+          "bank_principal": 0,
+          "cash_obligations": 0,
+          "wage_arrears": 0,
+          "scrip_liabilities": 0,
+          "owner_loan": 0,
+          "inventory": {},
+          "net_assets_at_manufacturing_cost": 8.7,
+          "net_assets_at_common_prices": 8.7
+        },
+        "closing": {
+          "cash": 28.84550967813407,
+          "deposits": 0,
+          "bank_principal": 7.658,
+          "cash_obligations": 0,
+          "wage_arrears": 0,
+          "scrip_liabilities": 0,
+          "owner_loan": 0,
+          "inventory": {
+            "wood": {
+              "quantity": 1,
+              "manufacturing_cost": 2.0411778218659298,
+              "common_reference_value": 2.1
+            }
+          },
+          "net_assets_at_manufacturing_cost": 23.2286875,
+          "net_assets_at_common_prices": 23.28750967813407
+        },
+        "boundary": "after_production_payroll_arrears_and_obligations",
+        "measured_turns": 2,
+        "forecast": {
+          "status": "found",
+          "steps": [
+            {
+              "quantity": 2,
+              "limit_price": 2.1,
+              "turn": 1,
+              "workers": 1
+            },
+            {
+              "quantity": 2,
+              "limit_price": 2.1,
+              "turn": 2,
+              "workers": 1
+            }
+          ],
+          "baseline_value": 18.896299999999997,
+          "candidate_value": 18.900000000000002,
+          "expanded": 25,
+          "reason": "higher_terminal_value"
+        },
+        "opening_projection": {
+          "firm_id": 11506,
+          "region": "Planning fixture",
+          "currency": "Planning fixture",
+          "turn": 1,
+          "phase": "opening",
+          "input_good": "wood",
+          "output_good": "furniture",
+          "cash": 8.7,
+          "inputs": 0,
+          "outputs": 0,
+          "payroll": 4.0,
+          "liabilities": 0,
+          "slots": 1,
+          "input_per_slot": 2,
+          "output_per_slot": 1.15,
+          "chance": 1.0,
+          "max_inventory": 200,
+          "input_price": 2.1,
+          "output_price": 13.299999999999999,
+          "supply": 40,
+          "demand": 1.0,
+          "baseline_quantity": 8,
+          "signature": [
+            "furniture",
+            "wood",
+            2,
+            1,
+            [
+              11507
+            ],
+            1,
+            [],
+            4,
+            8.0
+          ],
+          "due_schedule": [],
+          "demand_per_turn": 1.0,
+          "buyer_budget": 500.0,
+          "deposits": 0,
+          "credit_capacity": 1800.0,
+          "reserve_fraction": 0.1,
+          "interest_rate": 0.001,
+          "loans": [],
+          "credit_turns_remaining": 20,
+          "credit_profitable": true,
+          "last_borrow_turn": -1,
+          "work_options": [
+            [
+              1,
+              1.15,
+              4.0
+            ]
+          ],
+          "workshop_ratio": 0,
+          "protected_inputs": 0,
+          "turn_sales": 0,
+          "turn_interest": 0,
+          "credit_limit": 1800.0
+        },
+        "first_input_quantity": 2.0,
+        "input_quantity": 3.0,
+        "input_spend": 6.199177821865931,
+        "output_produced": 1.0,
+        "output_sold": 1.0,
+        "sale_receipts": 26.6866875,
+        "wages_paid": 8.0,
+        "obligations_paid": 0,
+        "interest_paid": 0,
+        "unposted_cash_change": [
+          0.0,
+          0.0
+        ],
+        "aggregate_cash_change": 4.547473508864641e-13,
+        "turns": [
+          {
+            "turn": 1,
+            "boundary": "after_production_payroll_arrears_and_obligations",
+            "decision": {
+              "action_taken": "PRODUCTION_PLAN",
+              "details": {
+                "plan_id": "Planning fixture:11506:1",
+                "cursor": 0,
+                "status": "ready",
+                "input_quantity": 2
+              }
+            }
+          },
+          {
+            "turn": 2,
+            "boundary": "after_production_payroll_arrears_and_obligations",
+            "decision": {
+              "action_taken": "PRODUCTION_PLAN",
+              "details": {
+                "plan_id": "Planning fixture:11506:1",
+                "cursor": 1,
+                "status": "ready",
+                "input_quantity": 2
+              }
+            }
+          }
+        ],
+        "forecast_comparable_terminal_value": 23.28750967813407,
+        "forecast_error": 4.3875096781340694
+      },
+      "baseline": {
+        "mode": "off",
+        "first_decision": null,
+        "opening": {
+          "cash": 8.7,
+          "deposits": 0,
+          "bank_principal": 0,
+          "cash_obligations": 0,
+          "wage_arrears": 0,
+          "scrip_liabilities": 0,
+          "owner_loan": 0,
+          "inventory": {},
+          "net_assets_at_manufacturing_cost": 8.7,
+          "net_assets_at_common_prices": 8.7
+        },
+        "closing": {
+          "cash": 22.6866875,
+          "deposits": 0,
+          "bank_principal": 7.708333142064112,
+          "cash_obligations": 0,
+          "wage_arrears": 0,
+          "scrip_liabilities": 0,
+          "owner_loan": 0,
+          "inventory": {
+            "wood": {
+              "quantity": 2,
+              "manufacturing_cost": 4.123358571032055,
+              "common_reference_value": 4.2
+            },
+            "furniture": {
+              "quantity": 1,
+              "manufacturing_cost": 8.123358571032055,
+              "common_reference_value": 19
+            }
+          },
+          "net_assets_at_manufacturing_cost": 27.2250715,
+          "net_assets_at_common_prices": 38.17835435793589
+        },
+        "boundary": "after_production_payroll_arrears_and_obligations",
+        "measured_turns": 2,
+        "forecast": null,
+        "opening_projection": {
+          "firm_id": 11506,
+          "region": "Planning fixture",
+          "currency": "Planning fixture",
+          "turn": 1,
+          "phase": "opening",
+          "input_good": "wood",
+          "output_good": "furniture",
+          "cash": 8.7,
+          "inputs": 0,
+          "outputs": 0,
+          "payroll": 4.0,
+          "liabilities": 0,
+          "slots": 1,
+          "input_per_slot": 2,
+          "output_per_slot": 1.15,
+          "chance": 1.0,
+          "max_inventory": 200,
+          "input_price": 2.1,
+          "output_price": 13.299999999999999,
+          "supply": 40,
+          "demand": 1.0,
+          "baseline_quantity": 8,
+          "signature": [
+            "furniture",
+            "wood",
+            2,
+            1,
+            [
+              11507
+            ],
+            1,
+            [],
+            4,
+            8.0
+          ],
+          "due_schedule": [],
+          "demand_per_turn": 1.0,
+          "buyer_budget": 500.0,
+          "deposits": 0,
+          "credit_capacity": 1800.0,
+          "reserve_fraction": 0.1,
+          "interest_rate": 0.001,
+          "loans": [],
+          "credit_turns_remaining": 20,
+          "credit_profitable": true,
+          "last_borrow_turn": -1,
+          "work_options": [
+            [
+              1,
+              1.15,
+              4.0
+            ]
+          ],
+          "workshop_ratio": 0,
+          "protected_inputs": 0,
+          "turn_sales": 0,
+          "turn_interest": 0,
+          "credit_limit": 1800.0
+        },
+        "first_input_quantity": 4.0,
+        "input_quantity": 6.0,
+        "input_spend": 12.404717142064111,
+        "output_produced": 2.0,
+        "output_sold": 1.0,
+        "sale_receipts": 26.6866875,
+        "wages_paid": 8.0,
+        "obligations_paid": 0,
+        "interest_paid": 0.0036160000000000016,
+        "unposted_cash_change": [
+          0.0,
+          -0.0
+        ],
+        "aggregate_cash_change": 0.0,
+        "turns": [
+          {
+            "turn": 1,
+            "boundary": "after_production_payroll_arrears_and_obligations",
+            "decision": null
+          },
+          {
+            "turn": 2,
+            "boundary": "after_production_payroll_arrears_and_obligations",
+            "decision": null
+          }
+        ]
+      },
+      "net_assets_delta": -3.996383999999999,
+      "common_price_net_assets_delta": -14.890844679801816,
+      "outcome": "lower"
+    },
+    {
+      "case": {
+        "name": "affordable_batch_3",
+        "family": "one_batch",
+        "seed": 103,
+        "cash": 7.9,
+        "workers": 1,
+        "wage": 3,
+        "input_price": 2.2,
+        "output_price": 20,
+        "initial_inputs": 0,
+        "demand": 1,
+        "buyer_cash": 500,
+        "supply": 40,
+        "turns": 2,
+        "obligation": 0,
+        "deposits": 0,
+        "debt": 0,
+        "loss_turns": 0,
+        "frozen": false,
+        "initial_outputs": 0,
+        "food_price": null
+      },
+      "active": {
+        "mode": "active",
+        "first_decision": {
+          "action_taken": "PRODUCTION_PLAN",
+          "details": {
+            "plan_id": "Planning fixture:11524:1",
+            "cursor": 0,
+            "status": "ready",
+            "input_quantity": 2
+          }
+        },
+        "opening": {
+          "cash": 7.9,
+          "deposits": 0,
+          "bank_principal": 0,
+          "cash_obligations": 0,
+          "wage_arrears": 0,
+          "scrip_liabilities": 0,
+          "owner_loan": 0,
+          "inventory": {},
+          "net_assets_at_manufacturing_cost": 7.9,
+          "net_assets_at_common_prices": 7.9
+        },
+        "closing": {
+          "cash": 28.21449646847139,
+          "deposits": 0,
+          "bank_principal": 6.856000000000001,
+          "cash_obligations": 0,
+          "wage_arrears": 0,
+          "scrip_liabilities": 0,
+          "owner_loan": 0,
+          "inventory": {
+            "furniture": {
+              "quantity": 1,
+              "manufacturing_cost": 7.276753531528615,
+              "common_reference_value": 20
+            }
+          },
+          "net_assets_at_manufacturing_cost": 28.635250000000003,
+          "net_assets_at_common_prices": 41.35849646847139
+        },
+        "boundary": "after_production_payroll_arrears_and_obligations",
+        "measured_turns": 2,
+        "forecast": {
+          "status": "found",
+          "steps": [
+            {
+              "quantity": 2,
+              "limit_price": 2.2,
+              "turn": 1,
+              "workers": 1
+            },
+            {
+              "quantity": 2,
+              "limit_price": 2.2,
+              "turn": 2,
+              "workers": 1
+            }
+          ],
+          "baseline_value": 21.0983,
+          "candidate_value": 21.1,
+          "expanded": 25,
+          "reason": "higher_terminal_value"
+        },
+        "opening_projection": {
+          "firm_id": 11524,
+          "region": "Planning fixture",
+          "currency": "Planning fixture",
+          "turn": 1,
+          "phase": "opening",
+          "input_good": "wood",
+          "output_good": "furniture",
+          "cash": 7.9,
+          "inputs": 0,
+          "outputs": 0,
+          "payroll": 3.0,
+          "liabilities": 0,
+          "slots": 1,
+          "input_per_slot": 2,
+          "output_per_slot": 1.15,
+          "chance": 1.0,
+          "max_inventory": 200,
+          "input_price": 2.2,
+          "output_price": 14.0,
+          "supply": 40,
+          "demand": 1.0,
+          "baseline_quantity": 8,
+          "signature": [
+            "furniture",
+            "wood",
+            2,
+            1,
+            [
+              11525
+            ],
+            1,
+            [],
+            3,
+            8.0
+          ],
+          "due_schedule": [],
+          "demand_per_turn": 1.0,
+          "buyer_budget": 500.0,
+          "deposits": 0,
+          "credit_capacity": 1800.0,
+          "reserve_fraction": 0.1,
+          "interest_rate": 0.001,
+          "loans": [],
+          "credit_turns_remaining": 20,
+          "credit_profitable": true,
+          "last_borrow_turn": -1,
+          "work_options": [
+            [
+              1,
+              1.15,
+              3.0
+            ]
+          ],
+          "workshop_ratio": 0,
+          "protected_inputs": 0,
+          "turn_sales": 0,
+          "turn_interest": 0,
+          "credit_limit": 1800.0
+        },
+        "first_input_quantity": 2.0,
+        "input_quantity": 4.0,
+        "input_spend": 8.632753531528616,
+        "output_produced": 2.0,
+        "output_sold": 1.0,
+        "sale_receipts": 28.091250000000002,
+        "wages_paid": 6.0,
+        "obligations_paid": 0,
+        "interest_paid": 0,
+        "unposted_cash_change": [
+          0.0,
+          0.0
+        ],
+        "aggregate_cash_change": 0.0,
+        "turns": [
+          {
+            "turn": 1,
+            "boundary": "after_production_payroll_arrears_and_obligations",
+            "decision": {
+              "action_taken": "PRODUCTION_PLAN",
+              "details": {
+                "plan_id": "Planning fixture:11524:1",
+                "cursor": 0,
+                "status": "ready",
+                "input_quantity": 2
+              }
+            }
+          },
+          {
+            "turn": 2,
+            "boundary": "after_production_payroll_arrears_and_obligations",
+            "decision": {
+              "action_taken": "PRODUCTION_PLAN",
+              "details": {
+                "plan_id": "Planning fixture:11524:1",
+                "cursor": 1,
+                "status": "ready",
+                "input_quantity": 2
+              }
+            }
+          }
+        ],
+        "forecast_comparable_terminal_value": 35.35849646847139,
+        "forecast_error": 14.258496468471385
+      },
+      "baseline": {
+        "mode": "off",
+        "first_decision": null,
+        "opening": {
+          "cash": 7.9,
+          "deposits": 0,
+          "bank_principal": 0,
+          "cash_obligations": 0,
+          "wage_arrears": 0,
+          "scrip_liabilities": 0,
+          "owner_loan": 0,
+          "inventory": {},
+          "net_assets_at_manufacturing_cost": 7.9,
+          "net_assets_at_common_prices": 7.9
+        },
+        "closing": {
+          "cash": 25.091250000000002,
+          "deposits": 0,
+          "bank_principal": 5.9156735534477445,
+          "cash_obligations": 0,
+          "wage_arrears": 0,
+          "scrip_liabilities": 0,
+          "owner_loan": 0,
+          "inventory": {
+            "wood": {
+              "quantity": 1,
+              "manufacturing_cost": 2.152679851149248,
+              "common_reference_value": 2.2
+            },
+            "furniture": {
+              "quantity": 1,
+              "manufacturing_cost": 7.305359702298496,
+              "common_reference_value": 20
+            }
+          },
+          "net_assets_at_manufacturing_cost": 28.633616,
+          "net_assets_at_common_prices": 41.37557644655226
+        },
+        "boundary": "after_production_payroll_arrears_and_obligations",
+        "measured_turns": 2,
+        "forecast": null,
+        "opening_projection": {
+          "firm_id": 11524,
+          "region": "Planning fixture",
+          "currency": "Planning fixture",
+          "turn": 1,
+          "phase": "opening",
+          "input_good": "wood",
+          "output_good": "furniture",
+          "cash": 7.9,
+          "inputs": 0,
+          "outputs": 0,
+          "payroll": 3.0,
+          "liabilities": 0,
+          "slots": 1,
+          "input_per_slot": 2,
+          "output_per_slot": 1.15,
+          "chance": 1.0,
+          "max_inventory": 200,
+          "input_price": 2.2,
+          "output_price": 14.0,
+          "supply": 40,
+          "demand": 1.0,
+          "baseline_quantity": 8,
+          "signature": [
+            "furniture",
+            "wood",
+            2,
+            1,
+            [
+              11525
+            ],
+            1,
+            [],
+            3,
+            8.0
+          ],
+          "due_schedule": [],
+          "demand_per_turn": 1.0,
+          "buyer_budget": 500.0,
+          "deposits": 0,
+          "credit_capacity": 1800.0,
+          "reserve_fraction": 0.1,
+          "interest_rate": 0.001,
+          "loans": [],
+          "credit_turns_remaining": 20,
+          "credit_profitable": true,
+          "last_borrow_turn": -1,
+          "work_options": [
+            [
+              1,
+              1.15,
+              3.0
+            ]
+          ],
+          "workshop_ratio": 0,
+          "protected_inputs": 0,
+          "turn_sales": 0,
+          "turn_interest": 0,
+          "credit_limit": 1800.0
+        },
+        "first_input_quantity": 3.0,
+        "input_quantity": 5.0,
+        "input_spend": 10.814039553447746,
+        "output_produced": 2.0,
+        "output_sold": 1.0,
+        "sale_receipts": 28.091250000000002,
+        "wages_paid": 6.0,
+        "obligations_paid": 0,
+        "interest_paid": 0.0016340000000000005,
+        "unposted_cash_change": [
+          0.0,
+          0.0
+        ],
+        "aggregate_cash_change": 4.547473508864641e-13,
+        "turns": [
+          {
+            "turn": 1,
+            "boundary": "after_production_payroll_arrears_and_obligations",
+            "decision": null
+          },
+          {
+            "turn": 2,
+            "boundary": "after_production_payroll_arrears_and_obligations",
+            "decision": null
+          }
+        ]
+      },
+      "net_assets_delta": 0.0016340000000027999,
+      "common_price_net_assets_delta": -0.017079978080872138,
+      "outcome": "higher"
+    },
+    {
+      "case": {
+        "name": "affordable_batch_4",
+        "family": "one_batch",
+        "seed": 104,
+        "cash": 9.1,
+        "workers": 1,
+        "wage": 4,
+        "input_price": 2.3,
+        "output_price": 21,
+        "initial_inputs": 0,
+        "demand": 1,
+        "buyer_cash": 500,
+        "supply": 40,
+        "turns": 2,
+        "obligation": 0,
+        "deposits": 0,
+        "debt": 0,
+        "loss_turns": 0,
+        "frozen": false,
+        "initial_outputs": 0,
+        "food_price": null
+      },
+      "active": {
+        "mode": "active",
+        "first_decision": {
+          "action_taken": "PRODUCTION_PLAN",
+          "details": {
+            "plan_id": "Planning fixture:11542:1",
+            "cursor": 0,
+            "status": "ready",
+            "input_quantity": 2
+          }
+        },
+        "opening": {
+          "cash": 9.1,
+          "deposits": 0,
+          "bank_principal": 0,
+          "cash_obligations": 0,
+          "wage_arrears": 0,
+          "scrip_liabilities": 0,
+          "owner_loan": 0,
+          "inventory": {},
+          "net_assets_at_manufacturing_cost": 9.1,
+          "net_assets_at_common_prices": 9.1
+        },
+        "closing": {
+          "cash": 31.989085371011946,
+          "deposits": 0,
+          "bank_principal": 12.654,
+          "cash_obligations": 0,
+          "wage_arrears": 0,
+          "scrip_liabilities": 0,
+          "owner_loan": 0,
+          "inventory": {
+            "wood": {
+              "quantity": 1,
+              "manufacturing_cost": 2.235575709662685,
+              "common_reference_value": 2.3
+            },
+            "furniture": {
+              "quantity": 1,
+              "manufacturing_cost": 8.47115141932537,
+              "common_reference_value": 21
+            }
+          },
+          "net_assets_at_manufacturing_cost": 30.0418125,
+          "net_assets_at_common_prices": 42.63508537101195
+        },
+        "boundary": "after_production_payroll_arrears_and_obligations",
+        "measured_turns": 2,
+        "forecast": {
+          "status": "found",
+          "steps": [
+            {
+              "quantity": 2,
+              "limit_price": 2.3,
+              "turn": 1,
+              "workers": 1
+            },
+            {
+              "quantity": 4,
+              "limit_price": 2.3,
+              "turn": 2,
+              "workers": 1
+            }
+          ],
+          "baseline_value": 21.298199999999994,
+          "candidate_value": 21.3,
+          "expanded": 25,
+          "reason": "higher_terminal_value"
+        },
+        "opening_projection": {
+          "firm_id": 11542,
+          "region": "Planning fixture",
+          "currency": "Planning fixture",
+          "turn": 1,
+          "phase": "opening",
+          "input_good": "wood",
+          "output_good": "furniture",
+          "cash": 9.1,
+          "inputs": 0,
+          "outputs": 0,
+          "payroll": 4.0,
+          "liabilities": 0,
+          "slots": 1,
+          "input_per_slot": 2,
+          "output_per_slot": 1.15,
+          "chance": 1.0,
+          "max_inventory": 200,
+          "input_price": 2.3,
+          "output_price": 14.7,
+          "supply": 40,
+          "demand": 1.0,
+          "baseline_quantity": 8,
+          "signature": [
+            "furniture",
+            "wood",
+            2,
+            1,
+            [
+              11543
+            ],
+            1,
+            [],
+            4,
+            8.0
+          ],
+          "due_schedule": [],
+          "demand_per_turn": 1.0,
+          "buyer_budget": 500.0,
+          "deposits": 0,
+          "credit_capacity": 1800.0,
+          "reserve_fraction": 0.1,
+          "interest_rate": 0.001,
+          "loans": [],
+          "credit_turns_remaining": 20,
+          "credit_profitable": true,
+          "last_borrow_turn": -1,
+          "work_options": [
+            [
+              1,
+              1.15,
+              4.0
+            ]
+          ],
+          "workshop_ratio": 0,
+          "protected_inputs": 0,
+          "turn_sales": 0,
+          "turn_interest": 0,
+          "credit_limit": 1800.0
+        },
+        "first_input_quantity": 2.0,
+        "input_quantity": 5.0,
+        "input_spend": 11.260727128988055,
+        "output_produced": 2.0,
+        "output_sold": 1.0,
+        "sale_receipts": 29.4958125,
+        "wages_paid": 8.0,
+        "obligations_paid": 0,
+        "interest_paid": 0,
+        "unposted_cash_change": [
+          0.0,
+          0.0
+        ],
+        "aggregate_cash_change": 4.547473508864641e-13,
+        "turns": [
+          {
+            "turn": 1,
+            "boundary": "after_production_payroll_arrears_and_obligations",
+            "decision": {
+              "action_taken": "PRODUCTION_PLAN",
+              "details": {
+                "plan_id": "Planning fixture:11542:1",
+                "cursor": 0,
+                "status": "ready",
+                "input_quantity": 2
+              }
+            }
+          },
+          {
+            "turn": 2,
+            "boundary": "after_production_payroll_arrears_and_obligations",
+            "decision": {
+              "action_taken": "PRODUCTION_PLAN",
+              "details": {
+                "plan_id": "Planning fixture:11542:1",
+                "cursor": 1,
+                "status": "ready",
+                "input_quantity": 4
+              }
+            }
+          }
+        ],
+        "forecast_comparable_terminal_value": 36.33508537101194,
+        "forecast_error": 15.035085371011942
+      },
+      "baseline": {
+        "mode": "off",
+        "first_decision": null,
+        "opening": {
+          "cash": 9.1,
+          "deposits": 0,
+          "bank_principal": 0,
+          "cash_obligations": 0,
+          "wage_arrears": 0,
+          "scrip_liabilities": 0,
+          "owner_loan": 0,
+          "inventory": {},
+          "net_assets_at_manufacturing_cost": 9.1,
+          "net_assets_at_common_prices": 9.1
+        },
+        "closing": {
+          "cash": 25.4958125,
+          "deposits": 0,
+          "bank_principal": 6.207317805877187,
+          "cash_obligations": 0,
+          "wage_arrears": 0,
+          "scrip_liabilities": 0,
+          "owner_loan": 0,
+          "inventory": {
+            "wood": {
+              "quantity": 1,
+              "manufacturing_cost": 2.250528935292395,
+              "common_reference_value": 2.3
+            },
+            "furniture": {
+              "quantity": 1,
+              "manufacturing_cost": 8.501057870584791,
+              "common_reference_value": 21
+            }
+          },
+          "net_assets_at_manufacturing_cost": 30.0400815,
+          "net_assets_at_common_prices": 42.588494694122815
+        },
+        "boundary": "after_production_payroll_arrears_and_obligations",
+        "measured_turns": 2,
+        "forecast": null,
+        "opening_projection": {
+          "firm_id": 11542,
+          "region": "Planning fixture",
+          "currency": "Planning fixture",
+          "turn": 1,
+          "phase": "opening",
+          "input_good": "wood",
+          "output_good": "furniture",
+          "cash": 9.1,
+          "inputs": 0,
+          "outputs": 0,
+          "payroll": 4.0,
+          "liabilities": 0,
+          "slots": 1,
+          "input_per_slot": 2,
+          "output_per_slot": 1.15,
+          "chance": 1.0,
+          "max_inventory": 200,
+          "input_price": 2.3,
+          "output_price": 14.7,
+          "supply": 40,
+          "demand": 1.0,
+          "baseline_quantity": 8,
+          "signature": [
+            "furniture",
+            "wood",
+            2,
+            1,
+            [
+              11543
+            ],
+            1,
+            [],
+            4,
+            8.0
+          ],
+          "due_schedule": [],
+          "demand_per_turn": 1.0,
+          "buyer_budget": 500.0,
+          "deposits": 0,
+          "credit_capacity": 1800.0,
+          "reserve_fraction": 0.1,
+          "interest_rate": 0.001,
+          "loans": [],
+          "credit_turns_remaining": 20,
+          "credit_profitable": true,
+          "last_borrow_turn": -1,
+          "work_options": [
+            [
+              1,
+              1.15,
+              4.0
+            ]
+          ],
+          "workshop_ratio": 0,
+          "protected_inputs": 0,
+          "turn_sales": 0,
+          "turn_interest": 0,
+          "credit_limit": 1800.0
+        },
+        "first_input_quantity": 3.0,
+        "input_quantity": 5.0,
+        "input_spend": 11.305586805877187,
+        "output_produced": 2.0,
+        "output_sold": 1.0,
+        "sale_receipts": 29.4958125,
+        "wages_paid": 8.0,
+        "obligations_paid": 0,
+        "interest_paid": 0.0017310000000000008,
+        "unposted_cash_change": [
+          -0.0,
+          0.0
+        ],
+        "aggregate_cash_change": 4.547473508864641e-13,
+        "turns": [
+          {
+            "turn": 1,
+            "boundary": "after_production_payroll_arrears_and_obligations",
+            "decision": null
+          },
+          {
+            "turn": 2,
+            "boundary": "after_production_payroll_arrears_and_obligations",
+            "decision": null
+          }
+        ]
+      },
+      "net_assets_delta": 0.001730999999999483,
+      "common_price_net_assets_delta": 0.046590676889131544,
+      "outcome": "higher"
+    },
+    {
+      "case": {
+        "name": "affordable_batch_5",
+        "family": "one_batch",
+        "seed": 105,
+        "cash": 9.3,
+        "workers": 1,
+        "wage": 3,
+        "input_price": 2.4,
+        "output_price": 22,
+        "initial_inputs": 0,
+        "demand": 1,
+        "buyer_cash": 500,
+        "supply": 40,
+        "turns": 2,
+        "obligation": 1,
+        "deposits": 0,
+        "debt": 0,
+        "loss_turns": 0,
+        "frozen": false,
+        "initial_outputs": 0,
+        "food_price": null
+      },
+      "active": {
+        "mode": "active",
+        "first_decision": {
+          "action_taken": "PRODUCTION_PLAN",
+          "details": {
+            "plan_id": "Planning fixture:11560:1",
+            "cursor": 0,
+            "status": "ready",
+            "input_quantity": 2
+          }
+        },
+        "opening": {
+          "cash": 9.3,
+          "deposits": 0,
+          "bank_principal": 0,
+          "cash_obligations": 1.0,
+          "wage_arrears": 0,
+          "scrip_liabilities": 0,
+          "owner_loan": 0,
+          "inventory": {},
+          "net_assets_at_manufacturing_cost": 8.3,
+          "net_assets_at_common_prices": 8.3
+        },
+        "closing": {
+          "cash": 31.03482569287788,
+          "deposits": 0,
+          "bank_principal": 7.252000000000001,
+          "cash_obligations": 0,
+          "wage_arrears": 0,
+          "scrip_liabilities": 0,
+          "owner_loan": 0,
+          "inventory": {
+            "furniture": {
+              "quantity": 1,
+              "manufacturing_cost": 7.6655493071221255,
+              "common_reference_value": 22
+            }
+          },
+          "net_assets_at_manufacturing_cost": 31.448375000000006,
+          "net_assets_at_common_prices": 45.78282569287788
+        },
+        "boundary": "after_production_payroll_arrears_and_obligations",
+        "measured_turns": 2,
+        "forecast": {
+          "status": "found",
+          "steps": [
+            {
+              "quantity": 2,
+              "limit_price": 2.4,
+              "turn": 1,
+              "workers": 1
+            },
+            {
+              "quantity": 2,
+              "limit_price": 2.4,
+              "turn": 2,
+              "workers": 1
+            }
+          ],
+          "baseline_value": 23.4991,
+          "candidate_value": 23.499999999999996,
+          "expanded": 25,
+          "reason": "higher_terminal_value"
+        },
+        "opening_projection": {
+          "firm_id": 11560,
+          "region": "Planning fixture",
+          "currency": "Planning fixture",
+          "turn": 1,
+          "phase": "opening",
+          "input_good": "wood",
+          "output_good": "furniture",
+          "cash": 9.3,
+          "inputs": 0,
+          "outputs": 0,
+          "payroll": 3.0,
+          "liabilities": 1.0,
+          "slots": 1,
+          "input_per_slot": 2,
+          "output_per_slot": 1.15,
+          "chance": 1.0,
+          "max_inventory": 200,
+          "input_price": 2.4,
+          "output_price": 15.399999999999999,
+          "supply": 40,
+          "demand": 1.0,
+          "baseline_quantity": 8,
+          "signature": [
+            "furniture",
+            "wood",
+            2,
+            1,
+            [
+              11561
+            ],
+            1,
+            [],
+            3,
+            8.0
+          ],
+          "due_schedule": [
+            [
+              2,
+              1.0
+            ]
+          ],
+          "demand_per_turn": 1.0,
+          "buyer_budget": 500.0,
+          "deposits": 0,
+          "credit_capacity": 1800.0,
+          "reserve_fraction": 0.1,
+          "interest_rate": 0.001,
+          "loans": [],
+          "credit_turns_remaining": 20,
+          "credit_profitable": true,
+          "last_borrow_turn": -1,
+          "work_options": [
+            [
+              1,
+              1.15,
+              3.0
+            ]
+          ],
+          "workshop_ratio": 0,
+          "protected_inputs": 0,
+          "turn_sales": 0,
+          "turn_interest": 0,
+          "credit_limit": 1800.0
+        },
+        "first_input_quantity": 2.0,
+        "input_quantity": 4.0,
+        "input_spend": 9.417549307122126,
+        "output_produced": 2.0,
+        "output_sold": 1.0,
+        "sale_receipts": 30.900375000000004,
+        "wages_paid": 6.0,
+        "obligations_paid": 1.0,
+        "interest_paid": 0,
+        "unposted_cash_change": [
+          0.0,
+          0.0
+        ],
+        "aggregate_cash_change": 0.0,
+        "turns": [
+          {
+            "turn": 1,
+            "boundary": "after_production_payroll_arrears_and_obligations",
+            "decision": {
+              "action_taken": "PRODUCTION_PLAN",
+              "details": {
+                "plan_id": "Planning fixture:11560:1",
+                "cursor": 0,
+                "status": "ready",
+                "input_quantity": 2
+              }
+            }
+          },
+          {
+            "turn": 2,
+            "boundary": "after_production_payroll_arrears_and_obligations",
+            "decision": {
+              "action_taken": "PRODUCTION_PLAN",
+              "details": {
+                "plan_id": "Planning fixture:11560:1",
+                "cursor": 1,
+                "status": "ready",
+                "input_quantity": 2
+              }
+            }
+          }
+        ],
+        "forecast_comparable_terminal_value": 39.18282569287788,
+        "forecast_error": 15.68282569287788
+      },
+      "baseline": {
+        "mode": "off",
+        "first_decision": null,
+        "opening": {
+          "cash": 9.3,
+          "deposits": 0,
+          "bank_principal": 0,
+          "cash_obligations": 1.0,
+          "wage_arrears": 0,
+          "scrip_liabilities": 0,
+          "owner_loan": 0,
+          "inventory": {},
+          "net_assets_at_manufacturing_cost": 8.3,
+          "net_assets_at_common_prices": 8.3
+        },
+        "closing": {
+          "cash": 26.900375000000004,
+          "deposits": 0,
+          "bank_principal": 5.497962058306631,
+          "cash_obligations": 0,
+          "wage_arrears": 0,
+          "scrip_liabilities": 0,
+          "owner_loan": 0,
+          "inventory": {
+            "wood": {
+              "quantity": 1,
+              "manufacturing_cost": 2.3483780194355437,
+              "common_reference_value": 2.4
+            },
+            "furniture": {
+              "quantity": 1,
+              "manufacturing_cost": 7.696756038871087,
+              "common_reference_value": 22
+            }
+          },
+          "net_assets_at_manufacturing_cost": 31.447547000000007,
+          "net_assets_at_common_prices": 45.802412941693376
+        },
+        "boundary": "after_production_payroll_arrears_and_obligations",
+        "measured_turns": 2,
+        "forecast": null,
+        "opening_projection": {
+          "firm_id": 11560,
+          "region": "Planning fixture",
+          "currency": "Planning fixture",
+          "turn": 1,
+          "phase": "opening",
+          "input_good": "wood",
+          "output_good": "furniture",
+          "cash": 9.3,
+          "inputs": 0,
+          "outputs": 0,
+          "payroll": 3.0,
+          "liabilities": 1.0,
+          "slots": 1,
+          "input_per_slot": 2,
+          "output_per_slot": 1.15,
+          "chance": 1.0,
+          "max_inventory": 200,
+          "input_price": 2.4,
+          "output_price": 15.399999999999999,
+          "supply": 40,
+          "demand": 1.0,
+          "baseline_quantity": 8,
+          "signature": [
+            "furniture",
+            "wood",
+            2,
+            1,
+            [
+              11561
+            ],
+            1,
+            [],
+            3,
+            8.0
+          ],
+          "due_schedule": [
+            [
+              2,
+              1.0
+            ]
+          ],
+          "demand_per_turn": 1.0,
+          "buyer_budget": 500.0,
+          "deposits": 0,
+          "credit_capacity": 1800.0,
+          "reserve_fraction": 0.1,
+          "interest_rate": 0.001,
+          "loans": [],
+          "credit_turns_remaining": 20,
+          "credit_profitable": true,
+          "last_borrow_turn": -1,
+          "work_options": [
+            [
+              1,
+              1.15,
+              3.0
+            ]
+          ],
+          "workshop_ratio": 0,
+          "protected_inputs": 0,
+          "turn_sales": 0,
+          "turn_interest": 0,
+          "credit_limit": 1800.0
+        },
+        "first_input_quantity": 3.0,
+        "input_quantity": 5.0,
+        "input_spend": 11.797134058306632,
+        "output_produced": 2.0,
+        "output_sold": 1.0,
+        "sale_receipts": 30.900375000000004,
+        "wages_paid": 6.0,
+        "obligations_paid": 1.0,
+        "interest_paid": 0.0008280000000000003,
+        "unposted_cash_change": [
+          0.0,
+          0.0
+        ],
+        "aggregate_cash_change": 0.0,
+        "turns": [
+          {
+            "turn": 1,
+            "boundary": "after_production_payroll_arrears_and_obligations",
+            "decision": null
+          },
+          {
+            "turn": 2,
+            "boundary": "after_production_payroll_arrears_and_obligations",
+            "decision": null
+          }
+        ]
+      },
+      "net_assets_delta": 0.0008279999999984966,
+      "common_price_net_assets_delta": -0.01958724881549756,
+      "outcome": "higher"
+    },
+    {
+      "case": {
+        "name": "capacity_batch_2_workers_1",
+        "family": "larger_batch",
+        "seed": 106,
+        "cash": 13,
+        "workers": 2,
+        "wage": 2,
+        "input_price": 2,
+        "output_price": 20,
+        "initial_inputs": 0,
+        "demand": 2,
+        "buyer_cash": 500,
+        "supply": 40,
+        "turns": 2,
+        "obligation": 0,
+        "deposits": 0,
+        "debt": 0,
+        "loss_turns": 0,
+        "frozen": false,
+        "initial_outputs": 0,
+        "food_price": null
+      },
+      "active": {
+        "mode": "active",
+        "first_decision": {
+          "action_taken": "PRODUCTION_PLAN",
+          "details": {
+            "plan_id": "Planning fixture:11578:1",
+            "cursor": 0,
+            "status": "ready",
+            "input_quantity": 4
+          }
+        },
+        "opening": {
+          "cash": 13,
+          "deposits": 0,
+          "bank_principal": 0,
+          "cash_obligations": 0,
+          "wage_arrears": 0,
+          "scrip_liabilities": 0,
+          "owner_loan": 0,
+          "inventory": {},
+          "net_assets_at_manufacturing_cost": 13,
+          "net_assets_at_common_prices": 13
+        },
+        "closing": {
+          "cash": 58.33043229100768,
+          "deposits": 0,
+          "bank_principal": 10.986045735570253,
+          "cash_obligations": 0,
+          "wage_arrears": 0,
+          "scrip_liabilities": 0,
+          "owner_loan": 0,
+          "inventory": {
+            "wood": {
+              "quantity": 1,
+              "manufacturing_cost": 1.950204481520854,
+              "common_reference_value": 2
+            },
+            "furniture": {
+              "quantity": 1,
+              "manufacturing_cost": 7.900408963041707,
+              "common_reference_value": 20
+            }
+          },
+          "net_assets_at_manufacturing_cost": 57.19499999999999,
+          "net_assets_at_common_prices": 69.34438655543744
+        },
+        "boundary": "after_production_payroll_arrears_and_obligations",
+        "measured_turns": 2,
+        "forecast": {
+          "status": "found",
+          "steps": [
+            {
+              "quantity": 4,
+              "limit_price": 2.0,
+              "turn": 1,
+              "workers": 2
+            },
+            {
+              "quantity": 4,
+              "limit_price": 2.0,
+              "turn": 2,
+              "workers": 2
+            }
+          ],
+          "baseline_value": 44.997,
+          "candidate_value": 45.0,
+          "expanded": 69,
+          "reason": "higher_terminal_value"
+        },
+        "opening_projection": {
+          "firm_id": 11578,
+          "region": "Planning fixture",
+          "currency": "Planning fixture",
+          "turn": 1,
+          "phase": "opening",
+          "input_good": "wood",
+          "output_good": "furniture",
+          "cash": 13.0,
+          "inputs": 0,
+          "outputs": 0,
+          "payroll": 4.0,
+          "liabilities": 0,
+          "slots": 2,
+          "input_per_slot": 2,
+          "output_per_slot": 1.3,
+          "chance": 1.0,
+          "max_inventory": 300,
+          "input_price": 2.0,
+          "output_price": 14.0,
+          "supply": 40,
+          "demand": 2.0,
+          "baseline_quantity": 12,
+          "signature": [
+            "furniture",
+            "wood",
+            2,
+            1,
+            [
+              11579,
+              11582
+            ],
+            1,
+            [],
+            2,
+            8.0
+          ],
+          "due_schedule": [],
+          "demand_per_turn": 2.0,
+          "buyer_budget": 500.0,
+          "deposits": 0,
+          "credit_capacity": 1800.0,
+          "reserve_fraction": 0.1,
+          "interest_rate": 0.001,
+          "loans": [],
+          "credit_turns_remaining": 20,
+          "credit_profitable": true,
+          "last_borrow_turn": -1,
+          "work_options": [
+            [
+              1,
+              1.15,
+              2.0
+            ],
+            [
+              2,
+              1.3,
+              4.0
+            ]
+          ],
+          "workshop_ratio": 0,
+          "protected_inputs": 0,
+          "turn_sales": 0,
+          "turn_interest": 0,
+          "credit_limit": 1800.0
+        },
+        "first_input_quantity": 4.0,
+        "input_quantity": 7.0,
+        "input_spend": 13.770613444562562,
+        "output_produced": 3.0,
+        "output_sold": 2.0,
+        "sale_receipts": 56.114999999999995,
+        "wages_paid": 8.0,
+        "obligations_paid": 0,
+        "interest_paid": 0,
+        "unposted_cash_change": [
+          0.0,
+          0.0
+        ],
+        "aggregate_cash_change": 4.547473508864641e-13,
+        "turns": [
+          {
+            "turn": 1,
+            "boundary": "after_production_payroll_arrears_and_obligations",
+            "decision": {
+              "action_taken": "PRODUCTION_PLAN",
+              "details": {
+                "plan_id": "Planning fixture:11578:1",
+                "cursor": 0,
+                "status": "ready",
+                "input_quantity": 4
+              }
+            }
+          },
+          {
+            "turn": 2,
+            "boundary": "after_production_payroll_arrears_and_obligations",
+            "decision": {
+              "action_taken": "PRODUCTION_PLAN",
+              "details": {
+                "plan_id": "Planning fixture:11578:2",
+                "cursor": 0,
+                "status": "ready",
+                "input_quantity": 4
+              }
+            }
+          }
+        ],
+        "forecast_comparable_terminal_value": 63.34438655543743,
+        "forecast_error": 18.34438655543743
+      },
+      "baseline": {
+        "mode": "off",
+        "first_decision": null,
+        "opening": {
+          "cash": 13,
+          "deposits": 0,
+          "bank_principal": 0,
+          "cash_obligations": 0,
+          "wage_arrears": 0,
+          "scrip_liabilities": 0,
+          "owner_loan": 0,
+          "inventory": {},
+          "net_assets_at_manufacturing_cost": 13,
+          "net_assets_at_common_prices": 13
+        },
+        "closing": {
+          "cash": 52.114999999999995,
+          "deposits": 0,
+          "bank_principal": 6.790009497479497,
+          "cash_obligations": 0,
+          "wage_arrears": 0,
+          "scrip_liabilities": 0,
+          "owner_loan": 0,
+          "inventory": {
+            "furniture": {
+              "quantity": 2,
+              "manufacturing_cost": 11.867129497479498,
+              "common_reference_value": 40
+            }
+          },
+          "net_assets_at_manufacturing_cost": 57.192119999999996,
+          "net_assets_at_common_prices": 85.3249905025205
+        },
+        "boundary": "after_production_payroll_arrears_and_obligations",
+        "measured_turns": 2,
+        "forecast": null,
+        "opening_projection": {
+          "firm_id": 11578,
+          "region": "Planning fixture",
+          "currency": "Planning fixture",
+          "turn": 1,
+          "phase": "opening",
+          "input_good": "wood",
+          "output_good": "furniture",
+          "cash": 13.0,
+          "inputs": 0,
+          "outputs": 0,
+          "payroll": 4.0,
+          "liabilities": 0,
+          "slots": 2,
+          "input_per_slot": 2,
+          "output_per_slot": 1.3,
+          "chance": 1.0,
+          "max_inventory": 300,
+          "input_price": 2.0,
+          "output_price": 14.0,
+          "supply": 40,
+          "demand": 2.0,
+          "baseline_quantity": 12,
+          "signature": [
+            "furniture",
+            "wood",
+            2,
+            1,
+            [
+              11579,
+              11582
+            ],
+            1,
+            [],
+            2,
+            8.0
+          ],
+          "due_schedule": [],
+          "demand_per_turn": 2.0,
+          "buyer_budget": 500.0,
+          "deposits": 0,
+          "credit_capacity": 1800.0,
+          "reserve_fraction": 0.1,
+          "interest_rate": 0.001,
+          "loans": [],
+          "credit_turns_remaining": 20,
+          "credit_profitable": true,
+          "last_borrow_turn": -1,
+          "work_options": [
+            [
+              1,
+              1.15,
+              2.0
+            ],
+            [
+              2,
+              1.3,
+              4.0
+            ]
+          ],
+          "workshop_ratio": 0,
+          "protected_inputs": 0,
+          "turn_sales": 0,
+          "turn_interest": 0,
+          "credit_limit": 1800.0
+        },
+        "first_input_quantity": 6.0,
+        "input_quantity": 8.0,
+        "input_spend": 15.787129497479498,
+        "output_produced": 4.0,
+        "output_sold": 2.0,
+        "sale_receipts": 56.114999999999995,
+        "wages_paid": 8.0,
+        "obligations_paid": 0,
+        "interest_paid": 0.002879999999999999,
+        "unposted_cash_change": [
+          0.0,
+          0.0
+        ],
+        "aggregate_cash_change": 0.0,
+        "turns": [
+          {
+            "turn": 1,
+            "boundary": "after_production_payroll_arrears_and_obligations",
+            "decision": null
+          },
+          {
+            "turn": 2,
+            "boundary": "after_production_payroll_arrears_and_obligations",
+            "decision": null
+          }
+        ]
+      },
+      "net_assets_delta": 0.002879999999997551,
+      "common_price_net_assets_delta": -15.980603947083068,
+      "outcome": "higher"
+    },
+    {
+      "case": {
+        "name": "capacity_batch_3_workers_2",
+        "family": "larger_batch",
+        "seed": 107,
+        "cash": 19,
+        "workers": 3,
+        "wage": 2,
+        "input_price": 2,
+        "output_price": 21,
+        "initial_inputs": 0,
+        "demand": 4,
+        "buyer_cash": 500,
+        "supply": 40,
+        "turns": 2,
+        "obligation": 0,
+        "deposits": 0,
+        "debt": 0,
+        "loss_turns": 0,
+        "frozen": false,
+        "initial_outputs": 0,
+        "food_price": null
+      },
+      "active": {
+        "mode": "active",
+        "first_decision": {
+          "action_taken": "PRODUCTION_PLAN",
+          "details": {
+            "plan_id": "Planning fixture:11597:1",
+            "cursor": 0,
+            "status": "ready",
+            "input_quantity": 6
+          }
+        },
+        "opening": {
+          "cash": 19,
+          "deposits": 0,
+          "bank_principal": 0,
+          "cash_obligations": 0,
+          "wage_arrears": 0,
+          "scrip_liabilities": 0,
+          "owner_loan": 0,
+          "inventory": {},
+          "net_assets_at_manufacturing_cost": 19,
+          "net_assets_at_common_prices": 19
+        },
+        "closing": {
+          "cash": 115.55741804263211,
+          "deposits": 0,
+          "bank_principal": 17.44696877468454,
+          "cash_obligations": 0,
+          "wage_arrears": 0,
+          "scrip_liabilities": 0,
+          "owner_loan": 0,
+          "inventory": {
+            "wood": {
+              "quantity": 1,
+              "manufacturing_cost": 1.9685101464104857,
+              "common_reference_value": 2
+            },
+            "furniture": {
+              "quantity": 2,
+              "manufacturing_cost": 13.874040585641943,
+              "common_reference_value": 42
+            }
+          },
+          "net_assets_at_manufacturing_cost": 113.953,
+          "net_assets_at_common_prices": 142.11044926794756
+        },
+        "boundary": "after_production_payroll_arrears_and_obligations",
+        "measured_turns": 2,
+        "forecast": {
+          "status": "found",
+          "steps": [
+            {
+              "quantity": 6,
+              "limit_price": 2.0,
+              "turn": 1,
+              "workers": 3
+            },
+            {
+              "quantity": 6,
+              "limit_price": 2.0,
+              "turn": 2,
+              "workers": 3
+            }
+          ],
+          "baseline_value": 75.195,
+          "candidate_value": 100.6,
+          "expanded": 128,
+          "reason": "higher_terminal_value"
+        },
+        "opening_projection": {
+          "firm_id": 11597,
+          "region": "Planning fixture",
+          "currency": "Planning fixture",
+          "turn": 1,
+          "phase": "opening",
+          "input_good": "wood",
+          "output_good": "furniture",
+          "cash": 19.0,
+          "inputs": 0,
+          "outputs": 0,
+          "payroll": 6.0,
+          "liabilities": 0,
+          "slots": 3,
+          "input_per_slot": 2,
+          "output_per_slot": 1.45,
+          "chance": 1.0,
+          "max_inventory": 400,
+          "input_price": 2.0,
+          "output_price": 14.7,
+          "supply": 40,
+          "demand": 4.0,
+          "baseline_quantity": 16,
+          "signature": [
+            "furniture",
+            "wood",
+            2,
+            1,
+            [
+              11598,
+              11601,
+              11602
+            ],
+            1,
+            [],
+            2,
+            8.0
+          ],
+          "due_schedule": [],
+          "demand_per_turn": 4.0,
+          "buyer_budget": 500.0,
+          "deposits": 0,
+          "credit_capacity": 1800.0,
+          "reserve_fraction": 0.1,
+          "interest_rate": 0.001,
+          "loans": [],
+          "credit_turns_remaining": 20,
+          "credit_profitable": true,
+          "last_borrow_turn": -1,
+          "work_options": [
+            [
+              1,
+              1.15,
+              2.0
+            ],
+            [
+              2,
+              1.3,
+              4.0
+            ],
+            [
+              3,
+              1.45,
+              6.0
+            ]
+          ],
+          "workshop_ratio": 0,
+          "protected_inputs": 0,
+          "turn_sales": 0,
+          "turn_interest": 0,
+          "credit_limit": 1800.0
+        },
+        "first_input_quantity": 6.0,
+        "input_quantity": 11.0,
+        "input_spend": 21.722550732052426,
+        "output_produced": 6.0,
+        "output_sold": 4.0,
+        "sale_receipts": 112.833,
+        "wages_paid": 12.0,
+        "obligations_paid": 0,
+        "interest_paid": 0,
+        "unposted_cash_change": [
+          0.0,
+          -0.0
+        ],
+        "aggregate_cash_change": 0.0,
+        "turns": [
+          {
+            "turn": 1,
+            "boundary": "after_production_payroll_arrears_and_obligations",
+            "decision": {
+              "action_taken": "PRODUCTION_PLAN",
+              "details": {
+                "plan_id": "Planning fixture:11597:1",
+                "cursor": 0,
+                "status": "ready",
+                "input_quantity": 6
+              }
+            }
+          },
+          {
+            "turn": 2,
+            "boundary": "after_production_payroll_arrears_and_obligations",
+            "decision": {
+              "action_taken": "PRODUCTION_PLAN",
+              "details": {
+                "plan_id": "Planning fixture:11597:2",
+                "cursor": 0,
+                "status": "ready",
+                "input_quantity": 6
+              }
+            }
+          }
+        ],
+        "forecast_comparable_terminal_value": 129.51044926794756,
+        "forecast_error": 28.91044926794757
+      },
+      "baseline": {
+        "mode": "off",
+        "first_decision": null,
+        "opening": {
+          "cash": 19,
+          "deposits": 0,
+          "bank_principal": 0,
+          "cash_obligations": 0,
+          "wage_arrears": 0,
+          "scrip_liabilities": 0,
+          "owner_loan": 0,
+          "inventory": {},
+          "net_assets_at_manufacturing_cost": 19,
+          "net_assets_at_common_prices": 19
+        },
+        "closing": {
+          "cash": 106.833,
+          "deposits": 0,
+          "bank_principal": 8.774096268117772,
+          "cash_obligations": 0,
+          "wage_arrears": 0,
+          "scrip_liabilities": 0,
+          "owner_loan": 0,
+          "inventory": {
+            "wood": {
+              "quantity": 1,
+              "manufacturing_cost": 1.9778552536235545,
+              "common_reference_value": 2
+            },
+            "furniture": {
+              "quantity": 2,
+              "manufacturing_cost": 13.911421014494218,
+              "common_reference_value": 42
+            }
+          },
+          "net_assets_at_manufacturing_cost": 113.94818,
+          "net_assets_at_common_prices": 142.05890373188222
+        },
+        "boundary": "after_production_payroll_arrears_and_obligations",
+        "measured_turns": 2,
+        "forecast": null,
+        "opening_projection": {
+          "firm_id": 11597,
+          "region": "Planning fixture",
+          "currency": "Planning fixture",
+          "turn": 1,
+          "phase": "opening",
+          "input_good": "wood",
+          "output_good": "furniture",
+          "cash": 19.0,
+          "inputs": 0,
+          "outputs": 0,
+          "payroll": 6.0,
+          "liabilities": 0,
+          "slots": 3,
+          "input_per_slot": 2,
+          "output_per_slot": 1.45,
+          "chance": 1.0,
+          "max_inventory": 400,
+          "input_price": 2.0,
+          "output_price": 14.7,
+          "supply": 40,
+          "demand": 4.0,
+          "baseline_quantity": 16,
+          "signature": [
+            "furniture",
+            "wood",
+            2,
+            1,
+            [
+              11598,
+              11601,
+              11602
+            ],
+            1,
+            [],
+            2,
+            8.0
+          ],
+          "due_schedule": [],
+          "demand_per_turn": 4.0,
+          "buyer_budget": 500.0,
+          "deposits": 0,
+          "credit_capacity": 1800.0,
+          "reserve_fraction": 0.1,
+          "interest_rate": 0.001,
+          "loans": [],
+          "credit_turns_remaining": 20,
+          "credit_profitable": true,
+          "last_borrow_turn": -1,
+          "work_options": [
+            [
+              1,
+              1.15,
+              2.0
+            ],
+            [
+              2,
+              1.3,
+              4.0
+            ],
+            [
+              3,
+              1.45,
+              6.0
+            ]
+          ],
+          "workshop_ratio": 0,
+          "protected_inputs": 0,
+          "turn_sales": 0,
+          "turn_interest": 0,
+          "credit_limit": 1800.0
+        },
+        "first_input_quantity": 9.0,
+        "input_quantity": 11.0,
+        "input_spend": 21.76927626811777,
+        "output_produced": 6.0,
+        "output_sold": 4.0,
+        "sale_receipts": 112.833,
+        "wages_paid": 12.0,
+        "obligations_paid": 0,
+        "interest_paid": 0.0048200000000000005,
+        "unposted_cash_change": [
+          0.0,
+          0.0
+        ],
+        "aggregate_cash_change": 4.547473508864641e-13,
+        "turns": [
+          {
+            "turn": 1,
+            "boundary": "after_production_payroll_arrears_and_obligations",
+            "decision": null
+          },
+          {
+            "turn": 2,
+            "boundary": "after_production_payroll_arrears_and_obligations",
+            "decision": null
+          }
+        ]
+      },
+      "net_assets_delta": 0.004820000000009372,
+      "common_price_net_assets_delta": 0.05154553606533341,
+      "outcome": "higher"
+    },
+    {
+      "case": {
+        "name": "capacity_batch_4_workers_3",
+        "family": "larger_batch",
+        "seed": 108,
+        "cash": 25,
+        "workers": 4,
+        "wage": 2,
+        "input_price": 2,
+        "output_price": 22,
+        "initial_inputs": 0,
+        "demand": 7,
+        "buyer_cash": 500,
+        "supply": 40,
+        "turns": 2,
+        "obligation": 0,
+        "deposits": 0,
+        "debt": 0,
+        "loss_turns": 0,
+        "frozen": false,
+        "initial_outputs": 0,
+        "food_price": null
+      },
+      "active": {
+        "mode": "active",
+        "first_decision": {
+          "action_taken": "PRODUCTION_PLAN",
+          "details": {
+            "plan_id": "Planning fixture:11617:1",
+            "cursor": 0,
+            "status": "ready",
+            "input_quantity": 8
+          }
+        },
+        "opening": {
+          "cash": 25,
+          "deposits": 0,
+          "bank_principal": 0,
+          "cash_obligations": 0,
+          "wage_arrears": 0,
+          "scrip_liabilities": 0,
+          "owner_loan": 0,
+          "inventory": {},
+          "net_assets_at_manufacturing_cost": 25,
+          "net_assets_at_common_prices": 25
+        },
+        "closing": {
+          "cash": 199.0734118607931,
+          "deposits": 0,
+          "bank_principal": 23.855688908806602,
+          "cash_obligations": 0,
+          "wage_arrears": 0,
+          "scrip_liabilities": 0,
+          "owner_loan": 0,
+          "inventory": {
+            "furniture": {
+              "quantity": 7,
+              "manufacturing_cost": 23.813837275842566,
+              "common_reference_value": 154
+            }
+          },
+          "net_assets_at_manufacturing_cost": 199.03156022782906,
+          "net_assets_at_common_prices": 329.2177229519865
+        },
+        "boundary": "after_production_payroll_arrears_and_obligations",
+        "measured_turns": 2,
+        "forecast": {
+          "status": "budget_exhausted",
+          "steps": [
+            {
+              "quantity": 8,
+              "limit_price": 2.0,
+              "turn": 1,
+              "workers": 4
+            },
+            {
+              "quantity": 8,
+              "limit_price": 2.0,
+              "turn": 2,
+              "workers": 4
+            }
+          ],
+          "baseline_value": 165.79299999999998,
+          "candidate_value": 192.59999999999997,
+          "expanded": 200,
+          "reason": "higher_terminal_value"
+        },
+        "opening_projection": {
+          "firm_id": 11617,
+          "region": "Planning fixture",
+          "currency": "Planning fixture",
+          "turn": 1,
+          "phase": "opening",
+          "input_good": "wood",
+          "output_good": "furniture",
+          "cash": 25.0,
+          "inputs": 0,
+          "outputs": 0,
+          "payroll": 8.0,
+          "liabilities": 0,
+          "slots": 4,
+          "input_per_slot": 2,
+          "output_per_slot": 1.8,
+          "chance": 1.0,
+          "max_inventory": 500,
+          "input_price": 2.0,
+          "output_price": 15.399999999999999,
+          "supply": 40,
+          "demand": 7.0,
+          "baseline_quantity": 20,
+          "signature": [
+            "furniture",
+            "wood",
+            2,
+            1,
+            [
+              11618,
+              11621,
+              11622,
+              11623
+            ],
+            1,
+            [],
+            2,
+            8.0
+          ],
+          "due_schedule": [],
+          "demand_per_turn": 7.0,
+          "buyer_budget": 500.0,
+          "deposits": 0,
+          "credit_capacity": 1800.0,
+          "reserve_fraction": 0.1,
+          "interest_rate": 0.001,
+          "loans": [],
+          "credit_turns_remaining": 20,
+          "credit_profitable": true,
+          "last_borrow_turn": -1,
+          "work_options": [
+            [
+              1,
+              1.15,
+              2.0
+            ],
+            [
+              2,
+              1.3,
+              4.0
+            ],
+            [
+              3,
+              1.45,
+              6.0
+            ],
+            [
+              4,
+              1.8,
+              8.0
+            ]
+          ],
+          "workshop_ratio": 0,
+          "protected_inputs": 0,
+          "turn_sales": 0,
+          "turn_interest": 0,
+          "credit_limit": 1800.0
+        },
+        "first_input_quantity": 8.0,
+        "input_quantity": 16.0,
+        "input_spend": 31.65383727584257,
+        "output_produced": 14.0,
+        "output_sold": 7.0,
+        "sale_receipts": 197.87156022782904,
+        "wages_paid": 16.0,
+        "obligations_paid": 0,
+        "interest_paid": 0,
+        "unposted_cash_change": [
+          0.0,
+          -0.0
+        ],
+        "aggregate_cash_change": 0.0,
+        "turns": [
+          {
+            "turn": 1,
+            "boundary": "after_production_payroll_arrears_and_obligations",
+            "decision": {
+              "action_taken": "PRODUCTION_PLAN",
+              "details": {
+                "plan_id": "Planning fixture:11617:1",
+                "cursor": 0,
+                "status": "ready",
+                "input_quantity": 8
+              }
+            }
+          },
+          {
+            "turn": 2,
+            "boundary": "after_production_payroll_arrears_and_obligations",
+            "decision": {
+              "action_taken": "PRODUCTION_PLAN",
+              "details": {
+                "plan_id": "Planning fixture:11617:2",
+                "cursor": 0,
+                "status": "ready",
+                "input_quantity": 8
+              }
+            }
+          }
+        ],
+        "forecast_comparable_terminal_value": 283.01772295198646,
+        "forecast_error": 90.41772295198649
+      },
+      "baseline": {
+        "mode": "off",
+        "first_decision": null,
+        "opening": {
+          "cash": 25,
+          "deposits": 0,
+          "bank_principal": 0,
+          "cash_obligations": 0,
+          "wage_arrears": 0,
+          "scrip_liabilities": 0,
+          "owner_loan": 0,
+          "inventory": {},
+          "net_assets_at_manufacturing_cost": 25,
+          "net_assets_at_common_prices": 25
+        },
+        "closing": {
+          "cash": 189.87752364352906,
+          "deposits": 0,
+          "bank_principal": 10.73731810094063,
+          "cash_obligations": 0,
+          "wage_arrears": 0,
+          "scrip_liabilities": 0,
+          "owner_loan": 0,
+          "inventory": {
+            "furniture": {
+              "quantity": 5,
+              "manufacturing_cost": 19.89055810094063,
+              "common_reference_value": 110
+            }
+          },
+          "net_assets_at_manufacturing_cost": 199.03076364352907,
+          "net_assets_at_common_prices": 289.14020554258843
+        },
+        "boundary": "after_production_payroll_arrears_and_obligations",
+        "measured_turns": 2,
+        "forecast": null,
+        "opening_projection": {
+          "firm_id": 11617,
+          "region": "Planning fixture",
+          "currency": "Planning fixture",
+          "turn": 1,
+          "phase": "opening",
+          "input_good": "wood",
+          "output_good": "furniture",
+          "cash": 25.0,
+          "inputs": 0,
+          "outputs": 0,
+          "payroll": 8.0,
+          "liabilities": 0,
+          "slots": 4,
+          "input_per_slot": 2,
+          "output_per_slot": 1.8,
+          "chance": 1.0,
+          "max_inventory": 500,
+          "input_price": 2.0,
+          "output_price": 15.399999999999999,
+          "supply": 40,
+          "demand": 7.0,
+          "baseline_quantity": 20,
+          "signature": [
+            "furniture",
+            "wood",
+            2,
+            1,
+            [
+              11618,
+              11621,
+              11622,
+              11623
+            ],
+            1,
+            [],
+            2,
+            8.0
+          ],
+          "due_schedule": [],
+          "demand_per_turn": 7.0,
+          "buyer_budget": 500.0,
+          "deposits": 0,
+          "credit_capacity": 1800.0,
+          "reserve_fraction": 0.1,
+          "interest_rate": 0.001,
+          "loans": [],
+          "credit_turns_remaining": 20,
+          "credit_profitable": true,
+          "last_borrow_turn": -1,
+          "work_options": [
+            [
+              1,
+              1.15,
+              2.0
+            ],
+            [
+              2,
+              1.3,
+              4.0
+            ],
+            [
+              3,
+              1.45,
+              6.0
+            ],
+            [
+              4,
+              1.8,
+              8.0
+            ]
+          ],
+          "workshop_ratio": 0,
+          "protected_inputs": 0,
+          "turn_sales": 0,
+          "turn_interest": 0,
+          "credit_limit": 1800.0
+        },
+        "first_input_quantity": 12.0,
+        "input_quantity": 14.0,
+        "input_spend": 27.73055810094063,
+        "output_produced": 12.0,
+        "output_sold": 7.0,
+        "sale_receipts": 197.87752364352906,
+        "wages_paid": 16.0,
+        "obligations_paid": 0,
+        "interest_paid": 0.006759999999999998,
+        "unposted_cash_change": [
+          0.0,
+          0.0
+        ],
+        "aggregate_cash_change": 0.0,
+        "turns": [
+          {
+            "turn": 1,
+            "boundary": "after_production_payroll_arrears_and_obligations",
+            "decision": null
+          },
+          {
+            "turn": 2,
+            "boundary": "after_production_payroll_arrears_and_obligations",
+            "decision": null
+          }
+        ]
+      },
+      "net_assets_delta": 0.0007965842999908546,
+      "common_price_net_assets_delta": 40.07751740939807,
+      "outcome": "higher"
+    },
+    {
+      "case": {
+        "name": "capacity_batch_2_workers_4",
+        "family": "larger_batch",
+        "seed": 109,
+        "cash": 21,
+        "workers": 2,
+        "wage": 2,
+        "input_price": 2,
+        "output_price": 23,
+        "initial_inputs": 0,
+        "demand": 2,
+        "buyer_cash": 500,
+        "supply": 40,
+        "turns": 2,
+        "obligation": 0,
+        "deposits": 0,
+        "debt": 0,
+        "loss_turns": 0,
+        "frozen": false,
+        "initial_outputs": 0,
+        "food_price": null
+      },
+      "active": {
+        "mode": "active",
+        "first_decision": {
+          "action_taken": "PRODUCTION_PLAN",
+          "details": {
+            "plan_id": "Planning fixture:11638:1",
+            "cursor": 0,
+            "status": "ready",
+            "input_quantity": 4
+          }
+        },
+        "opening": {
+          "cash": 21,
+          "deposits": 0,
+          "bank_principal": 0,
+          "cash_obligations": 0,
+          "wage_arrears": 0,
+          "scrip_liabilities": 0,
+          "owner_loan": 0,
+          "inventory": {},
+          "net_assets_at_manufacturing_cost": 21,
+          "net_assets_at_common_prices": 21
+        },
+        "closing": {
+          "cash": 66.74768229100769,
+          "deposits": 0,
+          "bank_principal": 2.9860457355702525,
+          "cash_obligations": 0,
+          "wage_arrears": 0,
+          "scrip_liabilities": 0,
+          "owner_loan": 0,
+          "inventory": {
+            "wood": {
+              "quantity": 1,
+              "manufacturing_cost": 1.950204481520854,
+              "common_reference_value": 2
+            },
+            "furniture": {
+              "quantity": 1,
+              "manufacturing_cost": 7.900408963041707,
+              "common_reference_value": 23
+            }
+          },
+          "net_assets_at_manufacturing_cost": 73.61225,
+          "net_assets_at_common_prices": 88.76163655543743
+        },
+        "boundary": "after_production_payroll_arrears_and_obligations",
+        "measured_turns": 2,
+        "forecast": {
+          "status": "found",
+          "steps": [
+            {
+              "quantity": 4,
+              "limit_price": 2.0,
+              "turn": 1,
+              "workers": 2
+            },
+            {
+              "quantity": 4,
+              "limit_price": 2.0,
+              "turn": 2,
+              "workers": 2
+            }
+          ],
+          "baseline_value": 61.39699999999999,
+          "candidate_value": 61.39999999999999,
+          "expanded": 63,
+          "reason": "higher_terminal_value"
+        },
+        "opening_projection": {
+          "firm_id": 11638,
+          "region": "Planning fixture",
+          "currency": "Planning fixture",
+          "turn": 1,
+          "phase": "opening",
+          "input_good": "wood",
+          "output_good": "furniture",
+          "cash": 21.0,
+          "inputs": 0,
+          "outputs": 0,
+          "payroll": 4.0,
+          "liabilities": 0,
+          "slots": 2,
+          "input_per_slot": 2,
+          "output_per_slot": 1.3,
+          "chance": 1.0,
+          "max_inventory": 300,
+          "input_price": 2.0,
+          "output_price": 16.099999999999998,
+          "supply": 40,
+          "demand": 2.0,
+          "baseline_quantity": 12,
+          "signature": [
+            "furniture",
+            "wood",
+            2,
+            1,
+            [
+              11639,
+              11642
+            ],
+            1,
+            [],
+            2,
+            8.0
+          ],
+          "due_schedule": [],
+          "demand_per_turn": 2.0,
+          "buyer_budget": 500.0,
+          "deposits": 0,
+          "credit_capacity": 1800.0,
+          "reserve_fraction": 0.1,
+          "interest_rate": 0.001,
+          "loans": [],
+          "credit_turns_remaining": 20,
+          "credit_profitable": true,
+          "last_borrow_turn": -1,
+          "work_options": [
+            [
+              1,
+              1.15,
+              2.0
+            ],
+            [
+              2,
+              1.3,
+              4.0
+            ]
+          ],
+          "workshop_ratio": 0,
+          "protected_inputs": 0,
+          "turn_sales": 0,
+          "turn_interest": 0,
+          "credit_limit": 1800.0
+        },
+        "first_input_quantity": 4.0,
+        "input_quantity": 7.0,
+        "input_spend": 13.770613444562562,
+        "output_produced": 3.0,
+        "output_sold": 2.0,
+        "sale_receipts": 64.53225,
+        "wages_paid": 8.0,
+        "obligations_paid": 0,
+        "interest_paid": 0,
+        "unposted_cash_change": [
+          0.0,
+          -0.0
+        ],
+        "aggregate_cash_change": 4.547473508864641e-13,
+        "turns": [
+          {
+            "turn": 1,
+            "boundary": "after_production_payroll_arrears_and_obligations",
+            "decision": {
+              "action_taken": "PRODUCTION_PLAN",
+              "details": {
+                "plan_id": "Planning fixture:11638:1",
+                "cursor": 0,
+                "status": "ready",
+                "input_quantity": 4
+              }
+            }
+          },
+          {
+            "turn": 2,
+            "boundary": "after_production_payroll_arrears_and_obligations",
+            "decision": {
+              "action_taken": "PRODUCTION_PLAN",
+              "details": {
+                "plan_id": "Planning fixture:11638:2",
+                "cursor": 0,
+                "status": "ready",
+                "input_quantity": 4
+              }
+            }
+          }
+        ],
+        "forecast_comparable_terminal_value": 81.86163655543743,
+        "forecast_error": 20.461636555437437
+      },
+      "baseline": {
+        "mode": "off",
+        "first_decision": null,
+        "opening": {
+          "cash": 21,
+          "deposits": 0,
+          "bank_principal": 0,
+          "cash_obligations": 0,
+          "wage_arrears": 0,
+          "scrip_liabilities": 0,
+          "owner_loan": 0,
+          "inventory": {},
+          "net_assets_at_manufacturing_cost": 21,
+          "net_assets_at_common_prices": 21
+        },
+        "closing": {
+          "cash": 60.532250000000005,
+          "deposits": 0,
+          "bank_principal": 6.724308931605337,
+          "cash_obligations": 0,
+          "wage_arrears": 0,
+          "scrip_liabilities": 0,
+          "owner_loan": 0,
+          "inventory": {
+            "wood": {
+              "quantity": 4,
+              "manufacturing_cost": 7.900754465802668,
+              "common_reference_value": 8
+            },
+            "furniture": {
+              "quantity": 2,
+              "manufacturing_cost": 11.900754465802667,
+              "common_reference_value": 46
+            }
+          },
+          "net_assets_at_manufacturing_cost": 73.60945000000001,
+          "net_assets_at_common_prices": 107.80794106839467
+        },
+        "boundary": "after_production_payroll_arrears_and_obligations",
+        "measured_turns": 2,
+        "forecast": null,
+        "opening_projection": {
+          "firm_id": 11638,
+          "region": "Planning fixture",
+          "currency": "Planning fixture",
+          "turn": 1,
+          "phase": "opening",
+          "input_good": "wood",
+          "output_good": "furniture",
+          "cash": 21.0,
+          "inputs": 0,
+          "outputs": 0,
+          "payroll": 4.0,
+          "liabilities": 0,
+          "slots": 2,
+          "input_per_slot": 2,
+          "output_per_slot": 1.3,
+          "chance": 1.0,
+          "max_inventory": 300,
+          "input_price": 2.0,
+          "output_price": 16.099999999999998,
+          "supply": 40,
+          "demand": 2.0,
+          "baseline_quantity": 12,
+          "signature": [
+            "furniture",
+            "wood",
+            2,
+            1,
+            [
+              11639,
+              11642
+            ],
+            1,
+            [],
+            2,
+            8.0
+          ],
+          "due_schedule": [],
+          "demand_per_turn": 2.0,
+          "buyer_budget": 500.0,
+          "deposits": 0,
+          "credit_capacity": 1800.0,
+          "reserve_fraction": 0.1,
+          "interest_rate": 0.001,
+          "loans": [],
+          "credit_turns_remaining": 20,
+          "credit_profitable": true,
+          "last_borrow_turn": -1,
+          "work_options": [
+            [
+              1,
+              1.15,
+              2.0
+            ],
+            [
+              2,
+              1.3,
+              4.0
+            ]
+          ],
+          "workshop_ratio": 0,
+          "protected_inputs": 0,
+          "turn_sales": 0,
+          "turn_interest": 0,
+          "credit_limit": 1800.0
+        },
+        "first_input_quantity": 10.0,
+        "input_quantity": 12.0,
+        "input_spend": 23.721508931605335,
+        "output_produced": 4.0,
+        "output_sold": 2.0,
+        "sale_receipts": 64.53225,
+        "wages_paid": 8.0,
+        "obligations_paid": 0,
+        "interest_paid": 0.002800000000000001,
+        "unposted_cash_change": [
+          0.0,
+          0.0
+        ],
+        "aggregate_cash_change": 4.547473508864641e-13,
+        "turns": [
+          {
+            "turn": 1,
+            "boundary": "after_production_payroll_arrears_and_obligations",
+            "decision": null
+          },
+          {
+            "turn": 2,
+            "boundary": "after_production_payroll_arrears_and_obligations",
+            "decision": null
+          }
+        ]
+      },
+      "net_assets_delta": 0.0027999999999934744,
+      "common_price_net_assets_delta": -19.046304512957235,
+      "outcome": "higher"
+    },
+    {
+      "case": {
+        "name": "capacity_batch_3_workers_5",
+        "family": "larger_batch",
+        "seed": 110,
+        "cash": 31,
+        "workers": 3,
+        "wage": 2,
+        "input_price": 2,
+        "output_price": 24,
+        "initial_inputs": 0,
+        "demand": 4,
+        "buyer_cash": 500,
+        "supply": 40,
+        "turns": 2,
+        "obligation": 0,
+        "deposits": 0,
+        "debt": 0,
+        "loss_turns": 0,
+        "frozen": false,
+        "initial_outputs": 0,
+        "food_price": null
+      },
+      "active": {
+        "mode": "active",
+        "first_decision": {
+          "action_taken": "PRODUCTION_PLAN",
+          "details": {
+            "plan_id": "Planning fixture:11657:1",
+            "cursor": 0,
+            "status": "ready",
+            "input_quantity": 6
+          }
+        },
+        "opening": {
+          "cash": 31,
+          "deposits": 0,
+          "bank_principal": 0,
+          "cash_obligations": 0,
+          "wage_arrears": 0,
+          "scrip_liabilities": 0,
+          "owner_loan": 0,
+          "inventory": {},
+          "net_assets_at_manufacturing_cost": 31,
+          "net_assets_at_common_prices": 31
+        },
+        "closing": {
+          "cash": 131.67641804263212,
+          "deposits": 0,
+          "bank_principal": 5.446968774684539,
+          "cash_obligations": 0,
+          "wage_arrears": 0,
+          "scrip_liabilities": 0,
+          "owner_loan": 0,
+          "inventory": {
+            "wood": {
+              "quantity": 1,
+              "manufacturing_cost": 1.9685101464104857,
+              "common_reference_value": 2
+            },
+            "furniture": {
+              "quantity": 2,
+              "manufacturing_cost": 13.874040585641943,
+              "common_reference_value": 48
+            }
+          },
+          "net_assets_at_manufacturing_cost": 142.072,
+          "net_assets_at_common_prices": 176.2294492679476
+        },
+        "boundary": "after_production_payroll_arrears_and_obligations",
+        "measured_turns": 2,
+        "forecast": {
+          "status": "found",
+          "steps": [
+            {
+              "quantity": 6,
+              "limit_price": 2.0,
+              "turn": 1,
+              "workers": 3
+            },
+            {
+              "quantity": 6,
+              "limit_price": 2.0,
+              "turn": 2,
+              "workers": 3
+            }
+          ],
+          "baseline_value": 129.39499999999998,
+          "candidate_value": 129.39999999999998,
+          "expanded": 118,
+          "reason": "higher_terminal_value"
+        },
+        "opening_projection": {
+          "firm_id": 11657,
+          "region": "Planning fixture",
+          "currency": "Planning fixture",
+          "turn": 1,
+          "phase": "opening",
+          "input_good": "wood",
+          "output_good": "furniture",
+          "cash": 31.0,
+          "inputs": 0,
+          "outputs": 0,
+          "payroll": 6.0,
+          "liabilities": 0,
+          "slots": 3,
+          "input_per_slot": 2,
+          "output_per_slot": 1.45,
+          "chance": 1.0,
+          "max_inventory": 400,
+          "input_price": 2.0,
+          "output_price": 16.799999999999997,
+          "supply": 40,
+          "demand": 4.0,
+          "baseline_quantity": 16,
+          "signature": [
+            "furniture",
+            "wood",
+            2,
+            1,
+            [
+              11658,
+              11661,
+              11662
+            ],
+            1,
+            [],
+            2,
+            8.0
+          ],
+          "due_schedule": [],
+          "demand_per_turn": 4.0,
+          "buyer_budget": 500.0,
+          "deposits": 0,
+          "credit_capacity": 1800.0,
+          "reserve_fraction": 0.1,
+          "interest_rate": 0.001,
+          "loans": [],
+          "credit_turns_remaining": 20,
+          "credit_profitable": true,
+          "last_borrow_turn": -1,
+          "work_options": [
+            [
+              1,
+              1.15,
+              2.0
+            ],
+            [
+              2,
+              1.3,
+              4.0
+            ],
+            [
+              3,
+              1.45,
+              6.0
+            ]
+          ],
+          "workshop_ratio": 0,
+          "protected_inputs": 0,
+          "turn_sales": 0,
+          "turn_interest": 0,
+          "credit_limit": 1800.0
+        },
+        "first_input_quantity": 6.0,
+        "input_quantity": 11.0,
+        "input_spend": 21.722550732052426,
+        "output_produced": 6.0,
+        "output_sold": 4.0,
+        "sale_receipts": 128.952,
+        "wages_paid": 12.0,
+        "obligations_paid": 0,
+        "interest_paid": 0,
+        "unposted_cash_change": [
+          0.0,
+          0.0
+        ],
+        "aggregate_cash_change": 0.0,
+        "turns": [
+          {
+            "turn": 1,
+            "boundary": "after_production_payroll_arrears_and_obligations",
+            "decision": {
+              "action_taken": "PRODUCTION_PLAN",
+              "details": {
+                "plan_id": "Planning fixture:11657:1",
+                "cursor": 0,
+                "status": "ready",
+                "input_quantity": 6
+              }
+            }
+          },
+          {
+            "turn": 2,
+            "boundary": "after_production_payroll_arrears_and_obligations",
+            "decision": {
+              "action_taken": "PRODUCTION_PLAN",
+              "details": {
+                "plan_id": "Planning fixture:11657:2",
+                "cursor": 0,
+                "status": "ready",
+                "input_quantity": 6
+              }
+            }
+          }
+        ],
+        "forecast_comparable_terminal_value": 161.82944926794758,
+        "forecast_error": 32.429449267947604
+      },
+      "baseline": {
+        "mode": "off",
+        "first_decision": null,
+        "opening": {
+          "cash": 31,
+          "deposits": 0,
+          "bank_principal": 0,
+          "cash_obligations": 0,
+          "wage_arrears": 0,
+          "scrip_liabilities": 0,
+          "owner_loan": 0,
+          "inventory": {},
+          "net_assets_at_manufacturing_cost": 31,
+          "net_assets_at_common_prices": 31
+        },
+        "closing": {
+          "cash": 122.952,
+          "deposits": 0,
+          "bank_principal": 8.679599554129688,
+          "cash_obligations": 0,
+          "wage_arrears": 0,
+          "scrip_liabilities": 0,
+          "owner_loan": 0,
+          "inventory": {
+            "wood": {
+              "quantity": 5,
+              "manufacturing_cost": 9.906772524604403,
+              "common_reference_value": 10
+            },
+            "furniture": {
+              "quantity": 4,
+              "manufacturing_cost": 17.888127029525286,
+              "common_reference_value": 96
+            }
+          },
+          "net_assets_at_manufacturing_cost": 142.06730000000002,
+          "net_assets_at_common_prices": 220.27240044587032
+        },
+        "boundary": "after_production_payroll_arrears_and_obligations",
+        "measured_turns": 2,
+        "forecast": null,
+        "opening_projection": {
+          "firm_id": 11657,
+          "region": "Planning fixture",
+          "currency": "Planning fixture",
+          "turn": 1,
+          "phase": "opening",
+          "input_good": "wood",
+          "output_good": "furniture",
+          "cash": 31.0,
+          "inputs": 0,
+          "outputs": 0,
+          "payroll": 6.0,
+          "liabilities": 0,
+          "slots": 3,
+          "input_per_slot": 2,
+          "output_per_slot": 1.45,
+          "chance": 1.0,
+          "max_inventory": 400,
+          "input_price": 2.0,
+          "output_price": 16.799999999999997,
+          "supply": 40,
+          "demand": 4.0,
+          "baseline_quantity": 16,
+          "signature": [
+            "furniture",
+            "wood",
+            2,
+            1,
+            [
+              11658,
+              11661,
+              11662
+            ],
+            1,
+            [],
+            2,
+            8.0
+          ],
+          "due_schedule": [],
+          "demand_per_turn": 4.0,
+          "buyer_budget": 500.0,
+          "deposits": 0,
+          "credit_capacity": 1800.0,
+          "reserve_fraction": 0.1,
+          "interest_rate": 0.001,
+          "loans": [],
+          "credit_turns_remaining": 20,
+          "credit_profitable": true,
+          "last_borrow_turn": -1,
+          "work_options": [
+            [
+              1,
+              1.15,
+              2.0
+            ],
+            [
+              2,
+              1.3,
+              4.0
+            ],
+            [
+              3,
+              1.45,
+              6.0
+            ]
+          ],
+          "workshop_ratio": 0,
+          "protected_inputs": 0,
+          "turn_sales": 0,
+          "turn_interest": 0,
+          "credit_limit": 1800.0
+        },
+        "first_input_quantity": 15.0,
+        "input_quantity": 17.0,
+        "input_spend": 33.67489955412969,
+        "output_produced": 8.0,
+        "output_sold": 4.0,
+        "sale_receipts": 128.952,
+        "wages_paid": 12.0,
+        "obligations_paid": 0,
+        "interest_paid": 0.004699999999999999,
+        "unposted_cash_change": [
+          0.0,
+          0.0
+        ],
+        "aggregate_cash_change": 0.0,
+        "turns": [
+          {
+            "turn": 1,
+            "boundary": "after_production_payroll_arrears_and_obligations",
+            "decision": null
+          },
+          {
+            "turn": 2,
+            "boundary": "after_production_payroll_arrears_and_obligations",
+            "decision": null
+          }
+        ]
+      },
+      "net_assets_delta": 0.0046999999999854936,
+      "common_price_net_assets_delta": -44.04295117792273,
+      "outcome": "higher"
+    },
+    {
+      "case": {
+        "name": "existing_inputs_1",
+        "family": "wait",
+        "seed": 111,
+        "cash": 12,
+        "workers": 1,
+        "wage": 3,
+        "input_price": 2,
+        "output_price": 18,
+        "initial_inputs": 4,
+        "demand": 2,
+        "buyer_cash": 500,
+        "supply": 40,
+        "turns": 2,
+        "obligation": 0,
+        "deposits": 0,
+        "debt": 0,
+        "loss_turns": 0,
+        "frozen": false,
+        "initial_outputs": 0,
+        "food_price": null
+      },
+      "active": {
+        "mode": "active",
+        "first_decision": {
+          "action_taken": "WAIT_INPUT",
+          "details": {
+            "plan_id": "Planning fixture:11677:1",
+            "cursor": 0,
+            "status": "waiting_sale",
+            "input_quantity": 0
+          }
+        },
+        "opening": {
+          "cash": 12,
+          "deposits": 0,
+          "bank_principal": 0,
+          "cash_obligations": 0,
+          "wage_arrears": 0,
+          "scrip_liabilities": 0,
+          "owner_loan": 0,
+          "inventory": {
+            "wood": {
+              "quantity": 4,
+              "manufacturing_cost": 8,
+              "common_reference_value": 8
+            }
+          },
+          "net_assets_at_manufacturing_cost": 20,
+          "net_assets_at_common_prices": 20
+        },
+        "closing": {
+          "cash": 31.282125,
+          "deposits": 0,
+          "bank_principal": 0,
+          "cash_obligations": 0,
+          "wage_arrears": 0,
+          "scrip_liabilities": 0,
+          "owner_loan": 0,
+          "inventory": {
+            "furniture": {
+              "quantity": 1,
+              "manufacturing_cost": 7.0,
+              "common_reference_value": 18
+            }
+          },
+          "net_assets_at_manufacturing_cost": 38.282125,
+          "net_assets_at_common_prices": 49.282125
+        },
+        "boundary": "after_production_payroll_arrears_and_obligations",
+        "measured_turns": 2,
+        "forecast": {
+          "status": "found",
+          "steps": [
+            {
+              "quantity": 0,
+              "limit_price": 2.0,
+              "turn": 1,
+              "workers": 1
+            },
+            {
+              "quantity": 0,
+              "limit_price": 2.0,
+              "turn": 2,
+              "workers": 1
+            }
+          ],
+          "baseline_value": 31.200000000000003,
+          "candidate_value": 31.200000000000003,
+          "expanded": 16,
+          "reason": "same_value_lower_commitment"
+        },
+        "opening_projection": {
+          "firm_id": 11677,
+          "region": "Planning fixture",
+          "currency": "Planning fixture",
+          "turn": 1,
+          "phase": "opening",
+          "input_good": "wood",
+          "output_good": "furniture",
+          "cash": 12.0,
+          "inputs": 4,
+          "outputs": 0,
+          "payroll": 3.0,
+          "liabilities": 0,
+          "slots": 1,
+          "input_per_slot": 2,
+          "output_per_slot": 1.15,
+          "chance": 1.0,
+          "max_inventory": 200,
+          "input_price": 2.0,
+          "output_price": 12.6,
+          "supply": 40,
+          "demand": 2.0,
+          "baseline_quantity": 4,
+          "signature": [
+            "furniture",
+            "wood",
+            2,
+            1,
+            [
+              11678
+            ],
+            1,
+            [],
+            3,
+            8.0
+          ],
+          "due_schedule": [],
+          "demand_per_turn": 2.0,
+          "buyer_budget": 500.0,
+          "deposits": 0,
+          "credit_capacity": 1800.0,
+          "reserve_fraction": 0.1,
+          "interest_rate": 0.001,
+          "loans": [],
+          "credit_turns_remaining": 20,
+          "credit_profitable": true,
+          "last_borrow_turn": -1,
+          "work_options": [
+            [
+              1,
+              1.15,
+              3.0
+            ]
+          ],
+          "workshop_ratio": 0,
+          "protected_inputs": 0,
+          "turn_sales": 0,
+          "turn_interest": 0,
+          "credit_limit": 1800.0
+        },
+        "first_input_quantity": 0,
+        "input_quantity": 0,
+        "input_spend": 0,
+        "output_produced": 2.0,
+        "output_sold": 1.0,
+        "sale_receipts": 25.282125,
+        "wages_paid": 6.0,
+        "obligations_paid": 0,
+        "interest_paid": 0,
+        "unposted_cash_change": [
+          0.0,
+          0.0
+        ],
+        "aggregate_cash_change": 0.0,
+        "turns": [
+          {
+            "turn": 1,
+            "boundary": "after_production_payroll_arrears_and_obligations",
+            "decision": {
+              "action_taken": "WAIT_INPUT",
+              "details": {
+                "plan_id": "Planning fixture:11677:1",
+                "cursor": 0,
+                "status": "waiting_sale",
+                "input_quantity": 0
+              }
+            }
+          },
+          {
+            "turn": 2,
+            "boundary": "after_production_payroll_arrears_and_obligations",
+            "decision": {
+              "action_taken": "WAIT_INPUT",
+              "details": {
+                "plan_id": "Planning fixture:11677:1",
+                "cursor": 1,
+                "status": "waiting_sale",
+                "input_quantity": 0
+              }
+            }
+          }
+        ],
+        "forecast_comparable_terminal_value": 43.882125,
+        "forecast_error": 12.682125
+      },
+      "baseline": {
+        "mode": "off",
+        "first_decision": null,
+        "opening": {
+          "cash": 12,
+          "deposits": 0,
+          "bank_principal": 0,
+          "cash_obligations": 0,
+          "wage_arrears": 0,
+          "scrip_liabilities": 0,
+          "owner_loan": 0,
+          "inventory": {
+            "wood": {
+              "quantity": 4,
+              "manufacturing_cost": 8,
+              "common_reference_value": 8
+            }
+          },
+          "net_assets_at_manufacturing_cost": 20,
+          "net_assets_at_common_prices": 20
+        },
+        "closing": {
+          "cash": 22.282125,
+          "deposits": 0,
+          "bank_principal": 2.814016325775343,
+          "cash_obligations": 0,
+          "wage_arrears": 0,
+          "scrip_liabilities": 0,
+          "owner_loan": 0,
+          "inventory": {
+            "wood": {
+              "quantity": 6,
+              "manufacturing_cost": 11.875512244331507,
+              "common_reference_value": 12
+            },
+            "furniture": {
+              "quantity": 1,
+              "manufacturing_cost": 6.958504081443836,
+              "common_reference_value": 18
+            }
+          },
+          "net_assets_at_manufacturing_cost": 38.302125000000004,
+          "net_assets_at_common_prices": 49.46810867422466
+        },
+        "boundary": "after_production_payroll_arrears_and_obligations",
+        "measured_turns": 2,
+        "forecast": null,
+        "opening_projection": {
+          "firm_id": 11677,
+          "region": "Planning fixture",
+          "currency": "Planning fixture",
+          "turn": 1,
+          "phase": "opening",
+          "input_good": "wood",
+          "output_good": "furniture",
+          "cash": 12.0,
+          "inputs": 4,
+          "outputs": 0,
+          "payroll": 3.0,
+          "liabilities": 0,
+          "slots": 1,
+          "input_per_slot": 2,
+          "output_per_slot": 1.15,
+          "chance": 1.0,
+          "max_inventory": 200,
+          "input_price": 2.0,
+          "output_price": 12.6,
+          "supply": 40,
+          "demand": 2.0,
+          "baseline_quantity": 4,
+          "signature": [
+            "furniture",
+            "wood",
+            2,
+            1,
+            [
+              11678
+            ],
+            1,
+            [],
+            3,
+            8.0
+          ],
+          "due_schedule": [],
+          "demand_per_turn": 2.0,
+          "buyer_budget": 500.0,
+          "deposits": 0,
+          "credit_capacity": 1800.0,
+          "reserve_fraction": 0.1,
+          "interest_rate": 0.001,
+          "loans": [],
+          "credit_turns_remaining": 20,
+          "credit_profitable": true,
+          "last_borrow_turn": -1,
+          "work_options": [
+            [
+              1,
+              1.15,
+              3.0
+            ]
+          ],
+          "workshop_ratio": 0,
+          "protected_inputs": 0,
+          "turn_sales": 0,
+          "turn_interest": 0,
+          "credit_limit": 1800.0
+        },
+        "first_input_quantity": 4.0,
+        "input_quantity": 6.0,
+        "input_spend": 11.814016325775343,
+        "output_produced": 2.0,
+        "output_sold": 1.0,
+        "sale_receipts": 25.282125,
+        "wages_paid": 6.0,
+        "obligations_paid": 0,
+        "interest_paid": 0,
+        "unposted_cash_change": [
+          0.0,
+          0.0
+        ],
+        "aggregate_cash_change": 0.0,
+        "turns": [
+          {
+            "turn": 1,
+            "boundary": "after_production_payroll_arrears_and_obligations",
+            "decision": null
+          },
+          {
+            "turn": 2,
+            "boundary": "after_production_payroll_arrears_and_obligations",
+            "decision": null
+          }
+        ]
+      },
+      "net_assets_delta": -0.020000000000003126,
+      "common_price_net_assets_delta": -0.18598367422465856,
+      "outcome": "lower"
+    },
+    {
+      "case": {
+        "name": "existing_inputs_2",
+        "family": "wait",
+        "seed": 112,
+        "cash": 13,
+        "workers": 2,
+        "wage": 3,
+        "input_price": 2,
+        "output_price": 18,
+        "initial_inputs": 12,
+        "demand": 4,
+        "buyer_cash": 500,
+        "supply": 40,
+        "turns": 3,
+        "obligation": 0,
+        "deposits": 0,
+        "debt": 0,
+        "loss_turns": 0,
+        "frozen": false,
+        "initial_outputs": 0,
+        "food_price": null
+      },
+      "active": {
+        "mode": "active",
+        "first_decision": {
+          "action_taken": "WAIT_INPUT",
+          "details": {
+            "plan_id": "Planning fixture:11695:1",
+            "cursor": 0,
+            "status": "waiting_sale",
+            "input_quantity": 0
+          }
+        },
+        "opening": {
+          "cash": 13,
+          "deposits": 0,
+          "bank_principal": 0,
+          "cash_obligations": 0,
+          "wage_arrears": 0,
+          "scrip_liabilities": 0,
+          "owner_loan": 0,
+          "inventory": {
+            "wood": {
+              "quantity": 12,
+              "manufacturing_cost": 24,
+              "common_reference_value": 24
+            }
+          },
+          "net_assets_at_manufacturing_cost": 37,
+          "net_assets_at_common_prices": 37
+        },
+        "closing": {
+          "cash": 98.52823129756254,
+          "deposits": 0,
+          "bank_principal": 0,
+          "cash_obligations": 0,
+          "wage_arrears": 0,
+          "scrip_liabilities": 0,
+          "owner_loan": 0,
+          "inventory": {
+            "wood": {
+              "quantity": 2,
+              "manufacturing_cost": 3.93056873414582,
+              "common_reference_value": 4
+            },
+            "furniture": {
+              "quantity": 2,
+              "manufacturing_cost": 13.861137468291641,
+              "common_reference_value": 36
+            }
+          },
+          "net_assets_at_manufacturing_cost": 116.31993750000001,
+          "net_assets_at_common_prices": 138.52823129756254
+        },
+        "boundary": "after_production_payroll_arrears_and_obligations",
+        "measured_turns": 3,
+        "forecast": {
+          "status": "found",
+          "steps": [
+            {
+              "quantity": 0,
+              "limit_price": 2.0,
+              "turn": 1,
+              "workers": 2
+            },
+            {
+              "quantity": 3,
+              "limit_price": 2.0,
+              "turn": 2,
+              "workers": 2
+            },
+            {
+              "quantity": 5,
+              "limit_price": 2.0,
+              "turn": 3,
+              "workers": 2
+            }
+          ],
+          "baseline_value": 70.60000000000001,
+          "candidate_value": 70.60000000000001,
+          "expanded": 152,
+          "reason": "ordinary_policy_selected"
+        },
+        "opening_projection": {
+          "firm_id": 11695,
+          "region": "Planning fixture",
+          "currency": "Planning fixture",
+          "turn": 1,
+          "phase": "opening",
+          "input_good": "wood",
+          "output_good": "furniture",
+          "cash": 13.0,
+          "inputs": 12,
+          "outputs": 0,
+          "payroll": 6.0,
+          "liabilities": 0,
+          "slots": 2,
+          "input_per_slot": 2,
+          "output_per_slot": 1.3,
+          "chance": 1.0,
+          "max_inventory": 300,
+          "input_price": 2.0,
+          "output_price": 12.6,
+          "supply": 40,
+          "demand": 4.0,
+          "baseline_quantity": 0,
+          "signature": [
+            "furniture",
+            "wood",
+            2,
+            1,
+            [
+              11696,
+              11699
+            ],
+            1,
+            [],
+            3,
+            8.0
+          ],
+          "due_schedule": [],
+          "demand_per_turn": 4.0,
+          "buyer_budget": 500.0,
+          "deposits": 0,
+          "credit_capacity": 1800.0,
+          "reserve_fraction": 0.1,
+          "interest_rate": 0.001,
+          "loans": [],
+          "credit_turns_remaining": 20,
+          "credit_profitable": true,
+          "last_borrow_turn": -1,
+          "work_options": [
+            [
+              1,
+              1.15,
+              3.0
+            ],
+            [
+              2,
+              1.3,
+              6.0
+            ]
+          ],
+          "workshop_ratio": 0,
+          "protected_inputs": 0,
+          "turn_sales": 0,
+          "turn_interest": 0,
+          "credit_limit": 1800.0
+        },
+        "first_input_quantity": 0,
+        "input_quantity": 2.0,
+        "input_spend": 3.791706202437461,
+        "output_produced": 6.0,
+        "output_sold": 4.0,
+        "sale_receipts": 107.31993750000001,
+        "wages_paid": 18.0,
+        "obligations_paid": 0,
+        "interest_paid": 0,
+        "unposted_cash_change": [
+          0.0,
+          0.0,
+          -0.0
+        ],
+        "aggregate_cash_change": 4.547473508864641e-13,
+        "turns": [
+          {
+            "turn": 1,
+            "boundary": "after_production_payroll_arrears_and_obligations",
+            "decision": {
+              "action_taken": "WAIT_INPUT",
+              "details": {
+                "plan_id": "Planning fixture:11695:1",
+                "cursor": 0,
+                "status": "waiting_sale",
+                "input_quantity": 0
+              }
+            }
+          },
+          {
+            "turn": 2,
+            "boundary": "after_production_payroll_arrears_and_obligations",
+            "decision": {
+              "action_taken": "WAIT_INPUT",
+              "details": {
+                "plan_id": "Planning fixture:11695:2",
+                "cursor": 0,
+                "status": "waiting_sale",
+                "input_quantity": 0
+              }
+            }
+          },
+          {
+            "turn": 3,
+            "boundary": "after_production_payroll_arrears_and_obligations",
+            "decision": {
+              "action_taken": "PRODUCTION_PLAN",
+              "details": {
+                "plan_id": "Planning fixture:11695:2",
+                "cursor": 1,
+                "status": "ready",
+                "input_quantity": 2
+              }
+            }
+          }
+        ],
+        "forecast_comparable_terminal_value": 127.72823129756254,
+        "forecast_error": 57.128231297562536
+      },
+      "baseline": {
+        "mode": "off",
+        "first_decision": null,
+        "opening": {
+          "cash": 13,
+          "deposits": 0,
+          "bank_principal": 0,
+          "cash_obligations": 0,
+          "wage_arrears": 0,
+          "scrip_liabilities": 0,
+          "owner_loan": 0,
+          "inventory": {
+            "wood": {
+              "quantity": 12,
+              "manufacturing_cost": 24,
+              "common_reference_value": 24
+            }
+          },
+          "net_assets_at_manufacturing_cost": 37,
+          "net_assets_at_common_prices": 37
+        },
+        "closing": {
+          "cash": 86.957644369628,
+          "deposits": 0,
+          "bank_principal": 0,
+          "cash_obligations": 0,
+          "wage_arrears": 0,
+          "scrip_liabilities": 0,
+          "owner_loan": 0,
+          "inventory": {
+            "wood": {
+              "quantity": 8,
+              "manufacturing_cost": 15.608633178740305,
+              "common_reference_value": 16
+            },
+            "furniture": {
+              "quantity": 2,
+              "manufacturing_cost": 13.804316589370153,
+              "common_reference_value": 36
+            }
+          },
+          "net_assets_at_manufacturing_cost": 116.37059413773846,
+          "net_assets_at_common_prices": 138.95764436962799
+        },
+        "boundary": "after_production_payroll_arrears_and_obligations",
+        "measured_turns": 3,
+        "forecast": null,
+        "opening_projection": {
+          "firm_id": 11695,
+          "region": "Planning fixture",
+          "currency": "Planning fixture",
+          "turn": 1,
+          "phase": "opening",
+          "input_good": "wood",
+          "output_good": "furniture",
+          "cash": 13.0,
+          "inputs": 12,
+          "outputs": 0,
+          "payroll": 6.0,
+          "liabilities": 0,
+          "slots": 2,
+          "input_per_slot": 2,
+          "output_per_slot": 1.3,
+          "chance": 1.0,
+          "max_inventory": 300,
+          "input_price": 2.0,
+          "output_price": 12.6,
+          "supply": 40,
+          "demand": 4.0,
+          "baseline_quantity": 0,
+          "signature": [
+            "furniture",
+            "wood",
+            2,
+            1,
+            [
+              11696,
+              11699
+            ],
+            1,
+            [],
+            3,
+            8.0
+          ],
+          "due_schedule": [],
+          "demand_per_turn": 4.0,
+          "buyer_budget": 500.0,
+          "deposits": 0,
+          "credit_capacity": 1800.0,
+          "reserve_fraction": 0.1,
+          "interest_rate": 0.001,
+          "loans": [],
+          "credit_turns_remaining": 20,
+          "credit_profitable": true,
+          "last_borrow_turn": -1,
+          "work_options": [
+            [
+              1,
+              1.15,
+              3.0
+            ],
+            [
+              2,
+              1.3,
+              6.0
+            ]
+          ],
+          "workshop_ratio": 0,
+          "protected_inputs": 0,
+          "turn_sales": 0,
+          "turn_interest": 0,
+          "credit_limit": 1800.0
+        },
+        "first_input_quantity": 0,
+        "input_quantity": 8.0,
+        "input_spend": 15.362293130372004,
+        "output_produced": 6.0,
+        "output_sold": 4.0,
+        "sale_receipts": 107.31993750000001,
+        "wages_paid": 18.0,
+        "obligations_paid": 0,
+        "interest_paid": 0,
+        "unposted_cash_change": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "aggregate_cash_change": 0.0,
+        "turns": [
+          {
+            "turn": 1,
+            "boundary": "after_production_payroll_arrears_and_obligations",
+            "decision": null
+          },
+          {
+            "turn": 2,
+            "boundary": "after_production_payroll_arrears_and_obligations",
+            "decision": null
+          },
+          {
+            "turn": 3,
+            "boundary": "after_production_payroll_arrears_and_obligations",
+            "decision": null
+          }
+        ]
+      },
+      "net_assets_delta": -0.050656637738455856,
+      "common_price_net_assets_delta": -0.42941307206544366,
+      "outcome": "lower"
+    },
+    {
+      "case": {
+        "name": "existing_inputs_3",
+        "family": "wait",
+        "seed": 113,
+        "cash": 14,
+        "workers": 1,
+        "wage": 3,
+        "input_price": 2,
+        "output_price": 18,
+        "initial_inputs": 4,
+        "demand": 2,
+        "buyer_cash": 500,
+        "supply": 40,
+        "turns": 2,
+        "obligation": 0,
+        "deposits": 0,
+        "debt": 0,
+        "loss_turns": 0,
+        "frozen": false,
+        "initial_outputs": 0,
+        "food_price": null
+      },
+      "active": {
+        "mode": "active",
+        "first_decision": {
+          "action_taken": "WAIT_INPUT",
+          "details": {
+            "plan_id": "Planning fixture:11714:1",
+            "cursor": 0,
+            "status": "waiting_sale",
+            "input_quantity": 0
+          }
+        },
+        "opening": {
+          "cash": 14,
+          "deposits": 0,
+          "bank_principal": 0,
+          "cash_obligations": 0,
+          "wage_arrears": 0,
+          "scrip_liabilities": 0,
+          "owner_loan": 0,
+          "inventory": {
+            "wood": {
+              "quantity": 4,
+              "manufacturing_cost": 8,
+              "common_reference_value": 8
+            }
+          },
+          "net_assets_at_manufacturing_cost": 22,
+          "net_assets_at_common_prices": 22
+        },
+        "closing": {
+          "cash": 33.282125,
+          "deposits": 0,
+          "bank_principal": 0,
+          "cash_obligations": 0,
+          "wage_arrears": 0,
+          "scrip_liabilities": 0,
+          "owner_loan": 0,
+          "inventory": {
+            "furniture": {
+              "quantity": 1,
+              "manufacturing_cost": 7.0,
+              "common_reference_value": 18
+            }
+          },
+          "net_assets_at_manufacturing_cost": 40.282125,
+          "net_assets_at_common_prices": 51.282125
+        },
+        "boundary": "after_production_payroll_arrears_and_obligations",
+        "measured_turns": 2,
+        "forecast": {
+          "status": "found",
+          "steps": [
+            {
+              "quantity": 0,
+              "limit_price": 2.0,
+              "turn": 1,
+              "workers": 1
+            },
+            {
+              "quantity": 0,
+              "limit_price": 2.0,
+              "turn": 2,
+              "workers": 1
+            }
+          ],
+          "baseline_value": 33.2,
+          "candidate_value": 33.2,
+          "expanded": 16,
+          "reason": "same_value_lower_commitment"
+        },
+        "opening_projection": {
+          "firm_id": 11714,
+          "region": "Planning fixture",
+          "currency": "Planning fixture",
+          "turn": 1,
+          "phase": "opening",
+          "input_good": "wood",
+          "output_good": "furniture",
+          "cash": 14.0,
+          "inputs": 4,
+          "outputs": 0,
+          "payroll": 3.0,
+          "liabilities": 0,
+          "slots": 1,
+          "input_per_slot": 2,
+          "output_per_slot": 1.15,
+          "chance": 1.0,
+          "max_inventory": 200,
+          "input_price": 2.0,
+          "output_price": 12.6,
+          "supply": 40,
+          "demand": 2.0,
+          "baseline_quantity": 4,
+          "signature": [
+            "furniture",
+            "wood",
+            2,
+            1,
+            [
+              11715
+            ],
+            1,
+            [],
+            3,
+            8.0
+          ],
+          "due_schedule": [],
+          "demand_per_turn": 2.0,
+          "buyer_budget": 500.0,
+          "deposits": 0,
+          "credit_capacity": 1800.0,
+          "reserve_fraction": 0.1,
+          "interest_rate": 0.001,
+          "loans": [],
+          "credit_turns_remaining": 20,
+          "credit_profitable": true,
+          "last_borrow_turn": -1,
+          "work_options": [
+            [
+              1,
+              1.15,
+              3.0
+            ]
+          ],
+          "workshop_ratio": 0,
+          "protected_inputs": 0,
+          "turn_sales": 0,
+          "turn_interest": 0,
+          "credit_limit": 1800.0
+        },
+        "first_input_quantity": 0,
+        "input_quantity": 0,
+        "input_spend": 0,
+        "output_produced": 2.0,
+        "output_sold": 1.0,
+        "sale_receipts": 25.282125,
+        "wages_paid": 6.0,
+        "obligations_paid": 0,
+        "interest_paid": 0,
+        "unposted_cash_change": [
+          0.0,
+          0.0
+        ],
+        "aggregate_cash_change": 0.0,
+        "turns": [
+          {
+            "turn": 1,
+            "boundary": "after_production_payroll_arrears_and_obligations",
+            "decision": {
+              "action_taken": "WAIT_INPUT",
+              "details": {
+                "plan_id": "Planning fixture:11714:1",
+                "cursor": 0,
+                "status": "waiting_sale",
+                "input_quantity": 0
+              }
+            }
+          },
+          {
+            "turn": 2,
+            "boundary": "after_production_payroll_arrears_and_obligations",
+            "decision": {
+              "action_taken": "WAIT_INPUT",
+              "details": {
+                "plan_id": "Planning fixture:11714:1",
+                "cursor": 1,
+                "status": "waiting_sale",
+                "input_quantity": 0
+              }
+            }
+          }
+        ],
+        "forecast_comparable_terminal_value": 45.882125,
+        "forecast_error": 12.682125
+      },
+      "baseline": {
+        "mode": "off",
+        "first_decision": null,
+        "opening": {
+          "cash": 14,
+          "deposits": 0,
+          "bank_principal": 0,
+          "cash_obligations": 0,
+          "wage_arrears": 0,
+          "scrip_liabilities": 0,
+          "owner_loan": 0,
+          "inventory": {
+            "wood": {
+              "quantity": 4,
+              "manufacturing_cost": 8,
+              "common_reference_value": 8
+            }
+          },
+          "net_assets_at_manufacturing_cost": 22,
+          "net_assets_at_common_prices": 22
+        },
+        "closing": {
+          "cash": 22.282125,
+          "deposits": 0,
+          "bank_principal": 0.8140163257753432,
+          "cash_obligations": 0,
+          "wage_arrears": 0,
+          "scrip_liabilities": 0,
+          "owner_loan": 0,
+          "inventory": {
+            "wood": {
+              "quantity": 6,
+              "manufacturing_cost": 11.875512244331507,
+              "common_reference_value": 12
+            },
+            "furniture": {
+              "quantity": 1,
+              "manufacturing_cost": 6.958504081443836,
+              "common_reference_value": 18
+            }
+          },
+          "net_assets_at_manufacturing_cost": 40.302125000000004,
+          "net_assets_at_common_prices": 51.46810867422466
+        },
+        "boundary": "after_production_payroll_arrears_and_obligations",
+        "measured_turns": 2,
+        "forecast": null,
+        "opening_projection": {
+          "firm_id": 11714,
+          "region": "Planning fixture",
+          "currency": "Planning fixture",
+          "turn": 1,
+          "phase": "opening",
+          "input_good": "wood",
+          "output_good": "furniture",
+          "cash": 14.0,
+          "inputs": 4,
+          "outputs": 0,
+          "payroll": 3.0,
+          "liabilities": 0,
+          "slots": 1,
+          "input_per_slot": 2,
+          "output_per_slot": 1.15,
+          "chance": 1.0,
+          "max_inventory": 200,
+          "input_price": 2.0,
+          "output_price": 12.6,
+          "supply": 40,
+          "demand": 2.0,
+          "baseline_quantity": 4,
+          "signature": [
+            "furniture",
+            "wood",
+            2,
+            1,
+            [
+              11715
+            ],
+            1,
+            [],
+            3,
+            8.0
+          ],
+          "due_schedule": [],
+          "demand_per_turn": 2.0,
+          "buyer_budget": 500.0,
+          "deposits": 0,
+          "credit_capacity": 1800.0,
+          "reserve_fraction": 0.1,
+          "interest_rate": 0.001,
+          "loans": [],
+          "credit_turns_remaining": 20,
+          "credit_profitable": true,
+          "last_borrow_turn": -1,
+          "work_options": [
+            [
+              1,
+              1.15,
+              3.0
+            ]
+          ],
+          "workshop_ratio": 0,
+          "protected_inputs": 0,
+          "turn_sales": 0,
+          "turn_interest": 0,
+          "credit_limit": 1800.0
+        },
+        "first_input_quantity": 4.0,
+        "input_quantity": 6.0,
+        "input_spend": 11.814016325775343,
+        "output_produced": 2.0,
+        "output_sold": 1.0,
+        "sale_receipts": 25.282125,
+        "wages_paid": 6.0,
+        "obligations_paid": 0,
+        "interest_paid": 0,
+        "unposted_cash_change": [
+          0.0,
+          0.0
+        ],
+        "aggregate_cash_change": 0.0,
+        "turns": [
+          {
+            "turn": 1,
+            "boundary": "after_production_payroll_arrears_and_obligations",
+            "decision": null
+          },
+          {
+            "turn": 2,
+            "boundary": "after_production_payroll_arrears_and_obligations",
+            "decision": null
+          }
+        ]
+      },
+      "net_assets_delta": -0.020000000000003126,
+      "common_price_net_assets_delta": -0.18598367422465856,
+      "outcome": "lower"
+    },
+    {
+      "case": {
+        "name": "existing_inputs_4",
+        "family": "wait",
+        "seed": 114,
+        "cash": 15,
+        "workers": 2,
+        "wage": 3,
+        "input_price": 2,
+        "output_price": 18,
+        "initial_inputs": 12,
+        "demand": 4,
+        "buyer_cash": 500,
+        "supply": 40,
+        "turns": 3,
+        "obligation": 0,
+        "deposits": 0,
+        "debt": 0,
+        "loss_turns": 0,
+        "frozen": false,
+        "initial_outputs": 0,
+        "food_price": null
+      },
+      "active": {
+        "mode": "active",
+        "first_decision": {
+          "action_taken": "WAIT_INPUT",
+          "details": {
+            "plan_id": "Planning fixture:11732:1",
+            "cursor": 0,
+            "status": "waiting_sale",
+            "input_quantity": 0
+          }
+        },
+        "opening": {
+          "cash": 15,
+          "deposits": 0,
+          "bank_principal": 0,
+          "cash_obligations": 0,
+          "wage_arrears": 0,
+          "scrip_liabilities": 0,
+          "owner_loan": 0,
+          "inventory": {
+            "wood": {
+              "quantity": 12,
+              "manufacturing_cost": 24,
+              "common_reference_value": 24
+            }
+          },
+          "net_assets_at_manufacturing_cost": 39,
+          "net_assets_at_common_prices": 39
+        },
+        "closing": {
+          "cash": 93.96832100977775,
+          "deposits": 0,
+          "bank_principal": 5.0755610612097835,
+          "cash_obligations": 0,
+          "wage_arrears": 0,
+          "scrip_liabilities": 0,
+          "owner_loan": 0,
+          "inventory": {
+            "wood": {
+              "quantity": 8,
+              "manufacturing_cost": 15.65597626028285,
+              "common_reference_value": 16
+            },
+            "furniture": {
+              "quantity": 2,
+              "manufacturing_cost": 13.827988130141424,
+              "common_reference_value": 36
+            }
+          },
+          "net_assets_at_manufacturing_cost": 118.37672433899225,
+          "net_assets_at_common_prices": 140.89275994856797
+        },
+        "boundary": "after_production_payroll_arrears_and_obligations",
+        "measured_turns": 3,
+        "forecast": {
+          "status": "found",
+          "steps": [
+            {
+              "quantity": 0,
+              "limit_price": 2.0,
+              "turn": 1,
+              "workers": 2
+            },
+            {
+              "quantity": 4,
+              "limit_price": 2.0,
+              "turn": 2,
+              "workers": 2
+            },
+            {
+              "quantity": 4,
+              "limit_price": 2.0,
+              "turn": 3,
+              "workers": 2
+            }
+          ],
+          "baseline_value": 72.60000000000001,
+          "candidate_value": 72.60000000000001,
+          "expanded": 140,
+          "reason": "ordinary_policy_selected"
+        },
+        "opening_projection": {
+          "firm_id": 11732,
+          "region": "Planning fixture",
+          "currency": "Planning fixture",
+          "turn": 1,
+          "phase": "opening",
+          "input_good": "wood",
+          "output_good": "furniture",
+          "cash": 15.0,
+          "inputs": 12,
+          "outputs": 0,
+          "payroll": 6.0,
+          "liabilities": 0,
+          "slots": 2,
+          "input_per_slot": 2,
+          "output_per_slot": 1.3,
+          "chance": 1.0,
+          "max_inventory": 300,
+          "input_price": 2.0,
+          "output_price": 12.6,
+          "supply": 40,
+          "demand": 4.0,
+          "baseline_quantity": 0,
+          "signature": [
+            "furniture",
+            "wood",
+            2,
+            1,
+            [
+              11733,
+              11736
+            ],
+            1,
+            [],
+            3,
+            8.0
+          ],
+          "due_schedule": [],
+          "demand_per_turn": 4.0,
+          "buyer_budget": 500.0,
+          "deposits": 0,
+          "credit_capacity": 1800.0,
+          "reserve_fraction": 0.1,
+          "interest_rate": 0.001,
+          "loans": [],
+          "credit_turns_remaining": 20,
+          "credit_profitable": true,
+          "last_borrow_turn": -1,
+          "work_options": [
+            [
+              1,
+              1.15,
+              3.0
+            ],
+            [
+              2,
+              1.3,
+              6.0
+            ]
+          ],
+          "workshop_ratio": 0,
+          "protected_inputs": 0,
+          "turn_sales": 0,
+          "turn_interest": 0,
+          "credit_limit": 1800.0
+        },
+        "first_input_quantity": 0,
+        "input_quantity": 8.0,
+        "input_spend": 15.422050722077277,
+        "output_produced": 6.0,
+        "output_sold": 4.0,
+        "sale_receipts": 107.31993750000001,
+        "wages_paid": 18.0,
+        "obligations_paid": 0,
+        "interest_paid": 0.005126829354757357,
+        "unposted_cash_change": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "aggregate_cash_change": 9.094947017729282e-13,
+        "turns": [
+          {
+            "turn": 1,
+            "boundary": "after_production_payroll_arrears_and_obligations",
+            "decision": {
+              "action_taken": "WAIT_INPUT",
+              "details": {
+                "plan_id": "Planning fixture:11732:1",
+                "cursor": 0,
+                "status": "waiting_sale",
+                "input_quantity": 0
+              }
+            }
+          },
+          {
+            "turn": 2,
+            "boundary": "after_production_payroll_arrears_and_obligations",
+            "decision": {
+              "action_taken": "PRODUCTION_PLAN",
+              "details": {
+                "plan_id": "Planning fixture:11732:2",
+                "cursor": 0,
+                "status": "ready",
+                "input_quantity": 4
+              }
+            }
+          },
+          {
+            "turn": 3,
+            "boundary": "after_production_payroll_arrears_and_obligations",
+            "decision": {
+              "action_taken": "PRODUCTION_PLAN",
+              "details": {
+                "plan_id": "Planning fixture:11732:2",
+                "cursor": 1,
+                "status": "ready",
+                "input_quantity": 4
+              }
+            }
+          }
+        ],
+        "forecast_comparable_terminal_value": 130.09275994856796,
+        "forecast_error": 57.49275994856795
+      },
+      "baseline": {
+        "mode": "off",
+        "first_decision": null,
+        "opening": {
+          "cash": 15,
+          "deposits": 0,
+          "bank_principal": 0,
+          "cash_obligations": 0,
+          "wage_arrears": 0,
+          "scrip_liabilities": 0,
+          "owner_loan": 0,
+          "inventory": {
+            "wood": {
+              "quantity": 12,
+              "manufacturing_cost": 24,
+              "common_reference_value": 24
+            }
+          },
+          "net_assets_at_manufacturing_cost": 39,
+          "net_assets_at_common_prices": 39
+        },
+        "closing": {
+          "cash": 88.89788677792274,
+          "deposits": 0,
+          "bank_principal": 0,
+          "cash_obligations": 0,
+          "wage_arrears": 0,
+          "scrip_liabilities": 0,
+          "owner_loan": 0,
+          "inventory": {
+            "wood": {
+              "quantity": 8,
+              "manufacturing_cost": 15.65597626028285,
+              "common_reference_value": 16
+            },
+            "furniture": {
+              "quantity": 2,
+              "manufacturing_cost": 13.827988130141424,
+              "common_reference_value": 36
+            }
+          },
+          "net_assets_at_manufacturing_cost": 118.38185116834701,
+          "net_assets_at_common_prices": 140.89788677792274
+        },
+        "boundary": "after_production_payroll_arrears_and_obligations",
+        "measured_turns": 3,
+        "forecast": null,
+        "opening_projection": {
+          "firm_id": 11732,
+          "region": "Planning fixture",
+          "currency": "Planning fixture",
+          "turn": 1,
+          "phase": "opening",
+          "input_good": "wood",
+          "output_good": "furniture",
+          "cash": 15.0,
+          "inputs": 12,
+          "outputs": 0,
+          "payroll": 6.0,
+          "liabilities": 0,
+          "slots": 2,
+          "input_per_slot": 2,
+          "output_per_slot": 1.3,
+          "chance": 1.0,
+          "max_inventory": 300,
+          "input_price": 2.0,
+          "output_price": 12.6,
+          "supply": 40,
+          "demand": 4.0,
+          "baseline_quantity": 0,
+          "signature": [
+            "furniture",
+            "wood",
+            2,
+            1,
+            [
+              11733,
+              11736
+            ],
+            1,
+            [],
+            3,
+            8.0
+          ],
+          "due_schedule": [],
+          "demand_per_turn": 4.0,
+          "buyer_budget": 500.0,
+          "deposits": 0,
+          "credit_capacity": 1800.0,
+          "reserve_fraction": 0.1,
+          "interest_rate": 0.001,
+          "loans": [],
+          "credit_turns_remaining": 20,
+          "credit_profitable": true,
+          "last_borrow_turn": -1,
+          "work_options": [
+            [
+              1,
+              1.15,
+              3.0
+            ],
+            [
+              2,
+              1.3,
+              6.0
+            ]
+          ],
+          "workshop_ratio": 0,
+          "protected_inputs": 0,
+          "turn_sales": 0,
+          "turn_interest": 0,
+          "credit_limit": 1800.0
+        },
+        "first_input_quantity": 0,
+        "input_quantity": 8.0,
+        "input_spend": 15.422050722077277,
+        "output_produced": 6.0,
+        "output_sold": 4.0,
+        "sale_receipts": 107.31993750000001,
+        "wages_paid": 18.0,
+        "obligations_paid": 0,
+        "interest_paid": 0,
+        "unposted_cash_change": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "aggregate_cash_change": 0.0,
+        "turns": [
+          {
+            "turn": 1,
+            "boundary": "after_production_payroll_arrears_and_obligations",
+            "decision": null
+          },
+          {
+            "turn": 2,
+            "boundary": "after_production_payroll_arrears_and_obligations",
+            "decision": null
+          },
+          {
+            "turn": 3,
+            "boundary": "after_production_payroll_arrears_and_obligations",
+            "decision": null
+          }
+        ]
+      },
+      "net_assets_delta": -0.00512682935476505,
+      "common_price_net_assets_delta": -0.00512682935476505,
+      "outcome": "lower"
+    },
+    {
+      "case": {
+        "name": "existing_inputs_5",
+        "family": "wait",
+        "seed": 115,
+        "cash": 16,
+        "workers": 1,
+        "wage": 3,
+        "input_price": 2,
+        "output_price": 18,
+        "initial_inputs": 4,
+        "demand": 2,
+        "buyer_cash": 500,
+        "supply": 40,
+        "turns": 2,
+        "obligation": 0,
+        "deposits": 0,
+        "debt": 0,
+        "loss_turns": 0,
+        "frozen": false,
+        "initial_outputs": 0,
+        "food_price": null
+      },
+      "active": {
+        "mode": "active",
+        "first_decision": {
+          "action_taken": "WAIT_INPUT",
+          "details": {
+            "plan_id": "Planning fixture:11751:1",
+            "cursor": 0,
+            "status": "waiting_sale",
+            "input_quantity": 0
+          }
+        },
+        "opening": {
+          "cash": 16,
+          "deposits": 0,
+          "bank_principal": 0,
+          "cash_obligations": 0,
+          "wage_arrears": 0,
+          "scrip_liabilities": 0,
+          "owner_loan": 0,
+          "inventory": {
+            "wood": {
+              "quantity": 4,
+              "manufacturing_cost": 8,
+              "common_reference_value": 8
+            }
+          },
+          "net_assets_at_manufacturing_cost": 24,
+          "net_assets_at_common_prices": 24
+        },
+        "closing": {
+          "cash": 35.282125,
+          "deposits": 0,
+          "bank_principal": 0,
+          "cash_obligations": 0,
+          "wage_arrears": 0,
+          "scrip_liabilities": 0,
+          "owner_loan": 0,
+          "inventory": {
+            "furniture": {
+              "quantity": 1,
+              "manufacturing_cost": 7.0,
+              "common_reference_value": 18
+            }
+          },
+          "net_assets_at_manufacturing_cost": 42.282125,
+          "net_assets_at_common_prices": 53.282125
+        },
+        "boundary": "after_production_payroll_arrears_and_obligations",
+        "measured_turns": 2,
+        "forecast": {
+          "status": "found",
+          "steps": [
+            {
+              "quantity": 0,
+              "limit_price": 2.0,
+              "turn": 1,
+              "workers": 1
+            },
+            {
+              "quantity": 0,
+              "limit_price": 2.0,
+              "turn": 2,
+              "workers": 1
+            }
+          ],
+          "baseline_value": 35.2,
+          "candidate_value": 35.2,
+          "expanded": 15,
+          "reason": "same_value_lower_commitment"
+        },
+        "opening_projection": {
+          "firm_id": 11751,
+          "region": "Planning fixture",
+          "currency": "Planning fixture",
+          "turn": 1,
+          "phase": "opening",
+          "input_good": "wood",
+          "output_good": "furniture",
+          "cash": 16.0,
+          "inputs": 4,
+          "outputs": 0,
+          "payroll": 3.0,
+          "liabilities": 0,
+          "slots": 1,
+          "input_per_slot": 2,
+          "output_per_slot": 1.15,
+          "chance": 1.0,
+          "max_inventory": 200,
+          "input_price": 2.0,
+          "output_price": 12.6,
+          "supply": 40,
+          "demand": 2.0,
+          "baseline_quantity": 4,
+          "signature": [
+            "furniture",
+            "wood",
+            2,
+            1,
+            [
+              11752
+            ],
+            1,
+            [],
+            3,
+            8.0
+          ],
+          "due_schedule": [],
+          "demand_per_turn": 2.0,
+          "buyer_budget": 500.0,
+          "deposits": 0,
+          "credit_capacity": 1800.0,
+          "reserve_fraction": 0.1,
+          "interest_rate": 0.001,
+          "loans": [],
+          "credit_turns_remaining": 20,
+          "credit_profitable": true,
+          "last_borrow_turn": -1,
+          "work_options": [
+            [
+              1,
+              1.15,
+              3.0
+            ]
+          ],
+          "workshop_ratio": 0,
+          "protected_inputs": 0,
+          "turn_sales": 0,
+          "turn_interest": 0,
+          "credit_limit": 1800.0
+        },
+        "first_input_quantity": 0,
+        "input_quantity": 0,
+        "input_spend": 0,
+        "output_produced": 2.0,
+        "output_sold": 1.0,
+        "sale_receipts": 25.282125,
+        "wages_paid": 6.0,
+        "obligations_paid": 0,
+        "interest_paid": 0,
+        "unposted_cash_change": [
+          0.0,
+          0.0
+        ],
+        "aggregate_cash_change": 0.0,
+        "turns": [
+          {
+            "turn": 1,
+            "boundary": "after_production_payroll_arrears_and_obligations",
+            "decision": {
+              "action_taken": "WAIT_INPUT",
+              "details": {
+                "plan_id": "Planning fixture:11751:1",
+                "cursor": 0,
+                "status": "waiting_sale",
+                "input_quantity": 0
+              }
+            }
+          },
+          {
+            "turn": 2,
+            "boundary": "after_production_payroll_arrears_and_obligations",
+            "decision": {
+              "action_taken": "WAIT_INPUT",
+              "details": {
+                "plan_id": "Planning fixture:11751:1",
+                "cursor": 1,
+                "status": "waiting_sale",
+                "input_quantity": 0
+              }
+            }
+          }
+        ],
+        "forecast_comparable_terminal_value": 47.882125,
+        "forecast_error": 12.682125
+      },
+      "baseline": {
+        "mode": "off",
+        "first_decision": null,
+        "opening": {
+          "cash": 16,
+          "deposits": 0,
+          "bank_principal": 0,
+          "cash_obligations": 0,
+          "wage_arrears": 0,
+          "scrip_liabilities": 0,
+          "owner_loan": 0,
+          "inventory": {
+            "wood": {
+              "quantity": 4,
+              "manufacturing_cost": 8,
+              "common_reference_value": 8
+            }
+          },
+          "net_assets_at_manufacturing_cost": 24,
+          "net_assets_at_common_prices": 24
+        },
+        "closing": {
+          "cash": 23.46810867422466,
+          "deposits": 0,
+          "bank_principal": 0,
+          "cash_obligations": 0,
+          "wage_arrears": 0,
+          "scrip_liabilities": 0,
+          "owner_loan": 0,
+          "inventory": {
+            "wood": {
+              "quantity": 6,
+              "manufacturing_cost": 11.875512244331507,
+              "common_reference_value": 12
+            },
+            "furniture": {
+              "quantity": 1,
+              "manufacturing_cost": 6.958504081443836,
+              "common_reference_value": 18
+            }
+          },
+          "net_assets_at_manufacturing_cost": 42.302125000000004,
+          "net_assets_at_common_prices": 53.46810867422466
+        },
+        "boundary": "after_production_payroll_arrears_and_obligations",
+        "measured_turns": 2,
+        "forecast": null,
+        "opening_projection": {
+          "firm_id": 11751,
+          "region": "Planning fixture",
+          "currency": "Planning fixture",
+          "turn": 1,
+          "phase": "opening",
+          "input_good": "wood",
+          "output_good": "furniture",
+          "cash": 16.0,
+          "inputs": 4,
+          "outputs": 0,
+          "payroll": 3.0,
+          "liabilities": 0,
+          "slots": 1,
+          "input_per_slot": 2,
+          "output_per_slot": 1.15,
+          "chance": 1.0,
+          "max_inventory": 200,
+          "input_price": 2.0,
+          "output_price": 12.6,
+          "supply": 40,
+          "demand": 2.0,
+          "baseline_quantity": 4,
+          "signature": [
+            "furniture",
+            "wood",
+            2,
+            1,
+            [
+              11752
+            ],
+            1,
+            [],
+            3,
+            8.0
+          ],
+          "due_schedule": [],
+          "demand_per_turn": 2.0,
+          "buyer_budget": 500.0,
+          "deposits": 0,
+          "credit_capacity": 1800.0,
+          "reserve_fraction": 0.1,
+          "interest_rate": 0.001,
+          "loans": [],
+          "credit_turns_remaining": 20,
+          "credit_profitable": true,
+          "last_borrow_turn": -1,
+          "work_options": [
+            [
+              1,
+              1.15,
+              3.0
+            ]
+          ],
+          "workshop_ratio": 0,
+          "protected_inputs": 0,
+          "turn_sales": 0,
+          "turn_interest": 0,
+          "credit_limit": 1800.0
+        },
+        "first_input_quantity": 4.0,
+        "input_quantity": 6.0,
+        "input_spend": 11.814016325775343,
+        "output_produced": 2.0,
+        "output_sold": 1.0,
+        "sale_receipts": 25.282125,
+        "wages_paid": 6.0,
+        "obligations_paid": 0,
+        "interest_paid": 0,
+        "unposted_cash_change": [
+          0.0,
+          0.0
+        ],
+        "aggregate_cash_change": 0.0,
+        "turns": [
+          {
+            "turn": 1,
+            "boundary": "after_production_payroll_arrears_and_obligations",
+            "decision": null
+          },
+          {
+            "turn": 2,
+            "boundary": "after_production_payroll_arrears_and_obligations",
+            "decision": null
+          }
+        ]
+      },
+      "net_assets_delta": -0.020000000000003126,
+      "common_price_net_assets_delta": -0.18598367422465856,
+      "outcome": "lower"
+    },
+    {
+      "case": {
+        "name": "no_observed_demand",
+        "family": "decline",
+        "seed": 116,
+        "cash": 14,
+        "workers": 1,
+        "wage": 3,
+        "input_price": 2,
+        "output_price": 18,
+        "initial_inputs": 0,
+        "demand": 0,
+        "buyer_cash": 0,
+        "supply": 40,
+        "turns": 2,
+        "obligation": 0,
+        "deposits": 0,
+        "debt": 0,
+        "loss_turns": 0,
+        "frozen": false,
+        "initial_outputs": 0,
+        "food_price": null
+      },
+      "active": {
+        "mode": "active",
+        "first_decision": {
+          "action_taken": "PAUSE_PRODUCTION",
+          "details": {
+            "plan_id": "Planning fixture:11769:1",
+            "cursor": 0,
+            "status": "waiting_sale",
+            "input_quantity": 0
+          }
+        },
+        "opening": {
+          "cash": 14,
+          "deposits": 0,
+          "bank_principal": 0,
+          "cash_obligations": 0,
+          "wage_arrears": 0,
+          "scrip_liabilities": 0,
+          "owner_loan": 0,
+          "inventory": {},
+          "net_assets_at_manufacturing_cost": 14,
+          "net_assets_at_common_prices": 14
+        },
+        "closing": {
+          "cash": 14,
+          "deposits": 0,
+          "bank_principal": 0,
+          "cash_obligations": 0,
+          "wage_arrears": 0,
+          "scrip_liabilities": 0,
+          "owner_loan": 0,
+          "inventory": {},
+          "net_assets_at_manufacturing_cost": 14,
+          "net_assets_at_common_prices": 14
+        },
+        "boundary": "after_production_payroll_arrears_and_obligations",
+        "measured_turns": 2,
+        "forecast": {
+          "status": "found",
+          "steps": [
+            {
+              "quantity": 0,
+              "limit_price": 2.0,
+              "turn": 1,
+              "workers": 0
+            },
+            {
+              "quantity": 0,
+              "limit_price": 2.0,
+              "turn": 2,
+              "workers": 0
+            }
+          ],
+          "baseline_value": 0.01699999999999946,
+          "candidate_value": 14.0,
+          "expanded": 23,
+          "reason": "higher_terminal_value"
+        },
+        "opening_projection": {
+          "firm_id": 11769,
+          "region": "Planning fixture",
+          "currency": "Planning fixture",
+          "turn": 1,
+          "phase": "opening",
+          "input_good": "wood",
+          "output_good": "furniture",
+          "cash": 14.0,
+          "inputs": 0,
+          "outputs": 0,
+          "payroll": 3.0,
+          "liabilities": 0,
+          "slots": 1,
+          "input_per_slot": 2,
+          "output_per_slot": 1.15,
+          "chance": 1.0,
+          "max_inventory": 200,
+          "input_price": 2.0,
+          "output_price": 12.6,
+          "supply": 40,
+          "demand": 0.0,
+          "baseline_quantity": 8,
+          "signature": [
+            "furniture",
+            "wood",
+            2,
+            1,
+            [
+              11770
+            ],
+            1,
+            [],
+            3,
+            8.0
+          ],
+          "due_schedule": [],
+          "demand_per_turn": 0.0,
+          "buyer_budget": 0,
+          "deposits": 0,
+          "credit_capacity": 1800.0,
+          "reserve_fraction": 0.1,
+          "interest_rate": 0.001,
+          "loans": [],
+          "credit_turns_remaining": 20,
+          "credit_profitable": false,
+          "last_borrow_turn": -1,
+          "work_options": [
+            [
+              1,
+              1.15,
+              3.0
+            ]
+          ],
+          "workshop_ratio": 0,
+          "protected_inputs": 0,
+          "turn_sales": 0,
+          "turn_interest": 0,
+          "credit_limit": 1800.0
+        },
+        "first_input_quantity": 0,
+        "input_quantity": 0,
+        "input_spend": 0,
+        "output_produced": 0,
+        "output_sold": 0,
+        "sale_receipts": 0,
+        "wages_paid": 0,
+        "obligations_paid": 0,
+        "interest_paid": 0,
+        "unposted_cash_change": [
+          0.0,
+          0.0
+        ],
+        "aggregate_cash_change": 4.547473508864641e-13,
+        "turns": [
+          {
+            "turn": 1,
+            "boundary": "after_production_payroll_arrears_and_obligations",
+            "decision": {
+              "action_taken": "PAUSE_PRODUCTION",
+              "details": {
+                "plan_id": "Planning fixture:11769:1",
+                "cursor": 0,
+                "status": "waiting_sale",
+                "input_quantity": 0
+              }
+            }
+          },
+          {
+            "turn": 2,
+            "boundary": "after_production_payroll_arrears_and_obligations",
+            "decision": {
+              "action_taken": "PAUSE_PRODUCTION",
+              "details": {
+                "plan_id": "Planning fixture:11769:1",
+                "cursor": 1,
+                "status": "waiting_sale",
+                "input_quantity": 0
+              }
+            }
+          }
+        ],
+        "forecast_comparable_terminal_value": 14.0,
+        "forecast_error": 0.0
+      },
+      "baseline": {
+        "mode": "off",
+        "first_decision": {
+          "action_taken": "REDUCE_OR_PAUSE_OUTPUT",
+          "details": {
+            "worker_ids": [
+              11770
+            ],
+            "resume_turn": 6,
+            "estimated_margin": -7.0,
+            "max_employees_before": 0,
+            "max_employees_after": 0
+          },
+          "selected_score": 10.0,
+          "candidate_options": [
+            {
+              "candidate": "reduce_or_pause_output",
+              "feasible": true,
+              "good": "wood",
+              "shortage": 2,
+              "estimated_margin": -7.0,
+              "score": 10.0,
+              "reason": "input cost and payroll exceed expected output receipts"
+            }
+          ]
+        },
+        "opening": {
+          "cash": 14,
+          "deposits": 0,
+          "bank_principal": 0,
+          "cash_obligations": 0,
+          "wage_arrears": 0,
+          "scrip_liabilities": 0,
+          "owner_loan": 0,
+          "inventory": {},
+          "net_assets_at_manufacturing_cost": 14,
+          "net_assets_at_common_prices": 14
+        },
+        "closing": {
+          "cash": 6.08,
+          "deposits": 0,
+          "bank_principal": 0,
+          "cash_obligations": 0,
+          "wage_arrears": 0,
+          "scrip_liabilities": 0,
+          "owner_loan": 0,
+          "inventory": {
+            "wood": {
+              "quantity": 4,
+              "manufacturing_cost": 7.92,
+              "common_reference_value": 8
+            }
+          },
+          "net_assets_at_manufacturing_cost": 14.0,
+          "net_assets_at_common_prices": 14.08
+        },
+        "boundary": "after_production_payroll_arrears_and_obligations",
+        "measured_turns": 2,
+        "forecast": null,
+        "opening_projection": {
+          "firm_id": 11769,
+          "region": "Planning fixture",
+          "currency": "Planning fixture",
+          "turn": 1,
+          "phase": "opening",
+          "input_good": "wood",
+          "output_good": "furniture",
+          "cash": 14.0,
+          "inputs": 0,
+          "outputs": 0,
+          "payroll": 3.0,
+          "liabilities": 0,
+          "slots": 1,
+          "input_per_slot": 2,
+          "output_per_slot": 1.15,
+          "chance": 1.0,
+          "max_inventory": 200,
+          "input_price": 2.0,
+          "output_price": 12.6,
+          "supply": 40,
+          "demand": 0.0,
+          "baseline_quantity": 8,
+          "signature": [
+            "furniture",
+            "wood",
+            2,
+            1,
+            [
+              11770
+            ],
+            1,
+            [],
+            3,
+            8.0
+          ],
+          "due_schedule": [],
+          "demand_per_turn": 0.0,
+          "buyer_budget": 0,
+          "deposits": 0,
+          "credit_capacity": 1800.0,
+          "reserve_fraction": 0.1,
+          "interest_rate": 0.001,
+          "loans": [],
+          "credit_turns_remaining": 20,
+          "credit_profitable": false,
+          "last_borrow_turn": -1,
+          "work_options": [
+            [
+              1,
+              1.15,
+              3.0
+            ]
+          ],
+          "workshop_ratio": 0,
+          "protected_inputs": 0,
+          "turn_sales": 0,
+          "turn_interest": 0,
+          "credit_limit": 1800.0
+        },
+        "first_input_quantity": 4.0,
+        "input_quantity": 4.0,
+        "input_spend": 7.92,
+        "output_produced": 0,
+        "output_sold": 0,
+        "sale_receipts": 0,
+        "wages_paid": 0,
+        "obligations_paid": 0,
+        "interest_paid": 0,
+        "unposted_cash_change": [
+          0.0,
+          0.0
+        ],
+        "aggregate_cash_change": 4.547473508864641e-13,
+        "turns": [
+          {
+            "turn": 1,
+            "boundary": "after_production_payroll_arrears_and_obligations",
+            "decision": {
+              "action_taken": "REDUCE_OR_PAUSE_OUTPUT",
+              "details": {
+                "worker_ids": [
+                  11770
+                ],
+                "resume_turn": 6,
+                "estimated_margin": -7.0,
+                "max_employees_before": 0,
+                "max_employees_after": 0
+              },
+              "selected_score": 10.0,
+              "candidate_options": [
+                {
+                  "candidate": "reduce_or_pause_output",
+                  "feasible": true,
+                  "good": "wood",
+                  "shortage": 2,
+                  "estimated_margin": -7.0,
+                  "score": 10.0,
+                  "reason": "input cost and payroll exceed expected output receipts"
+                }
+              ]
+            }
+          },
+          {
+            "turn": 2,
+            "boundary": "after_production_payroll_arrears_and_obligations",
+            "decision": null
+          }
+        ]
+      },
+      "net_assets_delta": 0.0,
+      "common_price_net_assets_delta": -0.08000000000000007,
+      "outcome": "tie"
+    },
+    {
+      "case": {
+        "name": "buyer_unfunded",
+        "family": "decline",
+        "seed": 117,
+        "cash": 14,
+        "workers": 1,
+        "wage": 3,
+        "input_price": 2,
+        "output_price": 18,
+        "initial_inputs": 0,
+        "demand": 1,
+        "buyer_cash": 0,
+        "supply": 40,
+        "turns": 2,
+        "obligation": 0,
+        "deposits": 0,
+        "debt": 0,
+        "loss_turns": 0,
+        "frozen": false,
+        "initial_outputs": 0,
+        "food_price": null
+      },
+      "active": {
+        "mode": "active",
+        "first_decision": {
+          "action_taken": "PAUSE_PRODUCTION",
+          "details": {
+            "plan_id": "Planning fixture:11787:1",
+            "cursor": 0,
+            "status": "waiting_sale",
+            "input_quantity": 0
+          }
+        },
+        "opening": {
+          "cash": 14,
+          "deposits": 0,
+          "bank_principal": 0,
+          "cash_obligations": 0,
+          "wage_arrears": 0,
+          "scrip_liabilities": 0,
+          "owner_loan": 0,
+          "inventory": {},
+          "net_assets_at_manufacturing_cost": 14,
+          "net_assets_at_common_prices": 14
+        },
+        "closing": {
+          "cash": 14,
+          "deposits": 0,
+          "bank_principal": 0,
+          "cash_obligations": 0,
+          "wage_arrears": 0,
+          "scrip_liabilities": 0,
+          "owner_loan": 0,
+          "inventory": {},
+          "net_assets_at_manufacturing_cost": 14,
+          "net_assets_at_common_prices": 14
+        },
+        "boundary": "after_production_payroll_arrears_and_obligations",
+        "measured_turns": 2,
+        "forecast": {
+          "status": "found",
+          "steps": [
+            {
+              "quantity": 0,
+              "limit_price": 2.0,
+              "turn": 1,
+              "workers": 0
+            },
+            {
+              "quantity": 0,
+              "limit_price": 2.0,
+              "turn": 2,
+              "workers": 0
+            }
+          ],
+          "baseline_value": 0.01699999999999946,
+          "candidate_value": 14.0,
+          "expanded": 23,
+          "reason": "higher_terminal_value"
+        },
+        "opening_projection": {
+          "firm_id": 11787,
+          "region": "Planning fixture",
+          "currency": "Planning fixture",
+          "turn": 1,
+          "phase": "opening",
+          "input_good": "wood",
+          "output_good": "furniture",
+          "cash": 14.0,
+          "inputs": 0,
+          "outputs": 0,
+          "payroll": 3.0,
+          "liabilities": 0,
+          "slots": 1,
+          "input_per_slot": 2,
+          "output_per_slot": 1.15,
+          "chance": 1.0,
+          "max_inventory": 200,
+          "input_price": 2.0,
+          "output_price": 12.6,
+          "supply": 40,
+          "demand": 0.0,
+          "baseline_quantity": 8,
+          "signature": [
+            "furniture",
+            "wood",
+            2,
+            1,
+            [
+              11788
+            ],
+            1,
+            [],
+            3,
+            8.0
+          ],
+          "due_schedule": [],
+          "demand_per_turn": 0.0,
+          "buyer_budget": 0,
+          "deposits": 0,
+          "credit_capacity": 1800.0,
+          "reserve_fraction": 0.1,
+          "interest_rate": 0.001,
+          "loans": [],
+          "credit_turns_remaining": 20,
+          "credit_profitable": false,
+          "last_borrow_turn": -1,
+          "work_options": [
+            [
+              1,
+              1.15,
+              3.0
+            ]
+          ],
+          "workshop_ratio": 0,
+          "protected_inputs": 0,
+          "turn_sales": 0,
+          "turn_interest": 0,
+          "credit_limit": 1800.0
+        },
+        "first_input_quantity": 0,
+        "input_quantity": 0,
+        "input_spend": 0,
+        "output_produced": 0,
+        "output_sold": 0,
+        "sale_receipts": 0,
+        "wages_paid": 0,
+        "obligations_paid": 0,
+        "interest_paid": 0,
+        "unposted_cash_change": [
+          0.0,
+          0.0
+        ],
+        "aggregate_cash_change": 4.547473508864641e-13,
+        "turns": [
+          {
+            "turn": 1,
+            "boundary": "after_production_payroll_arrears_and_obligations",
+            "decision": {
+              "action_taken": "PAUSE_PRODUCTION",
+              "details": {
+                "plan_id": "Planning fixture:11787:1",
+                "cursor": 0,
+                "status": "waiting_sale",
+                "input_quantity": 0
+              }
+            }
+          },
+          {
+            "turn": 2,
+            "boundary": "after_production_payroll_arrears_and_obligations",
+            "decision": {
+              "action_taken": "PAUSE_PRODUCTION",
+              "details": {
+                "plan_id": "Planning fixture:11787:1",
+                "cursor": 1,
+                "status": "waiting_sale",
+                "input_quantity": 0
+              }
+            }
+          }
+        ],
+        "forecast_comparable_terminal_value": 14.0,
+        "forecast_error": 0.0
+      },
+      "baseline": {
+        "mode": "off",
+        "first_decision": {
+          "action_taken": "REDUCE_OR_PAUSE_OUTPUT",
+          "details": {
+            "worker_ids": [
+              11788
+            ],
+            "resume_turn": 6,
+            "estimated_margin": -7.0,
+            "max_employees_before": 0,
+            "max_employees_after": 0
+          },
+          "selected_score": 10.0,
+          "candidate_options": [
+            {
+              "candidate": "reduce_or_pause_output",
+              "feasible": true,
+              "good": "wood",
+              "shortage": 2,
+              "estimated_margin": -7.0,
+              "score": 10.0,
+              "reason": "input cost and payroll exceed expected output receipts"
+            }
+          ]
+        },
+        "opening": {
+          "cash": 14,
+          "deposits": 0,
+          "bank_principal": 0,
+          "cash_obligations": 0,
+          "wage_arrears": 0,
+          "scrip_liabilities": 0,
+          "owner_loan": 0,
+          "inventory": {},
+          "net_assets_at_manufacturing_cost": 14,
+          "net_assets_at_common_prices": 14
+        },
+        "closing": {
+          "cash": 6.08,
+          "deposits": 0,
+          "bank_principal": 0,
+          "cash_obligations": 0,
+          "wage_arrears": 0,
+          "scrip_liabilities": 0,
+          "owner_loan": 0,
+          "inventory": {
+            "wood": {
+              "quantity": 4,
+              "manufacturing_cost": 7.92,
+              "common_reference_value": 8
+            }
+          },
+          "net_assets_at_manufacturing_cost": 14.0,
+          "net_assets_at_common_prices": 14.08
+        },
+        "boundary": "after_production_payroll_arrears_and_obligations",
+        "measured_turns": 2,
+        "forecast": null,
+        "opening_projection": {
+          "firm_id": 11787,
+          "region": "Planning fixture",
+          "currency": "Planning fixture",
+          "turn": 1,
+          "phase": "opening",
+          "input_good": "wood",
+          "output_good": "furniture",
+          "cash": 14.0,
+          "inputs": 0,
+          "outputs": 0,
+          "payroll": 3.0,
+          "liabilities": 0,
+          "slots": 1,
+          "input_per_slot": 2,
+          "output_per_slot": 1.15,
+          "chance": 1.0,
+          "max_inventory": 200,
+          "input_price": 2.0,
+          "output_price": 12.6,
+          "supply": 40,
+          "demand": 0.0,
+          "baseline_quantity": 8,
+          "signature": [
+            "furniture",
+            "wood",
+            2,
+            1,
+            [
+              11788
+            ],
+            1,
+            [],
+            3,
+            8.0
+          ],
+          "due_schedule": [],
+          "demand_per_turn": 0.0,
+          "buyer_budget": 0,
+          "deposits": 0,
+          "credit_capacity": 1800.0,
+          "reserve_fraction": 0.1,
+          "interest_rate": 0.001,
+          "loans": [],
+          "credit_turns_remaining": 20,
+          "credit_profitable": false,
+          "last_borrow_turn": -1,
+          "work_options": [
+            [
+              1,
+              1.15,
+              3.0
+            ]
+          ],
+          "workshop_ratio": 0,
+          "protected_inputs": 0,
+          "turn_sales": 0,
+          "turn_interest": 0,
+          "credit_limit": 1800.0
+        },
+        "first_input_quantity": 4.0,
+        "input_quantity": 4.0,
+        "input_spend": 7.92,
+        "output_produced": 0,
+        "output_sold": 0,
+        "sale_receipts": 0,
+        "wages_paid": 0,
+        "obligations_paid": 0,
+        "interest_paid": 0,
+        "unposted_cash_change": [
+          0.0,
+          0.0
+        ],
+        "aggregate_cash_change": 4.547473508864641e-13,
+        "turns": [
+          {
+            "turn": 1,
+            "boundary": "after_production_payroll_arrears_and_obligations",
+            "decision": {
+              "action_taken": "REDUCE_OR_PAUSE_OUTPUT",
+              "details": {
+                "worker_ids": [
+                  11788
+                ],
+                "resume_turn": 6,
+                "estimated_margin": -7.0,
+                "max_employees_before": 0,
+                "max_employees_after": 0
+              },
+              "selected_score": 10.0,
+              "candidate_options": [
+                {
+                  "candidate": "reduce_or_pause_output",
+                  "feasible": true,
+                  "good": "wood",
+                  "shortage": 2,
+                  "estimated_margin": -7.0,
+                  "score": 10.0,
+                  "reason": "input cost and payroll exceed expected output receipts"
+                }
+              ]
+            }
+          },
+          {
+            "turn": 2,
+            "boundary": "after_production_payroll_arrears_and_obligations",
+            "decision": null
+          }
+        ]
+      },
+      "net_assets_delta": 0.0,
+      "common_price_net_assets_delta": -0.08000000000000007,
+      "outcome": "tie"
+    },
+    {
+      "case": {
+        "name": "negative_material_contribution",
+        "family": "decline",
+        "seed": 118,
+        "cash": 30,
+        "workers": 1,
+        "wage": 3,
+        "input_price": 3,
+        "output_price": 2,
+        "initial_inputs": 0,
+        "demand": 1,
+        "buyer_cash": 500,
+        "supply": 40,
+        "turns": 2,
+        "obligation": 0,
+        "deposits": 0,
+        "debt": 0,
+        "loss_turns": 0,
+        "frozen": false,
+        "initial_outputs": 0,
+        "food_price": null
+      },
+      "active": {
+        "mode": "active",
+        "first_decision": {
+          "action_taken": "PAUSE_PRODUCTION",
+          "details": {
+            "plan_id": "Planning fixture:11805:1",
+            "cursor": 0,
+            "status": "waiting_sale",
+            "input_quantity": 0
+          }
+        },
+        "opening": {
+          "cash": 30,
+          "deposits": 0,
+          "bank_principal": 0,
+          "cash_obligations": 0,
+          "wage_arrears": 0,
+          "scrip_liabilities": 0,
+          "owner_loan": 0,
+          "inventory": {},
+          "net_assets_at_manufacturing_cost": 30,
+          "net_assets_at_common_prices": 30
+        },
+        "closing": {
+          "cash": 30,
+          "deposits": 0,
+          "bank_principal": 0,
+          "cash_obligations": 0,
+          "wage_arrears": 0,
+          "scrip_liabilities": 0,
+          "owner_loan": 0,
+          "inventory": {},
+          "net_assets_at_manufacturing_cost": 30,
+          "net_assets_at_common_prices": 30
+        },
+        "boundary": "after_production_payroll_arrears_and_obligations",
+        "measured_turns": 2,
+        "forecast": {
+          "status": "found",
+          "steps": [
+            {
+              "quantity": 0,
+              "limit_price": 3.0,
+              "turn": 1,
+              "workers": 0
+            },
+            {
+              "quantity": 0,
+              "limit_price": 3.0,
+              "turn": 2,
+              "workers": 0
+            }
+          ],
+          "baseline_value": 14.799999999999999,
+          "candidate_value": 30.0,
+          "expanded": 24,
+          "reason": "higher_terminal_value"
+        },
+        "opening_projection": {
+          "firm_id": 11805,
+          "region": "Planning fixture",
+          "currency": "Planning fixture",
+          "turn": 1,
+          "phase": "opening",
+          "input_good": "wood",
+          "output_good": "furniture",
+          "cash": 30.0,
+          "inputs": 0,
+          "outputs": 0,
+          "payroll": 3.0,
+          "liabilities": 0,
+          "slots": 1,
+          "input_per_slot": 2,
+          "output_per_slot": 1.15,
+          "chance": 1.0,
+          "max_inventory": 200,
+          "input_price": 3.0,
+          "output_price": 1.4,
+          "supply": 40,
+          "demand": 1.0,
+          "baseline_quantity": 8,
+          "signature": [
+            "furniture",
+            "wood",
+            2,
+            1,
+            [
+              11806
+            ],
+            1,
+            [],
+            3,
+            8.0
+          ],
+          "due_schedule": [],
+          "demand_per_turn": 1.0,
+          "buyer_budget": 500.0,
+          "deposits": 0,
+          "credit_capacity": 1800.0,
+          "reserve_fraction": 0.1,
+          "interest_rate": 0.001,
+          "loans": [],
+          "credit_turns_remaining": 20,
+          "credit_profitable": false,
+          "last_borrow_turn": -1,
+          "work_options": [
+            [
+              1,
+              1.15,
+              3.0
+            ]
+          ],
+          "workshop_ratio": 0,
+          "protected_inputs": 0,
+          "turn_sales": 0,
+          "turn_interest": 0,
+          "credit_limit": 1800.0
+        },
+        "first_input_quantity": 0,
+        "input_quantity": 0,
+        "input_spend": 0,
+        "output_produced": 0,
+        "output_sold": 0,
+        "sale_receipts": 0,
+        "wages_paid": 0,
+        "obligations_paid": 0,
+        "interest_paid": 0,
+        "unposted_cash_change": [
+          0.0,
+          0.0
+        ],
+        "aggregate_cash_change": 0.0,
+        "turns": [
+          {
+            "turn": 1,
+            "boundary": "after_production_payroll_arrears_and_obligations",
+            "decision": {
+              "action_taken": "PAUSE_PRODUCTION",
+              "details": {
+                "plan_id": "Planning fixture:11805:1",
+                "cursor": 0,
+                "status": "waiting_sale",
+                "input_quantity": 0
+              }
+            }
+          },
+          {
+            "turn": 2,
+            "boundary": "after_production_payroll_arrears_and_obligations",
+            "decision": {
+              "action_taken": "PAUSE_PRODUCTION",
+              "details": {
+                "plan_id": "Planning fixture:11805:1",
+                "cursor": 1,
+                "status": "waiting_sale",
+                "input_quantity": 0
+              }
+            }
+          }
+        ],
+        "forecast_comparable_terminal_value": 30.0,
+        "forecast_error": 0.0
+      },
+      "baseline": {
+        "mode": "off",
+        "first_decision": {
+          "action_taken": "REDUCE_OR_PAUSE_OUTPUT",
+          "details": {
+            "worker_ids": [
+              11806
+            ],
+            "resume_turn": 6,
+            "estimated_margin": -7.6,
+            "max_employees_before": 0,
+            "max_employees_after": 0
+          },
+          "selected_score": 10.6,
+          "candidate_options": [
+            {
+              "candidate": "reduce_or_pause_output",
+              "feasible": true,
+              "good": "wood",
+              "shortage": 2,
+              "estimated_margin": -7.6,
+              "score": 10.6,
+              "reason": "input cost and payroll exceed expected output receipts"
+            }
+          ]
+        },
+        "opening": {
+          "cash": 30,
+          "deposits": 0,
+          "bank_principal": 0,
+          "cash_obligations": 0,
+          "wage_arrears": 0,
+          "scrip_liabilities": 0,
+          "owner_loan": 0,
+          "inventory": {},
+          "net_assets_at_manufacturing_cost": 30,
+          "net_assets_at_common_prices": 30
+        },
+        "closing": {
+          "cash": 21.238463267005475,
+          "deposits": 0,
+          "bank_principal": 0,
+          "cash_obligations": 0,
+          "wage_arrears": 0,
+          "scrip_liabilities": 0,
+          "owner_loan": 0,
+          "inventory": {
+            "wood": {
+              "quantity": 3,
+              "manufacturing_cost": 8.761536732994523,
+              "common_reference_value": 9
+            }
+          },
+          "net_assets_at_manufacturing_cost": 30.0,
+          "net_assets_at_common_prices": 30.238463267005475
+        },
+        "boundary": "after_production_payroll_arrears_and_obligations",
+        "measured_turns": 2,
+        "forecast": null,
+        "opening_projection": {
+          "firm_id": 11805,
+          "region": "Planning fixture",
+          "currency": "Planning fixture",
+          "turn": 1,
+          "phase": "opening",
+          "input_good": "wood",
+          "output_good": "furniture",
+          "cash": 30.0,
+          "inputs": 0,
+          "outputs": 0,
+          "payroll": 3.0,
+          "liabilities": 0,
+          "slots": 1,
+          "input_per_slot": 2,
+          "output_per_slot": 1.15,
+          "chance": 1.0,
+          "max_inventory": 200,
+          "input_price": 3.0,
+          "output_price": 1.4,
+          "supply": 40,
+          "demand": 1.0,
+          "baseline_quantity": 8,
+          "signature": [
+            "furniture",
+            "wood",
+            2,
+            1,
+            [
+              11806
+            ],
+            1,
+            [],
+            3,
+            8.0
+          ],
+          "due_schedule": [],
+          "demand_per_turn": 1.0,
+          "buyer_budget": 500.0,
+          "deposits": 0,
+          "credit_capacity": 1800.0,
+          "reserve_fraction": 0.1,
+          "interest_rate": 0.001,
+          "loans": [],
+          "credit_turns_remaining": 20,
+          "credit_profitable": false,
+          "last_borrow_turn": -1,
+          "work_options": [
+            [
+              1,
+              1.15,
+              3.0
+            ]
+          ],
+          "workshop_ratio": 0,
+          "protected_inputs": 0,
+          "turn_sales": 0,
+          "turn_interest": 0,
+          "credit_limit": 1800.0
+        },
+        "first_input_quantity": 0,
+        "input_quantity": 3.0,
+        "input_spend": 8.761536732994523,
+        "output_produced": 0,
+        "output_sold": 0,
+        "sale_receipts": 0,
+        "wages_paid": 0,
+        "obligations_paid": 0,
+        "interest_paid": 0,
+        "unposted_cash_change": [
+          0.0,
+          -0.0
+        ],
+        "aggregate_cash_change": 0.0,
+        "turns": [
+          {
+            "turn": 1,
+            "boundary": "after_production_payroll_arrears_and_obligations",
+            "decision": {
+              "action_taken": "REDUCE_OR_PAUSE_OUTPUT",
+              "details": {
+                "worker_ids": [
+                  11806
+                ],
+                "resume_turn": 6,
+                "estimated_margin": -7.6,
+                "max_employees_before": 0,
+                "max_employees_after": 0
+              },
+              "selected_score": 10.6,
+              "candidate_options": [
+                {
+                  "candidate": "reduce_or_pause_output",
+                  "feasible": true,
+                  "good": "wood",
+                  "shortage": 2,
+                  "estimated_margin": -7.6,
+                  "score": 10.6,
+                  "reason": "input cost and payroll exceed expected output receipts"
+                }
+              ]
+            }
+          },
+          {
+            "turn": 2,
+            "boundary": "after_production_payroll_arrears_and_obligations",
+            "decision": null
+          }
+        ]
+      },
+      "net_assets_delta": 0.0,
+      "common_price_net_assets_delta": -0.23846326700547493,
+      "outcome": "tie"
+    },
+    {
+      "case": {
+        "name": "payroll_leaves_no_input_budget",
+        "family": "decline",
+        "seed": 119,
+        "cash": 5,
+        "workers": 1,
+        "wage": 3,
+        "input_price": 2,
+        "output_price": 18,
+        "initial_inputs": 0,
+        "demand": 1,
+        "buyer_cash": 500,
+        "supply": 40,
+        "turns": 2,
+        "obligation": 0,
+        "deposits": 0,
+        "debt": 0,
+        "loss_turns": 0,
+        "frozen": false,
+        "initial_outputs": 0,
+        "food_price": null
+      },
+      "active": {
+        "mode": "active",
+        "first_decision": {
+          "action_taken": "PRODUCTION_PLAN",
+          "details": {
+            "plan_id": "Planning fixture:11823:1",
+            "cursor": 0,
+            "status": "ready",
+            "input_quantity": 2
+          }
+        },
+        "opening": {
+          "cash": 5,
+          "deposits": 0,
+          "bank_principal": 0,
+          "cash_obligations": 0,
+          "wage_arrears": 0,
+          "scrip_liabilities": 0,
+          "owner_loan": 0,
+          "inventory": {},
+          "net_assets_at_manufacturing_cost": 5,
+          "net_assets_at_common_prices": 5
+        },
+        "closing": {
+          "cash": 25.394167244064896,
+          "deposits": 0,
+          "bank_principal": 8.962,
+          "cash_obligations": 0,
+          "wage_arrears": 0,
+          "scrip_liabilities": 0,
+          "owner_loan": 0,
+          "inventory": {
+            "furniture": {
+              "quantity": 1,
+              "manufacturing_cost": 6.887957755935104,
+              "common_reference_value": 18
+            }
+          },
+          "net_assets_at_manufacturing_cost": 23.320125,
+          "net_assets_at_common_prices": 34.4321672440649
+        },
+        "boundary": "after_production_payroll_arrears_and_obligations",
+        "measured_turns": 2,
+        "forecast": {
+          "status": "found",
+          "steps": [
+            {
+              "quantity": 2,
+              "limit_price": 2.0,
+              "turn": 1,
+              "workers": 1
+            },
+            {
+              "quantity": 2,
+              "limit_price": 2.0,
+              "turn": 2,
+              "workers": 1
+            }
+          ],
+          "baseline_value": 16.198000000000004,
+          "candidate_value": 16.198000000000004,
+          "expanded": 25,
+          "reason": "ordinary_policy_selected"
+        },
+        "opening_projection": {
+          "firm_id": 11823,
+          "region": "Planning fixture",
+          "currency": "Planning fixture",
+          "turn": 1,
+          "phase": "opening",
+          "input_good": "wood",
+          "output_good": "furniture",
+          "cash": 5.0,
+          "inputs": 0,
+          "outputs": 0,
+          "payroll": 3.0,
+          "liabilities": 0,
+          "slots": 1,
+          "input_per_slot": 2,
+          "output_per_slot": 1.15,
+          "chance": 1.0,
+          "max_inventory": 200,
+          "input_price": 2.0,
+          "output_price": 12.6,
+          "supply": 40,
+          "demand": 1.0,
+          "baseline_quantity": 8,
+          "signature": [
+            "furniture",
+            "wood",
+            2,
+            1,
+            [
+              11824
+            ],
+            1,
+            [],
+            3,
+            8.0
+          ],
+          "due_schedule": [],
+          "demand_per_turn": 1.0,
+          "buyer_budget": 500.0,
+          "deposits": 0,
+          "credit_capacity": 1800.0,
+          "reserve_fraction": 0.1,
+          "interest_rate": 0.001,
+          "loans": [],
+          "credit_turns_remaining": 20,
+          "credit_profitable": true,
+          "last_borrow_turn": -1,
+          "work_options": [
+            [
+              1,
+              1.15,
+              3.0
+            ]
+          ],
+          "workshop_ratio": 0,
+          "protected_inputs": 0,
+          "turn_sales": 0,
+          "turn_interest": 0,
+          "credit_limit": 1800.0
+        },
+        "first_input_quantity": 2.0,
+        "input_quantity": 4.0,
+        "input_spend": 7.847957755935104,
+        "output_produced": 2.0,
+        "output_sold": 1.0,
+        "sale_receipts": 25.282125,
+        "wages_paid": 6.0,
+        "obligations_paid": 0,
+        "interest_paid": 0.002,
+        "unposted_cash_change": [
+          0.0,
+          0.0
+        ],
+        "aggregate_cash_change": 0.0,
+        "turns": [
+          {
+            "turn": 1,
+            "boundary": "after_production_payroll_arrears_and_obligations",
+            "decision": {
+              "action_taken": "PRODUCTION_PLAN",
+              "details": {
+                "plan_id": "Planning fixture:11823:1",
+                "cursor": 0,
+                "status": "ready",
+                "input_quantity": 2
+              }
+            }
+          },
+          {
+            "turn": 2,
+            "boundary": "after_production_payroll_arrears_and_obligations",
+            "decision": {
+              "action_taken": "PRODUCTION_PLAN",
+              "details": {
+                "plan_id": "Planning fixture:11823:1",
+                "cursor": 1,
+                "status": "ready",
+                "input_quantity": 2
+              }
+            }
+          }
+        ],
+        "forecast_comparable_terminal_value": 29.032167244064894,
+        "forecast_error": 12.83416724406489
+      },
+      "baseline": {
+        "mode": "off",
+        "first_decision": null,
+        "opening": {
+          "cash": 5,
+          "deposits": 0,
+          "bank_principal": 0,
+          "cash_obligations": 0,
+          "wage_arrears": 0,
+          "scrip_liabilities": 0,
+          "owner_loan": 0,
+          "inventory": {},
+          "net_assets_at_manufacturing_cost": 5,
+          "net_assets_at_common_prices": 5
+        },
+        "closing": {
+          "cash": 22.282125,
+          "deposits": 0,
+          "bank_principal": 5.849917755935103,
+          "cash_obligations": 0,
+          "wage_arrears": 0,
+          "scrip_liabilities": 0,
+          "owner_loan": 0,
+          "inventory": {
+            "furniture": {
+              "quantity": 1,
+              "manufacturing_cost": 6.887957755935104,
+              "common_reference_value": 18
+            }
+          },
+          "net_assets_at_manufacturing_cost": 23.320165000000003,
+          "net_assets_at_common_prices": 34.4322072440649
+        },
+        "boundary": "after_production_payroll_arrears_and_obligations",
+        "measured_turns": 2,
+        "forecast": null,
+        "opening_projection": {
+          "firm_id": 11823,
+          "region": "Planning fixture",
+          "currency": "Planning fixture",
+          "turn": 1,
+          "phase": "opening",
+          "input_good": "wood",
+          "output_good": "furniture",
+          "cash": 5.0,
+          "inputs": 0,
+          "outputs": 0,
+          "payroll": 3.0,
+          "liabilities": 0,
+          "slots": 1,
+          "input_per_slot": 2,
+          "output_per_slot": 1.15,
+          "chance": 1.0,
+          "max_inventory": 200,
+          "input_price": 2.0,
+          "output_price": 12.6,
+          "supply": 40,
+          "demand": 1.0,
+          "baseline_quantity": 8,
+          "signature": [
+            "furniture",
+            "wood",
+            2,
+            1,
+            [
+              11824
+            ],
+            1,
+            [],
+            3,
+            8.0
+          ],
+          "due_schedule": [],
+          "demand_per_turn": 1.0,
+          "buyer_budget": 500.0,
+          "deposits": 0,
+          "credit_capacity": 1800.0,
+          "reserve_fraction": 0.1,
+          "interest_rate": 0.001,
+          "loans": [],
+          "credit_turns_remaining": 20,
+          "credit_profitable": true,
+          "last_borrow_turn": -1,
+          "work_options": [
+            [
+              1,
+              1.15,
+              3.0
+            ]
+          ],
+          "workshop_ratio": 0,
+          "protected_inputs": 0,
+          "turn_sales": 0,
+          "turn_interest": 0,
+          "credit_limit": 1800.0
+        },
+        "first_input_quantity": 2.0,
+        "input_quantity": 4.0,
+        "input_spend": 7.847957755935104,
+        "output_produced": 2.0,
+        "output_sold": 1.0,
+        "sale_receipts": 25.282125,
+        "wages_paid": 6.0,
+        "obligations_paid": 0,
+        "interest_paid": 0.00196,
+        "unposted_cash_change": [
+          0.0,
+          0.0
+        ],
+        "aggregate_cash_change": 0.0,
+        "turns": [
+          {
+            "turn": 1,
+            "boundary": "after_production_payroll_arrears_and_obligations",
+            "decision": null
+          },
+          {
+            "turn": 2,
+            "boundary": "after_production_payroll_arrears_and_obligations",
+            "decision": null
+          }
+        ]
+      },
+      "net_assets_delta": -4.0000000002038405e-05,
+      "common_price_net_assets_delta": -3.999999999848569e-05,
+      "outcome": "lower"
+    },
+    {
+      "case": {
+        "name": "incomplete_input_batch",
+        "family": "decline",
+        "seed": 120,
+        "cash": 14,
+        "workers": 1,
+        "wage": 3,
+        "input_price": 2,
+        "output_price": 18,
+        "initial_inputs": 0,
+        "demand": 1,
+        "buyer_cash": 500,
+        "supply": 1,
+        "turns": 2,
+        "obligation": 0,
+        "deposits": 0,
+        "debt": 0,
+        "loss_turns": 0,
+        "frozen": false,
+        "initial_outputs": 0,
+        "food_price": null
+      },
+      "active": {
+        "mode": "active",
+        "first_decision": {
+          "action_taken": "PAUSE_PRODUCTION",
+          "details": {
+            "plan_id": "Planning fixture:11841:1",
+            "cursor": 0,
+            "status": "waiting_sale",
+            "input_quantity": 0
+          }
+        },
+        "opening": {
+          "cash": 14,
+          "deposits": 0,
+          "bank_principal": 0,
+          "cash_obligations": 0,
+          "wage_arrears": 0,
+          "scrip_liabilities": 0,
+          "owner_loan": 0,
+          "inventory": {},
+          "net_assets_at_manufacturing_cost": 14,
+          "net_assets_at_common_prices": 14
+        },
+        "closing": {
+          "cash": 14,
+          "deposits": 0,
+          "bank_principal": 0,
+          "cash_obligations": 0,
+          "wage_arrears": 0,
+          "scrip_liabilities": 0,
+          "owner_loan": 0,
+          "inventory": {},
+          "net_assets_at_manufacturing_cost": 14,
+          "net_assets_at_common_prices": 14
+        },
+        "boundary": "after_production_payroll_arrears_and_obligations",
+        "measured_turns": 2,
+        "forecast": {
+          "status": "found",
+          "steps": [
+            {
+              "quantity": 0,
+              "limit_price": 2.1940000000000004,
+              "turn": 1,
+              "workers": 0
+            },
+            {
+              "quantity": 0,
+              "limit_price": 2.1940000000000004,
+              "turn": 2,
+              "workers": 0
+            }
+          ],
+          "baseline_value": 8.0,
+          "candidate_value": 14.0,
+          "expanded": 6,
+          "reason": "higher_terminal_value"
+        },
+        "opening_projection": {
+          "firm_id": 11841,
+          "region": "Planning fixture",
+          "currency": "Planning fixture",
+          "turn": 1,
+          "phase": "opening",
+          "input_good": "wood",
+          "output_good": "furniture",
+          "cash": 14.0,
+          "inputs": 0,
+          "outputs": 0,
+          "payroll": 3.0,
+          "liabilities": 0,
+          "slots": 1,
+          "input_per_slot": 2,
+          "output_per_slot": 1.15,
+          "chance": 1.0,
+          "max_inventory": 200,
+          "input_price": 2.1940000000000004,
+          "output_price": 12.6,
+          "supply": 1,
+          "demand": 1.0,
+          "baseline_quantity": 8,
+          "signature": [
+            "furniture",
+            "wood",
+            2,
+            1,
+            [
+              11842
+            ],
+            1,
+            [],
+            3,
+            8.0
+          ],
+          "due_schedule": [],
+          "demand_per_turn": 1.0,
+          "buyer_budget": 500.0,
+          "deposits": 0,
+          "credit_capacity": 1800.0,
+          "reserve_fraction": 0.1,
+          "interest_rate": 0.001,
+          "loans": [],
+          "credit_turns_remaining": 20,
+          "credit_profitable": false,
+          "last_borrow_turn": -1,
+          "work_options": [
+            [
+              1,
+              1.15,
+              3.0
+            ]
+          ],
+          "workshop_ratio": 0,
+          "protected_inputs": 0,
+          "turn_sales": 0,
+          "turn_interest": 0,
+          "credit_limit": 1800.0
+        },
+        "first_input_quantity": 0,
+        "input_quantity": 0,
+        "input_spend": 0,
+        "output_produced": 0,
+        "output_sold": 0,
+        "sale_receipts": 0,
+        "wages_paid": 0,
+        "obligations_paid": 0,
+        "interest_paid": 0,
+        "unposted_cash_change": [
+          0.0,
+          0.0
+        ],
+        "aggregate_cash_change": 0.0,
+        "turns": [
+          {
+            "turn": 1,
+            "boundary": "after_production_payroll_arrears_and_obligations",
+            "decision": {
+              "action_taken": "PAUSE_PRODUCTION",
+              "details": {
+                "plan_id": "Planning fixture:11841:1",
+                "cursor": 0,
+                "status": "waiting_sale",
+                "input_quantity": 0
+              }
+            }
+          },
+          {
+            "turn": 2,
+            "boundary": "after_production_payroll_arrears_and_obligations",
+            "decision": {
+              "action_taken": "PAUSE_PRODUCTION",
+              "details": {
+                "plan_id": "Planning fixture:11841:1",
+                "cursor": 1,
+                "status": "waiting_sale",
+                "input_quantity": 0
+              }
+            }
+          }
+        ],
+        "forecast_comparable_terminal_value": 14.0,
+        "forecast_error": 0.0
+      },
+      "baseline": {
+        "mode": "off",
+        "first_decision": null,
+        "opening": {
+          "cash": 14,
+          "deposits": 0,
+          "bank_principal": 0,
+          "cash_obligations": 0,
+          "wage_arrears": 0,
+          "scrip_liabilities": 0,
+          "owner_loan": 0,
+          "inventory": {},
+          "net_assets_at_manufacturing_cost": 14,
+          "net_assets_at_common_prices": 14
+        },
+        "closing": {
+          "cash": 8.0,
+          "deposits": 0,
+          "bank_principal": 0,
+          "cash_obligations": 0,
+          "wage_arrears": 0,
+          "scrip_liabilities": 0,
+          "owner_loan": 0,
+          "inventory": {},
+          "net_assets_at_manufacturing_cost": 8.0,
+          "net_assets_at_common_prices": 8.0
+        },
+        "boundary": "after_production_payroll_arrears_and_obligations",
+        "measured_turns": 2,
+        "forecast": null,
+        "opening_projection": {
+          "firm_id": 11841,
+          "region": "Planning fixture",
+          "currency": "Planning fixture",
+          "turn": 1,
+          "phase": "opening",
+          "input_good": "wood",
+          "output_good": "furniture",
+          "cash": 14.0,
+          "inputs": 0,
+          "outputs": 0,
+          "payroll": 3.0,
+          "liabilities": 0,
+          "slots": 1,
+          "input_per_slot": 2,
+          "output_per_slot": 1.15,
+          "chance": 1.0,
+          "max_inventory": 200,
+          "input_price": 2.1940000000000004,
+          "output_price": 12.6,
+          "supply": 1,
+          "demand": 1.0,
+          "baseline_quantity": 8,
+          "signature": [
+            "furniture",
+            "wood",
+            2,
+            1,
+            [
+              11842
+            ],
+            1,
+            [],
+            3,
+            8.0
+          ],
+          "due_schedule": [],
+          "demand_per_turn": 1.0,
+          "buyer_budget": 500.0,
+          "deposits": 0,
+          "credit_capacity": 1800.0,
+          "reserve_fraction": 0.1,
+          "interest_rate": 0.001,
+          "loans": [],
+          "credit_turns_remaining": 20,
+          "credit_profitable": false,
+          "last_borrow_turn": -1,
+          "work_options": [
+            [
+              1,
+              1.15,
+              3.0
+            ]
+          ],
+          "workshop_ratio": 0,
+          "protected_inputs": 0,
+          "turn_sales": 0,
+          "turn_interest": 0,
+          "credit_limit": 1800.0
+        },
+        "first_input_quantity": 0,
+        "input_quantity": 0,
+        "input_spend": 0,
+        "output_produced": 0,
+        "output_sold": 0,
+        "sale_receipts": 0,
+        "wages_paid": 6.0,
+        "obligations_paid": 0,
+        "interest_paid": 0,
+        "unposted_cash_change": [
+          0.0,
+          0.0
+        ],
+        "aggregate_cash_change": 0.0,
+        "turns": [
+          {
+            "turn": 1,
+            "boundary": "after_production_payroll_arrears_and_obligations",
+            "decision": null
+          },
+          {
+            "turn": 2,
+            "boundary": "after_production_payroll_arrears_and_obligations",
+            "decision": null
+          }
+        ]
+      },
+      "net_assets_delta": 6.0,
+      "common_price_net_assets_delta": 6.0,
+      "outcome": "higher"
+    }
+  ]
+}

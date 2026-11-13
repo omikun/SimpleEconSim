@@ -206,13 +206,12 @@ class EstateSubsistenceTests(unittest.TestCase):
             seen.append(actor.id)
             self.assertEqual(actor.calorie_deficit_kcal, 0)
             return False
-        with (patch('econsim_live.compute_bottleneck_weights', return_value=[]),
+        with (patch('career_transitions.step_careers', return_value={}),
+              patch('econsim_live.compute_bottleneck_weights', return_value=[]),
               patch('econsim_live.consume_goods', side_effect=lambda _c, _a, f, w, n: (f, w, n)),
               patch('econsim_live.handle_career_switching', side_effect=lambda *args: (0, args[-1])),
-              patch('econsim_live.handle_job_seeking'),
               patch('econsim_live.handle_reproduction', return_value=0),
               patch('econsim_live.handle_death', side_effect=death),
-              patch('econsim_live.build_employer_cache', return_value={}),
               patch('econsim_live.random.shuffle')):
             Live(4, r.agents, context)
         self.assertIn(tenant.id, seen)

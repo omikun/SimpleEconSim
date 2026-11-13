@@ -17,10 +17,14 @@ def _input_control_options(self, agent: Any, region: Any) -> List[Dict[str, Any]
     shortage = max(0, needed - stock)
     if shortage <= 0:
         return []
-    margin = (float(recipe.get('production', 1.0))
-              * float(recipe.get('price', 1.0)) - price * float(recipe.get('numInput', 0))
-              - float(getattr(agent, 'wage', 0.0)) * max(1, len(getattr(agent, 'employees', []))))
-    if margin <= 0:
+    from economy.firm_economics import operating_outlook, cash_reserve
+    from economy.credit_policy import funding_quote
+    turn = getattr(region, '_last_turn', 0)
+    try:
+        margin = operating_outlook(agent, region, turn, inputs_available=needed)['operating_result']
+    except (ValueError, KeyError, AttributeError):
+        return []  # No invented one-batch economics for an unsupported production path.
+    if margin < 0:
         return [{'candidate': 'reduce_or_pause_output', 'feasible': bool(getattr(agent, 'employees', [])),
                  'good': good.name, 'shortage': shortage, 'estimated_margin': margin,
                  'score': max(0.0, -margin) + float(getattr(agent, 'wage', 0.0))
@@ -36,7 +40,7 @@ def _input_control_options(self, agent: Any, region: Any) -> List[Dict[str, Any]
     grower = min(growers, key=lambda a: (a.cash, a.id), default=None)
     advance = min(15.0, max(3.0, price * 2.0))
     options.append({'candidate': 'advance_offtake', 'feasible': bool(grower and not active_contract
-                      and agent.cash >= advance + 5.0), 'good': good.name,
+                      and funding_quote(region, agent, advance + cash_reserve(agent, region), turn)['funded']), 'good': good.name,
                     'grower_id': grower.id if grower else None,
                     'plot_id': getattr(grower, 'assigned_plot_id', None) if grower else None,
                     'advance': advance, 'quantity': min(3, shortage),
@@ -58,7 +62,8 @@ def _input_control_options(self, agent: Any, region: Any) -> List[Dict[str, Any]
         if water_source is not None and water_units > 0:
             water_seller = next((a for a in region.agents if a.id == water_source.holder_id), None)
             options.append({'candidate': 'acquire_water_right',
-                            'feasible': bool(water_seller and agent.cash >= 5.0),
+                            'feasible': bool(water_seller and funding_quote(region, agent,
+                                5 + cash_reserve(agent, region), turn)['funded']),
                             'good': good.name, 'grower_id': grower.id,
                             'from_plot_id': water_source.plot_id, 'to_plot_id': target_plot,
                             'seller_id': water_seller.id, 'units': water_units, 'price': 5.0,
@@ -75,7 +80,7 @@ def _input_control_options(self, agent: Any, region: Any) -> List[Dict[str, Any]
                        for l in getattr(region, 'land_leases', []))):
             continue
         lease_cost = max(5.0, price * max(.25, float(plot.fraction)) * 4.0)
-        options.append({'candidate': 'lease_input_land', 'feasible': agent.cash >= lease_cost + 5,
+        options.append({'candidate': 'lease_input_land', 'feasible': funding_quote(region, agent, lease_cost + cash_reserve(agent, region), turn)['funded'],
                         'good': good.name, 'plot_id': plot.plot_id, 'seller_id': seller.id,
                         'price': lease_cost, 'shortage': shortage,
                         'score': urgency * min(.8, margin / max(1.0, price * needed)) * .6,
@@ -86,7 +91,7 @@ def _input_control_options(self, agent: Any, region: Any) -> List[Dict[str, Any]
     pending = [c for c in getattr(region, 'concession_petitions', [])
                if c.get('status') == 'proposed' and c.get('sponsor_id') == agent.id]
     options.append({'candidate': 'exclusive_processing_charter',
-                    'feasible': (shortage >= 2 and agent.cash >= 20 and not existing and not pending
+                    'feasible': (shortage >= 2 and funding_quote(region, agent, 10 + cash_reserve(agent, region), turn)['funded'] and not existing and not pending
                                  and getattr(region, 'gov', None) is not None),
                     'good': good.name, 'fee': 10.0, 'term_turns': 10,
                     'shortage': shortage,
@@ -150,15 +155,9 @@ def _execute_input_control(self, agent: Any, region: Any, t: int) -> Optional[Di
     if best['candidate'] == 'reduce_or_pause_output':
         worker_ids = []
         max_employees_before = int(getattr(agent, 'max_employees', 0))
-        for worker in list(getattr(agent, 'employees', [])):
-            worker_ids.append(worker.id)
-            if getattr(worker, 'employer', None) is agent:
-                worker.employer = None
-            agreement = getattr(worker, 'labor_agreement', None)
-            if agreement is not None:
-                agreement.active = False
-        agent.employees.clear()
-        agent._supply_prior_max_employees = int(getattr(agent, 'max_employees', 0))
+        from labor_choice import resize_workforce
+        worker_ids = resize_workforce(agent, region, t, 0, reason='supply_pause')
+        agent._supply_prior_max_employees = max_employees_before
         agent.max_employees = 0
         agent.supply_pause_until = t + 5
         details = {'worker_ids': worker_ids, 'resume_turn': t + 5,

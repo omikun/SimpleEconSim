@@ -58,6 +58,9 @@ def settle_luxury_purchase(decision, seller, good, price, good_name, evaluation_
 
 
 def purchase_luxury(decision, trace):
+    from households import human
+    if not human(decision.agent):
+        return False
     agent, region, t = decision.agent, decision.region, decision.turn
     result, trace_enabled = decision.result, decision.trace_enabled
     luxuries = decision.luxuries

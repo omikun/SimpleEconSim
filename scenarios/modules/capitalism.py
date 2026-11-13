@@ -14,7 +14,6 @@ from economy.transformation_graph import TransformationGraph, apply_machinery_de
 from economy.capitalist_planner import EliteCapitalistPlanner
 from economy.labor_mobility import LaborMobilityScheduler
 from economy.finance_bills import CreditMarketManager, BillOfExchange
-from economy.portfolio_optimizer import EstatePortfolioOptimizer
 
 
 class CapitalismModule(BaseDynamicModule):
@@ -29,9 +28,6 @@ class CapitalismModule(BaseDynamicModule):
         )
         self.credit_manager = CreditMarketManager(
             baseline_discount_rate=float(config.get('baseline_discount_rate', 0.05))
-        )
-        self.portfolio_optimizer = EstatePortfolioOptimizer(
-            risk_aversion=float(config.get('risk_aversion', 0.15))
         )
         self.depreciation_interval = int(config.get('machinery_depreciation_interval', 12))
 

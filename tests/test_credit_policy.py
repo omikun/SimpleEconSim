@@ -83,6 +83,49 @@ class CreditPolicyTests(unittest.TestCase):
         self.assertAlmostEqual(firm.loans[0].principle_paid, 4.5)
         self.assertAlmostEqual(before, region.bank.equity + sum(a.cash for a in region.agents))
 
+    def test_existing_and_proposed_independent_trade_use_validated_expected_income(self):
+        from tests.elite_plan_fixture import firm_fixture, set_fixture_price
+        from economy.credit_policy import funding_quote
+        from tests.test_elite_cash_accounting import person
+        from goods import Goods
+        region, _, _, supplier, _ = firm_fixture()
+        actor = person(Goods.wood, 0)
+        actor.founding_age_offset = 30
+        actor.productivity = .8
+        actor.credit_loss_turns = 20
+        region.agents.append(actor)
+        set_fixture_price(region, Goods.food, 1)
+        actor.primary_livelihood = Goods.wood
+        quote = funding_quote(region, actor, 10, 1, activity=Goods.furniture)
+        self.assertTrue(quote['funded'])
+        self.assertEqual(actor.output, Goods.wood)  # The quote never commits a career change.
+        supplier.inv_set(Goods.wood, 0)
+        self.assertFalse(funding_quote(region, actor, 10, 1, activity=Goods.furniture)['funded'])
+
+    def test_negative_net_worth_does_not_trigger_excess_refinancing(self):
+        from tests.elite_plan_fixture import firm_fixture
+        from econsim_trade_money import borrow_if_needed
+        region, firm, *_ = firm_fixture()
+        region.bank.Borrow(0, firm, 30, trace_region=region)
+        firm.cash = 3  # Enough for this installment despite negative net worth.
+        before = region.bank.total_liabilities
+        borrow_if_needed(1, firm, region.bank, region)
+        self.assertEqual(region.bank.total_liabilities, before)
+        self.assertEqual(firm.cash, 3)
+        self.assertEqual(next(e for e in region.economic_events if e['kind'] == 'bank_loan')['turn'], 0)
+
+    def test_cultivator_can_finance_an_actual_meal_gap_while_waiting_for_harvest(self):
+        from tests.elite_plan_fixture import firm_fixture, set_fixture_price
+        from region_market import borrow_food
+        from goods import Goods
+        region, _, person, *_ = firm_fixture()
+        person.employer = None
+        person.output = Goods.food
+        set_fixture_price(region, Goods.food, 1)
+        borrow_food(region, person, 1, 1)
+        self.assertEqual(person.cash, 7)  # Four meals at the actual 1.75 order allowance.
+        self.assertEqual(sum(l.principle for l in person.loans), 7)
+
     def test_quote_and_execution_include_savings_capacity_and_existing_debt(self):
         from tests.elite_plan_fixture import firm_fixture
         from economy.credit_policy import funding_quote, fund_cash

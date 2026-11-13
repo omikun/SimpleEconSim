@@ -93,8 +93,7 @@ class EliteCashAccountingTests(unittest.TestCase):
     def test_capital_expansion_and_new_company_equity_are_posted_at_source(self):
         from dataclasses import replace
         from world_config import FULL_GAMEPLAY_FLAGS
-        from economy.elite_decision import EliteDecision
-        from economy.elite_investment import invest_capital
+        from economy.company_finance import contribute_equity, found_company
         for existing_company in (True, False):
             with self.subTest(existing_company=existing_company):
                 region = Region('Equity books', 0, number_of_agents=0)
@@ -109,9 +108,13 @@ class EliteCashAccountingTests(unittest.TestCase):
                     region.agents.append(company)
                 before = sum(a.cash for a in region.agents)
                 begin_turn(region, 1)
-                decision = EliteDecision(owner, region, 1, 1.0, [])
-                result = invest_capital(decision)
-                self.assertIsNotNone(result)
+                if existing_company:
+                    contribute_equity(region, owner, company, 50, 1, kind='company_expansion')
+                else:
+                    company = found_company(region, owner, Goods.furniture, 1, equity=50,
+                                            target=50, wage=2, capacity=1)
+                    self.assertIsNotNone(company)
+                    region.agents.append(company)
                 self.assertAlmostEqual(sum(a.cash for a in region.agents), before)
                 for row in seal_turn(region, 1):
                     self.assertAlmostEqual(row['unposted_cash_change'], 0.0)

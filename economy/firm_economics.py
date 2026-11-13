@@ -72,6 +72,25 @@ def market_parameters(firm, region, turn, recipe, good, output):
     return input_price, output_price, supply, demand, budget
 
 
+def operating_outlook(firm, region, turn, *, inputs_available=None):
+    """One physical/funded-demand operating estimate for all business callers."""
+    from abundance import enabled
+    from economy.production_math import forecast_output
+    recipe, good, output, slots, units, payroll = production_parameters(firm, region, turn)
+    cost, price, supply, demand, _ = market_parameters(firm, region, turn, recipe, good, output)
+    workshop = enabled(region) and recipe.get('setup_good')
+    ratio = recipe['numInput'] / recipe['production'] if workshop else 0
+    protected = recipe['setup_units'] if workshop and recipe['setup_good'] == good else 0
+    inputs = firm.inv_get(good, 0) + supply if inputs_available is None else inputs_available
+    made, used = forecast_output(slots, units, inputs,
+        recipe['numInput'], 1 / (1 + max(0, firm.hungry_steps) * .2), firm.inv_get(output, 0),
+        recipe['maxinv'] * (slots if workshop else 1 + slots), ratio, protected)
+    return dict(produced=made, inputs_used=used, funded_sales=min(demand, made),
+                sales=min(demand, made) * price, input_cost=used * cost, payroll=payroll,
+                required_inputs=slots * recipe['numInput'],
+                operating_result=min(demand, made) * price - used * cost - payroll)
+
+
 def contractual_payroll(actor, turn=None):
     from labor_contract import preview_labor_agreement
     return sum(max(0, preview_labor_agreement(w, actor, turn).pay_rate) for w in actor.employees
@@ -95,3 +114,7 @@ def scheduled_obligations(actor, region, turn):
                  and (o.origin != 'advance' or flags.crop_credit))
 
 
+
+
+def owner_salary_due(company, cash, payroll):
+    return company.wage if cash > payroll * 2 + company.wage else 0

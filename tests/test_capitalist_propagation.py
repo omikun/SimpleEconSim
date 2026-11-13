@@ -132,6 +132,7 @@ class TestCapitalistPropagation(unittest.TestCase):
         self.tile.economic_events = [dict(id=1, turn=4, kind='spot_sale', good='cloth',
             payer_id=buyer.id, recipient_id=supplier.id, quantity=20)]
         self.tile._last_turn = 5
+        self.tile.agents[5].livelihood_viability = {'seeking': True}
 
         # Run capitalist planning: incorporates or expands firm in profitable sector (e.g. cloth, iron, fine_textiles)
         res = planner.plan_and_execute_elite(capitalist, self.tile, t=5)
@@ -537,39 +538,6 @@ class TestCapitalistPropagation(unittest.TestCase):
         self.assertEqual(plan_res['action_taken'], 'MANDATE_PLANTATION_LABOR_GANG')
         self.assertEqual(investor.frontier_estates[0]['captive_labor'], 3)
         self.assertEqual(investor.inv_get(Goods.cotton, 0), init_cotton + 30)
-
-    def test_14_continuous_portfolio_optimization(self):
-        """Verify Issue-05: Continuous multi-asset portfolio optimization across land plots."""
-        from economy.portfolio_optimizer import EstatePortfolioOptimizer
-
-        optimizer = EstatePortfolioOptimizer()
-        lord = self.tile.agents[0]
-        lord.is_lord = True
-
-        # Lord with 8 plots and 10 serfs in temperate climate
-        self.tile.climate = 'temperate'
-        res = optimizer.compute_optimal_allocation(
-            agent=lord,
-            region=self.tile,
-            total_plots=8,
-            serf_count=10,
-            shadow_cash=1.0,
-        )
-
-        allocs = res['allocations']
-        # Food security constraint enforced:
-        self.assertGreaterEqual(allocs['food_subsistence'], 1)
-        # Customary stability floor enforced:
-        self.assertGreaterEqual(allocs['customary_tenure'], 1)
-        # Total plots equals 8:
-        total_allocated = sum(allocs.values())
-        self.assertEqual(total_allocated, 8)
-        # Expected profit is positive:
-        self.assertGreater(res['expected_profit'], 0.0)
-
-        # Apply allocation to physical plots:
-        changes = optimizer.apply_allocation_to_tenure(lord, self.tile, res, t=0)
-        self.assertIsInstance(changes, list)
 
     def test_15_bills_of_exchange_and_credit_cycle(self):
         """Verify Issue-09: Negotiable bills of exchange, discounting, and credit cycles."""

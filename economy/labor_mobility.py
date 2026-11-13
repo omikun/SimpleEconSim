@@ -51,6 +51,8 @@ def independent_return(region: Any, worker: Any, good: Goods,
     only into a market that actually cleared in recent turns; firms can still
     recruit workers into emerging sectors through a funded wage offer.
     """
+    from economy.credit_policy import funding_quote
+    cur_turn = int(turn if turn is not None else (getattr(region, '_last_turn', 0) or 0))
     recipe = getattr(region, 'recipes', {}).get(good, {})
     if recipe.get('import_only') or recipe.get('production', 0) <= 0:
         return 0.0, 'not locally producible'
@@ -79,10 +81,11 @@ def independent_return(region: Any, worker: Any, good: Goods,
     input_cost = 0.0
     if input_qty:
         input_price = float(region.recipes.get(input_good, {}).get('price', 0.0))
-        if input_price <= 0 or worker.inv_get(input_good, 0) < input_qty and worker.cash < input_price * input_qty:
+        missing = max(0, input_qty - worker.inv_get(input_good, 0)) * input_price
+        if input_price <= 0 or not funding_quote(region, worker, missing, cur_turn,
+                                               activity=good)['funded']:
             return 0.0, 'inputs inaccessible'
         input_cost = input_price * input_qty
-    cur_turn = int(turn if turn is not None else (getattr(region, '_last_turn', 0) or 0))
     allowed, gate_reason = can_enter_independent_trade(worker, good, input_cost, cur_turn)
     if not allowed:
         return 0.0, gate_reason
@@ -94,7 +97,8 @@ def independent_return(region: Any, worker: Any, good: Goods,
         units = recipe.get('setup_units', 1)
         setup_cost = max(0, units - worker.inv_get(equipment, 0)) * region.recipes[equipment]['price']
         meal_cost = 4 * region.recipes[Goods.food]['price']
-        if not incumbent and worker.cash < setup_cost + 2 * input_cost + 2 * meal_cost:
+        if not incumbent and not funding_quote(region, worker, setup_cost + 2 * input_cost + 2 * meal_cost,
+                                              cur_turn, activity=good)['funded']:
             return 0.0, 'workshop equipment or input capital unavailable'
     recent_sales = list(getattr(region, 'sold_log', {}).get(good, []))[-6:]
     if recent_sales:
