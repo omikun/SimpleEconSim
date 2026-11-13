@@ -28,25 +28,25 @@ def borrow_food(region, agent, food_price, t=None):
 
 
 def borrow_inputs(region, agent, t=None):
-    from economy.elite_plan_orders import active_plan
-    if active_plan(region, agent):
-        return  # Supported plans commit realized funds, including explicit zero bids.
+    from economy.elite_plan_orders import active_plan, cash_reserve
+    from economy.credit_policy import fund_cash
+    plan = active_plan(region, agent)
+    if plan:
+        remaining = max(0, plan.get('purchase_quantity', 0) - plan.get('input_filled', 0))
+        fund_cash(region, agent, cash_reserve(agent, region) + remaining * plan['limit_price'],
+                  t or 0, reason='planned_production_liquidity', partial=True)
+        return
     r = region.recipes.get(agent.output)
     if not r or r.get('numInput', 0) <= 0:
         return
     cost = region.recipes[r['input']]['price'] * r['numInput']
-    if agent.cash >= cost:
-        return
-    bank_balance = region.bank.deposits.get(agent, 0)
-    if bank_balance > 0:
-        region.bank.Withdraw(
-            agent, min(bank_balance, cost - agent.cash),
-            trace_region=region, t=t, reason='production_input_liquidity')
-    if agent.cash < cost:
-        region.bank.Borrow(t or 0, agent, cost - agent.cash, trace_region=region)
+    fund_cash(region, agent, cost, t or 0, reason='production_input_liquidity', partial=True)
 
 
 def deposit_excess(region, agent, all_goods_price, t=None):
+    from economy.elite_plan_orders import active_plan
+    if active_plan(region, agent):
+        return  # Committed working cash is not an excess savings sweep.
     mult = agent.consumption_multiplier
     total_liquid = agent.cash + region.bank.deposits.get(agent, 0)
     current_deposits = region.bank.deposits.get(agent, 0)
@@ -141,6 +141,9 @@ def calculate_bid(region, agent, good, good_price, current_desired, agent_recipe
     planned_input = input_bid(region, agent, good)
     if planned_input is not None:
         return result(planned_input, 'elite_production_plan')
+    from economy.elite_plan_orders import active_plan
+    if agent.is_corporation and active_plan(region, agent):
+        return result(0, 'funds_committed_to_production_plan')
 
     if good == Goods.transport and not agent.is_trader:
         return result(0, 'transport_service_trader_only')

@@ -68,7 +68,7 @@ class PlanExecutionTests(unittest.TestCase):
         r, firm, *_ = start_plan()
         self.assertTrue(r.elite_planner.should_run_planning(firm, r, 2, False))
 
-    def test_prestocked_second_batch_keeps_plan_open_until_its_sale(self):
+    def test_repricing_replans_without_discarding_settled_receipts(self):
         from tests.elite_economic_cases import economic_cases, build_case
         from tests.elite_economic_accounts import FirmAccounts
         from tests.elite_economic_turn import run_turn
@@ -78,13 +78,16 @@ class PlanExecutionTests(unittest.TestCase):
         accounts = FirmAccounts(firm)
         run_turn(r, firm, 1, accounts)
         plan = r.elite_planner._active_plans[firm.id]
-        self.assertEqual(plan['purchase_quantity'], 8)
+        self.assertGreaterEqual(plan['purchase_quantity'], 2 * len(firm.employees))
+        settled = plan['input_cost']
+        self.assertGreater(settled, 0)
         run_turn(r, firm, 2, accounts)
-        self.assertEqual((plan['output_produced'], plan['output_sold']), (4, 2))
-        self.assertNotEqual(plan['status'], 'completed')
-        run_turn(r, firm, 3, accounts)
-        self.assertEqual(plan['status'], 'completed')
-        self.assertEqual(plan['output_sold'], 4)
+        self.assertEqual(plan['status'], 'cancelled')
+        self.assertEqual(plan['reason'], 'replan_market_terms')
+        self.assertEqual(plan['input_cost'], settled)
+        replacement = r.elite_planner._active_plans[firm.id]
+        self.assertNotEqual(replacement['plan_id'], plan['plan_id'])
+        self.assertGreaterEqual(replacement['opening_outputs'], 0)
 
     def test_legacy_pending_supply_offer_keeps_its_single_owner(self):
         r, firm, *_ = firm_fixture()

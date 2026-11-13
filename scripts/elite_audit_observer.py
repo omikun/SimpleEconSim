@@ -25,6 +25,9 @@ class EliteAudit:
         self.files = {kind:gzip.open(directory / (kind + '.jsonl.gz'), 'wt', compresslevel=1)
                       for kind in ('decisions', 'economic_events', 'actors', 'statements', 'searches')}
         self.bank_currency = {}
+        self.initial_prices = {(r.name, g.name): recipe.get('price', 0)
+                               for r in server.tiles for g, recipe in r.recipes.items()}
+        self.metrics = {}
         self.register(0)
 
     def write(self, kind, row):
@@ -76,6 +79,9 @@ class EliteAudit:
             owner_id=getattr(getattr(actor, 'owner', None), 'id', None),
             company_id=getattr(company, 'id', None), company_alive=getattr(company, 'alive', None),
             estates=len(getattr(actor, 'frontier_estates', ())),
+            business_closed=bool(getattr(actor, 'business_closed', False)),
+            loss_turns=int(getattr(actor, 'credit_loss_turns', 0)),
+            death_cause=getattr(actor, 'death_cause', None),
             first_seen=self.first_seen.get(actor.id, self.server.turn))
 
     def install(self):
@@ -143,6 +149,8 @@ class EliteAudit:
                 if row['turn'] == turn and row['actor_id'] in self.actors and key not in seen:
                     self.write('statements', row)
                     seen.add(key)
+        from scripts.economic_campaign_metrics import measure
+        self.metrics = measure(self.server, self.events, self.initial_prices)
         self.events.clear()
         self.decisions.clear()
         return snapshots

@@ -292,7 +292,11 @@ def record(region, kind, *, turn=None, payer_id=None, recipient_id=None,
              'detail': detail or {}}
     history = getattr(region, 'economic_events', [])
     history.append(event)
-    region.economic_events = history[-2000:]
+    # A long turn must not evict its own opening transfers before accounts seal.
+    cutoff = len(history) - 2000
+    region.economic_events = ([e for i, e in enumerate(history)
+                               if i >= cutoff or e['turn'] == event['turn']]
+                              if cutoff > 0 else history)
     if getattr(getattr(region, 'elite_planner', None), '_active_plans', None):
         from economy.elite_plan_receipts import observe_receipt
         observe_receipt(region, event)
@@ -434,6 +438,8 @@ def seal_turn(region, turn, event_regions=None):
         delivered_input_units = sum(e['quantity'] for e in delivered_imports)
         wages = sum(e['amount'] for e in own if e['payer_id'] == actor.id
                     and e['kind'] == 'wage')
+        wages_accrued = wages + sum(e['amount'] for e in own if e['payer_id'] == actor.id
+                         and e['kind'] in ('scrip_wage', 'wage_arrears_accrued'))
         wage_income = sum(e['amount'] for e in cash_own
                           if e['recipient_id'] == actor.id
                           and e['kind'] == 'wage')
@@ -453,7 +459,7 @@ def seal_turn(region, turn, event_regions=None):
         crop_share_rent_received = sum(
             e['amount'] for e in own
             if e['recipient_id'] == actor.id and e['kind'] == 'crop_share_rent')
-        operating_result = (receipts - wages - other_costs - input_used
+        operating_result = (receipts - wages_accrued - other_costs - input_used
                             - bank_interest_paid
                             if getattr(actor, 'is_corporation', False)
                             else receipts + wage_income + crop_share_rent_received
@@ -743,6 +749,7 @@ def seal_turn(region, turn, event_regions=None):
             'crop_share_goods_received': round(crop_share_goods_received, 2),
             'sales_cash': round(receipts, 2), 'crop_value': round(crop_value, 2),
             'purchases_cash': round(purchases, 2), 'wages_cash': round(wages, 2),
+            'wages_accrued': round(wages_accrued, 2),
             'wage_income_cash': round(wage_income, 2),
             'delivered_input_purchase_cash': round(delivered_input_spend, 2),
             'delivered_input_purchase_units': round(delivered_input_units, 2),
@@ -796,12 +803,11 @@ def seal_turn(region, turn, event_regions=None):
         })
     region.actor_turn_accounts = accounts
     actors_by_id = {int(actor.id): actor for actor in getattr(region, 'agents', ())}
-    from economy.credit_policy import actor_result, record_turn_result
+    from economy.credit_policy import record_turn_result
     for row in accounts:
         actor = actors_by_id.get(int(row['actor_id']))
         if actor is not None:
-            trailing_result, _observations = actor_result(region, actor.id)
-            record_turn_result(actor, trailing_result)
+            record_turn_result(actor, row['credit_operating_result'], int(turn))
     region._economic_sealed_turn = int(turn)
     history = getattr(region, 'actor_account_history', [])
     history.extend(accounts)

@@ -1,7 +1,7 @@
 # Economic decision architecture review
 
-Date: 2026-11-12. Status: source review and migration plan; runtime changes have
-not started. Branch: `feature/unified-economic-decisions`, based on main
+Date: 2026-11-12. Status: implementation in progress (updated 2026-11-13).
+Branch: `feature/unified-economic-decisions`, based on main
 `d2e7001`. Main contains one squash of `feature/elite-operator-runner`; the
 original branch and its individual commits remain intact at `f3397ec`.
 
@@ -105,10 +105,12 @@ approve itself merely by asserting that a plan will be profitable. Forecasts
 must derive from recipes, work, actual contracts or reachable funded demand,
 costs and debt terms; missing evidence is unknown, not positive profit.
 
-The meaning of the 20-turn allowance needs explicit confirmation: consecutive
-unprofitable calendar turns versus the current distinct borrowing turns. This
-review changes neither semantics nor saved counters. Preserve the existing rule
-until that clarification is resolved; do not silently reinterpret old saves.
+The user clarified the allowance on 2026-11-13: **consecutive unprofitable
+turns**, including turns without borrowing. Sealed current-turn results now
+advance/reset an idempotent clock. Expected profit permits credit without
+resetting actual losses. Legacy saves seed the new clock from the retained old
+counter; unavailable earlier account history cannot be reconstructed. The actor
+records clock version 2 once a new account seals.
 
 ## Conflicts to remove
 
@@ -297,3 +299,21 @@ career-transition, technology-adoption and elite-economic-account suites pass:
 49 tests. Relative documentation links and `git diff --check` pass. These checks
 establish a baseline and document integrity, not implementation of the proposed
 credit or decision changes. No runtime behavior or defaults changed in this review.
+
+## Implementation log
+
+2026-11-13: the first implementation reuses bank funding quotes in inputs,
+contractual payroll, job attachment and technology funding; makes projections
+include deposits, outstanding loan terms, interest and dated payments; shares
+workshop rounding with execution; schedules due supported firms and charges
+actual search expansions. Work/wait/pause alternatives replace the removed hold
+module. Active operating commitments precede discretionary elite actions and
+coordinate staff/input budgets. Repricing triggers a fresh comparison.
+
+Account sealing preserves all events from the current turn even beyond the
+historical retention cap. Scrip wages and newly accrued wage arrears enter the
+credit operating result, so noncash payroll cannot masquerade as profitability.
+Campaign observations now include closure, loss clocks, death causes, food access
+and production at common initial quotes, separately by currency. Performance
+validation and the remaining policy migrations are still pending; this log is
+not a claim that active planning outperforms off.

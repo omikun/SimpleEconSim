@@ -37,9 +37,25 @@ def _input_funding_gap(firm: Any, region: Any) -> float:
     return max(0.0, quantity - held) * price
 
 
+def resize_workforce(firm, region, turn, workers, *, reason):
+    """Commit a smaller operating workforce through the common labor writer."""
+    working = [w for w in firm.employees if w.alive and not w.is_striking and not w.in_revolt]
+    released = working[max(0, workers):]
+    for worker in released:
+        record_labor_status(region, worker, turn, before='employed', after='independent',
+                            reason=reason, employer_before=firm)
+        worker.employer = None
+        agreement = getattr(worker, 'labor_agreement', None)
+        if agreement is not None:
+            agreement.active = False
+        firm.employees.remove(worker)
+    firm.max_employees = len(firm.employees)
+    return [w.id for w in released]
+
+
 def evaluate_offer(worker: Any, firm: Any, region: Any, turn: int,
                    wage: float | None = None, tightness: float | None = None,
-                   career_phase: bool = False) -> LaborDecision:
+                   career_phase: bool = False, funded: bool | None = None) -> LaborDecision:
     """Return whether a worker accepts an offer without mutating simulation state."""
     from goods import Goods
     from region_labor import calculate_labor_market_tightness, evaluate_worker_reservation_wage
@@ -102,9 +118,15 @@ def evaluate_offer(worker: Any, firm: Any, region: Any, turn: int,
         reason = 'unavailable'
     elif len(getattr(firm, 'employees', [])) >= int(getattr(firm, 'max_employees', 0)):
         reason = 'no_vacancy'
-    elif offer <= 0.0 or float(getattr(firm, 'cash', 0.0)) < required_payroll + _input_funding_gap(firm, region):
+    elif offer <= 0.0:
         reason = 'unfunded'
-    elif not career_phase and offer + 1e-9 < reservation:
+    elif funded is False:
+        reason = 'unfunded'
+    elif funded is None:
+        from economy.credit_policy import funding_quote
+        if not funding_quote(region, firm, required_payroll + _input_funding_gap(firm, region), turn)['funded']:
+            reason = 'unfunded'
+    if reason == 'accepted' and not career_phase and offer + 1e-9 < reservation:
         reason = 'insufficient_wage'
 
     return LaborDecision(
@@ -355,9 +377,18 @@ def attach_worker(worker: Any, firm: Any, turn: int, decision: LaborDecision,
     required_payroll = len(existing_employees) * float(getattr(firm, 'wage', decision.offered_wage)) + decision.offered_wage
     if (not getattr(worker, 'alive', True) or not getattr(firm, 'alive', True)
             or getattr(worker, 'in_workhouse', False)
-            or len(getattr(firm, 'employees', [])) >= int(getattr(firm, 'max_employees', 0))
-            or float(getattr(firm, 'cash', 0.0)) < required_payroll
-            + (_input_funding_gap(firm, region) if region is not None else 0.0)):
+            or len(getattr(firm, 'employees', [])) >= int(getattr(firm, 'max_employees', 0))):
+        return False
+
+    from career_transitions import change_allowed
+    if not change_allowed(region, worker, firm.output, turn, 'hired_by_firm'):
+        return False
+    target = required_payroll + (_input_funding_gap(firm, region) if region is not None else 0)
+    if region is not None:
+        from economy.credit_policy import fund_cash
+        if not fund_cash(region, firm, target, turn, reason='funded_job_offer'):
+            return False
+    elif firm.cash < target:
         return False
 
     old_employer = getattr(worker, 'employer', None)

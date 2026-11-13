@@ -46,7 +46,8 @@ def aggregate(rows):
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument('--mode', choices=('active', 'off'), required=True)
+    parser.add_argument('--mode', choices=('active', 'off', 'shadow'), required=True)
+    parser.add_argument('--scenario', default=None)
     parser.add_argument('--turns', type=int, default=100)
     parser.add_argument('--seed', type=int, default=4243)
     parser.add_argument('--topology', choices=('hex', 'voronoi'), default='hex')
@@ -55,12 +56,14 @@ def main():
     args.output.mkdir(parents=True, exist_ok=True)
     signature = source_signature()
     server = SimServer(seed=args.seed, terrain_seed=args.seed, nation_seed=args.seed,
-                       topology=args.topology, trace_enabled=False,
+                       topology=args.topology, scenario_id=args.scenario, trace_enabled=False,
                        elite_planning_config=ElitePlanningConfig(mode=args.mode))
     audit = EliteAudit(server, args.output)
     audit.install()
     initial = audit.collect(0)
-    meta = dict(seed=args.seed, topology=args.topology, mode=args.mode, turns_requested=args.turns,
+    from scripts.economic_campaign_metrics import initial_fingerprint
+    meta = dict(seed=args.seed, topology=args.topology, scenario=args.scenario,
+        initial_fingerprint=initial_fingerprint(server), mode=args.mode, turns_requested=args.turns,
         source_signature=signature, git_head=subprocess.check_output(['git','rev-parse','HEAD'], cwd=ROOT,text=True).strip(),
         flags=server.gameplay_flags.as_dict(), settings=server.elite_planning_config.as_dict(),
         nation_autoplay=server.autoplay_nations, tiles=len(server.tiles), nations=len(server.nations),
@@ -75,11 +78,11 @@ def main():
                 raise RuntimeError(f'Expected turn {turn}, reached {server.turn}')
             actors = audit.collect(turn)
             row = dict(turn=turn, elapsed=time.perf_counter()-started, population=len({a.id for r in server.tiles for a in r.agents if a.alive and not a.is_corporation and not a.is_government}),
-                       groups=aggregate(actors), violations=server.violations)
+                       groups=aggregate(actors), violations=server.violations, metrics=audit.metrics)
             progress.append(row)
             if turn == 1 or turn % 10 == 0:
                 (args.output/'progress.json').write_text(json.dumps(progress, indent=2))
-                print(json.dumps({k:row[k] for k in ('turn','elapsed','population','groups')}), flush=True)
+                print(json.dumps({k:row[k] for k in ('turn','elapsed','population')}), flush=True)
         summary = dict(metadata=meta, turns_completed=server.turn, progress=progress,
                        decisions=dict(audit.counts), final_actors=actors,
                        elapsed=time.perf_counter()-started, source_unchanged=source_signature()==signature)
