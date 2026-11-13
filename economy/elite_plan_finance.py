@@ -7,12 +7,14 @@ def fund(state, target):
     withdrawal = min(state.deposits, max(0, target - state.cash))
     capacity = max(0, state.credit_capacity - withdrawal * (1 - state.reserve_fraction))
     borrowing = max(0, target - state.cash - withdrawal)
-    if borrowing > capacity + 1e-9:
+    available = min(capacity, state.credit_limit) if state.credit_limit is not None else capacity
+    if borrowing > available + 1e-9:
         return None
     if borrowing and not (state.credit_profitable or state.credit_turns_remaining > 0):
         return None
     return replace(state, cash=state.cash + withdrawal + borrowing,
                    deposits=state.deposits - withdrawal, credit_capacity=capacity - borrowing,
+                   credit_limit=max(0, state.credit_limit - borrowing) if state.credit_limit is not None else None,
                    loans=state.loans + ((borrowing, state.interest_rate, borrowing / BANK_LOAN_PAYMENTS),)
                    if borrowing else state.loans,
                    last_borrow_turn=state.turn if borrowing else state.last_borrow_turn)

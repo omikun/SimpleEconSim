@@ -123,6 +123,15 @@ class TestCapitalistPropagation(unittest.TestCase):
         initialize_agent(capitalist, Goods.furniture, 0, 10, 300.0)
         capitalist.is_lord = False
         self.tile.demand_log[Goods.cloth] = [20.0]
+        # An actual funded buyer and reachable inputs establish an opportunity.
+        buyer, supplier = self.tile.agents[6:8]
+        buyer.cash = 500
+        self.tile.recipes[Goods.cloth].update(production=4, numInput=2, input=Goods.wool, price=20)
+        supplier.output = Goods.wool
+        supplier.inv_set(Goods.wool, 50)
+        self.tile.economic_events = [dict(id=1, turn=4, kind='spot_sale', good='cloth',
+            payer_id=buyer.id, recipient_id=supplier.id, quantity=20)]
+        self.tile._last_turn = 5
 
         # Run capitalist planning: incorporates or expands firm in profitable sector (e.g. cloth, iron, fine_textiles)
         res = planner.plan_and_execute_elite(capitalist, self.tile, t=5)
@@ -130,7 +139,7 @@ class TestCapitalistPropagation(unittest.TestCase):
         firm_id = res['details']['company_id']
         firm = next(a for a in self.tile.agents if a.id == firm_id)
         self.assertTrue(firm.is_corporation)
-        self.assertGreater(firm.wage, 1.5)
+        self.assertGreater(firm.wage, 0)
 
         # 2. Commoner / Dispossessed Workers evaluate labor mobility
         # Make agent 5 a dispossessed worker

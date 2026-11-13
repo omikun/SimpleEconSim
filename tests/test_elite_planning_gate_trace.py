@@ -387,39 +387,14 @@ class ElitePlanningGateTraceTests(unittest.TestCase):
             result = planner.plan_and_execute_elite(owner, region, 7)
         return result, owner, company, trace
 
-    def test_capital_expansion_records_actual_sector_scan_and_balances(self):
-        traced = self._investment_case(True)
-        plain = self._investment_case(False)
-        result, owner, company, trace = traced
-        plain_result, plain_owner, plain_company, _ = plain
-
-        self.assertEqual(result['action_taken'], 'CAPITAL_EXPANSION')
-        self.assertEqual(plain_result['action_taken'], result['action_taken'])
-        self.assertEqual((owner.cash, company.cash, company.wage,
-                          company.max_employees),
-                         (plain_owner.cash, plain_company.cash,
-                          plain_company.wage, plain_company.max_employees))
-        self.assertEqual((owner.cash, company.cash, company.wage,
-                          company.max_employees), (350.0, 150.0, 2.5, 15))
-
-        evaluation = next(row for row in trace.rows
-                          if row['kind'] == 'elite_capital_allocation_evaluation')
-        inputs = evaluation['inputs']
-        self.assertEqual(evaluation['after'], 'CAPITAL_EXPANSION')
-        self.assertEqual(inputs['best_sector'], 'food')
-        furniture = next(row for row in inputs['eligible_sector_evaluations']
-                         if row['good'] == 'furniture')
-        self.assertEqual(furniture['raw_margin'], 85.0)
-        self.assertEqual(furniture['local_input_supply'], 0)
-        self.assertEqual(furniture['input_shortage_penalty'], 0.05)
-        self.assertEqual(furniture['effective_margin'], 4.25)
-        decision = next(row for row in trace.rows
-                        if row['kind'] == 'corporation_ai_decision')
-        self.assertIn(evaluation['event_id'], decision['cause_event_ids'])
-        outcome = next(row for row in trace.rows
-                       if row['kind'] == 'corporation_ai_outcome')
-        self.assertEqual(outcome['decision_id'], decision['event_id'])
-        self.assertEqual(outcome['inputs']['details']['company_cash_after'], 150.0)
+    def test_unstaffed_company_does_not_trigger_automatic_expansion(self):
+        result, owner, company, trace = self._investment_case(True)
+        self.assertIsNone(result['action_taken'])
+        self.assertEqual((owner.cash, company.cash, company.wage, company.max_employees),
+                         (400.0, 100.0, 2.0, 10))
+        evaluation = next(r for r in trace.rows if r['kind'] == 'elite_capital_allocation_evaluation')
+        self.assertFalse(evaluation['inputs']['company_can_expand'])
+        self.assertEqual(evaluation['inputs']['working_capital_gap'], 0)
 
     def _coercive_labor_case(self, captive_labor, traced, frontier=False):
         planner = EliteCapitalistPlanner()

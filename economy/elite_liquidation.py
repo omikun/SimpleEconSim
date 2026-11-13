@@ -1,5 +1,6 @@
 """Observe ordinary surplus offers; only the auction may debit a willing buyer."""
 from economy.transformation_graph import TransformationGraph
+from goods import Goods
 from run_trace import emit
 
 
@@ -9,7 +10,7 @@ def liquidate_inventory(decision):
     candidates, selected = [], None
     for good in getattr(region, 'goods', ()):
         spec = TransformationGraph.get_commodity_spec(good)
-        if spec is None or spec.prestige_rating > 0:
+        if good == Goods.food or spec is None or spec.prestige_rating > 0:
             continue
         quantity = excess_non_producer_saleable(region, actor, good)
         row = dict(good=good.name, quantity=quantity, seller_inventory=actor.inv_get(good, 0),

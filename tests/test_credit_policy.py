@@ -60,6 +60,29 @@ class CreditPolicyTests(unittest.TestCase):
         self.assertGreater(region.bank.Borrow(1, firm, 10, trace_region=region), 0)
         self.assertEqual(firm.credit_unprofitable_borrow_turns, 20)  # Actual profit resets it.
 
+    def test_expected_profit_limit_includes_requested_interest(self):
+        from tests.elite_plan_fixture import firm_fixture
+        region, firm, *_ = firm_fixture()
+        firm.credit_loss_turns = 20
+        limit = region.bank.available_credit(1, firm, region)
+        self.assertGreater(limit, 0)
+        self.assertLess(limit, 1800)
+        borrowed = region.bank.Borrow(1, firm, 1800, trace_region=region)
+        self.assertAlmostEqual(borrowed, limit)
+
+    def test_frozen_repayment_never_uses_unwithdrawn_deposits(self):
+        from tests.elite_plan_fixture import firm_fixture
+        from econsim_trade_money import PayLoans
+        region, firm, *_ = firm_fixture()
+        region.bank.Borrow(1, firm, 500, trace_region=region)
+        region.bank.Deposit(firm, firm.cash, trace_region=region, t=1)
+        region.bank.is_frozen = True
+        before = region.bank.equity + sum(a.cash for a in region.agents)
+        PayLoans(firm, region.bank, region, 2)
+        self.assertEqual(firm.cash, 0)
+        self.assertAlmostEqual(firm.loans[0].principle_paid, 4.5)
+        self.assertAlmostEqual(before, region.bank.equity + sum(a.cash for a in region.agents))
+
     def test_quote_and_execution_include_savings_capacity_and_existing_debt(self):
         from tests.elite_plan_fixture import firm_fixture
         from economy.credit_policy import funding_quote, fund_cash
