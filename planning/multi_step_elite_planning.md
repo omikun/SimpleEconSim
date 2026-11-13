@@ -1,7 +1,10 @@
 # Multi-step elite planning: detailed implementation plan
 
 Status: implemented as an experimental, default-off production/supply planner.
-Branch: `feature/elite-operator-runner`; main remains unchanged.
+Squashed into main as `d2e7001`; the original feature history is preserved.
+The [decision architecture review](unified_economic_decisions.md) supersedes the
+cash-only financing scope and proposes replacing competing policy authorities.
+The implementation described below remains experimental and default off.
 The responsibility split, generic input correction, pure projections, bounded
 search, central configuration, shadow mode, real-order execution and persisted
 recovery are implemented. See the [acceptance report](reports/elite_planner_acceptance/README.md)
