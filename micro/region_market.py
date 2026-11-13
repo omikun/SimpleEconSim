@@ -144,6 +144,8 @@ def calculate_bid(region, agent, good, good_price, current_desired, agent_recipe
     from economy.elite_plan_orders import active_plan
     if agent.is_corporation and active_plan(region, agent):
         return result(0, 'funds_committed_to_production_plan')
+    if agent.is_government:
+        return result(0, 'public_purchases_require_program_order')
 
     if good == Goods.transport and not agent.is_trader:
         return result(0, 'transport_service_trader_only')
@@ -215,6 +217,8 @@ def calculate_bid(region, agent, good, good_price, current_desired, agent_recipe
                   'production_input_unaffordable' if affordable <= 0 else
                   'positive_quantity')
         return result(int(min(desired, affordable)), reason)
+    elif agent.is_corporation:
+        return result(0, 'business_has_no_productive_use')
     elif (is_employee or agent.output != good) and agent.remainingCash > good_price:
         if good == Goods.food:
             max_inventory_limit = agent_recipe['maxinv']
