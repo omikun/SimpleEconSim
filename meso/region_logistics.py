@@ -514,38 +514,13 @@ def exit_trader(region, agent):
         if qty > 0:
             lots.append((g, qty, agent.cost_get(g, 0)))
 
-    # 3. Sell lots to another home-region trader at a discount
-    buyers = [a for a in region.trader_agents
-              if a is not agent and getattr(a, 'is_trader', False)]
+    # Repatriated cargo remains the owner's property. Ordinary local offers
+    # find willing buyers after exit; no other trader's wallet is commandeered.
     for good, qty, cost in lots:
-        price = liquidation_price(good, cost)
-        buyer = None
-        for cand in buyers:
-            if (cand.trade_good == good or cand.trade_good is None) \
-                    and cand.cash >= price * qty:
-                buyer = cand
-                break
-        if buyer is not None:
-            total = price * qty
-            _trace_cash_write = _trace_public_begin(None, buyer)
-            buyer.cash -= total
-            _trace_public_finish(_trace_cash_write, 'region_logistics:exit_trader',
-                                 inputs={"source_writer": 'region_logistics.py:exit_trader:040390b75623bc79:1'})
-            _trace_cash_write = _trace_public_begin(None, agent)
-            agent.cash += total
-            _trace_public_finish(_trace_cash_write, 'region_logistics:exit_trader',
-                                 inputs={"source_writer": 'region_logistics.py:exit_trader:17eef11acf9bae3a:1'})
-            give_goods(buyer, good, qty, price)
-            loginfo(0, f"liquidation: {agent.name()} sold {qty} {good} "
-                    f"to {buyer.name()} at ${price:.2f}")
-        else:
-            region.gov.receive_food(qty) if good == Goods.food else None
-            region.gov.agent.inv_add(good, qty) if good != Goods.food else None
-            loginfo(0, f"liquidation: {agent.name()} {qty} {good} "
-                    f"escheated to gov inventory")
+        give_goods(agent, good, qty, cost)
         agent.inventory_export[good.value] = 0
         agent.inventory_foreign[good.value] = 0
-        agent.parked_foreign = {}
+    agent.parked_foreign = {}
     agent.trade_acquisition_lots = []
 
     # 4. Pay down loans with all remaining liquid cash
