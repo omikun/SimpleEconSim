@@ -166,6 +166,7 @@ def step_wilderness(region, t, gameplay_flags=None):
         foraged = 0
     region.food_turn_need = sum(basic_food_units(a) for a in region.agents if human(a))
     context = SimpleNamespace(source_region=region, cost_of_living=region.cost_of_living,
+                              carrying_capacity=region.max_agents, gameplay_flags=flags,
                               bank=None, default_gov=None, charity=None)
     if dynamics_enabled:
         for person in list(region.agents):

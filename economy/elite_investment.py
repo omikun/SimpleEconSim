@@ -5,7 +5,7 @@ from run_trace import emit
 
 def scan_sectors(region, trace_enabled):
     """Compare evidenced operating margins, including wages and reachable inputs."""
-    from economy.market_math import funded_sales
+    from economy.market_math import funded_sales, household_baskets
     from region_production import terrain_bonus
     from region_labor import evaluate_worker_reservation_wage, calculate_labor_market_tightness
     from career_transitions import working_adult
@@ -16,13 +16,14 @@ def scan_sectors(region, trace_enabled):
                       or getattr(a, 'livelihood_viability', {}).get('seeking', False))]
     wage = evaluate_worker_reservation_wage(None, region, calculate_labor_market_tightness(region)) if available else 0
     best, margin, evaluations, exclusions = None, 0, [], []
+    baskets = household_baskets(region)
     for good, recipe in region.recipes.items():
         if (good in (Goods.gov, Goods.none, Goods.foreign_luxuries, Goods.food)
                 or recipe.get('import_only') or recipe.get('production', 0) <= 0):
             exclusions.append({'good': good.name, 'reason': 'no_supported_local_startup'})
             continue
         price = recipe['price'] * getattr(region, 'ASK_URGENCY_MIN', .7)
-        demand, _ = funded_sales(region, None, good, turn, price)
+        demand, _ = funded_sales(region, None, good, turn, price, baskets=baskets)
         from region_market import calculate_ask
         offers = sum(calculate_ask(region, a, good, price, a.employer is not None)
                      for a in region.agents if a.alive)

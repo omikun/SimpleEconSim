@@ -80,7 +80,7 @@ def learn(region, agent, good, work, turn):
                  'productivity_after': proficiency(agent, good)})
 
 
-def household_plan(region, agent):
+def household_plan(region, agent, *, budget=None):
     """Allocate one funded basket, protecting meals and working inputs first.
 
     A 50% price allowance funds auction competition. Marginal benefit falls
@@ -93,7 +93,7 @@ def household_plan(region, agent):
             and agent.age(getattr(region, '_last_turn', 0)) < 14
             and parent is not None and parent.alive and parent in region.agents):
         return {}
-    cash = max(0.0, float(agent.remainingCash))
+    cash = max(0.0, float(agent.remainingCash if budget is None else budget))
     remaining = cash
     orders = {}
     production = recipes.get(agent.output, {}) if agent.employer is None else {}

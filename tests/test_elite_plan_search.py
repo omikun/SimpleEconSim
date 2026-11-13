@@ -12,6 +12,13 @@ def snapshot(**changes):
 
 
 class PlanningContractTests(unittest.TestCase):
+    def test_ordinary_policy_is_a_fallback_not_a_new_binding_plan(self):
+        state = snapshot(demand_per_turn=2, buyer_budget=100, cash=0,
+                         credit_capacity=1000, credit_turns_remaining=20)
+        result = plan_firm(state, SimpleNamespace(max_decisions=3, horizon=4, max_states=1))
+        self.assertEqual(result.reason, 'ordinary_policy_selected')
+        self.assertFalse(result.steps)
+
     def test_snapshot_is_immutable(self):
         with self.assertRaises(FrozenInstanceError):
             snapshot().cash = 100

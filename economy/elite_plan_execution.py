@@ -163,10 +163,6 @@ def review_existing(plan, firm, region, turn):
     if plan['input_filled'] >= plan['purchase_quantity'] and plan['cursor'] < len(plan['steps']) - 1:
         plan['cursor'] += 1
         set_step(plan, firm, region, turn)
-    elif plan['purchase_quantity'] > plan['input_filled']:
-        plan['retries'] += 1
-        if plan['retries'] > elite_planning_for(region).replans:
-            plan.update(status='cancelled', reason='input_fill_retry_limit')
     plan['review_turn'] = turn + 1
     return plan_action(plan)
 
