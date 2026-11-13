@@ -82,11 +82,12 @@ def _production_parameters(firm, region, turn):
     recipe = region.recipes.get(getattr(firm, 'output', None), {})
     good, output = recipe.get('input'), getattr(firm, 'output', None)
     if (not getattr(firm, 'is_corporation', False) or not getattr(firm, 'alive', True)
+            or getattr(firm, 'business_closed', False)
             or output in (Goods.food, Goods.prepared_food, Goods.wood, Goods.cotton, Goods.sugar, Goods.tobacco)
             or not isinstance(good, Goods) or good in (Goods.food, Goods.prepared_food)
             or recipe.get('numInput', 0) <= 0 or recipe.get('production', 0) <= 0
             or (enabled(region) and recipe.get('setup_good'))
-            or getattr(firm, 'loans', ()) or getattr(firm, 'pay_mode', 'cash') != 'cash'
+            or getattr(firm, 'pay_mode', 'cash') != 'cash'
             or any(c.get('lender_id') == firm.id and c.get('status') == 'active'
                    for c in getattr(region, 'offtake_contracts', ()))):
         raise ValueError('unsupported_production_or_financing')
@@ -128,19 +129,8 @@ def _market_parameters(firm, region, turn, recipe, good, output):
     output_price = float(recipe['price']) * region.ASK_URGENCY_MIN
     if output_price <= 0:
         raise ValueError('invalid_output_quote')
-    # One recent turn's realized demand, capped by the same buyers' present cash.
-    recent = [e for e in getattr(region, 'economic_events', ()) if e['kind'] == 'spot_sale'
-              and e['good'] == output.name and turn - 4 <= e['turn'] < turn]
-    latest = max((e['turn'] for e in recent), default=-1)
-    buyers = {a.id: a for a in region.agents if a is not firm and getattr(a, 'alive', True)}
-    quantities = {}
-    for event in recent:
-        if event['turn'] == latest:
-            ident = event['payer_id']
-            quantities[ident] = quantities.get(ident, 0) + event['quantity']
-    demand = sum(min(q, max(0, buyers[i].cash) // output_price)
-                 for i, q in quantities.items() if i in buyers) if output_price > 0 else 0
-    budget = sum(max(0, buyers[i].cash) for i in quantities if i in buyers)
+    from economy.market_math import funded_sales
+    demand, budget = funded_sales(region, firm, output, turn, output_price)
     return input_price, output_price, supply, demand, budget
 
 

@@ -45,6 +45,46 @@ class CreditPolicyTests(unittest.TestCase):
         self.assertTrue(assessment(self.region, self.actor, 6)['allowed'])
         self.assertFalse(assessment(self.region, self.actor, 7)['allowed'])
 
+    def test_expected_profit_can_finance_recovery_after_loss_window(self):
+        from tests.elite_plan_fixture import firm_fixture
+        region, firm, *_ = firm_fixture()
+        firm.cash = 0
+        firm.credit_unprofitable_borrow_turns = 20
+        result = assessment(region, firm, 1, 10)
+        self.assertTrue(result['allowed'])
+        self.assertEqual(result['reason'], 'expected_operating_profit')
+        self.assertGreater(region.bank.Borrow(1, firm, 10, trace_region=region), 0)
+        self.assertEqual(firm.credit_unprofitable_borrow_turns, 20)  # Actual profit resets it.
+
+    def test_quote_and_execution_include_savings_capacity_and_existing_debt(self):
+        from tests.elite_plan_fixture import firm_fixture
+        from economy.credit_policy import funding_quote, fund_cash
+        region, firm, *_ = firm_fixture()
+        region.bank.Deposit(firm, 15, trace_region=region, t=1)
+        quote = funding_quote(region, firm, 30, 1)
+        self.assertEqual(quote['withdrawal'], 15)
+        self.assertEqual(quote['borrowing'], 10)
+        self.assertTrue(fund_cash(region, firm, 30, 1, reason='test_funding'))
+        self.assertEqual(firm.cash, 30)
+        self.assertEqual(sum(l.principle for l in firm.loans), 10)
+        self.assertTrue(funding_quote(region, firm, 35, 1)['funded'])
+
+    def test_denied_full_funding_is_read_only_and_partial_funding_is_explicit(self):
+        import pickle
+        from tests.elite_plan_fixture import firm_fixture
+        from economy.credit_policy import fund_cash, funding_quote
+        region, firm, *_ = firm_fixture()
+        region.bank.capital = 0
+        region.bank.Deposit(firm, 10, trace_region=region, t=1)
+        before = pickle.dumps((firm, region.bank))
+        self.assertFalse(funding_quote(region, firm, 100, 1)['funded'])
+        self.assertFalse(fund_cash(region, firm, 100, 1, reason='test_funding'))
+        self.assertEqual(before, pickle.dumps((firm, region.bank)))
+        self.assertFalse(fund_cash(region, firm, 100, 1, reason='test_partial', partial=True))
+        self.assertGreater(firm.cash, 10)
+        region.bank.is_frozen = True
+        self.assertEqual(region.bank.available_credit(1, firm, region), 0)
+
 
 if __name__ == '__main__':
     unittest.main()

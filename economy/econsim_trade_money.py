@@ -120,11 +120,10 @@ class Bank():
         region = trace_region or self._region_for_account(agent)
         if getattr(self, 'is_frozen', False):
             return 0.0
-        from economy.credit_policy import assessment
+        from economy.credit_policy import assessment, lending_capacity
         if not assessment(region, agent, t)['allowed']:
             return 0.0
-        return max(0.0, (self.capital + self.total_deposits)
-                   * (1 - self.reserve_fraction) - self.total_liabilities)
+        return lending_capacity(self)
 
     def _record_account_event(self, agent, kind, amount, *, payer=False,
                               recipient=False, detail=None, region=None,
@@ -200,8 +199,8 @@ class Bank():
                              'bank_capital': self.capital, 'bank_liabilities': self.total_liabilities,
                              'bank_deposits': self.total_deposits})
             return 0
-        from economy.credit_policy import assessment, record_borrow
-        credit = assessment(region, agent, t)
+        from economy.credit_policy import assessment, record_borrow, lending_capacity, MAX_UNPROFITABLE_BORROW_TURNS
+        credit = assessment(region, agent, t, max(0, amount))
         if not credit['allowed']:
             if trace_region is not None:
                 from run_trace import emit
@@ -215,12 +214,10 @@ class Bank():
                              'recent_operating_result': credit['result'],
                              'unprofitable_borrow_turns_used': credit['borrow_turns_used'],
                              'unprofitable_borrow_turns_remaining': 0,
-                             'limit_turns': 20})
+                             'limit_turns': MAX_UNPROFITABLE_BORROW_TURNS})
             return 0
         requested_amount = float(amount)
-        borrowable_amount = ((self.capital + self.total_deposits)
-                             * (1 - self.reserve_fraction)
-                             - self.total_liabilities)
+        borrowable_amount = lending_capacity(self)
         amount = clamp(amount, 0, borrowable_amount)
         loginfo(t, "borrowing from bank with $", self.total_deposits,
                 " deposit and $", self.total_liabilities,
@@ -265,8 +262,9 @@ class Bank():
                          'borrower_is_government': bool(getattr(agent, 'is_government', False)),
                          'recent_operating_result': credit['result'],
                          'credit_reason': credit['reason'],
+                         'expected_operating_result': credit.get('expected_result'),
                          'unprofitable_borrow_turns_used_before': credit['borrow_turns_used'],
-                         'unprofitable_borrow_turns_limit': 20,
+                         'unprofitable_borrow_turns_limit': MAX_UNPROFITABLE_BORROW_TURNS,
                          'bank_capital': self.capital, 'bank_liabilities_after': self.total_liabilities,
                          'bank_deposits': self.total_deposits})
         finish_change(self, trace_change, 'loan_issued', inputs={
