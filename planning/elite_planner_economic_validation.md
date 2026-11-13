@@ -1,7 +1,9 @@
 # Economic validation of firm planning
 
-Status: implemented and validated on `feature/elite-operator-runner`; main is
-unchanged. See [the economic report](reports/elite_planner_acceptance/README.md). The original twenty-case check proved settlement and liquidity, not
+Status: implemented on `feature/elite-operator-runner`, now squashed into main
+as `d2e7001`. See the [decision architecture review](unified_economic_decisions.md)
+for the subsequent financing/coordination redesign and
+[the economic report](reports/elite_planner_acceptance/README.md). The original twenty-case check proved settlement and liquidity, not
 superior net assets; it is retained as historical evidence, not the new gate.
 
 ## Contract
