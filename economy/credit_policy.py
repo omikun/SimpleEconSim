@@ -110,15 +110,37 @@ def lending_capacity(bank, withdrawal=0):
                * (1 - getattr(bank, 'reserve_fraction', 0)) - bank.total_liabilities)
 
 
+def credit_limit(region, bank, actor, turn, withdrawal=0):
+    """Lender-owned limit shared by dry quotes and actual issuance."""
+    capacity = lending_capacity(bank, withdrawal)
+    if capacity <= 0:
+        return 0
+    credit = assessment(region, actor, turn)
+    if not credit['allowed']:
+        return 0
+    if (credit['reason'] == 'expected_operating_profit'
+            and loss_turns(actor) >= MAX_UNPROFITABLE_BORROW_TURNS
+            and (credit['result'] is None or credit['result'] <= 1e-9)
+            and bank.interest_rate > 0):
+        capacity = min(capacity, max(0, credit['expected_result'] - 1e-8) / bank.interest_rate)
+    return capacity
+
+
+def accessible_deposits(bank, actor):
+    if bank is None:
+        return 0
+    balance = max(0, bank.deposits.get(actor, 0))
+    return min(balance, getattr(bank, 'subsistence_withdrawal_cap', 5)) if getattr(bank, 'is_frozen', False) else balance
+
+
 def funding_quote(region, actor, target, turn):
     """Pure quote for a target cash balance; no deposits or loans are moved."""
     bank = getattr(region, 'bank', None)
     cash = max(0, actor.cash)
-    deposits = max(0, bank.deposits.get(actor, 0)) if bank and not getattr(bank, 'is_frozen', False) else 0
+    deposits = accessible_deposits(bank, actor)
     withdrawal = min(deposits, max(0, target - cash))
     shortfall = max(0, target - cash - withdrawal)
-    allowed = bool(shortfall > 0 and bank and assessment(region, actor, turn, shortfall)['allowed'])
-    capacity = lending_capacity(bank, withdrawal) if allowed else 0
+    capacity = credit_limit(region, bank, actor, turn, withdrawal) if shortfall > 0 and bank else 0
     return dict(withdrawal=withdrawal, borrowing=min(shortfall, capacity),
                 capacity=capacity, required=shortfall,
                 available=cash + deposits + capacity,

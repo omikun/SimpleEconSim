@@ -106,44 +106,15 @@ def incorporate(region, t):
             or getattr(a, 'is_government', False) or getattr(a, 'is_lord', False)
             or a.output == Goods.gov):
             continue
-        company = Agent(t)
-        company.is_corporation = True
-        seed_traits(company)
-        company.output = a.output
-        company.owner = a
-        company._bank_ref = region.bank
-        company.home_currency = region.home_currency
-        company.region = region.name
-        a.company_owned = company
-        for g in region.goods:
-            company.inventory[g.value] = a.inv_get(g, 0)
-            a.inv_set(g, 0)
         equity = min(a.cash * 0.3, a.cash - 60)
-        shortfall = max(0, startup_target - equity)
-        loaned = 0.0
-        if shortfall > 0:
-            loaned = region.bank.Borrow(t, company, shortfall, trace_region=region)
-        _public_write = begin_public_change(None, a)
-        a.cash -= equity
-        finish_public_change(_public_write, 'region_labor:incorporate',
-                             inputs={'source_writer': 'region_labor.py:incorporate:5092964921199ae3:1', 'semantic_operation_id': locals().get('operation_id')})
-        _public_write = begin_public_change(None, company)
-        company.cash = equity + loaned
-        finish_public_change(_public_write, 'region_labor:incorporate',
-                             inputs={'source_writer': 'region_labor.py:incorporate:ff54ee622d4579e7:1', 'semantic_operation_id': locals().get('operation_id')})
-        if equity > 0:
-            from economy.actor_accounts import record as record_economic_event
-            record_economic_event(
-                region, 'startup_equity', turn=t, payer_id=a.id,
-                recipient_id=company.id, amount=equity,
-                detail={'company_output': getattr(company.output, 'name', str(company.output))})
         sector_wages = [x.wage for x in region.agents if x.is_corporation and x.output == a.output and x.wage > 0]
-        company.wage = max(sector_wages) * 1.05 if sector_wages else max(1.0, food_price * 1.5)
-        company.max_employees = rand.randint(10, 25)
-        company.machinery_level = 1
-        company.broken_machinery = 0
-        company.shift_hours = 8.0
-        company.safety_investment = getattr(region, 'safety_mandate', 0.0)
+        wage = max(sector_wages) * 1.05 if sector_wages else max(1.0, food_price * 1.5)
+        from economy.company_finance import found_company
+        company = found_company(region, a, a.output, t, equity=equity, target=startup_target,
+                                wage=wage, capacity=rand.randint(10, 25), transfer_inventory=True)
+        if company is None:
+            continue
+        loaned = max(0, company.cash - equity)
         new_companies.append(company)
         from run_trace import emit
         emit(region, kind='corporate_incorporation', record_class='outcome',

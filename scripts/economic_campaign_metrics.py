@@ -5,7 +5,7 @@ import json
 
 
 def initial_fingerprint(server):
-    rows = [(r.name, r.home_currency, r.bank.capital, r.bank.total_deposits,
+    rows = [(r.name, r.home_currency, getattr(r.bank, 'capital', None), getattr(r.bank, 'total_deposits', None),
              [(a.id, a.output.name, a.cash, list(a.inventory), a.is_lord, a.is_corporation)
               for a in sorted(r.agents, key=lambda a: a.id)]) for r in server.tiles]
     return hashlib.sha256(json.dumps(rows, sort_keys=True).encode()).hexdigest()
@@ -41,7 +41,7 @@ def measure(server, events, prices):
         row['commercial_firms'] += 1
         row['closed_firms'] += bool(getattr(firm, 'business_closed', False))
         row['staffed_firms'] += bool(firm.employees)
-        row['cash_and_deposits'] += firm.cash + region.bank.deposits.get(firm, 0)
+        row['cash_and_deposits'] += firm.cash + (region.bank.deposits.get(firm, 0) if region.bank else 0)
         row['bank_principal'] += sum(max(0, l.principle - l.principle_paid) for l in firm.loans)
         row['scrip_outstanding'] += max(0, firm.scrip_issued - firm.scrip_redeemed)
         row['wage_arrears'] += max(0, getattr(firm, 'wage_arrears_balance', 0))

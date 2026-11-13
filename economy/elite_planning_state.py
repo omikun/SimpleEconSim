@@ -44,6 +44,7 @@ class PlanningState:
     protected_inputs: float = 0
     turn_sales: float = 0
     turn_interest: float = 0
+    credit_limit: float | None = None
 
 
 @dataclass(frozen=True)
@@ -94,7 +95,7 @@ def capture_planning_state(firm, region, turn, settings=None):
     if arrears:
         due_schedule += ((turn, arrears),)
     signature = current_signature(firm, region)
-    from economy.credit_policy import assessment, lending_capacity
+    from economy.credit_policy import assessment, credit_limit, lending_capacity, accessible_deposits
     credit = assessment(region, firm, turn)
     bank = region.bank
     loans = tuple((max(0, loan.principle - loan.principle_paid), loan.interest_rate,
@@ -110,9 +111,10 @@ def capture_planning_state(firm, region, turn, settings=None):
         recipe['maxinv'] * (1 + len(firm.employees)), input_price, output_price, supply, demand,
         int(max(0, recipe['numInput'] * 2 * (1 + len(firm.employees)) - firm.inv_get(good, 0))),
         signature, due_schedule, demand, buyer_budget,
-        max(0, bank.deposits.get(firm, 0)) if not bank.is_frozen else 0,
+        accessible_deposits(bank, firm),
         lending_capacity(bank), bank.reserve_fraction, bank.interest_rate, loans,
         credit['borrow_turns_remaining'], credit['profitable'],
         getattr(firm, 'credit_last_unprofitable_borrow_turn', -1) or -1,
         work_options, workshop_ratio,
-        recipe['setup_units'] if workshop_ratio and recipe['setup_good'] == good else 0)
+        recipe['setup_units'] if workshop_ratio and recipe['setup_good'] == good else 0,
+        credit_limit=credit_limit(region, bank, firm, turn))

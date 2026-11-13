@@ -121,10 +121,8 @@ class Bank():
         region = trace_region or self._region_for_account(agent)
         if getattr(self, 'is_frozen', False):
             return 0.0
-        from economy.credit_policy import assessment, lending_capacity
-        if not assessment(region, agent, t)['allowed']:
-            return 0.0
-        return lending_capacity(self)
+        from economy.credit_policy import credit_limit
+        return credit_limit(region, self, agent, t)
 
     def _record_account_event(self, agent, kind, amount, *, payer=False,
                               recipient=False, detail=None, region=None,
@@ -200,8 +198,11 @@ class Bank():
                              'bank_capital': self.capital, 'bank_liabilities': self.total_liabilities,
                              'bank_deposits': self.total_deposits})
             return 0
-        from economy.credit_policy import assessment, record_borrow, lending_capacity, MAX_UNPROFITABLE_BORROW_TURNS
-        credit = assessment(region, agent, t, max(0, amount))
+        from economy.credit_policy import assessment, record_borrow, credit_limit, MAX_UNPROFITABLE_BORROW_TURNS
+        requested_amount = float(amount)
+        borrowable_amount = credit_limit(region, self, agent, t)
+        amount = clamp(amount, 0, borrowable_amount)
+        credit = assessment(region, agent, t, amount)
         if not credit['allowed']:
             if trace_region is not None:
                 from run_trace import emit
@@ -217,9 +218,6 @@ class Bank():
                              'unprofitable_borrow_turns_remaining': 0,
                              'limit_turns': MAX_UNPROFITABLE_BORROW_TURNS})
             return 0
-        requested_amount = float(amount)
-        borrowable_amount = lending_capacity(self)
-        amount = clamp(amount, 0, borrowable_amount)
         loginfo(t, "borrowing from bank with $", self.total_deposits,
                 " deposit and $", self.total_liabilities,
                 "borrowable: $", borrowable_amount, " lending: $", amount)
@@ -678,8 +676,11 @@ def PayLoans(agent, bank=None, trace_region=None, t=None):
         bank = globals().get('bank', None)
         if bank is None:
             return
-    total_wealth = agent.cash + bank.deposits[agent]
-    remaining_wealth = total_wealth
+    due = sum(loan.getPaymentAmount() for loan in agent.loans if not loan.isPaid())
+    if agent.cash < due:
+        bank.Withdraw(agent, min(bank.deposits.get(agent, 0), due - agent.cash),
+                      trace_region=trace_region, t=t, reason='bank_loan_repayment')
+    remaining_wealth = max(0, agent.cash)
     total_paid = 0
     active_loans = list(agent.loans)
     interest_before = sum(loan.interest_paid for loan in active_loans)
@@ -697,10 +698,6 @@ def PayLoans(agent, bank=None, trace_region=None, t=None):
         total_paid += payment
         remaining_wealth -= payment
     if total_paid > 0:
-        if total_paid > agent.cash:
-            needed_from_bank = total_paid - agent.cash
-            bank.Withdraw(agent, needed_from_bank, trace_region=trace_region,
-                          t=t, reason='bank_loan_repayment')
         public_change = begin_public_change(trace_region or bank._region_for_account(agent), agent, bank=bank, cash=True)
         agent.cash -= total_paid
         finish_public_change(public_change, 'ordinary_loan_repayment')
