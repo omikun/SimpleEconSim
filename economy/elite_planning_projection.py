@@ -18,7 +18,7 @@ def purchase(state, quantity, *, reserve=True, opening_serviced=False):
     # Input orders cannot spend proceeds from a later output clearing.
     if quantity > state.supply:
         return None
-    state = fund(state, spent + buffer)
+    state = fund(state, spent + max(0, buffer - sold * state.output_price))
     if state is None:
         return None
     cash = state.cash + sold * state.output_price
@@ -34,10 +34,12 @@ def finish_turn(state, *, allow_unfunded=False):
            if state.due_schedule else state.liabilities)
     if state.phase != 'inputs':
         return None
-    if not allow_unfunded:
-        state = fund(state, state.payroll + due)
-        if state is None:
-            return None
+    state = fund(state, state.payroll + due, partial=allow_unfunded)
+    if state is None:
+        return None
+    payroll_paid = min(state.cash, state.payroll)
+    dues_paid = min(max(0, state.cash - payroll_paid), due)
+    unpaid = state.payroll - payroll_paid + due - dues_paid
     expected, used = forecast_output(state.slots, state.output_per_slot, state.inputs,
         state.input_per_slot, state.chance, state.outputs, state.max_inventory,
         state.workshop_ratio, state.protected_inputs)
@@ -47,9 +49,10 @@ def finish_turn(state, *, allow_unfunded=False):
     from world_config import MAX_UNPROFITABLE_BORROW_TURNS
     profitable = state.turn_sales - used * state.input_price - state.payroll - state.turn_interest > 1e-9
     return replace(state, turn=state.turn + 1, phase='opening', inputs=state.inputs - used,
-                   outputs=state.outputs + expected, cash=state.cash - state.payroll - due,
-                   liabilities=max(0, state.liabilities - due),
-                   due_schedule=tuple((t, amount) for t, amount in state.due_schedule if t > state.turn),
+                   outputs=state.outputs + expected, cash=state.cash - payroll_paid - dues_paid,
+                   liabilities=max(0, state.liabilities - dues_paid) + state.payroll - payroll_paid,
+                   due_schedule=tuple((t, amount) for t, amount in state.due_schedule if t > state.turn)
+                                + (((state.turn + 1, unpaid),) if unpaid else ()),
                    demand=demand, turn_sales=0, turn_interest=0,
                    credit_turns_remaining=MAX_UNPROFITABLE_BORROW_TURNS if profitable
                    else max(0, state.credit_turns_remaining - 1))
@@ -75,7 +78,7 @@ def baseline(state, turns, *, with_steps=False):
                            max(0, state.input_per_slot * 2 * (1 + state.slots) - state.inputs)))
         steps.append(CandidateStep(quantity, state.input_price, state.turn, state.slots))
         state = purchase(state, quantity, reserve=False, opening_serviced=True)
-        state = finish_turn(state) if state is not None else None
+        state = finish_turn(state, allow_unfunded=True) if state is not None else None
         if state is None:
             return (None, ()) if with_steps else None
     return (state, tuple(steps)) if with_steps else state

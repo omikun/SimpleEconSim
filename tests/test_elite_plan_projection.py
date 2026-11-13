@@ -44,7 +44,9 @@ class ProjectionTests(unittest.TestCase):
         self.assertEqual(purchase(state, 0).cash, 10)
 
     def test_baseline_includes_normal_production_and_does_not_spend_payroll_twice(self):
-        self.assertIsNone(baseline(snapshot(), 1))  # Ordinary eight-unit buffer exhausts cash.
+        short = baseline(snapshot(), 1)  # Ordinary buffer leaves two of wages unpaid.
+        self.assertEqual((short.cash, short.liabilities), (0, 2))
+        self.assertEqual(score_terminal(short), 25)
         state = snapshot(cash=100, supply=2)
         ordinary = baseline(state, 1)
         planned = finish_turn(purchase(state, 2))
@@ -54,6 +56,20 @@ class ProjectionTests(unittest.TestCase):
 
     def test_new_input_cannot_spend_later_output_auction_receipts(self):
         self.assertIsNone(purchase(snapshot(cash=4, outputs=1), 2))
+
+    def test_opening_stock_sale_can_fund_later_payroll_but_not_earlier_inputs(self):
+        state = purchase(snapshot(cash=6, outputs=1), 2)
+        self.assertIsNotNone(state)
+        self.assertEqual(state.cash, 15)  # Six funds inputs; existing stock sells afterward.
+        self.assertEqual(finish_turn(state).cash, 11)
+
+    def test_ordinary_unpaid_wages_are_liabilities_until_later_receipts_pay_them(self):
+        opening = snapshot(phase='inputs', cash=1, slots=0, outputs=1,
+                           liabilities=7, due_schedule=((0, 7),))
+        short = finish_turn(opening, allow_unfunded=True)
+        self.assertEqual((short.cash, short.liabilities, short.due_schedule), (0, 10, ((1, 10),)))
+        settled = finish_turn(purchase(short, 0))
+        self.assertEqual((settled.cash, settled.liabilities, settled.due_schedule), (1, 0, ()))
 
     def test_recurring_demand_keeps_one_shared_buyer_cash_budget(self):
         state = snapshot(outputs=2, slots=0, demand_per_turn=1, buyer_budget=15)
@@ -84,6 +100,15 @@ class ProjectionTests(unittest.TestCase):
         r.farms['unrelated']['employer_id'] = firm.id
         with self.assertRaisesRegex(ValueError, 'crop_work'):
             capture_planning_state(firm, r, 1)
+
+    def test_supply_counts_real_surplus_offers_including_nonproducers(self):
+        r, firm, _, supplier, buyer = firm_fixture()
+        supplier.inv_set(Goods.wood, 0)
+        buyer.inv_set(Goods.wood, 7)
+        state = capture_planning_state(firm, r, 1)
+        self.assertEqual(state.supply, 4)  # The ordinary nonproducer rule reserves three.
+        buyer.output = firm.output
+        self.assertEqual(capture_planning_state(firm, r, 1).supply, 0)  # Productive inputs stay protected.
 
     def test_standard_production_uses_existing_abundance_proficiency(self):
         r, firm, worker, *_ = firm_fixture()

@@ -18,6 +18,8 @@ def observe_receipt(region, event):
                 detail = event['detail']
                 if detail.get('plan_id') == plan['plan_id'] and detail.get('step_id') == plan['cursor']:
                     plan['input_filled'] += event['quantity']
+                    if 'expected_supply' in plan:
+                        plan['expected_supply'] = max(0, plan['expected_supply'] - event['quantity'])
                     plan['inputs_remaining'] = plan.get('inputs_remaining', 0) + event['quantity']
                     plan['input_cost'] += event['amount']
                     if plan['input_filled'] >= plan['purchase_quantity']:

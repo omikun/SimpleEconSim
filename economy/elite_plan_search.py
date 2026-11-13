@@ -86,7 +86,8 @@ def plan_firm(snapshot, limits):
                   'higher_terminal_value' if value > base + 1e-9 else
                   'funded_alternative' if ordinary is None else 'same_value_lower_commitment')
         if reason == 'ordinary_policy_selected':
-            return SearchResult('no_improvement', (), base, value, expanded, reason)
+            return SearchResult('budget_exhausted' if queue else 'no_improvement',
+                                (), base, value, expanded, reason)
         return SearchResult('budget_exhausted' if queue else 'found', steps, base, value, expanded, reason)
     return SearchResult('budget_exhausted' if queue else 'no_improvement', (), base, base, expanded,
                         'state_limit' if queue else 'no_feasible_improvement')

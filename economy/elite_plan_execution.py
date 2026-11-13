@@ -108,6 +108,7 @@ def review_plan(planner, firm, region, turn):
             steps=[asdict(step) for step in result.steps], signature=state.signature,
             input_good=state.input_good, output_good=state.output_good,
             reserve=state.payroll + state.liabilities, opening_outputs=state.outputs,
+            demand=state.demand, expected_supply=state.supply,
             prior_max_employees=firm.max_employees,
             inputs_remaining=state.inputs, input_per_slot=state.input_per_slot,
             output_produced=0, output_sold=0, input_cost=0, sale_receipts=0, wages_paid=0,
@@ -153,8 +154,9 @@ def review_existing(plan, firm, region, turn):
         state = capture_planning_state(firm, region, turn)
     except ValueError:
         state = None
-    if (state is not None and (state.input_price > plan['limit_price'] + 1e-9
-            or state.demand < plan.get('demand', state.demand))):
+    if (state is not None and (abs(state.input_price - plan['limit_price']) > 1e-9
+            or abs(state.demand - plan.get('demand', state.demand)) > 1e-9
+            or abs(state.supply - plan.get('expected_supply', state.supply)) > 1e-9)):
         plan.update(status='cancelled', reason='replan_market_terms', review_turn=turn)
         return None
     if plan['purchase_quantity'] > plan['input_filled']:
