@@ -16,18 +16,18 @@ def twenty_decisions():
     # These are independently specified operational choices, not required profit wins.
     for row in rows:
         case, active = row['case'], row['active']
-        action = active['first_decision']['action_taken']
+        action = (active['first_decision'] or {}).get('action_taken')
         quantity = active['first_input_quantity']
         family = case['family']
         assert active['wages_paid'] <= case['workers'] * case['wage'] * case['turns'] + 1e-8, row
         assert abs(active['obligations_paid'] - case['obligation']) < 1e-8, row
-        assert action in ('PRODUCTION_PLAN', 'WAIT_INPUT', 'PAUSE_PRODUCTION'), row
+        assert action in (None, 'PRODUCTION_PLAN', 'WAIT_INPUT', 'PAUSE_PRODUCTION'), row
         if action == 'PAUSE_PRODUCTION':
             assert quantity == 0 and active['wages_paid'] == 0, row
         if family == 'wait':
             assert quantity == 0, row
         if case['name'] == 'payroll_leaves_no_input_budget':
-            assert action == 'PRODUCTION_PLAN' and quantity > 0, row  # Bank-financeable, not unreachable.
+            assert quantity > 0, row  # Ordinary or improved production can use legitimate bank credit.
         if family in ('one_batch', 'larger_batch', 'wait'):
             assert active['output_produced'] > 0 and active['output_sold'] > 0, row
         for policy in ('active', 'baseline'):

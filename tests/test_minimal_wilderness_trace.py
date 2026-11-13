@@ -53,6 +53,24 @@ class MinimalWildernessTests(unittest.TestCase):
         self.assertEqual(0,self.tile.sold_log[Goods.food][-1])
         self.assertEqual(self.trace.event_count,verify(self.trace.path)['event_records'])
 
+    def test_fed_homesteaders_receive_complete_mortality_context(self):
+        from agent import Agent, initialize_agent
+        self.tile.max_agents = 70
+        for _ in range(2):
+            person = Agent(0)
+            initialize_agent(person, Goods.food, 0, 0, 20)
+            person.is_homesteader = True
+            person.inv_set(Goods.food, 20)
+            person.health_attrition = .2
+            self.tile.agents.append(person)
+        with patch('nutrition.starvation_hazard', return_value=0), \
+                patch('demographics_estate.rand.random', return_value=.99):
+            self.turn(1)
+        assessments = self.trace.query(kind='mortality_assessment')['events']
+        self.assertEqual(len(assessments), 2)
+        self.assertTrue(all(row['inputs']['crowding_threshold'] == 59.5 for row in assessments))
+        self.assertTrue(all(person.alive for person in self.tile.agents))
+
     def test_sparse_catalog_and_historical_state_preserve_native_population(self):
         self.turn(1);index=TraceIndex(self.trace.path)
         options=index.available_metrics(turn=1,subject={'type':'tile','id':'Quiet'})

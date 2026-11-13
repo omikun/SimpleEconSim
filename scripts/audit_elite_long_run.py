@@ -18,9 +18,11 @@ from scripts.elite_audit_observer import EliteAudit
 
 def source_signature():
     digest = hashlib.sha256()
-    for folder in ('core', 'agents', 'economy', 'micro', 'meso', 'macro', 'sim_server', 'scripts'):
-        for path in sorted((ROOT/folder).rglob('*.py')):
-            digest.update(str(path.relative_to(ROOT)).encode())
+    paths = subprocess.check_output(['git', 'ls-files', '*.py'], cwd=ROOT, text=True).splitlines()
+    for name in sorted(paths):
+        path = ROOT / name
+        if path.is_file():
+            digest.update(name.encode())
             digest.update(path.read_bytes())
     return digest.hexdigest()
 
