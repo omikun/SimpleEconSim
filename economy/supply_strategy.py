@@ -13,16 +13,17 @@ def value_options(agent, region, options):
         return options
     input_per_batch = max(1.0, float(recipe.get('numInput', 1)))
     good_price = max(.01, float(region.recipes.get(good, {}).get('price', 1.0)))
-    output_price = max(0.0, float(recipe.get('price', 0.0)))
-    payroll = max(0.0, float(getattr(agent, 'wage', 0.0))) * len(getattr(agent, 'employees', []))
-    history = [a for a in getattr(region, 'actor_account_history', [])[-600:]
-               if a['actor_id'] == agent.id and a['turn'] < getattr(region, '_last_turn', 0)]
-    recent = history[-3:]
-    produced = sum(float(a['produced_units']) for a in recent)
-    sold = sum(float(a['sales_cash']) for a in recent) / max(.01, output_price)
-    saleability = min(1.0, max(.2, sold / produced)) if produced > 0 else .65
-    unit_output_value = (float(recipe.get('production', 0.0)) * output_price
-                         * saleability - payroll) / input_per_batch
+    from economy.firm_economics import operating_outlook, cash_reserve
+    from economy.credit_policy import funding_quote
+    try:
+        outlook = operating_outlook(agent, region, getattr(region, '_last_turn', 0),
+            inputs_available=input_per_batch * max(1, len(agent.employees)))
+    except (ValueError, AttributeError, KeyError):
+        return [{**row, 'feasible': False, 'score': 0.0,
+                 'reason': 'production forecast unavailable'} for row in options]
+    payroll = outlook['payroll']
+    saleability = outlook['funded_sales'] / max(1, outlook['produced'])
+    unit_output_value = (outlook['sales'] - payroll) / max(input_per_batch, outlook['inputs_used'])
     unit_margin = unit_output_value - good_price
     needed = max(1, int(input_per_batch * max(1, len(getattr(agent, 'employees', [])))))
     missing = max(0, needed - int(agent.inv_get(good, 0)))
@@ -49,6 +50,7 @@ def value_options(agent, region, options):
         row['unit_margin_at_quote'] = round(unit_margin, 2)
         row['observed_fill_probability'] = round(ordinary_fill, 3)
         row['saleability_estimate'] = round(saleability, 3)
+        row['input_condition'] = 'value conditional on candidate delivering working inputs'
         row['cash_runway_payrolls'] = round(cash_runway, 2)
         row['horizon_turns'] = 3
         gain = float('-inf')
@@ -64,7 +66,8 @@ def value_options(agent, region, options):
                 delivery = min(missing, row['quantity']) * .7 * accept
                 extra_fill = delivery * (1.0 - ordinary_fill) * max(0.0, unit_output_value - row['unit_price'])
                 cheaper_fill = delivery * ordinary_fill * max(0.0, good_price - row['unit_price'])
-                financing_cost = .05 * row['advance']
+                financing_cost = (max(0, region.bank.interest_rate) * row['horizon_turns']
+                                  * row['advance'])
                 default_loss = .12 * row['advance']
                 gain = extra_fill + cheaper_fill - financing_cost - default_loss
                 row.update({'acceptance_probability': accept, 'delivery_probability': .7,
@@ -100,11 +103,9 @@ def value_options(agent, region, options):
             gain = 0.0
         row['expected_incremental_value'] = round(gain, 2) if gain != float('-inf') else None
         row['score'] = max(0.0, gain) if gain != float('-inf') else 0.0
-        if cash_runway < 1.0 and kind in ('advance_offtake', 'acquire_water_right',
-                                         'lease_input_land', 'exclusive_processing_charter'):
-            row['feasible'] = False
-            row['reason'] = 'less than one payroll of cash runway'
-            row['score'] = 0.0
+        cost = max(0, float(row.get('advance', row.get('price', row.get('fee', 0)))))
+        if not funding_quote(region, agent, cost + cash_reserve(agent, region), now)['funded']:
+            row.update(feasible=False, reason='working_capital_financing_unavailable', score=0.0)
         proposal_kind = {'acquire_water_right': 'water_right',
                          'lease_input_land': 'land_lease'}.get(kind, kind)
         target_seller = row.get('grower_id') if kind == 'advance_offtake' else row.get('seller_id')

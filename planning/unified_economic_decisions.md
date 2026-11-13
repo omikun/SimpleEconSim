@@ -317,3 +317,15 @@ Campaign observations now include closure, loss clocks, death causes, food acces
 and production at common initial quotes, separately by currency. Performance
 validation and the remaining policy migrations are still pending; this log is
 not a claim that active planning outperforms off.
+
+The first complete tuning campaign at `2df4a6e` failed the improvement gates;
+see the [validation record](reports/unified_decisions/README.md). Later changes
+unify supply/credit operating outlooks and owner-distribution accounting, count
+actual household earning capacity, remove inactive career/estate decision paths,
+and retire the unused quantitative-goal adapter. The corporate search now chooses
+dated staffing changes and commits them through the labor writer. Private company
+founding and luxury consumption are household decisions, while government
+spending retains its public authorization path. Loan refinancing uses installment
+liquidity needs rather than negative net worth; loan journal dates follow the
+actual issuance turn. Household meal credit now covers cultivators' real food
+gaps through the same bank policy and bid allowance. Final validation is pending.

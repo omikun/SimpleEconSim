@@ -22,7 +22,15 @@ def required_inputs(state):
     return state.slots * state.input_per_slot
 
 
-def plan_goal(snapshot, goal, limits):
+def decision_count(steps, opening_workers):
+    total = 0
+    for step in steps:
+        total += step.quantity > 0 or step.workers != opening_workers
+        opening_workers = step.workers
+    return total
+
+
+def plan_firm(snapshot, limits):
     ordinary, ordinary_steps = baseline(snapshot, limits.horizon, with_steps=True)
     base = score_terminal(ordinary) if ordinary is not None else score_terminal(snapshot)
     queue, serial, seen = [], count(), set()
@@ -34,7 +42,7 @@ def plan_goal(snapshot, goal, limits):
                  tuple(s.quantity for s in ordinary_steps)), ordinary_steps, base)
     while queue and expanded < limits.max_states:
         _, _, state, steps = heappop(queue)
-        key = (state, sum(s.quantity > 0 for s in steps))
+        key = (state, decision_count(steps, snapshot.slots))
         if key in seen:
             continue
         seen.add(key)
@@ -52,7 +60,7 @@ def plan_goal(snapshot, goal, limits):
                 if best is None or rank < best[0]:
                     best = rank, steps, value
             continue
-        variants = work_states(state) if not steps else (state,)
+        variants = work_states(state)
         for variant in variants:
             required = required_inputs(variant)
             missing = max(0, required - variant.inputs)
@@ -63,7 +71,8 @@ def plan_goal(snapshot, goal, limits):
             if not variant.slots:
                 quantities = [0]
             for quantity in quantities:
-                if sum(s.quantity > 0 for s in steps) + (quantity > 0) > limits.max_decisions:
+                if (decision_count(steps, snapshot.slots)
+                        + int(quantity > 0 or variant.slots != state.slots) > limits.max_decisions):
                     continue
                 after = purchase(variant, quantity)
                 successor = finish_turn(after) if after is not None else None

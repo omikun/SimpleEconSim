@@ -184,6 +184,7 @@ class Bank():
         return self.capital + self.total_deposits - self.total_liabilities
 
     def Borrow(self, t, agent, amount, trace_region=None, *, trace_treasury=True):
+        requested_amount = float(amount)
         region = trace_region or self._region_for_account(agent)
         if getattr(self, 'is_frozen', False):
             loginfo(t, "Borrowing blocked: Bank is under Corralito deposit freeze.")
@@ -194,12 +195,11 @@ class Bank():
                               'agent_id': getattr(agent, 'id', None)},
                      metric_id='finance.bank_loan', unit='local_currency',
                      before=0.0, after=0.0,
-                     inputs={'requested_amount': float(amount), 'reason': 'bank_frozen',
+                     inputs={'requested_amount': requested_amount, 'reason': 'bank_frozen',
                              'bank_capital': self.capital, 'bank_liabilities': self.total_liabilities,
                              'bank_deposits': self.total_deposits})
             return 0
         from economy.credit_policy import assessment, record_borrow, credit_limit, MAX_UNPROFITABLE_BORROW_TURNS
-        requested_amount = float(amount)
         borrowable_amount = credit_limit(region, self, agent, t)
         amount = clamp(amount, 0, borrowable_amount)
         credit = assessment(region, agent, t, amount)
@@ -211,7 +211,7 @@ class Bank():
                               'agent_id': getattr(agent, 'id', None)},
                      metric_id='finance.bank_loan', unit='local_currency',
                      before=0.0, after=0.0,
-                     inputs={'requested_amount': float(amount),
+                     inputs={'requested_amount': requested_amount,
                              'reason': credit['reason'],
                              'recent_operating_result': credit['result'],
                              'unprofitable_borrow_turns_used': credit['borrow_turns_used'],
@@ -245,7 +245,7 @@ class Bank():
         self.total_liabilities += amount
         record_borrow(region, agent, t, credit)
         self._record_account_event(agent, 'bank_loan', float(amount), recipient=True,
-                                   detail={'loan_principal': amount}, region=trace_region)
+                                   detail={'loan_principal': amount}, region=trace_region, turn=t)
         credit_event_id = None
         if trace_region is not None:
             from run_trace import emit
@@ -665,10 +665,14 @@ def borrow_if_needed(t, agent, bank=None, trace_region=None):
         bank = globals().get('bank', None)
         if bank is None:
             return
-    wealth = agent.wealth()
-    if wealth < agent.owed_this_turn():
-        needed = agent.owed_this_turn() - wealth
-        Borrow(t, agent, needed * 2, bank, trace_region=trace_region)
+    from economy.credit_policy import fund_cash, accessible_deposits
+    if trace_region is not None:
+        fund_cash(trace_region, agent, agent.owed_this_turn(), t,
+                  reason='scheduled_debt_service', partial=True)
+    else:
+        shortfall = max(0, agent.owed_this_turn() - agent.cash - accessible_deposits(bank, agent))
+        if shortfall:
+            bank.Borrow(t, agent, shortfall)
 
 
 def PayLoans(agent, bank=None, trace_region=None, t=None):

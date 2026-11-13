@@ -261,13 +261,9 @@ def can_enter_independent_trade(
         history = getattr(worker, 'memory', {}).get('mem_career_history', [])
         if good_name in history:
             return True, 'prior_craft_experience'
-        cash = float(getattr(worker, 'cash', 0.0))
         prod = float(getattr(worker, 'productivity', 0.5))
-        age = career_lifecycle_age(worker, turn)
-        if cash >= max(6.0, input_cost * 2.0) and prod >= 0.55:
-            return True, 'artisan_workshop_capital'
-        if 14 <= age <= 24 and prod >= 0.62 and cash >= input_cost * 1.25:
-            return True, 'youth_craft_apprenticeship'
+        if prod >= 0.55:
+            return True, 'artisan_skill'
         return False, 'artisan tool/skill barrier'
     return False, 'no independent local market'
 

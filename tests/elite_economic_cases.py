@@ -25,6 +25,12 @@ class EconomicCase:
     supply: int = 40
     turns: int = 2
     obligation: float = 0
+    deposits: float = 0
+    debt: float = 0
+    loss_turns: int = 0
+    frozen: bool = False
+    initial_outputs: int = 0
+    food_price: float | None = None
 
 
 def economic_cases():
@@ -81,6 +87,19 @@ def build_case(case):
     region.economic_events.append({**region.economic_events[0], 'id': 2,
                                    'payer_id': second_buyer.id, 'quantity': case.demand / 2})
     region._next_economic_event_id = 3
+    if case.food_price is not None:
+        set_fixture_price(region, Goods.food, case.food_price)
+    if case.deposits:
+        firm.cash += case.deposits  # Declared opening savings, identical in both branches.
+        region.bank.Deposit(firm, case.deposits, trace_region=region, t=0)
+    if case.debt:
+        borrowed = region.bank.Borrow(0, firm, case.debt, trace_region=region)
+        from state_handler import transfer_cash
+        transfer_cash(firm, supplier, borrowed, region=region, kind='opening_setup_cost',
+                      record_event_kind='startup_expense', turn=0)
+    firm.credit_loss_turns = case.loss_turns
+    firm.inv_set(Goods.furniture, case.initial_outputs)
+    region.bank.is_frozen = case.frozen
     if case.obligation:
         from livelihood_access import assess_obligation
         assess_obligation(region, firm.id, supplier.id, 'service', case.obligation, 2)

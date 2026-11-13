@@ -1093,17 +1093,31 @@ class SupplyStrategyTests(unittest.TestCase):
         return recorder
 
     def _world(self, grower_cash):
-        region = Region()
-        region.recipes = {Goods.food: {'price': 2.0},
-                          Goods.cotton: {'price': 5.0, 'production': 5},
-                          Goods.cloth: {'price': 40.0, 'production': 4,
-                                        'numInput': 2, 'input': Goods.cotton}}
-        grower = Person(3, grower_cash, Goods.cotton)
-        grower.assigned_plot_id = 'p1'
-        mill = Person(8, 100, Goods.cloth)
-        mill.is_corporation = True
-        title_holder = Person(1, 20, Goods.food)
-        region.agents = [title_holder, grower, mill]
+        from region import Region as LiveRegion
+        from tests.test_elite_cash_accounting import person
+        from dataclasses import replace
+        from world_config import FULL_GAMEPLAY_FLAGS
+        region = LiveRegion('Supply strategy', 0, number_of_agents=0)
+        region.tenure = Region().tenure
+        region._gameplay_flags = replace(FULL_GAMEPLAY_FLAGS, abundance=False)
+        region._last_turn = 5
+        region.recipes[Goods.food]['price'] = 2.0
+        region.recipes[Goods.cotton].update(price=5.0, production=5)
+        region.recipes[Goods.cloth].update(price=40.0, production=4, numInput=2, input=Goods.cotton)
+        grower = person(Goods.cotton, grower_cash)
+        grower.id, grower.assigned_plot_id = 3, 'p1'
+        mill = person(Goods.cloth, 100, company=True)
+        mill.id, mill.wage = 8, 2
+        worker = person(Goods.iron, 0)
+        worker.employer = mill
+        mill.employees = [worker]
+        title_holder = person(Goods.food, 20)
+        title_holder.id = 1
+        buyer = person(Goods.food, 300)
+        region.agents = [title_holder, grower, mill, worker, buyer]
+        region.economic_events = [dict(id=1, turn=4, kind='spot_sale', good='cloth',
+            payer_id=buyer.id, recipient_id=mill.id, quantity=4)]
+        region._next_economic_event_id = 2
         return region, grower, mill
 
     def test_secure_grower_outside_option_makes_advance_unprofitable(self):
@@ -1149,7 +1163,8 @@ class SupplyStrategyTests(unittest.TestCase):
         region, grower, mill = self._world(0)
         region.recipes[Goods.cloth]['price'] = 1.0
         region.recipes[Goods.cloth]['production'] = 1
-        worker = Person(9, 0)
+        from tests.test_elite_cash_accounting import person
+        worker = person(Goods.iron, 0)
         worker.employer = mill
         mill.employees = [worker]
         mill.max_employees = 3
@@ -1203,7 +1218,8 @@ class SupplyStrategyTests(unittest.TestCase):
         region, grower, mill = self._world(0)
         region.recipes[Goods.cloth]['price'] = 1.0
         region.recipes[Goods.cloth]['production'] = 1
-        worker = Person(9, 0)
+        from tests.test_elite_cash_accounting import person
+        worker = person(Goods.iron, 0)
         worker.employer = mill
         mill.employees = [worker]
         mill.max_employees = 3

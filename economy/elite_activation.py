@@ -106,6 +106,8 @@ def calculate_shadow_price_cash(self, agent: Any, region: Any,
 
 def is_elite(self, agent: Any, region: Any) -> bool:
     """Check if agent qualifies as an elite (lord, capitalist, large merchant)."""
+    if not getattr(agent, 'alive', True) or getattr(agent, 'is_government', False):
+        return False  # Public spending is authorized by sovereign policy, not private preferences.
     if getattr(agent, 'is_lord', False):
         return True
     if getattr(agent, 'is_corporation', False) or getattr(agent, 'company_owned', None) is not None:

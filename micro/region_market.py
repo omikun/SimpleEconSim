@@ -11,20 +11,14 @@ from region_logistics import all_routes, transport_cost_per_unit
 
 
 def borrow_food(region, agent, food_price, t=None):
-    from nutrition import appetite_units
-    essential_cost = max(0, int(appetite_units(agent))) * max(0.0, float(food_price))
-    if ((agent.output != Goods.food or agent.employer is not None)
-            and not getattr(agent, 'is_government', False)
-            and not getattr(agent, 'is_corporation', False)
-            and agent.cash < essential_cost):
-        bank_balance = region.bank.deposits.get(agent, 0)
-        if bank_balance > 0:
-            region.bank.Withdraw(
-                agent, min(bank_balance, essential_cost - agent.cash),
-                trace_region=region, t=t, reason='food_purchase_liquidity')
-        if agent.cash < essential_cost:
-            region.bank.Borrow(t or 0, agent, essential_cost - agent.cash,
-                               trace_region=region)
+    from households import human, buyer
+    from economy.credit_policy import fund_cash
+    if human(agent) and buyer(agent, region):
+        need = household_demand(agent, region, reserve_turns=0)['meal_gap']
+        # Use the same auction allowance as the real household bid, including
+        # cultivators waiting for harvest. Inventory and family food count first.
+        fund_cash(region, agent, need * max(0, food_price) * 1.75, t or 0,
+                  reason='food_purchase_liquidity', partial=True)
 
 
 def borrow_inputs(region, agent, t=None):
@@ -66,10 +60,13 @@ def deposit_excess(region, agent, all_goods_price, t=None):
 
 def decide_borrow_deposit(region, agents, all_goods_price, food_price, t):
     for a in agents:
-        if getattr(a, 'military_unit_id', None):
+        if not a.alive or getattr(a, 'military_unit_id', None):
             continue
         _tm.borrow_if_needed(t, a, bank=region.bank, trace_region=region)
         _tm.PayLoans(a, bank=region.bank, trace_region=region, t=t)
+        if getattr(a, 'business_closed', False):
+            a.remainingCash = 0
+            continue
         borrow_food(region, a, food_price, t=t)
         borrow_inputs(region, a, t=t)
         deposit_excess(region, a, all_goods_price, t=t)
@@ -136,6 +133,9 @@ def calculate_bid(region, agent, good, good_price, current_desired, agent_recipe
         if return_reason:
             return quantity, reason if quantity <= 0 else 'positive_quantity'
         return quantity
+
+    if getattr(agent, 'business_closed', False):
+        return result(0, 'business_closed')
 
     from economy.elite_plan_orders import input_bid
     planned_input = input_bid(region, agent, good)

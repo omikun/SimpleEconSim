@@ -20,7 +20,7 @@ class FirmAccounts:
                 material += event['amount']
             elif event['kind'] == 'production' and event['recipient_id'] == firm.id:
                 produced += event['quantity']
-            elif event['kind'] == 'wage' and event['payer_id'] == firm.id:
+            elif event['kind'] in ('wage', 'scrip_wage', 'wage_arrears_accrued') and event['payer_id'] == firm.id:
                 payroll += event['amount']
         self.output_quantity += produced
         if produced:
@@ -42,8 +42,11 @@ class FirmAccounts:
                           if c.debtor_id == firm.id and c.status == 'active')
         arrears = max(0, getattr(firm, 'wage_arrears_balance', 0))
         deposits = region.bank.deposits.get(firm, 0)
-        financial = firm.cash + deposits - debt - obligations - arrears
+        scrip = max(0, firm.scrip_issued - firm.scrip_redeemed)
+        owner_loan = max(0, firm.owner_loan)
+        financial = firm.cash + deposits - debt - obligations - arrears - scrip - owner_loan
         return dict(cash=firm.cash, deposits=deposits, bank_principal=debt,
-                    cash_obligations=obligations, wage_arrears=arrears, inventory=inventory,
+                    cash_obligations=obligations, wage_arrears=arrears, scrip_liabilities=scrip,
+                    owner_loan=owner_loan, inventory=inventory,
                     net_assets_at_manufacturing_cost=financial + sum(v['manufacturing_cost'] for v in inventory.values()),
                     net_assets_at_common_prices=financial + sum(v['common_reference_value'] for v in inventory.values()))

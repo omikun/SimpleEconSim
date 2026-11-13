@@ -11,7 +11,9 @@ def scan_sectors(region, trace_enabled):
     from career_transitions import working_adult
     turn = getattr(region, '_last_turn', 0)
     available = [a for a in region.agents if getattr(a, 'employer', None) is None
-                 and hasattr(a, 'age') and working_adult(a, turn)]
+                 and hasattr(a, 'age') and working_adult(a, turn)
+                 and (getattr(a, 'primary_livelihood', None) is None
+                      or getattr(a, 'livelihood_viability', {}).get('seeking', False))]
     wage = evaluate_worker_reservation_wage(None, region, calculate_labor_market_tightness(region)) if available else 0
     best, margin, evaluations, exclusions = None, 0, [], []
     for good, recipe in region.recipes.items():
@@ -21,6 +23,10 @@ def scan_sectors(region, trace_enabled):
             continue
         price = recipe['price'] * getattr(region, 'ASK_URGENCY_MIN', .7)
         demand, _ = funded_sales(region, None, good, turn, price)
+        from region_market import calculate_ask
+        offers = sum(calculate_ask(region, a, good, price, a.employer is not None)
+                     for a in region.agents if a.alive)
+        demand = max(0, demand - offers)
         need = recipe.get('numInput', 0)
         source = recipe.get('input')
         input_price = region.recipes.get(source, {}).get('price', 0)
@@ -117,7 +123,8 @@ def incorporate_company(decision, best_sector, investment_event_id):
 def invest_capital(decision):
     agent, region, t = decision.agent, decision.region, decision.turn
     result = decision.result
-    if getattr(agent, 'is_lord', False):
+    from households import human
+    if not human(agent) or getattr(agent, 'is_lord', False):
         return None
     company = getattr(agent, 'company_owned', None)
     best_sector, best_profit_margin, sector_evaluations, sector_exclusions = (

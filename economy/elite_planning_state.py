@@ -48,21 +48,6 @@ class PlanningState:
 
 
 @dataclass(frozen=True)
-class PlanningGoal:
-    kind: str
-    minimum: float
-    deadline: int
-    deadline_phase: str = 'inputs'
-
-    def satisfied(self, state):
-        value = state.inputs if self.kind == 'input_stock' else state.cash
-        on_time = (state.turn <= self.deadline if self.kind == 'input_stock'
-                   else state.turn == self.deadline)
-        return (on_time and state.phase == self.deadline_phase and value >= self.minimum
-                and state.cash >= state.payroll + state.liabilities)
-
-
-@dataclass(frozen=True)
 class CandidateStep:
     quantity: int
     limit_price: float
@@ -78,10 +63,6 @@ class SearchResult:
     candidate_value: float
     expanded: int
     reason: str
-
-
-def derive_goal(state):
-    return PlanningGoal('input_stock', state.input_per_slot * state.slots, state.turn)
 
 
 def capture_planning_state(firm, region, turn, settings=None):

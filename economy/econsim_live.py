@@ -20,11 +20,7 @@ from demographics_consumption import (
     compute_bottleneck_weights, consume_goods, consume_daily_food,
     transfer_dependent_food,
 )
-from demographics_career import (
-    learned_switch_choice, count_producers, endangered_professions,
-    grant_apprenticeship_subsidy, build_employer_cache,
-    handle_job_seeking, handle_career_switching
-)
+from demographics_career import handle_career_switching
 from demographics_reproduction import (
     handle_reproduction
 )
@@ -41,12 +37,6 @@ from demographics_estate import (
 _compute_bottleneck_weights = compute_bottleneck_weights
 _consume_goods = consume_goods
 _consume_daily_food = consume_daily_food
-_learned_switch_choice = learned_switch_choice
-_count_producers = count_producers
-_endangered_professions = endangered_professions
-_grant_apprenticeship_subsidy = grant_apprenticeship_subsidy
-_build_employer_cache = build_employer_cache
-_handle_job_seeking = handle_job_seeking
 _handle_career_switching = handle_career_switching
 _handle_reproduction = handle_reproduction
 _is_last_of_profession = is_last_of_profession
@@ -150,7 +140,12 @@ def Live(t, agents, context: LiveContext):
     number_dead_starved = ctx.deadstarve_pop[-1]
 
     random.shuffle(agents)
-    employer_cache = build_employer_cache(agents)
+    from career_transitions import step_careers
+    from world_config import gameplay_flags_for
+    region = ctx.source_region
+    if region is not None:
+        result = step_careers(region, t, independent=gameplay_flags_for(region).career_mobility)
+        number_of_switches += result.get('switched', 0)
     rand.reset()
     civilian_food_units_eaten = 0
     civilian_food_meal_count = 0
@@ -171,7 +166,6 @@ def Live(t, agents, context: LiveContext):
         number_food_consumed, number_of_switches = handle_career_switching(
             ctx, t, agent, agents, choices_list, bottleneck_weights, number_of_switches
         )
-        handle_job_seeking(t, agent, employer_cache, region=ctx.source_region)
         if lifecycle_enabled:
             number_food_consumed = handle_reproduction(ctx, t, agent, agents, new_agents)
         died = handle_death(ctx, t, agent, agents) if lifecycle_enabled else False

@@ -14,6 +14,10 @@ def actor_result(region, actor_id):
     This is an intentionally modest cash-profit proxy; it is not a full accrual
     income statement.
     """
+    cached = getattr(region, '_trace_credit_results', {})
+    if (cached.get('history') is getattr(region, 'actor_account_history', None)
+            and cached.get('accounts') is getattr(region, 'actor_turn_accounts', None)):
+        return cached.get('results', {}).get(actor_id, (None, 0))
     history = list(getattr(region, 'actor_account_history', ()))
     history.extend(getattr(region, 'actor_turn_accounts', ()))
     by_turn = {}
@@ -30,32 +34,53 @@ def actor_result(region, actor_id):
     return sum(values) / len(values), len(recent)
 
 
-def expected_result(region, actor, turn, new_debt=0):
+def index_results(region):
+    """Rebuild the observational index when sealed account collections change."""
+    history, accounts = region.actor_account_history, region.actor_turn_accounts
+    by_actor = {}
+    for row in [*history, *accounts]:
+        by_actor.setdefault(row['actor_id'], {})[row['turn']] = row['credit_operating_result']
+    results = {}
+    for ident, turns in by_actor.items():
+        values = [turns[t] for t in sorted(turns)[-PROFITABILITY_LOOKBACK_TURNS:]]
+        results[ident] = (sum(values) / len(values), len(values))
+    region._trace_credit_results = dict(history=history, accounts=accounts, results=results)
+
+
+def expected_result(region, actor, turn, new_debt=0, activity=None):
     """Evidence-backed operating outlook, excluding loan/equity proceeds."""
-    if region is None or not getattr(actor, 'is_corporation', False):
+    if region is None:
         return None
+    if not getattr(actor, 'is_corporation', False):
+        from economy.household_economics import operating_outlook as household_outlook
+        try:
+            result = household_outlook(actor, region, turn, activity)
+        except (AttributeError, KeyError, TypeError):
+            return None
+        if result is None:
+            return None
+        interest = sum(l.getInterest() for l in getattr(actor, 'loans', ()) if not l.isPaid())
+        return result - interest - max(0, new_debt) * region.bank.interest_rate
     try:
-        from economy.firm_economics import production_parameters, market_parameters
-        from economy.production_math import forecast_output
-        recipe, good, output, slots, units, payroll = production_parameters(actor, region, turn)
-        cost, price, supply, demand, _ = market_parameters(actor, region, turn, recipe, good, output)
+        from economy.firm_economics import operating_outlook
+        outlook = operating_outlook(actor, region, turn)
     except (ValueError, AttributeError, KeyError):
         return None
-    from abundance import enabled
-    workshop = enabled(region) and recipe.get('setup_good')
-    ratio = recipe['numInput'] / recipe['production'] if workshop else 0
-    protected = recipe['setup_units'] if workshop and recipe['setup_good'] == good else 0
-    made, used = forecast_output(slots, units, actor.inv_get(good, 0) + supply,
-        recipe['numInput'], 1 / (1 + max(0, actor.hungry_steps) * .2), actor.inv_get(output, 0),
-        recipe['maxinv'] * (slots if workshop else 1 + slots), ratio, protected)
-    revenue = min(demand, made) * price
     interest = sum(loan.getInterest() for loan in getattr(actor, 'loans', ()) if not loan.isPaid())
     interest += max(0, new_debt) * max(0, region.bank.interest_rate)
-    return revenue - used * cost - payroll - interest
+    from economy.firm_economics import owner_salary_due
+    owner = getattr(actor, 'owner', None)
+    salary = owner_salary_due(actor, actor.cash + outlook['operating_result'], outlook['payroll']) if (
+        owner is not None and getattr(owner, 'alive', True)) else 0
+    return outlook['operating_result'] - interest - salary
 
 
-def assessment(region, actor, turn, new_debt=0):
+def assessment(region, actor, turn, new_debt=0, activity=None):
     """Describe whether this actor may borrow at this turn."""
+    if not getattr(actor, 'alive', True) or getattr(actor, 'business_closed', False):
+        return dict(allowed=False, profitable=False, result=None, observations=0,
+                    borrow_turns_used=loss_turns(actor), borrow_turns_remaining=0,
+                    reason='borrower_unavailable')
     if getattr(actor, 'is_government', False):
         return {'allowed': True, 'profitable': True, 'result': None,
                 'borrow_turns_used': 0,
@@ -63,7 +88,7 @@ def assessment(region, actor, turn, new_debt=0):
                 'reason': 'sovereign_fiscal_financing'}
 
     result, observations = actor_result(region, actor.id) if region is not None else (None, 0)
-    expected = expected_result(region, actor, turn, new_debt)
+    expected = expected_result(region, actor, turn, new_debt, activity)
     profitable = (expected is not None and expected > 1e-9) or (result is not None and result > 1e-9)
     used = loss_turns(actor)
     if profitable:
@@ -110,12 +135,12 @@ def lending_capacity(bank, withdrawal=0):
                * (1 - getattr(bank, 'reserve_fraction', 0)) - bank.total_liabilities)
 
 
-def credit_limit(region, bank, actor, turn, withdrawal=0):
+def credit_limit(region, bank, actor, turn, withdrawal=0, activity=None):
     """Lender-owned limit shared by dry quotes and actual issuance."""
     capacity = lending_capacity(bank, withdrawal)
     if capacity <= 0:
         return 0
-    credit = assessment(region, actor, turn)
+    credit = assessment(region, actor, turn, activity=activity)
     if not credit['allowed']:
         return 0
     if (credit['reason'] == 'expected_operating_profit'
@@ -133,14 +158,14 @@ def accessible_deposits(bank, actor):
     return min(balance, getattr(bank, 'subsistence_withdrawal_cap', 5)) if getattr(bank, 'is_frozen', False) else balance
 
 
-def funding_quote(region, actor, target, turn):
+def funding_quote(region, actor, target, turn, *, activity=None):
     """Pure quote for a target cash balance; no deposits or loans are moved."""
     bank = getattr(region, 'bank', None)
     cash = max(0, actor.cash)
     deposits = accessible_deposits(bank, actor)
     withdrawal = min(deposits, max(0, target - cash))
     shortfall = max(0, target - cash - withdrawal)
-    capacity = credit_limit(region, bank, actor, turn, withdrawal) if shortfall > 0 and bank else 0
+    capacity = credit_limit(region, bank, actor, turn, withdrawal, activity) if shortfall > 0 and bank else 0
     return dict(withdrawal=withdrawal, borrowing=min(shortfall, capacity),
                 capacity=capacity, required=shortfall,
                 available=cash + deposits + capacity,

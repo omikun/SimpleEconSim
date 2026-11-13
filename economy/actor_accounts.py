@@ -459,12 +459,8 @@ def seal_turn(region, turn, event_regions=None):
         crop_share_rent_received = sum(
             e['amount'] for e in own
             if e['recipient_id'] == actor.id and e['kind'] == 'crop_share_rent')
-        operating_result = (receipts - wages_accrued - other_costs - input_used
-                            - bank_interest_paid
-                            if getattr(actor, 'is_corporation', False)
-                            else receipts + wage_income + crop_share_rent_received
-                            - purchases - other_costs - crop_share_rent_paid
-                            - bank_interest_paid)
+        from economy.operating_accounts import operating_result as operating_result_from_events
+        operating_result = operating_result_from_events(own, actor)
         prior = opening.get(actor.id, {
             'cash': 0.0, 'scrip': 0.0, 'bank_deposit': 0.0,
             'bank_debt': 0.0, 'company_debt': 0.0, 'food': 0,
@@ -812,4 +808,6 @@ def seal_turn(region, turn, event_regions=None):
     history = getattr(region, 'actor_account_history', [])
     history.extend(accounts)
     region.actor_account_history = history[-600:]
+    from economy.credit_policy import index_results
+    index_results(region)
     return accounts

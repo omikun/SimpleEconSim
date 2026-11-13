@@ -16,7 +16,6 @@ from economy.transformation_graph import (
 )
 from economy.capitalist_planner import EliteCapitalistPlanner
 from economy.labor_mobility import LaborMobilityScheduler
-from economy.portfolio_optimizer import EstatePortfolioOptimizer
 from economy.finance_bills import BillOfExchange, CreditMarketManager
 from economy.commodity_visuals import get_commodity_visual, get_fast_commodity_slot
 from economy.map_generator import (
@@ -69,7 +68,6 @@ __all__ = [
     'apply_machinery_depreciation',
     'EliteCapitalistPlanner',
     'LaborMobilityScheduler',
-    'EstatePortfolioOptimizer',
     'BillOfExchange',
     'CreditMarketManager',
     'get_commodity_visual',

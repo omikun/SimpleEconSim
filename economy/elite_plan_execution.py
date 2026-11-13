@@ -1,8 +1,8 @@
 """Firm plan ownership and integration with ordinary supply and market phases."""
 from dataclasses import replace, asdict
 from world_config import elite_planning_for, gameplay_flags_for
-from economy.elite_planning_state import capture_planning_state, derive_goal
-from economy.elite_plan_search import plan_goal
+from economy.elite_planning_state import capture_planning_state
+from economy.elite_plan_search import plan_firm
 
 
 def planning_enabled(region):
@@ -69,7 +69,7 @@ def search_firm(firm, region, turn):
     allowed = min(settings.max_states, max(reserved, available))
     if allowed <= 0:
         return state, None, 'world_budget_exhausted'
-    result = plan_goal(state, derive_goal(state), replace(settings, max_states=allowed))
+    result = plan_firm(state, replace(settings, max_states=allowed))
     budget['expanded'] += result.expanded
     return state, result, result.reason
 
@@ -84,6 +84,8 @@ def review_plan(planner, firm, region, turn):
             outcome = review_existing(existing, firm, region, turn)
             if outcome is not None:
                 return outcome
+            if 'prior_max_employees' in existing and not getattr(firm, 'business_closed', False):
+                firm.max_employees = existing.pop('prior_max_employees')
     elif existing and existing.get('proposal_id') is not None:
         proposal = next((p for p in getattr(region, 'supply_proposals', ())
                          if p['id'] == existing['proposal_id']), None)
@@ -110,20 +112,20 @@ def review_plan(planner, firm, region, turn):
             inputs_remaining=state.inputs, input_per_slot=state.input_per_slot,
             output_produced=0, output_sold=0, input_cost=0, sale_receipts=0, wages_paid=0,
             last_receipt=0, retries=0, forecast=asdict(result))
-        workers = result.steps[0].workers
-        if workers is not None and workers < state.slots:
-            from labor_choice import resize_workforce
-            resize_workforce(firm, region, turn, workers, reason='production_plan')
-            from economy.elite_plan_orders import current_signature
-            plan['signature'] = current_signature(firm, region)
-        set_step(plan, firm)
+        set_step(plan, firm, region, turn)
         planner._active_plans[firm.id] = plan
         return plan_action(plan)
     return None
 
 
-def set_step(plan, firm):
+def set_step(plan, firm, region, turn):
     step = plan['steps'][plan['cursor']]
+    workers = step.get('workers')
+    if workers is not None:
+        from labor_choice import resize_workforce
+        resize_workforce(firm, region, turn, workers, reason='production_plan')
+        from economy.elite_plan_orders import current_signature
+        plan['signature'] = current_signature(firm, region)
     plan.update(purchase_quantity=step['quantity'], input_filled=0,
                 target_stock=firm.inv_get(plan['input_good'], 0) + step['quantity'],
                 limit_price=step['limit_price'], pending_order=None,
@@ -131,7 +133,7 @@ def set_step(plan, firm):
 
 
 def plan_action(plan):
-    workers = plan['steps'][0].get('workers')
+    workers = plan['steps'][plan['cursor']].get('workers')
     action = ('PAUSE_PRODUCTION' if workers == 0 else
               'PRODUCTION_PLAN' if plan['purchase_quantity'] else 'WAIT_INPUT')
     return {'action_taken': action, 'details': {
@@ -155,9 +157,12 @@ def review_existing(plan, firm, region, turn):
             or state.demand < plan.get('demand', state.demand))):
         plan.update(status='cancelled', reason='replan_market_terms', review_turn=turn)
         return None
+    if plan['purchase_quantity'] > plan['input_filled']:
+        plan.update(status='cancelled', reason='replan_partial_input', review_turn=turn)
+        return None
     if plan['input_filled'] >= plan['purchase_quantity'] and plan['cursor'] < len(plan['steps']) - 1:
         plan['cursor'] += 1
-        set_step(plan, firm)
+        set_step(plan, firm, region, turn)
     elif plan['purchase_quantity'] > plan['input_filled']:
         plan['retries'] += 1
         if plan['retries'] > elite_planning_for(region).replans:
@@ -181,4 +186,6 @@ def maintain_plans(planner, region, turn):
                 plan.update(status='cancelled', reason='disabled_exit_deadline_or_changed_firm', review_turn=turn)
         if (plan.get('status') in ('completed', 'cancelled') and ident in by_id
                 and 'prior_max_employees' in plan):
-            by_id[ident].max_employees = plan.pop('prior_max_employees')
+            capacity = plan.pop('prior_max_employees')
+            if not getattr(by_id[ident], 'business_closed', False):
+                by_id[ident].max_employees = capacity

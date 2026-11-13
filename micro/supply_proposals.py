@@ -27,7 +27,11 @@ def _valid(region, proposal):
     if buyer is None or seller is None or buyer is seller or not buyer.alive or not seller.alive:
         return False, 'party_unavailable'
     price = float(proposal.get('price', 0.0))
-    if price < 0 or buyer.cash < price:
+    from economy.credit_policy import funding_quote
+    from economy.firm_economics import cash_reserve
+    reserve = cash_reserve(buyer, region) if getattr(buyer, 'is_corporation', False) else 0
+    if price < 0 or not funding_quote(region, buyer, price + reserve,
+                                     getattr(region, '_last_turn', 0))['funded']:
         return False, 'buyer_funds'
     kind = proposal['kind']
     if kind in ('advance_offtake', 'crop_advance'):
@@ -145,8 +149,13 @@ def reservation(region, proposal):
 
 
 def _settle(region, proposal, turn):
+    from economy.credit_policy import fund_cash
+    from economy.firm_economics import cash_reserve
     actors = _agents(region)
     buyer, seller = actors[proposal['buyer_id']], actors[proposal['seller_id']]
+    reserve = cash_reserve(buyer, region) if getattr(buyer, 'is_corporation', False) else 0
+    if not fund_cash(region, buyer, proposal['price'] + reserve, turn, reason='accepted_supply_offer'):
+        return None
     kind = proposal['kind']
     if kind == 'advance_offtake':
         from crop_credit import offer_advance

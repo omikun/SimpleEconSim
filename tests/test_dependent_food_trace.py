@@ -85,14 +85,13 @@ class DependentFoodTraceTests(unittest.TestCase):
         def no_switch(_ctx, _turn, _agent, _agents, _choices, _weights, count):
             return 0, count
 
-        with (patch('econsim_live.compute_bottleneck_weights', return_value=[]),
+        with (patch('career_transitions.step_careers', return_value={}),
+              patch('econsim_live.compute_bottleneck_weights', return_value=[]),
               patch('econsim_live.consume_goods', side_effect=lambda _ctx, _agent, food, wood, furniture: (food, wood, furniture)),
               patch('econsim_live.consume_daily_food', return_value=0),
               patch('econsim_live.handle_career_switching', side_effect=no_switch),
-              patch('econsim_live.handle_job_seeking'),
               patch('econsim_live.handle_reproduction', return_value=0),
               patch('econsim_live.handle_death', return_value=False),
-              patch('econsim_live.build_employer_cache', return_value={}),
               patch('econsim_live.random.shuffle')):
             Live(2, agents, context)
 

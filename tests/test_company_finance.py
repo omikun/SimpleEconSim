@@ -7,6 +7,14 @@ from tests.elite_plan_fixture import firm_fixture
 
 
 class CompanyFinanceTests(unittest.TestCase):
+    def test_commercial_firm_does_not_found_a_chain_of_private_subsidiaries(self):
+        from economy.elite_investment import invest_capital
+        r, firm, *_ = firm_fixture()
+        firm.cash = 500
+        self.assertIsNone(invest_capital(EliteDecision(firm, r, 1, 1, [])))
+        self.assertIsNone(firm.company_owned)
+        self.assertEqual(firm.cash, 500)
+
     def test_new_company_uses_one_equity_and_bank_funding_writer(self):
         r, _, _, _, owner = firm_fixture()
         before = owner.cash
