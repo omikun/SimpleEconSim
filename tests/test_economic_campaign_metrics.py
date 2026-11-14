@@ -8,6 +8,26 @@ from scripts.compare_economic_campaigns import compare
 
 
 class EconomicCampaignMetricsTests(unittest.TestCase):
+    def test_migrant_elite_without_local_currency_keeps_foreign_wallet_labels(self):
+        from agent import Agent
+        from goods import Goods
+        from scripts.elite_audit_observer import EliteAudit
+        from scripts.audit_elite_long_run import aggregate
+        actor = Agent(0)
+        actor.output, actor.is_lord = Goods.food, True
+        actor.home_currency = None
+        actor.wallets = {'JPY': 20}
+        region = SimpleNamespace(name='Frontier', home_currency=None, bank=None, recipes={})
+        observer = EliteAudit.__new__(EliteAudit)
+        observer.server = SimpleNamespace(turn=1, tiles=[region])
+        observer.bank_currency, observer.first_seen = {}, {}
+        row = observer.view(actor, region)
+        self.assertEqual(row['currency'], 'unassigned')
+        self.assertEqual(row['wallets'], {'JPY': 20})
+        row['present'] = True
+        result = aggregate([row, {**row, 'id': actor.id + 1, 'currency': 'JPY'}])
+        self.assertEqual(result['lord']['currencies']['unassigned']['count'], 1)
+
     def campaign(self, folder, mode, *, output, profit):
         metadata = dict(mode=mode, initial_fingerprint='same', seed=1, topology='hex',
                         scenario=None, flags={}, source_signature='frozen')
