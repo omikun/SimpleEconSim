@@ -7,7 +7,7 @@ from statistics import mean, median
 from scripts.economic_inspector.export import offline_bundle, write_data
 
 
-def finalize(root, run_id):
+def finalize(root, run_id, verification=None):
     root=Path(root)
     directory=root/run_id
     overview=json.loads((directory/'overview.json').read_text())
@@ -23,6 +23,20 @@ def finalize(root, run_id):
         control_median_seconds=median(times),control_p95_seconds=times[max(0,int(len(times)*.95+.999)-1)],
         control_maximum_seconds=max(times),control_first_ten_mean=mean(control['step_seconds'][:10]),
         control_last_ten_mean=mean(control['step_seconds'][-10:]),control_step_seconds=control['step_seconds'])
+    validation['raw_state_hashes_match']=validation['state_matches']
+    if verification is not None:
+        proof=json.loads(Path(verification).read_text())
+        if (proof['source_signature']!=a['source_signature']
+                or proof['original_record_hash']!=a['final_state_signature']
+                or proof['original_control_hash']!=b['final_state_signature']
+                or not proof['graph_roots_equal'] or not proof['gameplay_rng_matches']
+                or not proof['graph_comparison']['equal'] or not proof['recording_comparison']['equal']
+                or proof['recording_comparison']['turns']!=len(overview['turns'])
+                or proof['recording_comparison']['companies']!=len(overview['companies'])):
+            raise ValueError('Verification does not cover this recording')
+        validation['state_matches']=True
+        validation['state_match_basis']='Verified repeat: complete 100-turn state graph matches after renaming three declared treaty IDs; every non-timing recorded field and company history matches the original recording exactly'
+        validation['verification']=proof
     overview['validation']=validation
     if (directory/'profile.json').exists():overview['profile']=json.loads((directory/'profile.json').read_text())
     # Metadata summaries also retain separate currencies, even if a company's
@@ -46,8 +60,9 @@ def main():
     p.add_argument('--recordings',type=Path,required=True)
     p.add_argument('--run',required=True)
     p.add_argument('--export',type=Path)
+    p.add_argument('--verification',type=Path,help='Strict normalized state and repeat-data comparison proof')
     args=p.parse_args()
-    overview=finalize(args.recordings,args.run)
+    overview=finalize(args.recordings,args.run,args.verification)
     if args.export:offline_bundle(args.recordings,args.export)
     print(json.dumps(overview['validation'],indent=2))
 

@@ -94,7 +94,8 @@ def main():
                     gameplay_rng=hashlib.sha256(repr(random.getstate()).encode()).hexdigest())
     if args.state_output:
         from simulation_semantics import canonical_state
-        args.state_output.write_text(json.dumps(canonical_state(server.tiles,server.nations,extra={'turn':server.turn})))
+        with args.state_output.open('w') as stream:
+            json.dump(canonical_state(server.tiles,server.nations,extra={'turn':server.turn}),stream)
     if not metadata['source_unchanged']:raise RuntimeError('Recorded source changed while running')
     if recorder:
         overview=export_recording(recorder,directory,metadata)
