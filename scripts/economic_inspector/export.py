@@ -32,7 +32,12 @@ def export_recording(recorder, directory, metadata):
             last_turn=company['turns'][-1]['turn']))
     overview = dict(schema_version=1, metadata=metadata, initial=recorder.initial,
                     turns=recorder.turns, companies=companies,
-                    timing_summary=timing_summary(recorder.turns))
+                    timing_summary=timing_summary(recorder.turns), social_details=True,
+                    ancestry=list(recorder.ancestry.values()))
+    (directory/'society').mkdir(parents=True, exist_ok=True)
+    for turn, detail in recorder.social_turns.items():
+        write_data(directory/'society'/str(turn), detail,
+                   f'window.EconomicInspectorData.society[{json.dumps(directory.name+":"+str(turn))}]')
     write_data(directory/'overview', overview, f'window.EconomicInspectorData.runs[{json.dumps(directory.name)}]')
     return overview
 
@@ -55,7 +60,8 @@ def offline_bundle(root, destination):
     assets = Path(__file__).resolve().parents[2]/'web_client'
     destination.mkdir(parents=True, exist_ok=True)
     for name in ['economic_inspector.css', 'economic_inspector.js', 'inspector_charts.js',
-                 'inspector_views.js', 'inspector_company.js', 'ui_utils.js']:
+                 'inspector_views.js', 'inspector_company.js', 'inspector_distribution.js',
+                 'inspector_society.js', 'inspector_lineage.js', 'ui_utils.js']:
         shutil.copyfile(assets/name, destination/name)
     if (destination/'data').exists():
         shutil.copytree(root, destination/'data', dirs_exist_ok=True)

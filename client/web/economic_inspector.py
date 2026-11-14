@@ -10,7 +10,7 @@ PREFIX = '/api/economic-inspector/'
 
 
 def read_recording(path, directory=DEFAULT_RECORDINGS):
-    """Resolve only an indexed run and an optional numeric company identity."""
+    """Resolve an indexed run and an optional numeric company or turn identity."""
     root = Path(directory).resolve()
     manifest_path = root/'manifest.json'
     manifest = json.loads(manifest_path.read_text()) if manifest_path.exists() else dict(schema_version=1,runs=[])
@@ -23,9 +23,9 @@ def read_recording(path, directory=DEFAULT_RECORDINGS):
         raise FileNotFoundError('Recording not found')
     filename = root/parts[1]/'overview.json'
     if len(parts)==4:
-        if parts[2]!='companies' or not re.fullmatch(r'[0-9]+',parts[3]):
-            raise ValueError('Invalid company identity')
-        filename = root/parts[1]/'companies'/(parts[3]+'.json')
+        if parts[2] not in ('companies', 'society') or not re.fullmatch(r'[0-9]+',parts[3]):
+            raise ValueError('Invalid detail identity')
+        filename = root/parts[1]/parts[2]/(parts[3]+'.json')
     if not filename.resolve().is_relative_to(root):
         raise ValueError('Invalid recording path')
     return json.loads(filename.read_text())

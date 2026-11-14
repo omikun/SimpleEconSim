@@ -7,6 +7,8 @@ from scripts.economic_inspector.snapshots import census
 from scripts.economic_inspector.hooks import Hooks
 from scripts.economic_inspector.food_capture import market_food, trace_food, install_charity
 from scripts.economic_inspector.reconciliation import cash_bridge, debt_bridge, food_bridge
+from scripts.economic_inspector.social_evidence import SocialEvidence
+from scripts.economic_inspector.society import capture
 
 
 def plain(value):
@@ -28,13 +30,16 @@ class NationRecorder:
         self.initial = census(self.catalog, self.initial_people, self.initial_tiles)
         self.previous = self.initial
         self.companies, self.turns = {}, []
+        self.social_turns, self.ancestry = {}, {}
         self.hooks = Hooks()
         self.begin()
+        self.initial['society'], self.social_turns[0] = capture(self.catalog, self.social, {}, self.ancestry)
 
     def begin(self):
         self.catalog = Catalog(self.server, self.nation)
         self.money, self.food = Flows(), Flows()
         self.events, self.decisions, self.evidence = [], defaultdict(list), defaultdict(list)
+        self.social = SocialEvidence()
         self.opening_firms = {i: actor_view(self.catalog.actors[i], self.catalog.locations[i], self.catalog)
                               for i in self.catalog.members if sector(self.catalog.actors[i]) == 'corporations'}
         self.hooks.observer_seconds = 0
@@ -62,6 +67,8 @@ class NationRecorder:
             return row
         def emit(region, **kwargs):
             result = original_emit(region, **kwargs)
+            if kwargs.get('kind'):
+                self.hooks.after(lambda: self.social.observe(region, kwargs, self.catalog, plain))
             if kwargs.get('record_class') == 'transfer':
                 self.hooks.after(lambda: trace_food(self.food, region, kwargs, self.catalog))
             if kwargs.get('record_class') == 'decision':
@@ -147,6 +154,7 @@ class NationRecorder:
         row['cash_bridge'] = cash_bridge(self.previous, snap, row['money'])
         row['debt_bridge'] = debt_bridge(self.previous, snap, self.events, closing)
         row['food_bridge'] = food_bridge(self.previous, snap, row['food'])
+        snap['society'], self.social_turns[self.server.turn] = capture(closing, self.social, by_actor, self.ancestry)
         row['timing']['collection_seconds'] = time.perf_counter()-started
         self.turns.append(row)
         self.previous = snap

@@ -12,10 +12,13 @@ class EconomicInspectorAPITests(unittest.TestCase):
         (self.root/'manifest.json').write_text(json.dumps({'runs':[{'id':'100-active'}]}))
         (self.root/'100-active/overview.json').write_text('{"turns":[1,2]}')
         (self.root/'100-active/companies/12.json').write_text('{"id":12}')
+        (self.root/'100-active/society').mkdir()
+        (self.root/'100-active/society/1.json').write_text('{"turn":1,"people":[]}')
 
     def test_only_indexed_recordings_and_numeric_company_ids_are_read(self):
         self.assertEqual(read_recording('/api/economic-inspector/runs/100-active',self.root)['turns'],[1,2])
         self.assertEqual(read_recording('/api/economic-inspector/runs/100-active/companies/12',self.root)['id'],12)
+        self.assertEqual(read_recording('/api/economic-inspector/runs/100-active/society/1',self.root)['turn'],1)
         for suffix in ('runs/../manifest','runs/100-active/companies/../../manifest','runs/100-active/companies/12.json','runs/100-active/other/12'):
             with self.subTest(suffix=suffix), self.assertRaises(ValueError):
                 read_recording('/api/economic-inspector/'+suffix,self.root)
