@@ -46,7 +46,7 @@ class EliteAudit:
     def view(self, actor, region):
         from labor_contract import preview_labor_agreement
         from goods import Goods
-        currency = getattr(actor, 'home_currency', None) or region.home_currency
+        currency = getattr(actor, 'home_currency', None) or region.home_currency or 'unassigned'
         debt, deposits = defaultdict(float), defaultdict(float)
         for loan in actor.loans:
             unit = self.bank_currency.get(id(loan.bank), currency)
