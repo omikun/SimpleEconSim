@@ -1,0 +1,333 @@
+{
+  "schema_version": 1,
+  "nation": "United States",
+  "currency": "USD",
+  "seed": 4243,
+  "mode": "active",
+  "turns": 100,
+  "model_and_recorder_signature": "541c7b8efba5b45c4ef808e53409b7b97f2ec8aa5dbd817399599a2ef2425050",
+  "recorded_revision": "7a434c0a44ba346099c4654b4757cb8b40e392c4",
+  "population": {
+    "start": 283,
+    "end": 438,
+    "absolute_change": 155,
+    "percent_change": 54.770318021201405
+  },
+  "territory_tiles": {
+    "start": 3,
+    "end": 3,
+    "absolute_change": 0,
+    "percent_change": 0.0
+  },
+  "home_cash_and_deposits": {
+    "start": 22615.0,
+    "end": 34456.755656404726,
+    "absolute_change": 11841.755656404726,
+    "percent_change": 52.36239512007397
+  },
+  "bank_debt": {
+    "start": 0,
+    "end": 10460.701509495713,
+    "absolute_change": 10460.701509495713,
+    "percent_change": null
+  },
+  "physical_food_stock": {
+    "turn_zero": 677.0,
+    "turn_one": 11533.375,
+    "turn_100": 13827.445,
+    "closing_by_store": {
+      "government food": 47.0,
+      "farm stores": 523.249,
+      "charities": 83.5,
+      "cargo": 0.0,
+      "company food": 345.774,
+      "household stock": 12827.922
+    },
+    "note": "Turn-one opening endowments are not ongoing production; transfers have no lot-level harvest provenance"
+  },
+  "quoted_price_changes": {
+    "food": {
+      "start": 1.0,
+      "end": 1.635379062654371,
+      "absolute_change": 0.6353790626543709,
+      "percent_change": 63.537906265437094
+    },
+    "wood": {
+      "start": 1.0,
+      "end": 7.006715462862257,
+      "absolute_change": 6.006715462862257,
+      "percent_change": 600.6715462862256
+    },
+    "furniture": {
+      "start": 25.0,
+      "end": 12.359581391083383,
+      "absolute_change": -12.640418608916617,
+      "percent_change": -50.56167443566647
+    },
+    "transport": {
+      "start": 1.0,
+      "end": 35.92950103262495,
+      "absolute_change": 34.92950103262495,
+      "percent_change": 3492.950103262495
+    },
+    "wool": {
+      "start": 3.5,
+      "end": 3.5,
+      "absolute_change": 0.0,
+      "percent_change": 0.0
+    },
+    "cloth": {
+      "start": 18.0,
+      "end": 50.0,
+      "absolute_change": 32.0,
+      "percent_change": 177.77777777777777
+    },
+    "nitrates": {
+      "start": 6.0,
+      "end": 6.0,
+      "absolute_change": 0.0,
+      "percent_change": 0.0
+    },
+    "cotton": {
+      "start": 3.0,
+      "end": 3.0,
+      "absolute_change": 0.0,
+      "percent_change": 0.0
+    },
+    "iron_ore": {
+      "start": 4.0,
+      "end": 4.0,
+      "absolute_change": 0.0,
+      "percent_change": 0.0
+    },
+    "iron": {
+      "start": 16.0,
+      "end": 16.0,
+      "absolute_change": 0.0,
+      "percent_change": 0.0
+    },
+    "coal": {
+      "start": 3.5,
+      "end": 3.5,
+      "absolute_change": 0.0,
+      "percent_change": 0.0
+    },
+    "tobacco": {
+      "start": 5.0,
+      "end": 27.987522180472144,
+      "absolute_change": 22.987522180472144,
+      "percent_change": 459.75044360944287
+    },
+    "sugar": {
+      "start": 4.5,
+      "end": 41.759040648957814,
+      "absolute_change": 37.259040648957814,
+      "percent_change": 827.9786810879514
+    },
+    "tea": {
+      "start": 6.0,
+      "end": 40.55715311197916,
+      "absolute_change": 34.55715311197916,
+      "percent_change": 575.9525518663194
+    },
+    "fine_textiles": {
+      "start": 50.0,
+      "end": 39.422355005826816,
+      "absolute_change": -10.577644994173184,
+      "percent_change": -21.15528998834637
+    },
+    "porcelain": {
+      "start": 55.0,
+      "end": 34.22659017340987,
+      "absolute_change": -20.773409826590132,
+      "percent_change": -37.769836048345695
+    },
+    "rum": {
+      "start": 30.0,
+      "end": 35.71821593030598,
+      "absolute_change": 5.7182159303059805,
+      "percent_change": 19.060719767686596
+    },
+    "foreign_luxuries": {
+      "start": 100.0,
+      "end": 100.0,
+      "absolute_change": 0.0,
+      "percent_change": 0.0
+    },
+    "prepared_food": {
+      "start": 1.75,
+      "end": 49.0338731454016,
+      "absolute_change": 47.2838731454016,
+      "percent_change": 2701.9356083086627
+    }
+  },
+  "industry_recorded_operating_results": {
+    "prepared_food": {
+      "income": 2910.2623920000005,
+      "costs": 2376.1211989999997,
+      "surplus": 534.1411919999998,
+      "loan_proceeds": 3383.2918564746515
+    },
+    "furniture": {
+      "income": 544.5974640000001,
+      "costs": 1059.092969,
+      "surplus": -514.4955030000002,
+      "loan_proceeds": 1075.7305421313442
+    },
+    "sugar": {
+      "income": 147.859239,
+      "costs": 74.51166399999998,
+      "surplus": 73.34757500000002,
+      "loan_proceeds": 393.70712057446866
+    },
+    "wood": {
+      "income": 0.0,
+      "costs": 54.95677900000001,
+      "surplus": -54.95677900000001,
+      "loan_proceeds": 167.31709748011684
+    },
+    "tea": {
+      "income": 0.0,
+      "costs": 35.879571,
+      "surplus": -35.879571,
+      "loan_proceeds": 153.84314680121562
+    }
+  },
+  "elite_actions": {
+    "no elite action": 4053,
+    "PETITION_STATUTE_OF_LABORERS": 7,
+    "PAUSE_PRODUCTION": 8,
+    "PRODUCTION_PLAN": 2
+  },
+  "production_plan_samples": [
+    {
+      "company_id": 2863,
+      "company": "Company 2863",
+      "turn": 90,
+      "action": "PRODUCTION_PLAN",
+      "conditions": {
+        "id": 2863,
+        "name": "Company 2863",
+        "industry": "furniture",
+        "tile": "r1c3",
+        "currency": "USD",
+        "cash": 102.45453228300151,
+        "deposits": {
+          "USD": 0.0,
+          "JPY": 0.0,
+          "CNY": 0.0
+        },
+        "bank_debt": {
+          "USD": 138.47401405744847
+        },
+        "employees": 7,
+        "desired_employees": 19,
+        "wage": 1.4762282573938454,
+        "wage_arrears": 0,
+        "input_good": "wood",
+        "inputs": 0,
+        "outputs": 0,
+        "input_price": 1.798420482965076,
+        "output_price": 4.375756426698477,
+        "loss_turns": 11,
+        "closed": false,
+        "alive": true,
+        "bank_frozen": false
+      },
+      "actual_accounts": {
+        "income": 0,
+        "costs": 7.375302,
+        "surplus": -7.375302,
+        "cash_by_kind": {
+          "bank_loan_repayment": -1.712042,
+          "wage": -5.760599,
+          "owner_salary": -1.476228
+        },
+        "produced": 0,
+        "input_purchases": 0,
+        "loan_proceeds": 0,
+        "principal_repaid": 1.5735683415619128,
+        "cash_residual": -8.422361066351414e-07
+      }
+    },
+    {
+      "company_id": 2863,
+      "company": "Company 2863",
+      "turn": 91,
+      "action": "PRODUCTION_PLAN",
+      "conditions": {
+        "id": 2863,
+        "name": "Company 2863",
+        "industry": "furniture",
+        "tile": "r1c3",
+        "currency": "USD",
+        "cash": 93.5056624407654,
+        "deposits": {
+          "USD": 0.0,
+          "JPY": 0.0,
+          "CNY": 0.0
+        },
+        "bank_debt": {
+          "USD": 136.90044571588655
+        },
+        "employees": 7,
+        "desired_employees": 7,
+        "wage": 1.4762282573938454,
+        "wage_arrears": 0,
+        "input_good": "wood",
+        "inputs": 0,
+        "outputs": 0,
+        "input_price": 1.8824096454239538,
+        "output_price": 4.768442883415188,
+        "loss_turns": 12,
+        "closed": false,
+        "alive": true,
+        "bank_frozen": false
+      },
+      "actual_accounts": {
+        "income": 0,
+        "costs": 7.191905,
+        "surplus": -7.191905,
+        "cash_by_kind": {
+          "bank_loan_repayment": -1.710469,
+          "wage": -5.578776,
+          "owner_salary": -1.476228
+        },
+        "produced": 0,
+        "input_purchases": 0,
+        "loan_proceeds": 0,
+        "principal_repaid": 1.5735683415619128,
+        "cash_residual": -1.460579568401954e-07
+      }
+    }
+  ],
+  "company_coverage": {
+    "ever_recorded": 345,
+    "present_at_turn100": 338,
+    "staffed": 15,
+    "closed": 306
+  },
+  "latency": {
+    "control_mean_seconds": 9.581376580833457,
+    "control_median_seconds": 10.61715018749237,
+    "control_p95_seconds": 15.429827416082844,
+    "control_maximum_seconds": 16.838432041928172,
+    "control_first_ten_mean": 2.640185124799609,
+    "control_last_ten_mean": 10.285123837576247
+  },
+  "observer_cost": {
+    "mean_callbacks_seconds": 0.013292050987947732,
+    "mean_collection_seconds": 0.016473702508956193
+  },
+  "cash_bridge_max_absolute_residual": 131.86308964269557,
+  "food_bridge_max_absolute_residual": 458.0000000000018,
+  "verification": "See verification.json for full 1,166,011-object comparison with three treaty IDs renamed consistently and exact repeat of all 100 non-timing turn records and 345 company histories",
+  "raw_data_directory": "/private/tmp/coc-gameplay-clean/tmp/nation-inspector/4243-active",
+  "preliminary_recording": "tmp/nation-inspector-v1-unresolved; excluded due to pre-registration funding attribution bug",
+  "limits": [
+    "Recorded operating surplus is incomplete accounting, not audited net profit.",
+    "Food is aggregate physical transfer accounting, not lot-level harvest provenance.",
+    "Cash flow gaps and changing membership are explicit; missing transfers are not inferred.",
+    "Phase times may overlap their parent world-engine time."
+  ]
+}

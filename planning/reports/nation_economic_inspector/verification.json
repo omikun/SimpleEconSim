@@ -1,0 +1,41 @@
+{
+  "schema_version": 1,
+  "source_signature": "541c7b8efba5b45c4ef808e53409b7b97f2ec8aa5dbd817399599a2ef2425050",
+  "original_record_hash": "737aad19f975f6a559927a9d857b6e12d06f1bd3cd36d7286430650107747fca",
+  "original_control_hash": "19d9f4d392efe9bd33f9e573b018e9eef98b2e2d8b0fde5a7e0b45fce3746677",
+  "repeat_record_hash": "ead5de6092d01fea98f399d596610b3ead4ea0ad8b79418dd0f3cb3dc64aef81",
+  "repeat_control_hash": "c9ee4f139c852837e72d7de2759233e2c4b60be870679a199be32aad24f15496",
+  "graph_roots_equal": true,
+  "graph_comparison": {
+    "objects": 1166011,
+    "raw_differing_objects": 6,
+    "normalized_treaty_identities": 3,
+    "normalized_object_stream_sha256": "3d59dd3cd589d6be4b6bcb7c6f27e40b780920b2726cc462d8f412e105fb64cc",
+    "equal": true,
+    "identity_maps": [
+      {
+        "tr_trad_Chi_Jap_ebd6a6": "treaty:[\"China\",\"Japan\",\"trade_pact\",25]",
+        "tr_trad_Jap_Uni_f4452b": "treaty:[\"Japan\",\"United States\",\"trade_pact\",63]",
+        "tr_trad_Chi_Uni_cd3d61": "treaty:[\"China\",\"United States\",\"trade_pact\",67]"
+      },
+      {
+        "tr_trad_Chi_Jap_633212": "treaty:[\"China\",\"Japan\",\"trade_pact\",25]",
+        "tr_trad_Jap_Uni_0f60c0": "treaty:[\"Japan\",\"United States\",\"trade_pact\",63]",
+        "tr_trad_Chi_Uni_497522": "treaty:[\"China\",\"United States\",\"trade_pact\",67]"
+      }
+    ],
+    "rule": "Only Treaty.treaty_id and exact references to its declared identity are renamed; every other byte in the canonical object stream remains compared"
+  },
+  "recording_comparison": {
+    "turns": 100,
+    "companies": 345,
+    "equal": true,
+    "note": "Every recorded non-timing turn field and complete company history matches exactly; isolated timings remain separate"
+  },
+  "gameplay_rng_matches": true,
+  "notes": [
+    "Raw full-state hashes differ because three treaty IDs use UUID4 outside the seeded gameplay RNG. All 1,166,011 canonical objects otherwise compare exactly, including every numeric quantity, reference, order and treaty attribute.",
+    "Verification reruns were diagnostic, not latency benchmarks. The original sequential unobserved 100-turn control supplies timing.",
+    "The original displayed recording equals the verified repeat for every non-timing turn field and complete company history."
+  ]
+}
