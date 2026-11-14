@@ -2,6 +2,20 @@
 from collections import defaultdict
 from economy.actor_accounts import _NONCASH_EVENTS, recorded_cash_delta
 from food_audit import SOURCES, SINKS
+from scripts.economic_inspector.catalog import sector
+
+
+def resolve_nodes(event, closing):
+    """Resolve newly registered identities without reclassifying known roles."""
+    def resolve(ident, known):
+        if known != 'unattributed' or ident is None:
+            return known
+        actor = closing.actors.get(ident)
+        if actor is None:
+            return known
+        return sector(actor) if event['observer_domestic'] else closing.node(ident)
+    return tuple(resolve(ident, node) for ident, node in zip(
+        (event['payer_id'], event['recipient_id']), event['observer_nodes']))
 
 
 class Flows:
@@ -21,16 +35,17 @@ class Flows:
                 for (c, s, t, k), v in sorted(self.rows.items())]
 
 
-def money_event(flows, event, catalog, tile):
+def money_event(flows, event, catalog, tile, *, nodes=None, included=None, domestic=None):
     kind = event['kind']
     if kind in _NONCASH_EVENTS or event['amount'] <= 0:
         return
     payer, recipient = event['payer_id'], event['recipient_id']
-    if (payer not in catalog.members and recipient not in catalog.members
+    if included is False or (included is None and payer not in catalog.members and recipient not in catalog.members
             and getattr(tile, 'owner_nation', None) is not catalog.nation):
         return
-    source, target = catalog.node(payer, tile), catalog.node(recipient, tile)
-    bank = 'banks' if getattr(tile, 'owner_nation', None) is catalog.nation else 'rest of world'
+    source, target = nodes or (catalog.node(payer, tile), catalog.node(recipient, tile))
+    if domestic is None:domestic=getattr(tile, 'owner_nation', None) is catalog.nation
+    bank = 'banks' if domestic else 'rest of world'
     if kind in ('bank_loan', 'bank_withdrawal', 'bank_deposit_interest'):
         source = bank
     elif kind in ('bank_deposit', 'bank_loan_repayment'):

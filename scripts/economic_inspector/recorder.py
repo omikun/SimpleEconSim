@@ -2,7 +2,7 @@
 from collections import defaultdict
 import time
 from scripts.economic_inspector.catalog import Catalog, actor_view, sector
-from scripts.economic_inspector.flows import Flows, money_event, food_event, company_accounts
+from scripts.economic_inspector.flows import Flows, money_event, food_event, company_accounts, resolve_nodes
 from scripts.economic_inspector.snapshots import census
 from scripts.economic_inspector.hooks import Hooks
 from scripts.economic_inspector.food_capture import market_food, trace_food, install_charity
@@ -48,8 +48,11 @@ class NationRecorder:
         def record_money(region, *args, **kwargs):
             event = original_money(region, *args, **kwargs)
             def observe():
-                self.events.append(event)
-                money_event(self.money, event, self.catalog, region)
+                nodes=(self.catalog.node(event['payer_id'],region),self.catalog.node(event['recipient_id'],region))
+                domestic=getattr(region,'owner_nation',None) is self.nation
+                # Copy observer metadata; never modify the authoritative journal.
+                self.events.append({**event,'observer_nodes':nodes,'observer_domestic':domestic,
+                    'observer_included':domestic or event['payer_id'] in self.catalog.members or event['recipient_id'] in self.catalog.members})
                 market_food(self.food, event, self.catalog, region)
             self.hooks.after(observe)
             return event
@@ -96,6 +99,9 @@ class NationRecorder:
         by_actor = defaultdict(list)
         production = defaultdict(float)
         for e in self.events:
+            nodes=resolve_nodes(e,closing)
+            money_event(self.money,e,self.catalog,self.server.by_name.get(e['tile']),nodes=nodes,
+                        included=e['observer_included'],domestic=e['observer_domestic'])
             for ident in {e['payer_id'], e['recipient_id']} - {None}:
                 by_actor[ident].append(e)
             tile = self.server.by_name.get(e['tile'])
