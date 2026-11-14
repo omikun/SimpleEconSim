@@ -50,6 +50,9 @@ const {pathToFileURL}=require('node:url');
       assert.ok(await page.locator('#family-chart svg').count());
       await noOverflow('Lineage');await page.screenshot({path:path.join(screenshots,`lineage-${width}.png`),fullPage:width===1440});
       await page.getByRole('button',{name:'Hunger',exact:true}).click();await waitHeading('Hunger: who misses meals, and what happened');
+      await page.locator('[data-hunger-reason]').first().click();await waitHeading('Hunger: who misses meals, and what happened');
+      assert.notEqual(await page.locator('#hunger-reason').inputValue(),'all');
+      await page.locator('#hunger-reason').selectOption('all');await waitHeading('Hunger: who misses meals, and what happened');
       await page.locator('#hunger-filter').selectOption('all');await waitHeading('Hunger: who misses meals, and what happened');
       await page.locator('[data-person]').first().click();await waitHeading('Hunger: who misses meals, and what happened');
       assert.match(await page.locator('#hunger-evidence').innerText(),/At the meal and market/);
@@ -64,7 +67,12 @@ const {pathToFileURL}=require('node:url');
           await page.evaluate(turn=>window.EconomicInspector.change({turn}),turn);
           await waitHeading('Unrest energy and the stage actually reached');
         }
-        assert.ok(await page.evaluate(()=>Object.keys(window.EconomicInspectorData.society).length+Object.keys(window.EconomicInspectorData.lineages).length<=4),'Detail memory stays bounded');
+        assert.ok(await page.evaluate(()=>Object.keys(window.EconomicInspectorData.society).length+Object.keys(window.EconomicInspectorData.lineages).length<=2),'Detail memory stays bounded');
+      }
+      if(turns===100){
+        await page.goto(pathToFileURL(path.resolve(report)).href+'#view=hunger&turn=100&person=202');
+        await waitHeading('Hunger: who misses meals, and what happened');
+        assert.match(await page.locator('#hunger-person h3').first().innerText(),/#202/,'Person links select the requested person');
       }
       assert.deepEqual(errors,[]);await context.close();
       console.log(`Expanded ${turns}-turn inspector: supply, inequality, hunger, unrest and lineage passed at ${width}px`);

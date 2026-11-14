@@ -1,0 +1,1168 @@
+{
+  "schema_version": 1,
+  "nation": "United States",
+  "seed": 4243,
+  "turns": 100,
+  "source_signature": "a404b3b88c916625678e0f31598d3f413997793168cbeef6da7c8d607b29958c",
+  "recorded_revision": "bc93939204d982fcd1712b9bcbfc66815ee473bc",
+  "money": {
+    "initial": {
+      "world": 25003.118811881184,
+      "domestic": 25003.118811881184,
+      "sectors": {
+        "government": 1200.0,
+        "charities": 0.0,
+        "agents": 23803.118811881184
+      },
+      "conserved_total": 32027.0,
+      "banks": [
+        {
+          "currency": "USD",
+          "capital": 2000.0,
+          "backing_cash": 2000.0,
+          "fx_pool": 4412.0,
+          "reserves": {
+            "USD": 611.8811881188117
+          },
+          "deposits": 0.0,
+          "loans": 0
+        }
+      ]
+    },
+    "closing": {
+      "world": 34461.15476339228,
+      "domestic": 34461.15476339228,
+      "sectors": {
+        "government": 3818.416003961161,
+        "charities": 6457.087890253725,
+        "agents": 22686.633553058327,
+        "corporations": 1499.0173161190492
+      },
+      "conserved_total": 32026.999999999312,
+      "banks": [
+        {
+          "currency": "USD",
+          "capital": 4.709250457401484,
+          "backing_cash": 1201.2104223618899,
+          "fx_pool": 8021.837495646049,
+          "reserves": {
+            "USD": 0.0
+          },
+          "deposits": 11657.20268140087,
+          "loans": 10460.70150949638
+        }
+      ]
+    },
+    "customer_money_growth_percent": 37.82742474117568
+  },
+  "distributions": {
+    "money": {
+      "count": 438,
+      "total": 22686.633553058306,
+      "median": 14.35465678067461,
+      "gini": null,
+      "top10_share": 0.6550696880539036,
+      "negative": 4
+    },
+    "wealth": {
+      "count": 438,
+      "total": 31601.70705385456,
+      "median": 17.131189655895593,
+      "gini": null,
+      "top10_share": 0.6220661234302034,
+      "negative": 130
+    },
+    "debt": {
+      "count": 438,
+      "total": 7515.976779406338,
+      "median": 0.0,
+      "gini": 0.7994991613559488,
+      "top10_share": 0.628335823759516,
+      "negative": 0
+    },
+    "income": {
+      "count": 438,
+      "total": 2081.1989562073236,
+      "median": 0.0,
+      "gini": 0.9097101207127007,
+      "top10_share": 0.8251099052393303,
+      "negative": 0
+    }
+  },
+  "hunger": {
+    "closing": {
+      "underfed": 68,
+      "people": 438,
+      "deficit": 49676.422747183846,
+      "low_reserve": 23,
+      "mean_reserve": 29393.280055664705
+    },
+    "person_turns": 45504,
+    "underfed_person_turns": 14759,
+    "underfed_person_turn_percent": 32.43451125175809,
+    "closing_failed_access": {
+      "no_recorded_failed_purchase": 50,
+      "below_seller_price": 16,
+      "outbid_or_stock_exhausted": 2
+    },
+    "all_underfed_person_turn_access": {
+      "no_recorded_failed_purchase": 2705,
+      "no_food_offered": 9831,
+      "below_seller_price": 1083,
+      "outbid_or_stock_exhausted": 1224
+    },
+    "peak": {
+      "turn": 68,
+      "underfed": 443,
+      "people": 548,
+      "deficit": 595727.5109742664,
+      "low_reserve": 134,
+      "mean_reserve": 21493.257628014795
+    },
+    "sample_person_202": {
+      "id": 202,
+      "name": "agent202-F",
+      "parent": null,
+      "birth": 0,
+      "alive": true,
+      "sector": "agents",
+      "currency": "USD",
+      "domestic": true,
+      "tile": "r0c4",
+      "social_class": "industrialist",
+      "accounts": {
+        "USD": {
+          "cash": 94.49265092156438,
+          "deposits": 10.609963672462287,
+          "bank_debt": 26.33820610127009,
+          "store_debt": 0.0,
+          "wage_debt": 0.0,
+          "tax_debt": 0.0,
+          "inventory": 0.0,
+          "liquid": 105.10261459402666,
+          "obligation_debt": 0.0,
+          "debt": 26.33820610127009,
+          "claims": 0.0,
+          "direct_net": 78.76440849275657,
+          "net": 106.7911877142216,
+          "company_equity": 28.02677922146503
+        },
+        "JPY": {
+          "deposits": 0.0,
+          "cash": 0.0,
+          "liquid": 0.0,
+          "bank_debt": 0.0,
+          "store_debt": 0.0,
+          "wage_debt": 0.0,
+          "tax_debt": 0.0,
+          "obligation_debt": 0.0,
+          "debt": 0.0,
+          "inventory": 0.0,
+          "claims": 0.0,
+          "direct_net": 0.0,
+          "net": 0.0,
+          "company_equity": 0
+        },
+        "CNY": {
+          "deposits": 0.0,
+          "cash": 0.0,
+          "liquid": 0.0,
+          "bank_debt": 0.0,
+          "store_debt": 0.0,
+          "wage_debt": 0.0,
+          "tax_debt": 0.0,
+          "obligation_debt": 0.0,
+          "debt": 0.0,
+          "inventory": 0.0,
+          "claims": 0.0,
+          "direct_net": 0.0,
+          "net": 0.0,
+          "company_equity": 0
+        }
+      },
+      "owner": null,
+      "companies": [
+        1576,
+        2185,
+        2364,
+        2462,
+        2602,
+        2809,
+        2900,
+        3041,
+        3145,
+        3293,
+        3409
+      ],
+      "land": [],
+      "nutrition": {
+        "deficit": 1590.0947436337779,
+        "hungry_steps": 4.0,
+        "reserve": 14986.74774972496,
+        "initial_reserve": 40000.0,
+        "need": 1562.2680856201869,
+        "eaten": 0.0,
+        "food": 0,
+        "employer": null,
+        "in_workhouse": false,
+        "striking": false,
+        "revolting": false
+      },
+      "income": {
+        "USD": {
+          "earned": 0.8494707342752257,
+          "sources": {
+            "owner_salary": 0.8494707342752257
+          },
+          "operating_balance": 0.8221249712892771
+        }
+      },
+      "evidence": [
+        {
+          "kind": "food_purchase_result",
+          "record_class": "calculation",
+          "phase": "trade",
+          "subject": {
+            "type": "tile",
+            "id": "r0c4",
+            "buyer_id": 202,
+            "good": "food"
+          },
+          "metric_id": "goods.food_purchase_fill",
+          "unit": "units",
+          "after": 0,
+          "formula_id": "market.food_fill.v1",
+          "cause_event_ids": null,
+          "inputs": {
+            "submitted": 15,
+            "unfilled": 15,
+            "reason": "below_seller_price",
+            "cash_before": 94.08210856013055,
+            "cash_after": 94.08210856013055,
+            "unit_limit": 0.0,
+            "lowest_ask": 0.6396014940425229
+          },
+          "tile": "r0c4"
+        },
+        {
+          "kind": "household_food_intake",
+          "record_class": "calculation",
+          "phase": "demographics",
+          "subject": {
+            "type": "tile/agent",
+            "id": "202",
+            "tile": "r0c4",
+            "good": "food"
+          },
+          "metric_id": "health.calorie_deficit",
+          "unit": "kcal",
+          "before": 1618.4170418664405,
+          "after": 1590.0947436337779,
+          "formula_id": "nutrition.intake_and_reserve.v1",
+          "inputs": {
+            "operation_id": "food-intake:r0c4:100.0:202",
+            "turn": 100.0,
+            "agent_id": 202,
+            "outcome": "shortfall",
+            "desired_food_units": 4.586,
+            "eaten_food_units": 0.0,
+            "food_shortfall_units": 4.586,
+            "food_sources": {
+              "emergency_ration_queue": 0.0,
+              "household_inventory": 0.0,
+              "foreign_trader_inventory": 0.0,
+              "export_trader_inventory": 0.0
+            },
+            "consumed_from_local_inventory_units": 0.0,
+            "candidate_private_grain_purchase_events": [],
+            "private_grain_purchase_source_attribution": "not_applicable_no_local_inventory_consumed",
+            "household_food_inventory_before": 0.0,
+            "household_food_inventory_after": 0.0,
+            "foreign_food_inventory_before": 0.0,
+            "foreign_food_inventory_after": 0.0,
+            "export_food_inventory_before": 0.0,
+            "export_food_inventory_after": 0.0,
+            "emergency_ration_units_before": 0.0,
+            "emergency_ration_units_consumed": 0.0,
+            "emergency_ration_units_returned_to_inventory": 0,
+            "effective_calorie_need_kcal": 1590.0947436337779,
+            "calories_per_food_unit": 500.0,
+            "metabolic_need_factor": 0.7950473718168889,
+            "calorie_deficit_before_kcal": 1618.4170418664405,
+            "calorie_deficit_after_kcal": 1590.0947436337779,
+            "energy_reserve_before_kcal": 16576.842493358738,
+            "energy_reserve_after_kcal": 14986.74774972496,
+            "hunger_steps_before": 3.0,
+            "hunger_steps_after": 4.0
+          },
+          "tile": "r0c4",
+          "context": {
+            "cash": 94.08210856013055,
+            "deposits": {
+              "USD": 10.609963672462287,
+              "JPY": 0.0,
+              "CNY": 0.0
+            },
+            "food_quote": 0.7736487982426232,
+            "parent": null,
+            "parent_food": null,
+            "employer": null,
+            "in_workhouse": false
+          }
+        }
+      ]
+    }
+  },
+  "unrest": {
+    "closing": [
+      {
+        "tile": "r0c3",
+        "energy": 10.0,
+        "stage": "takeover",
+        "legitimacy": 0.0,
+        "grievance_sources": {
+          "pollution_illness": 1.5178571428571428,
+          "overworked": 2.0,
+          "rent_enclosure": 0.0,
+          "hunger": 0.3045968845791538,
+          "labor_resistance": 0.0,
+          "unemployment": 0.5531914893617021,
+          "tax": 0.25,
+          "grain_levy": 0.0,
+          "repression": 0.0,
+          "inequality": 0.8322996061158383,
+          "wage_inflation": 0.0,
+          "wage_suppression": 3.0
+        }
+      },
+      {
+        "tile": "r0c4",
+        "energy": 10.0,
+        "stage": "takeover",
+        "legitimacy": 0.0,
+        "grievance_sources": {
+          "pollution_illness": 0.0,
+          "overworked": 2.0,
+          "rent_enclosure": 0.0,
+          "hunger": 0.5332962964374139,
+          "labor_resistance": 0.525,
+          "unemployment": 0.9428571428571428,
+          "tax": 0.25,
+          "grain_levy": 0.0,
+          "repression": 0.0,
+          "inequality": 0.7567531709154516,
+          "wage_inflation": 0.0,
+          "wage_suppression": 0.0
+        }
+      },
+      {
+        "tile": "r1c3",
+        "energy": 10.0,
+        "stage": "takeover",
+        "legitimacy": 0.0,
+        "grievance_sources": {
+          "pollution_illness": 0.0,
+          "overworked": 2.0,
+          "rent_enclosure": 0.0,
+          "hunger": 0.6494271112552885,
+          "labor_resistance": 0.0,
+          "unemployment": 0.9552238805970149,
+          "tax": 0.25,
+          "grain_levy": 0.0,
+          "repression": 0.0,
+          "inequality": 0.7520707419482593,
+          "wage_inflation": 0.0,
+          "wage_suppression": 0.0
+        }
+      }
+    ],
+    "tile_turn_event_counts": {
+      "r0c3": {
+        "protest": 8,
+        "unrest": 16,
+        "calm": 1,
+        "takeover": 64,
+        "mob": 11
+      },
+      "r0c4": {
+        "unrest": 20,
+        "protest": 4,
+        "takeover": 67,
+        "mob": 8,
+        "compromise": 1
+      },
+      "r1c3": {
+        "calm": 2,
+        "unrest": 20,
+        "protest": 18,
+        "mob": 3,
+        "takeover": 57
+      }
+    }
+  },
+  "top_people": [
+    {
+      "id": 105,
+      "name": "agent105-G",
+      "social_class": "lord",
+      "accounts": {
+        "USD": {
+          "cash": 1866.4719538405097,
+          "deposits": 799.8938330811961,
+          "store_debt": 0.0,
+          "wage_debt": 0.0,
+          "tax_debt": 0.0,
+          "inventory": 934.9172305337065,
+          "liquid": 2666.365786921706,
+          "bank_debt": 0.0,
+          "obligation_debt": 0.0,
+          "debt": 0.0,
+          "claims": 0.0,
+          "direct_net": 3601.2830174554124,
+          "net": 3601.2830174554124
+        },
+        "JPY": {
+          "deposits": 0.0,
+          "cash": 0.0,
+          "liquid": 0.0,
+          "bank_debt": 0.0,
+          "store_debt": 0.0,
+          "wage_debt": 0.0,
+          "tax_debt": 0.0,
+          "obligation_debt": 0.0,
+          "debt": 0.0,
+          "inventory": 0.0,
+          "claims": 0.0,
+          "direct_net": 0.0,
+          "net": 0.0
+        },
+        "CNY": {
+          "deposits": 0.0,
+          "cash": 0.0,
+          "liquid": 0.0,
+          "bank_debt": 0.0,
+          "store_debt": 0.0,
+          "wage_debt": 0.0,
+          "tax_debt": 0.0,
+          "obligation_debt": 0.0,
+          "debt": 0.0,
+          "inventory": 0.0,
+          "claims": 0.0,
+          "direct_net": 0.0,
+          "net": 0.0
+        }
+      },
+      "companies": [],
+      "land": [
+        {
+          "id": "r0c4-lord-0",
+          "tile": "r0c4",
+          "fraction": 0.5,
+          "tenure": "feudal"
+        }
+      ]
+    },
+    {
+      "id": 206,
+      "name": "agent206-G",
+      "social_class": "lord",
+      "accounts": {
+        "USD": {
+          "cash": 586.1590481831703,
+          "deposits": 330.636987285007,
+          "store_debt": 0.0,
+          "wage_debt": 0.0,
+          "tax_debt": 0.0,
+          "inventory": 945.1988938779818,
+          "liquid": 916.7960354681773,
+          "bank_debt": 0.0,
+          "obligation_debt": 0.0,
+          "debt": 0.0,
+          "claims": 0.0,
+          "direct_net": 1861.994929346159,
+          "net": 1861.994929346159
+        },
+        "JPY": {
+          "deposits": 0.0,
+          "cash": 0.0,
+          "liquid": 0.0,
+          "bank_debt": 0.0,
+          "store_debt": 0.0,
+          "wage_debt": 0.0,
+          "tax_debt": 0.0,
+          "obligation_debt": 0.0,
+          "debt": 0.0,
+          "inventory": 0.0,
+          "claims": 0.0,
+          "direct_net": 0.0,
+          "net": 0.0
+        },
+        "CNY": {
+          "deposits": 0.0,
+          "cash": 0.0,
+          "liquid": 0.0,
+          "bank_debt": 0.0,
+          "store_debt": 0.0,
+          "wage_debt": 0.0,
+          "tax_debt": 0.0,
+          "obligation_debt": 0.0,
+          "debt": 0.0,
+          "inventory": 0.0,
+          "claims": 0.0,
+          "direct_net": 0.0,
+          "net": 0.0
+        }
+      },
+      "companies": [],
+      "land": [
+        {
+          "id": "r1c3-lord-0",
+          "tile": "r1c3",
+          "fraction": 0.5,
+          "tenure": "feudal"
+        }
+      ]
+    },
+    {
+      "id": 1842,
+      "name": "agent1842-M",
+      "social_class": "industrialist",
+      "accounts": {
+        "USD": {
+          "cash": 449.0909935554834,
+          "deposits": 332.8050682174744,
+          "store_debt": 0.0,
+          "wage_debt": 0.0,
+          "tax_debt": 0.0,
+          "inventory": 20.153288246303273,
+          "liquid": 781.8960617729579,
+          "bank_debt": 0.0,
+          "obligation_debt": 0.0,
+          "debt": 0.0,
+          "claims": 0.0,
+          "direct_net": 802.0493500192612,
+          "net": 1479.8491629548062,
+          "company_equity": 677.7998129355451
+        },
+        "JPY": {
+          "deposits": 0.0,
+          "cash": 0.0,
+          "liquid": 0.0,
+          "bank_debt": 0.0,
+          "store_debt": 0.0,
+          "wage_debt": 0.0,
+          "tax_debt": 0.0,
+          "obligation_debt": 0.0,
+          "debt": 0.0,
+          "inventory": 0.0,
+          "claims": 0.0,
+          "direct_net": 0.0,
+          "net": 0.0,
+          "company_equity": 0
+        },
+        "CNY": {
+          "deposits": 0.0,
+          "cash": 0.0,
+          "liquid": 0.0,
+          "bank_debt": 0.0,
+          "store_debt": 0.0,
+          "wage_debt": 0.0,
+          "tax_debt": 0.0,
+          "obligation_debt": 0.0,
+          "debt": 0.0,
+          "inventory": 0.0,
+          "claims": 0.0,
+          "direct_net": 0.0,
+          "net": 0.0,
+          "company_equity": 0
+        }
+      },
+      "companies": [
+        2466,
+        2474,
+        2683,
+        2813,
+        3154,
+        3266
+      ],
+      "land": []
+    },
+    {
+      "id": 2596,
+      "name": "agent2596-W",
+      "social_class": "industrialist",
+      "accounts": {
+        "USD": {
+          "cash": 511.71961198218867,
+          "deposits": 0.0,
+          "bank_debt": 14.534031585883424,
+          "store_debt": 0.0,
+          "wage_debt": 0.0,
+          "tax_debt": 0.0,
+          "inventory": 430.02806531030626,
+          "liquid": 511.71961198218867,
+          "obligation_debt": 0.0,
+          "debt": 14.534031585883424,
+          "claims": 0.0,
+          "direct_net": 927.2136457066115,
+          "net": 1003.6404211022581,
+          "company_equity": 76.42677539564656
+        },
+        "JPY": {
+          "deposits": 0.0,
+          "cash": 0.0,
+          "liquid": 0.0,
+          "bank_debt": 0.0,
+          "store_debt": 0.0,
+          "wage_debt": 0.0,
+          "tax_debt": 0.0,
+          "obligation_debt": 0.0,
+          "debt": 0.0,
+          "inventory": 0.0,
+          "claims": 0.0,
+          "direct_net": 0.0,
+          "net": 0.0,
+          "company_equity": 0
+        },
+        "CNY": {
+          "deposits": 0.0,
+          "cash": 0.0,
+          "liquid": 0.0,
+          "bank_debt": 0.0,
+          "store_debt": 0.0,
+          "wage_debt": 0.0,
+          "tax_debt": 0.0,
+          "obligation_debt": 0.0,
+          "debt": 0.0,
+          "inventory": 0.0,
+          "claims": 0.0,
+          "direct_net": 0.0,
+          "net": 0.0,
+          "company_equity": 0
+        }
+      },
+      "companies": [
+        2896,
+        3285
+      ],
+      "land": []
+    },
+    {
+      "id": 35,
+      "name": "agent35-C",
+      "social_class": "industrialist",
+      "accounts": {
+        "USD": {
+          "cash": 592.3630683990713,
+          "deposits": 353.1739686212767,
+          "bank_debt": 7.296209809417249,
+          "store_debt": 0.0,
+          "wage_debt": 0.0,
+          "tax_debt": 0.0,
+          "inventory": 16.625703984270007,
+          "liquid": 945.537037020348,
+          "obligation_debt": 0.0,
+          "debt": 7.296209809417249,
+          "claims": 0.0,
+          "direct_net": 954.8665311952007,
+          "net": 954.8665311952007,
+          "company_equity": 0
+        },
+        "JPY": {
+          "deposits": 0.0,
+          "cash": 0.0,
+          "liquid": 0.0,
+          "bank_debt": 0.0,
+          "store_debt": 0.0,
+          "wage_debt": 0.0,
+          "tax_debt": 0.0,
+          "obligation_debt": 0.0,
+          "debt": 0.0,
+          "inventory": 0.0,
+          "claims": 0.0,
+          "direct_net": 0.0,
+          "net": 0.0,
+          "company_equity": 0
+        },
+        "CNY": {
+          "deposits": 0.0,
+          "cash": 0.0,
+          "liquid": 0.0,
+          "bank_debt": 0.0,
+          "store_debt": 0.0,
+          "wage_debt": 0.0,
+          "tax_debt": 0.0,
+          "obligation_debt": 0.0,
+          "debt": 0.0,
+          "inventory": 0.0,
+          "claims": 0.0,
+          "direct_net": 0.0,
+          "net": 0.0,
+          "company_equity": 0
+        }
+      },
+      "companies": [
+        1809
+      ],
+      "land": []
+    },
+    {
+      "id": 46,
+      "name": "agent46-F",
+      "social_class": "industrialist",
+      "accounts": {
+        "USD": {
+          "cash": 743.6134628696341,
+          "deposits": 0.0,
+          "bank_debt": 15.260000487988565,
+          "store_debt": 0.0,
+          "wage_debt": 0.0,
+          "tax_debt": 0.0,
+          "inventory": 193.05805222934367,
+          "liquid": 743.6134628696341,
+          "obligation_debt": 0.0,
+          "debt": 15.260000487988565,
+          "claims": 0.0,
+          "direct_net": 921.4115146109892,
+          "net": 921.4115146109892,
+          "company_equity": 0
+        },
+        "JPY": {
+          "deposits": 0.0,
+          "cash": 0.0,
+          "liquid": 0.0,
+          "bank_debt": 0.0,
+          "store_debt": 0.0,
+          "wage_debt": 0.0,
+          "tax_debt": 0.0,
+          "obligation_debt": 0.0,
+          "debt": 0.0,
+          "inventory": 0.0,
+          "claims": 0.0,
+          "direct_net": 0.0,
+          "net": 0.0,
+          "company_equity": 0
+        },
+        "CNY": {
+          "deposits": 0.0,
+          "cash": 0.0,
+          "liquid": 0.0,
+          "bank_debt": 0.0,
+          "store_debt": 0.0,
+          "wage_debt": 0.0,
+          "tax_debt": 0.0,
+          "obligation_debt": 0.0,
+          "debt": 0.0,
+          "inventory": 0.0,
+          "claims": 0.0,
+          "direct_net": 0.0,
+          "net": 0.0,
+          "company_equity": 0
+        }
+      },
+      "companies": [
+        2893
+      ],
+      "land": []
+    },
+    {
+      "id": 2628,
+      "name": "agent2628-F",
+      "social_class": "industrialist",
+      "accounts": {
+        "USD": {
+          "cash": 447.37558504599883,
+          "deposits": 0.0,
+          "bank_debt": 43.019774774114694,
+          "store_debt": 0.0,
+          "wage_debt": 0.0,
+          "tax_debt": 0.0,
+          "inventory": 432.6236828678174,
+          "liquid": 447.37558504599883,
+          "obligation_debt": 0.0,
+          "debt": 43.019774774114694,
+          "claims": 0.0,
+          "direct_net": 836.9794931397016,
+          "net": 836.9794931397016,
+          "company_equity": 0
+        },
+        "JPY": {
+          "deposits": 0.0,
+          "cash": 0.0,
+          "liquid": 0.0,
+          "bank_debt": 0.0,
+          "store_debt": 0.0,
+          "wage_debt": 0.0,
+          "tax_debt": 0.0,
+          "obligation_debt": 0.0,
+          "debt": 0.0,
+          "inventory": 0.0,
+          "claims": 0.0,
+          "direct_net": 0.0,
+          "net": 0.0,
+          "company_equity": 0
+        },
+        "CNY": {
+          "deposits": 0.0,
+          "cash": 0.0,
+          "liquid": 0.0,
+          "bank_debt": 0.0,
+          "store_debt": 0.0,
+          "wage_debt": 0.0,
+          "tax_debt": 0.0,
+          "obligation_debt": 0.0,
+          "debt": 0.0,
+          "inventory": 0.0,
+          "claims": 0.0,
+          "direct_net": 0.0,
+          "net": 0.0,
+          "company_equity": 0
+        }
+      },
+      "companies": [
+        2895
+      ],
+      "land": []
+    },
+    {
+      "id": 31,
+      "name": "agent31-F",
+      "social_class": "industrialist",
+      "accounts": {
+        "USD": {
+          "cash": 355.69052110436496,
+          "deposits": 0.0,
+          "store_debt": 0.0,
+          "wage_debt": 0.0,
+          "tax_debt": 0.0,
+          "inventory": 466.2592485052321,
+          "liquid": 355.69052110436496,
+          "bank_debt": 0.0,
+          "obligation_debt": 0.0,
+          "debt": 0.0,
+          "claims": 0.0,
+          "direct_net": 821.9497696095971,
+          "net": 821.9497696095971,
+          "company_equity": 0
+        },
+        "JPY": {
+          "deposits": 0.0,
+          "cash": 0.0,
+          "liquid": 0.0,
+          "bank_debt": 0.0,
+          "store_debt": 0.0,
+          "wage_debt": 0.0,
+          "tax_debt": 0.0,
+          "obligation_debt": 0.0,
+          "debt": 0.0,
+          "inventory": 0.0,
+          "claims": 0.0,
+          "direct_net": 0.0,
+          "net": 0.0,
+          "company_equity": 0
+        },
+        "CNY": {
+          "deposits": 0.0,
+          "cash": 0.0,
+          "liquid": 0.0,
+          "bank_debt": 0.0,
+          "store_debt": 0.0,
+          "wage_debt": 0.0,
+          "tax_debt": 0.0,
+          "obligation_debt": 0.0,
+          "debt": 0.0,
+          "inventory": 0.0,
+          "claims": 0.0,
+          "direct_net": 0.0,
+          "net": 0.0,
+          "company_equity": 0
+        }
+      },
+      "companies": [
+        2967
+      ],
+      "land": []
+    },
+    {
+      "id": 39,
+      "name": "agent39-F",
+      "social_class": "industrialist",
+      "accounts": {
+        "USD": {
+          "cash": 316.0387208127465,
+          "deposits": 14.583691411220766,
+          "store_debt": 0.0,
+          "wage_debt": 0.0,
+          "tax_debt": 0.0,
+          "inventory": 466.2592485052321,
+          "liquid": 330.6224122239672,
+          "bank_debt": 0.0,
+          "obligation_debt": 0.0,
+          "debt": 0.0,
+          "claims": 0.0,
+          "direct_net": 796.8816607291993,
+          "net": 796.8816607291993,
+          "company_equity": 0
+        },
+        "JPY": {
+          "deposits": 0.0,
+          "cash": 0.0,
+          "liquid": 0.0,
+          "bank_debt": 0.0,
+          "store_debt": 0.0,
+          "wage_debt": 0.0,
+          "tax_debt": 0.0,
+          "obligation_debt": 0.0,
+          "debt": 0.0,
+          "inventory": 0.0,
+          "claims": 0.0,
+          "direct_net": 0.0,
+          "net": 0.0,
+          "company_equity": 0
+        },
+        "CNY": {
+          "deposits": 0.0,
+          "cash": 0.0,
+          "liquid": 0.0,
+          "bank_debt": 0.0,
+          "store_debt": 0.0,
+          "wage_debt": 0.0,
+          "tax_debt": 0.0,
+          "obligation_debt": 0.0,
+          "debt": 0.0,
+          "inventory": 0.0,
+          "claims": 0.0,
+          "direct_net": 0.0,
+          "net": 0.0,
+          "company_equity": 0
+        }
+      },
+      "companies": [
+        2965
+      ],
+      "land": []
+    },
+    {
+      "id": 33,
+      "name": "agent33-F",
+      "social_class": "industrialist",
+      "accounts": {
+        "USD": {
+          "cash": 371.0192459901899,
+          "deposits": 0.0,
+          "bank_debt": 54.25763760850993,
+          "store_debt": 0.0,
+          "wage_debt": 0.0,
+          "tax_debt": 0.0,
+          "inventory": 466.2592485052321,
+          "liquid": 371.0192459901899,
+          "obligation_debt": 0.0,
+          "debt": 54.25763760850993,
+          "claims": 0.0,
+          "direct_net": 783.020856886912,
+          "net": 783.020856886912,
+          "company_equity": 0
+        },
+        "JPY": {
+          "deposits": 0.0,
+          "cash": 0.0,
+          "liquid": 0.0,
+          "bank_debt": 0.0,
+          "store_debt": 0.0,
+          "wage_debt": 0.0,
+          "tax_debt": 0.0,
+          "obligation_debt": 0.0,
+          "debt": 0.0,
+          "inventory": 0.0,
+          "claims": 0.0,
+          "direct_net": 0.0,
+          "net": 0.0,
+          "company_equity": 0
+        },
+        "CNY": {
+          "deposits": 0.0,
+          "cash": 0.0,
+          "liquid": 0.0,
+          "bank_debt": 0.0,
+          "store_debt": 0.0,
+          "wage_debt": 0.0,
+          "tax_debt": 0.0,
+          "obligation_debt": 0.0,
+          "debt": 0.0,
+          "inventory": 0.0,
+          "claims": 0.0,
+          "direct_net": 0.0,
+          "net": 0.0,
+          "company_equity": 0
+        }
+      },
+      "companies": [
+        2894
+      ],
+      "land": []
+    }
+  ],
+  "top_families": [
+    {
+      "root": 105,
+      "name": "agent105-G",
+      "living_residents": 3,
+      "accounts": {
+        "net": 3580.69335552074,
+        "liquid": 2666.474928257274,
+        "debt": 20.698803270240383,
+        "earned": 4.747688267481811
+      },
+      "recorded_estate_events": 0
+    },
+    {
+      "root": 206,
+      "name": "agent206-G",
+      "living_residents": 1,
+      "accounts": {
+        "net": 1861.994929346159,
+        "liquid": 916.7960354681773,
+        "debt": 0.0,
+        "earned": 13.631859312827688
+      },
+      "recorded_estate_events": 0
+    },
+    {
+      "root": 279,
+      "name": "agent279-C",
+      "living_residents": 1,
+      "accounts": {
+        "net": 1479.8491629548062,
+        "liquid": 781.8960617729579,
+        "debt": 0.0,
+        "earned": 30.225152824044198
+      },
+      "recorded_estate_events": 4
+    },
+    {
+      "root": 13,
+      "name": "agent13-F",
+      "living_residents": 1,
+      "accounts": {
+        "net": 1003.6404211022581,
+        "liquid": 511.71961198218867,
+        "debt": 14.534031585883424,
+        "earned": 0.0
+      },
+      "recorded_estate_events": 4
+    },
+    {
+      "root": 44,
+      "name": "agent44-F",
+      "living_residents": 4,
+      "accounts": {
+        "net": 970.7793545155737,
+        "liquid": 326.11288251413555,
+        "debt": 83.01237059097996,
+        "earned": 92.16398041611944
+      },
+      "recorded_estate_events": 1
+    },
+    {
+      "root": 46,
+      "name": "agent46-F",
+      "living_residents": 3,
+      "accounts": {
+        "net": 899.6598145277295,
+        "liquid": 755.8617637052977,
+        "debt": 62.80878126671509,
+        "earned": 387.2374218750857
+      },
+      "recorded_estate_events": 0
+    },
+    {
+      "root": 6,
+      "name": "agent6-F",
+      "living_residents": 1,
+      "accounts": {
+        "net": 836.9794931397016,
+        "liquid": 447.37558504599883,
+        "debt": 43.019774774114694,
+        "earned": 5.974599732221132
+      },
+      "recorded_estate_events": 1
+    },
+    {
+      "root": 31,
+      "name": "agent31-F",
+      "living_residents": 1,
+      "accounts": {
+        "net": 821.9497696095971,
+        "liquid": 355.69052110436496,
+        "debt": 0.0,
+        "earned": 6.580317238527874
+      },
+      "recorded_estate_events": 0
+    },
+    {
+      "root": 35,
+      "name": "agent35-C",
+      "living_residents": 2,
+      "accounts": {
+        "net": 809.4533228936334,
+        "liquid": 952.116943039644,
+        "debt": 159.28932413028053,
+        "earned": 0.0
+      },
+      "recorded_estate_events": 1
+    },
+    {
+      "root": 39,
+      "name": "agent39-F",
+      "living_residents": 1,
+      "accounts": {
+        "net": 796.8816607291993,
+        "liquid": 330.6224122239672,
+        "debt": 0.0,
+        "earned": 6.385344875904828
+      },
+      "recorded_estate_events": 0
+    }
+  ],
+  "resident_families": 180,
+  "observed_timing": {
+    "turns": 100,
+    "total_seconds": 968.065662127221,
+    "mean_seconds": 9.68065662127221,
+    "median_seconds": 10.411997812450863,
+    "p95_seconds": 15.488720499910414,
+    "maximum_seconds": 16.959421292180195,
+    "first_ten_mean": 2.544158529327251,
+    "last_ten_mean": 11.317231446015649
+  },
+  "prior_recording_comparison": {
+    "turns": 100,
+    "company_histories": 345,
+    "non_timing_prior_economic_fields_identical": true
+  },
+  "limits": [
+    "Money totals now include FX wallets, including separate home-currency FX wallet balances. The older Growth view uses its original narrower home-cash-plus-deposits definition.",
+    "Wealth includes local inventory quotes and positive book equity in owned firms; land, foreign cargo, unregistered bank shares and owner-loan claims are not assigned a valuation.",
+    "Earned receipts include gross sales and valued in-kind crop rents. They are not disposable household income or net business profit.",
+    "Negative model balances are retained. Gini is undefined for signed samples with negative values; top-decile share uses positive holdings.",
+    "Recorded market failures are evidence, not a complete causal allocation of hunger. Departures/deaths are kept outside living-resident rates.",
+    "Family rankings include only living residents; ancestry retains known nonresident/deceased parent links."
+  ],
+  "raw_data_directory": "/private/tmp/coc-gameplay-clean/tmp/nation-inspector-society/4243-active",
+  "client_data_directory": "/private/tmp/coc-gameplay-clean/tmp/nation-inspector",
+  "verification": "verification.json: direct comparison of all 1,166,011 state objects and RNG with a completed unobserved control using identical gameplay Git trees",
+  "validation": {
+    "python_tests": 27,
+    "complete_turns": 100,
+    "company_histories_unchanged": 345,
+    "browser_widths": [
+      1440,
+      393,
+      320
+    ],
+    "views": 12,
+    "canonical_state_objects": 1166011,
+    "normalized_treaty_identifiers": 3
+  },
+  "observer_implementation_commit": "75f30c6"
+}

@@ -30,6 +30,13 @@ def export_lineages(directory, overview):
             members=[], turns=[], estates=[]))['members'].append(ident)
     for filename in sorted((directory/'society').glob('*.json'), key=lambda p: int(p.stem)):
         detail = json.loads(filename.read_text())
+        if 'holders' in detail:
+            # The same living person also appears in people. Holder tables need
+            # identity and balances, not a second copy of all their source events.
+            fields = {'id', 'name', 'sector', 'currency', 'domestic', 'tile', 'accounts'}
+            detail['holders'] = [{k: v for k, v in holder.items() if k in fields} for holder in detail['holders']]
+            write_data(filename.with_suffix(''), detail,
+                       f'window.EconomicInspectorData.society[{json.dumps(directory.name+":"+filename.stem)}]')
         totals = defaultdict(lambda: defaultdict(lambda: defaultdict(float)))
         members = defaultdict(list)
         for person in detail['people']:

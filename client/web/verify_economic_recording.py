@@ -4,9 +4,21 @@ import gc
 import hashlib
 import json
 from pathlib import Path
+import subprocess
 import tempfile
 
 from client.web.inspector_verification import compare_object_streams
+
+
+def compare_gameplay_sources(left, right):
+    paths = ['agents', 'core', 'economy', 'macro', 'meso', 'micro', 'scenarios', 'terrain', 'sim_server', 'sitecustomize.py']
+    manifests = [subprocess.check_output(['git', 'ls-tree', '-r', rev, '--', *paths]) for rev in (left, right)]
+    if not manifests[0] or manifests[0] != manifests[1]:
+        raise ValueError('Gameplay source trees differ')
+    if subprocess.check_output(['git', 'diff', '--name-only', right, '--', *paths]).strip():
+        raise ValueError('Gameplay working tree differs from recorded revision')
+    return dict(equal=True, paths=paths, revisions=[left, right],
+                git_tree_manifest_sha256=hashlib.sha256(manifests[0]).hexdigest())
 
 
 def object_stream(source, destination):
@@ -33,9 +45,10 @@ def verify(root, run, record_state, control_state):
     overview = json.loads((root/run/'overview.json').read_text())
     control = json.loads((root/(run+'-control')/'control.json').read_text())
     a, b = overview['metadata'], control['metadata']
-    for key in ('source_signature', 'initial_fingerprint', 'seed', 'hash_seed', 'nation', 'mode', 'flags', 'settings'):
+    for key in ('initial_fingerprint', 'seed', 'hash_seed', 'nation', 'mode', 'flags', 'settings'):
         if a[key] != b[key]:
             raise ValueError('Unpaired run: '+key)
+    sources = compare_gameplay_sources(b['git_head'], a['git_head'])
     if a['gameplay_rng'] != b['gameplay_rng']:
         raise ValueError('Gameplay RNG differs')
     if len(overview['turns']) != len(control['step_seconds']):
@@ -53,7 +66,8 @@ def verify(root, run, record_state, control_state):
             raise ValueError('Graph roots differ')
         comparison = compare_object_streams(*paths)
     return dict(schema_version=2, comparison_kind='direct_graph_pair', turns=len(overview['turns']),
-        source_signature=a['source_signature'], original_record_hash=results[0][0],
+        source_signature=a['source_signature'], control_source_signature=b['source_signature'],
+        gameplay_source_comparison=sources, original_record_hash=results[0][0],
         original_control_hash=results[1][0], graph_roots_equal=True, gameplay_rng_matches=True,
         graph_comparison=comparison,
         notes=['Full graphs are hashed against their run metadata before comparison.',

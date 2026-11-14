@@ -1,0 +1,56 @@
+{
+  "schema_version": 2,
+  "comparison_kind": "direct_graph_pair",
+  "turns": 100,
+  "source_signature": "a404b3b88c916625678e0f31598d3f413997793168cbeef6da7c8d607b29958c",
+  "control_source_signature": "541c7b8efba5b45c4ef808e53409b7b97f2ec8aa5dbd817399599a2ef2425050",
+  "gameplay_source_comparison": {
+    "equal": true,
+    "paths": [
+      "agents",
+      "core",
+      "economy",
+      "macro",
+      "meso",
+      "micro",
+      "scenarios",
+      "terrain",
+      "sim_server",
+      "sitecustomize.py"
+    ],
+    "revisions": [
+      "1ea5ee0eecaeb4ca56395d7e03f8cf914ff32b06",
+      "bc93939204d982fcd1712b9bcbfc66815ee473bc"
+    ],
+    "git_tree_manifest_sha256": "be2d1d327f08f57e43fc953b971b679156f7f05b11b84db75d1972c76c2464d4"
+  },
+  "original_record_hash": "7a781d053ec5a9fa84b4f6fbb30a8788df8003d9942f7bd41acdc9affda91de0",
+  "original_control_hash": "c9ee4f139c852837e72d7de2759233e2c4b60be870679a199be32aad24f15496",
+  "graph_roots_equal": true,
+  "gameplay_rng_matches": true,
+  "graph_comparison": {
+    "objects": 1166011,
+    "raw_differing_objects": 6,
+    "normalized_treaty_identities": 3,
+    "normalized_object_stream_sha256": "47ab6df94180c72f8d8c27ba087d4affa1808b5c338ee48e26df7dc56d998898",
+    "equal": true,
+    "identity_maps": [
+      {
+        "tr_trad_Chi_Jap_8acfe9": "treaty:[\"China\",\"Japan\",\"trade_pact\",25]",
+        "tr_trad_Jap_Uni_8032c0": "treaty:[\"Japan\",\"United States\",\"trade_pact\",63]",
+        "tr_trad_Chi_Uni_142af8": "treaty:[\"China\",\"United States\",\"trade_pact\",67]"
+      },
+      {
+        "tr_trad_Chi_Jap_633212": "treaty:[\"China\",\"Japan\",\"trade_pact\",25]",
+        "tr_trad_Jap_Uni_0f60c0": "treaty:[\"Japan\",\"United States\",\"trade_pact\",63]",
+        "tr_trad_Chi_Uni_497522": "treaty:[\"China\",\"United States\",\"trade_pact\",67]"
+      }
+    ],
+    "rule": "Only Treaty.treaty_id and exact references to its declared identity are renamed; every other byte in the canonical object stream remains compared"
+  },
+  "notes": [
+    "Full graphs are hashed against their run metadata before comparison.",
+    "Only declared opaque treaty IDs and exact references are consistently renamed.",
+    "Diagnostic export and comparison time is outside measured simulation turns."
+  ]
+}

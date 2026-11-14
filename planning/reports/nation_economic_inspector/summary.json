@@ -322,7 +322,7 @@
   "cash_bridge_max_absolute_residual": 131.86308964269557,
   "food_bridge_max_absolute_residual": 458.0000000000018,
   "verification": "See verification.json for full 1,166,011-object comparison with three treaty IDs renamed consistently and exact repeat of all 100 non-timing turn records and 345 company histories",
-  "raw_data_directory": "/private/tmp/coc-gameplay-clean/tmp/nation-inspector/4243-active",
+  "raw_data_directory": "/private/tmp/coc-gameplay-clean/tmp/nation-inspector-pre-social-20261114/4243-active",
   "preliminary_recording": "tmp/nation-inspector-v1-unresolved; excluded due to pre-registration funding attribution bug",
   "limits": [
     "Recorded operating surplus is incomplete accounting, not audited net profit.",

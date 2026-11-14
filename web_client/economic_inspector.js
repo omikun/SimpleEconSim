@@ -5,13 +5,23 @@
   let manifest,run,runId,request=0,companyRequest=0,resizeTimer;
   let state={view:'money',currency:'USD',from:1,to:100,turn:100,aggregation:'turn',flowKind:'all',within:false,
     good:'food',priceGeography:'fixed',industry:'all',query:'',company:null,
-    metric:'net',personClass:'all',personQuery:'',person:null,lineage:null,hungerFilter:'underfed',tile:'all',holderSector:'all'};
+    metric:'net',personClass:'all',personQuery:'',person:null,lineage:null,hungerFilter:'underfed',hungerReason:'all',tile:'all',holderSector:'all'};
   const root=document.getElementById('content'),error=document.getElementById('error');
   const offline=!!window.ECONOMIC_INSPECTOR_MANIFEST;
   const scripts=new Map();
   const companyOrder=[];
   const detailOrder=[];
-  function script(path){if(!scripts.has(path))scripts.set(path,new Promise((resolve,reject)=>{const e=document.createElement('script');e.src=path;e.onload=resolve;e.onerror=()=>{scripts.delete(path);reject(new Error('Could not read recording: '+path));};document.head.append(e);}));return scripts.get(path);}
+  const views=['money','food','industries','debt','growth','performance','companies','supply','distribution','hunger','unrest','lineage'];
+  function readHash(){
+    const query=new URLSearchParams(location.hash.slice(1));
+    for(const key of ['view','metric'])if(query.has(key))state[key]=query.get(key);
+    for(const key of ['turn','company','person','lineage'])if(query.has(key))state[key]=+query.get(key);
+    if(query.has('turn')){state.from=1;state.to=run?.turns.at(-1).turn||1000;}
+    if(query.has('run'))runId=query.get('run');
+    if(query.has('person')){state.personClass='all';state.personQuery='';state.hungerReason='all';state.hungerFilter='all';if(!query.has('lineage'))state.lineage=null;}
+    if(!views.includes(state.view))state.view='money';
+  }
+  function script(path){if(!scripts.has(path))scripts.set(path,new Promise((resolve,reject)=>{const e=document.createElement('script');e.src=path;e.onload=()=>{e.remove();resolve();};e.onerror=()=>{e.remove();scripts.delete(path);reject(new Error('Could not read recording: '+path));};document.head.append(e);}));return scripts.get(path);}
   async function json(url){const r=await fetch(url);const value=await r.json();if(!r.ok)throw new Error(value.error||'Could not read recording');return value;}
   async function detail(group,id){
     const key=runId+':'+id,cache=window.EconomicInspectorData[group];
@@ -21,11 +31,11 @@
     }
     if(!cache[key])throw new Error('This recording has no '+group+' detail for '+id);
     const cacheKey=group+'|'+key,old=detailOrder.indexOf(cacheKey);if(old>=0)detailOrder.splice(old,1);detailOrder.push(cacheKey);
-    while(detailOrder.length>4){const [oldGroup,oldKey]=detailOrder.shift().split('|');delete window.EconomicInspectorData[oldGroup][oldKey];const [oldRun,oldId]=oldKey.split(':');scripts.delete(`${window.ECONOMIC_DATA_ROOT}/${oldRun}/${oldGroup}/${oldId}.js`);}
+    while(detailOrder.length>2){const [oldGroup,oldKey]=detailOrder.shift().split('|');delete window.EconomicInspectorData[oldGroup][oldKey];const [oldRun,oldId]=oldKey.split(':');scripts.delete(`${window.ECONOMIC_DATA_ROOT}/${oldRun}/${oldGroup}/${oldId}.js`);}
     return cache[key];
   }
   function fail(e){error.hidden=false;error.textContent=e.message||String(e);}
-  function save(){try{localStorage.setItem('coc-economic-inspector',JSON.stringify({runId,state}));}catch(_){}const q=new URLSearchParams({run:runId,view:state.view,turn:state.turn});if(state.company)q.set('company',state.company);history.replaceState(null,'','#'+q);}
+  function save(){try{localStorage.setItem('coc-economic-inspector',JSON.stringify({runId,state}));}catch(_){}const q=new URLSearchParams({run:runId,view:state.view,turn:state.turn});for(const key of ['company','person','lineage','metric'])if(state[key])q.set(key,state[key]);history.replaceState(null,'','#'+q);}
   async function loadRun(id){
     const token=++request;++companyRequest;error.hidden=true;root.innerHTML='<p class="empty">Reading recording…</p>';
     try{
@@ -92,7 +102,7 @@
     for(const [id,value] of [['from-turn',state.from],['to-turn',state.to],['turn',state.turn],['currency',state.currency],['aggregation',state.aggregation]])document.getElementById(id).value=value;
     document.getElementById('turn-label').textContent=state.turn;document.getElementById('turn').min=state.from;document.getElementById('turn').max=state.to;
     document.getElementById('from-turn').max=run.turns.at(-1).turn;document.getElementById('to-turn').max=run.turns.at(-1).turn;
-    document.getElementById('currency').disabled=['food','performance','hunger','unrest'].includes(state.view);
+    document.getElementById('currency').disabled=['food','performance','unrest'].includes(state.view);
     document.getElementById('aggregation').disabled=['companies','growth','performance','supply','distribution','hunger','unrest','lineage'].includes(state.view);
     document.getElementById('previous-turn').disabled=state.turn<=state.from;document.getElementById('next-turn').disabled=state.turn>=state.to;
     const row=window.EconomicViews.selected(run,state),period=state.aggregation==='range'&&['money','food','industries','debt'].includes(state.view)?`Turns ${state.from}–${state.to}`:`Turn ${state.turn}`;
@@ -103,8 +113,7 @@
   }
   async function start(){
     try{try{const saved=JSON.parse(localStorage.getItem('coc-economic-inspector'));if(saved){state={...state,...saved.state};runId=saved.runId;}}catch(_){}
-      const query=new URLSearchParams(location.hash.slice(1));if(query.has('view'))state.view=query.get('view');if(query.has('turn'))state.turn=+query.get('turn');if(query.has('company'))state.company=+query.get('company');if(query.has('run'))runId=query.get('run');
-      if(!['money','food','industries','debt','growth','performance','companies','supply','distribution','hunger','unrest','lineage'].includes(state.view))state.view='money';
+      readHash();
       manifest=offline?window.ECONOMIC_INSPECTOR_MANIFEST:await json('/api/economic-inspector/index');
       if(!manifest.runs.length){root.innerHTML='<h2>No recordings yet</h2><p class="empty">Record a nation with scripts/record_nation_economy.py, then reopen this inspector.</p>';document.getElementById('run-description').textContent='No recording available';return;}
       if(!manifest.runs.some(r=>r.id===runId))runId=manifest.runs[0].id;
@@ -117,6 +126,7 @@
   document.getElementById('recording').onchange=e=>loadRun(e.target.value);
   for(const [id,key] of [['currency','currency'],['aggregation','aggregation'],['from-turn','from'],['to-turn','to'],['turn','turn']])document.getElementById(id).onchange=e=>change({[key]:['from','to','turn'].includes(key)?+e.target.value:e.target.value});
   document.getElementById('previous-turn').onclick=()=>change({turn:state.turn-1});document.getElementById('next-turn').onclick=()=>change({turn:state.turn+1});
+  window.addEventListener('hashchange',()=>{if(!run)return;const previous=runId;readHash();if(!manifest.runs.some(r=>r.id===runId))runId=previous;if(runId!==previous)loadRun(runId);else change({});});
   window.addEventListener('resize',()=>{clearTimeout(resizeTimer);resizeTimer=setTimeout(render,150);});
   window.EconomicInspector={get state(){return state;},get run(){return run;},change,loadRun};start();
 })();
