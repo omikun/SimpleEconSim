@@ -8,6 +8,30 @@ from scripts.compare_economic_campaigns import compare
 
 
 class EconomicCampaignMetricsTests(unittest.TestCase):
+    def test_shared_treasury_bank_interest_posts_in_the_paying_district_and_turn(self):
+        from tests.elite_plan_fixture import firm_fixture
+        from economy.actor_accounts import begin_turn, seal_turn
+        from econsim_trade_money import Loan
+        region, firm, *_ = firm_fixture()
+        government = region.gov.agent
+        government.cash = 0
+        stale = SimpleNamespace(name='Other district', _last_turn=7, agents=[government])
+        region._last_turn = 8
+        region.bank._attached_regions = [stale, region]
+        region.bank.deposits[government] = 100
+        region.bank.total_deposits = 100
+        loan = Loan(region.bank, firm, 100, .01)
+        region.bank.loans = firm.loans = [loan]
+        region.bank.total_liabilities = 100
+        begin_turn(region, 8)
+        paid = region.bank.PayDepositInterest(region.agents, trace_region=region)
+        self.assertGreater(paid, 0)
+        row = next(r for r in seal_turn(region, 8) if r['actor_id'] == government.id)
+        self.assertAlmostEqual(row['cash_change'], round(paid, 2))
+        self.assertEqual(row['unposted_cash_change'], 0)
+        self.assertEqual(row['credit_operating_result'], 0)
+        self.assertFalse(getattr(stale, 'economic_events', []))
+
     def test_migrant_elite_without_local_currency_keeps_foreign_wallet_labels(self):
         from agent import Agent
         from goods import Goods
