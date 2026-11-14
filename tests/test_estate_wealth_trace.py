@@ -42,7 +42,7 @@ class Charity:
         self.agent = agent
         self.food_inventory = 0
 
-    def receive_food(self, quantity):
+    def receive_food(self, quantity, region=None):
         self.food_inventory += quantity
 
 
@@ -91,6 +91,34 @@ def _fixture(*, traced=True, frozen=False, heirs=True, deposits=10.0):
 
 
 class EstateWealthTraceTests(unittest.TestCase):
+    def test_repayment_roundoff_cannot_become_a_negative_whole_cash_share(self):
+        region, ctx, decedent, heir, *_ = _fixture(deposits=0)
+        second = _agent(3, cash=4)
+        second._bank_ref = ctx.bank
+        region.agents.append(second)
+        decedent.cash = -1e-13
+        handle_wealth_inheritance(ctx, 7, decedent, [heir, second])
+        self.assertEqual((heir.cash, second.cash), (4, 4))
+
+    def test_frozen_estate_debt_uses_only_cash_actually_released(self):
+        from demographics_estate import handle_debt_inheritance
+        from econsim_trade_money import Loan
+        from economy.actor_accounts import begin_turn, seal_turn
+        region, ctx, decedent, heir, _, _, bank, _ = _fixture(frozen=True)
+        decedent.cash = 1
+        loan = Loan(bank, decedent, 20, .001)
+        bank.loans = decedent.loans = [loan]
+        bank.total_liabilities = 20
+        before = sum(a.cash for a in region.agents) + bank.equity
+        begin_turn(region, 7)
+        handle_debt_inheritance(ctx, 7, decedent, [heir])
+        self.assertEqual(decedent.cash, 0)
+        self.assertEqual(bank.deposits[decedent], 5)
+        self.assertAlmostEqual(sum(l.principle for l in heir.loans), 14.02)
+        self.assertAlmostEqual(sum(a.cash for a in region.agents) + bank.equity, before)
+        rows = seal_turn(region, 7)
+        self.assertTrue(all(row['unposted_cash_change'] == 0 for row in rows))
+
     def test_heir_cash_and_goods_trace_links_with_source_balance_evidence(self):
         region, ctx, decedent, heir, _gov, _charity, bank, trace = _fixture()
 
