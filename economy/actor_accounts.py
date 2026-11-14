@@ -294,8 +294,10 @@ def record(region, kind, *, turn=None, payer_id=None, recipient_id=None,
     history.append(event)
     # A long turn must not evict its own opening transfers before accounts seal.
     cutoff = len(history) - 2000
+    active_turn = max(event['turn'], getattr(region, '_last_turn', event['turn']),
+                      getattr(region, '_economic_opening_turn', event['turn']))
     region.economic_events = ([e for i, e in enumerate(history)
-                               if i >= cutoff or e['turn'] == event['turn']]
+                               if i >= cutoff or e['turn'] >= active_turn]
                               if cutoff > 0 else history)
     if getattr(getattr(region, 'elite_planner', None), '_active_plans', None):
         from economy.elite_plan_receipts import observe_receipt
@@ -311,6 +313,10 @@ def begin_turn(region, turn):
         from supply_rights import _seed_water_rights
         _seed_water_rights(region)
     region._economic_opening_turn = int(turn)
+    province = getattr(region, 'province', None)
+    sources = [region, *(getattr(province, 'tiles', ()) or ())]
+    region._economic_cash_event_starts = {
+        source.name: getattr(source, '_next_economic_event_id', 1) for source in sources}
     bank = getattr(region, 'bank', None)
     wage_arrears_payable, wage_arrears_claims = _wage_arrears_by_actor(region)
     bank_debt_by_agent = {}
@@ -352,6 +358,14 @@ def begin_turn(region, turn):
         for a in getattr(region, 'agents', []) if getattr(a, 'alive', True)}
 
 
+def _index_events(events):
+    result = {}
+    for event in events:
+        for ident in {event['payer_id'], event['recipient_id']} - {None}:
+            result.setdefault(ident, []).append(event)
+    return result
+
+
 def seal_turn(region, turn, event_regions=None):
     """Seal observable results once; repeated snapshots cannot alter accounts."""
     if getattr(region, '_economic_sealed_turn', -1) == turn:
@@ -370,6 +384,10 @@ def seal_turn(region, turn, event_regions=None):
     cash_events = [event for event_region in unique_event_regions
                    for event in getattr(event_region, 'economic_events', [])
                    if event['turn'] == turn]
+    operating_events = cash_events
+    starts = getattr(region, '_economic_cash_event_starts', {})
+    cash_events = [event for event in cash_events
+                   if event['id'] >= starts.get(event['tile'], 1)]
     wage_events = [event for event_region in unique_event_regions
                    for event in getattr(event_region, 'economic_events', [])
                    if event['turn'] == turn
@@ -379,18 +397,10 @@ def seal_turn(region, turn, event_regions=None):
                             == 'wage_arrears_paid'))]
     wage_arrears_payable, wage_arrears_claims = _wage_arrears_by_actor(
         region, unique_event_regions)
-    by_actor = {}
-    for event in events:
-        for ident in {event['payer_id'], event['recipient_id']} - {None}:
-            by_actor.setdefault(ident, []).append(event)
-    cash_by_actor = {}
-    for event in cash_events:
-        for ident in {event['payer_id'], event['recipient_id']} - {None}:
-            cash_by_actor.setdefault(ident, []).append(event)
-    wage_by_actor = {}
-    for event in wage_events:
-        for ident in {event['payer_id'], event['recipient_id']} - {None}:
-            wage_by_actor.setdefault(ident, []).append(event)
+    by_actor = _index_events(events)
+    cash_by_actor = _index_events(cash_events)
+    wage_by_actor = _index_events(wage_events)
+    operating_by_actor = _index_events(operating_events)
     bank = getattr(region, 'bank', None)
     bank_deposits = bank.deposits if bank else None
     bank_debt_by_agent = {}
@@ -417,7 +427,7 @@ def seal_turn(region, turn, event_regions=None):
     for actor in getattr(region, 'agents', []):
         own = by_actor.get(actor.id, [])
         wage_own = wage_by_actor.get(actor.id, own)
-        cash_own = cash_by_actor.get(actor.id, own)
+        cash_own = cash_by_actor.get(actor.id, ())
         receipts = sum((e['detail'].get(
                             'cash_receipt', e['detail'].get('seller_receipt', e['amount']))
                         if e['kind'] == 'spot_sale' else e['amount'])
@@ -460,7 +470,7 @@ def seal_turn(region, turn, event_regions=None):
             e['amount'] for e in own
             if e['recipient_id'] == actor.id and e['kind'] == 'crop_share_rent')
         from economy.operating_accounts import operating_result as operating_result_from_events
-        operating_result = operating_result_from_events(own, actor)
+        operating_result = operating_result_from_events(operating_by_actor.get(actor.id, ()), actor)
         prior = opening.get(actor.id, {
             'cash': 0.0, 'scrip': 0.0, 'bank_deposit': 0.0,
             'bank_debt': 0.0, 'company_debt': 0.0, 'food': 0,
@@ -496,17 +506,17 @@ def seal_turn(region, turn, event_regions=None):
         cash_out = sum(e['amount'] for e in cash_own if e['payer_id'] == actor.id
                        and e['kind'] not in _NONCASH_EVENTS)
         observed_cash_change = float(actor.cash) - prior['cash']
-        financing = sum(e['amount'] for e in own if e['recipient_id'] == actor.id
+        financing = sum(e['amount'] for e in cash_own if e['recipient_id'] == actor.id
                         and e['kind'] == 'owner_financing')
-        fx_received = sum(e['amount'] for e in own if e['recipient_id'] == actor.id
+        fx_received = sum(e['amount'] for e in cash_own if e['recipient_id'] == actor.id
                           and e['kind'] == 'fx_conversion')
-        fx_paid = sum(e['amount'] for e in own if e['payer_id'] == actor.id
+        fx_paid = sum(e['amount'] for e in cash_own if e['payer_id'] == actor.id
                       and e['kind'] in ('fx_conversion', 'bank_fx_deposit_conversion'))
         bank_deposit_fx_converted_out = sum(
-            e['amount'] for e in own
+            e['amount'] for e in cash_own
             if e['payer_id'] == actor.id
             and e['kind'] == 'bank_fx_deposit_conversion')
-        bank_loan_repayment = sum(e['amount'] for e in own if e['payer_id'] == actor.id
+        bank_loan_repayment = sum(e['amount'] for e in cash_own if e['payer_id'] == actor.id
                                   and e['kind'] == 'bank_loan_repayment')
         bank_debt_inherited = {}
         for event in own:
@@ -613,7 +623,7 @@ def seal_turn(region, turn, event_regions=None):
                                   if e['recipient_id'] == actor.id
                                   and e['kind'] == 'bank_withdrawal')
         wallet_transfer_in_by_currency = {}
-        for event in own:
+        for event in cash_own:
             if (event['recipient_id'] == actor.id
                     and event['kind'] in ('wallet_transfer_in',
                                           'foreign_wallet_grant')):
@@ -622,7 +632,7 @@ def seal_turn(region, turn, event_regions=None):
                     wallet_transfer_in_by_currency.get(currency, 0.0)
                     + event['amount'])
         wallet_transfer_out_by_currency = {}
-        for event in own:
+        for event in cash_own:
             if (event['payer_id'] == actor.id
                     and event['kind'] == 'wallet_transfer_out'):
                 currency = event.get('currency') or 'unknown'
@@ -655,6 +665,7 @@ def seal_turn(region, turn, event_regions=None):
             'type': 'corporation' if getattr(actor, 'is_corporation', False) else
                     'grower' if output in (Goods.food, Goods.cotton, Goods.sugar, Goods.tobacco) else 'other',
             'output': output_name, 'opening_cash': round(prior['cash'], 2),
+            'cash_event_start_ids': dict(starts),
             'closing_cash': round(float(actor.cash), 2),
             'opening_scrip': round(prior['scrip'], 2),
             'closing_scrip': round(float(getattr(actor, 'scrip_wallet', 0.0)), 2),

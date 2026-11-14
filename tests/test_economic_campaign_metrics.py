@@ -1,0 +1,52 @@
+"""Campaign evidence rejects incomplete pairs and ignores empty index currencies."""
+import json
+from pathlib import Path
+import tempfile
+from types import SimpleNamespace
+import unittest
+from scripts.compare_economic_campaigns import compare
+
+
+class EconomicCampaignMetricsTests(unittest.TestCase):
+    def campaign(self, folder, mode, *, output, profit):
+        metadata = dict(mode=mode, initial_fingerprint='same', seed=1, topology='hex',
+                        scenario=None, flags={}, source_signature='frozen')
+        progress = [dict(turn=t, violations=[], metrics=dict(
+            deaths={}, population=10, underfed=0, calorie_deficit=0,
+            currencies={'local': dict(output_at_initial_quotes=output,
+                                     recorded_operating_result=profit, sales_cash=10),
+                        'unknown': dict(cash_accounts_checked=1)})) for t in range(1, 101)]
+        folder.mkdir()
+        (folder / 'summary.json').write_text(json.dumps(dict(metadata=metadata,
+            turns_completed=100, source_unchanged=True, progress=progress, decisions={}, elapsed=1)))
+
+    def test_nonmarket_account_currency_does_not_dilute_economic_indices(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            active, off = Path(tmp) / 'active', Path(tmp) / 'off'
+            self.campaign(active, 'active', output=2, profit=2)
+            self.campaign(off, 'off', output=1, profit=1)
+            result = compare(active, off)
+            self.assertEqual(result['output_index'], 2)
+            self.assertEqual(result['operating_relative_change'], .1)
+            self.assertEqual(result['index_currencies']['production'], ['local'])
+            self.assertTrue(result['better_on_all_gates'])
+            saved = json.loads((active / 'summary.json').read_text())
+            saved['progress'].pop(50)
+            (active / 'summary.json').write_text(json.dumps(saved))
+            with self.assertRaisesRegex(ValueError, 'every completed turn'):
+                compare(active, off)
+
+    def test_real_loan_issuance_and_posted_accounts_enter_diagnostics(self):
+        from tests.elite_plan_fixture import firm_fixture
+        from economy.actor_accounts import begin_turn, seal_turn
+        from scripts.economic_campaign_metrics import measure
+        region, company, *_ = firm_fixture()
+        begin_turn(region, 1)
+        self.assertEqual(region.bank.Borrow(1, company, 10, trace_region=region), 10)
+        seal_turn(region, 1)
+        events = [event for event in region.economic_events if event['turn'] == 1]
+        metrics = measure(SimpleNamespace(tiles=[region], turn=1), events, {})
+        row = metrics['currencies'][region.home_currency]
+        self.assertEqual(row['bank_loan'], 10)
+        self.assertGreater(row['cash_accounts_checked'], 0)
+        self.assertEqual(row['unposted_cash_accounts'], 0)

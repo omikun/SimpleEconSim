@@ -19,6 +19,8 @@ def summarize(folder):
     source = json.loads((folder / 'summary.json').read_text())
     if source['turns_completed'] != 100 or not source['source_unchanged']:
         raise ValueError('Need 100 completed turns with unchanged source')
+    if [row['turn'] for row in source['progress']] != list(range(1, 101)):
+        raise ValueError('Need one observation for every completed turn')
     currencies, deaths = {}, Counter()
     for turn in source['progress']:
         metrics = turn['metrics']
@@ -50,17 +52,23 @@ def compare(active_folder, off_folder):
             'output_change': aa.get('output_at_initial_quotes', 0) - bb.get('output_at_initial_quotes', 0)}
     # Normalize by business volume, not near-zero net profit (which can turn a
     # tiny baseline surplus into a misleading thousands-of-percent change).
-    op_index = mean(r['operating_change'] / max(1, abs(r['off'].get('sales_cash', 0)))
-                    for r in rows.values())
-    output_index = mean(r['active'].get('output_at_initial_quotes', 0) /
-                        max(1, r['off'].get('output_at_initial_quotes', 0)) for r in rows.values())
+    op_currencies = [c for c, r in rows.items() if any(
+        r[mode].get('sales_cash', 0) > 0 for mode in ('active', 'off'))]
+    output_currencies = [c for c, r in rows.items() if any(
+        r[mode].get('output_at_initial_quotes', 0) > 0 for mode in ('active', 'off'))]
+    op_index = mean(rows[c]['operating_change'] / max(1, abs(rows[c]['off'].get('sales_cash', 0)))
+                    for c in op_currencies) if op_currencies else 0
+    output_index = mean(rows[c]['active'].get('output_at_initial_quotes', 0) /
+                        max(1, rows[c]['off'].get('output_at_initial_quotes', 0))
+                        for c in output_currencies) if output_currencies else 1
     gates = dict(recorded_operating_result_improves=op_index > 0,
                  physical_output_value_not_lower=output_index >= 1,
                  final_population_not_lower=active['final_population'] >= off['final_population'],
                  starvation_deaths_not_higher=active['deaths'].get('starvation', 0) <= off['deaths'].get('starvation', 0),
                  food_access_not_worse=active['underfed_person_turns'] <= off['underfed_person_turns'],
                  no_world_currency_violations=active['world_violation_turns'] == off['world_violation_turns'] == 0)
-    return dict(schema_version=2, active=active, off=off, by_currency=rows, operating_relative_change=op_index,
+    return dict(schema_version=3, active=active, off=off, by_currency=rows, operating_relative_change=op_index,
+                index_currencies=dict(operating=op_currencies, production=output_currencies),
                 output_index=output_index, gates=gates, better_on_all_gates=all(gates.values()),
                 limits=['Recorded operating surplus is incomplete accounting, not audited net worth',
                         'Production uses common initial local quotes, including intermediate goods',
