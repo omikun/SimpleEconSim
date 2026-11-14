@@ -783,8 +783,12 @@ def handle_debt_inheritance(ctx, t, agent, living_descendants):
                          'interest_paid': interest_paid,
                          'wallet_balance_after': float(w[lcur])})
 
-    total_wealth = agent.cash + ctx.bank.deposits.get(agent, 0)
-    remaining_wealth = total_wealth
+    due = sum(max(0, loan.principle - loan.principle_paid) + max(0, loan.getInterest())
+              for loan in agent.loans if getattr(loan, 'bank', None) is ctx.bank)
+    if due > agent.cash:
+        ctx.bank.Withdraw(agent, min(ctx.bank.deposits.get(agent, 0), due - agent.cash),
+                          trace_region=region, t=t, reason='estate_bank_debt_service')
+    remaining_wealth = max(0.0, agent.cash)
     total_paid = 0
     principal_paid = 0.0
     interest_paid = 0.0
@@ -802,12 +806,8 @@ def handle_debt_inheritance(ctx, t, agent, living_descendants):
             total_paid += payment
             remaining_wealth -= payment
     if total_paid > 0:
-        if total_paid > agent.cash:
-            needed_from_bank = total_paid - agent.cash
-            ctx.bank.Withdraw(agent, needed_from_bank, trace_region=region, t=t,
-                              reason='estate_bank_debt_service')
         _trace_cash_write = _trace_public_begin(None, agent)
-        agent.cash -= total_paid
+        agent.cash = max(0.0, agent.cash - total_paid)
         _trace_public_finish(_trace_cash_write, 'demographics_estate:handle_debt_inheritance',
                              inputs={"source_writer": 'demographics_estate.py:handle_debt_inheritance:8ed2e00ea9df08b4:1'})
         bank_currency = loan_bank_currency(next(
@@ -917,7 +917,9 @@ def _record_wallet_estate_flow(region, t, agent, recipient_id, currency, amount,
 
 def handle_wealth_inheritance(ctx, t, agent, living_descendants):
     """Distribute remaining cash, deposits, and inventory to heirs or government/charity."""
-    inheritance_cash = agent.cash
+    # Cash is an asset pool; a tiny negative repayment remainder must not floor
+    # to a whole negative share and debit otherwise solvent heirs.
+    inheritance_cash = max(0.0, agent.cash)
     inheritance_deposits = ctx.bank.deposits.get(agent, 0)
     government = ctx.default_gov
     region = getattr(ctx, 'source_region', None)
