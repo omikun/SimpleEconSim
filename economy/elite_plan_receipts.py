@@ -2,6 +2,8 @@
 
 
 def observe_receipt(region, event):
+    if event['kind'] not in ('spot_sale', 'input_consumed', 'production', 'wage'):
+        return
     planner = getattr(region, 'elite_planner', None)
     if planner is None:
         return

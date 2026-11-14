@@ -48,6 +48,15 @@ def checkpoint_server(region):
 
 
 class PlanRecoveryTests(unittest.TestCase):
+    def test_unrelated_bank_posting_does_not_reschedule_a_production_commitment(self):
+        import copy
+        r, firm, *_ = start_plan()
+        plan = r.elite_planner._active_plans[firm.id]
+        before = copy.deepcopy(plan)
+        firm.cash += 1  # A real bank cash receipt, not productive work or an input fill.
+        record(r, 'bank_deposit_interest', turn=3, recipient_id=firm.id, amount=1)
+        self.assertEqual(plan, before)
+
     def test_partial_fill_retry_and_expiry_keep_settled_cash_and_stock(self):
         r, firm, worker, supplier, buyer = start_plan()
         auction(r, Goods.wood, supplier, firm, 1, 1)

@@ -490,7 +490,7 @@ class Bank():
                     total_haircut += cut
                     self._record_account_event(agent, 'bank_deposit_haircut',
                                                float(cut), payer=True,
-                                               detail={'deposit_haircut': True})
+                                               detail={'deposit_haircut': True}, region=trace_region)
                     affected.append({'agent_id': getattr(agent, 'id', None),
                                      'deposit_before': dep,
                                      'deposit_after': float(self.deposits[agent]),
@@ -630,7 +630,7 @@ class Bank():
                     total_payout += interest
                     self._record_account_event(agent, 'bank_deposit_interest',
                                                float(interest), recipient=True,
-                                               detail={'funded_from_bank_capital': True})
+                                               detail={'funded_from_bank_capital': True}, region=trace_region)
         interest_event_id = None
         if trace_region is not None:
             from run_trace import emit
