@@ -9,7 +9,7 @@ from types import SimpleNamespace
 import unittest
 
 from scripts.economic_inspector.catalog import Catalog
-from scripts.economic_inspector.flows import Flows, money_event, company_accounts
+from scripts.economic_inspector.flows import Flows, money_event, company_accounts, resolve_nodes
 from scripts.economic_inspector.food_capture import market_food
 from scripts.economic_inspector.reconciliation import cash_bridge, debt_bridge
 from scripts.economic_inspector.snapshots import financial_stocks, food_stocks
@@ -30,6 +30,18 @@ def event(kind, payer=None, recipient=None, amount=10, **terms):
 
 
 class NationInspectorTests(unittest.TestCase):
+    def test_founding_transfer_is_resolved_after_registration_without_rewriting_known_roles(self):
+        server,nation,r,firm,worker,*_=world();catalog=Catalog(server,nation)
+        e=event('owner_financing',payer=worker.id,recipient=firm.id)
+        e.update(observer_nodes=('agents','unattributed'),observer_domestic=True)
+        # The known payer role is a historical fact, even if it later changes.
+        worker.is_corporation=True
+        nodes=resolve_nodes(e,catalog)
+        self.assertEqual(nodes,('agents','corporations'))
+        flows=Flows();money_event(flows,e,catalog,r,nodes=nodes,included=True,domestic=True)
+        self.assertEqual(flows.export()[0]['target'],'corporations')
+        self.assertEqual(flows.export()[0]['value'],10)
+
     def test_loans_and_deposits_are_distinct_bank_cash_legs(self):
         server,nation,r,firm,*_=world();catalog=Catalog(server,nation);flows=Flows()
         money_event(flows,event('bank_loan',recipient=firm.id),catalog,r)
