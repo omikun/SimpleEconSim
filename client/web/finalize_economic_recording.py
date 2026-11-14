@@ -26,18 +26,27 @@ def finalize(root, run_id, verification=None):
     validation['raw_state_hashes_match']=validation['state_matches']
     if verification is not None:
         proof=json.loads(Path(verification).read_text())
+        direct = proof.get('comparison_kind') == 'direct_graph_pair'
+        covered = (proof.get('turns') == len(overview['turns'])) if direct else (
+            proof['recording_comparison']['equal']
+            and proof['recording_comparison']['turns']==len(overview['turns'])
+            and proof['recording_comparison']['companies']==len(overview['companies']))
         if (proof['source_signature']!=a['source_signature']
                 or proof['original_record_hash']!=a['final_state_signature']
                 or proof['original_control_hash']!=b['final_state_signature']
                 or not proof['graph_roots_equal'] or not proof['gameplay_rng_matches']
-                or not proof['graph_comparison']['equal'] or not proof['recording_comparison']['equal']
-                or proof['recording_comparison']['turns']!=len(overview['turns'])
-                or proof['recording_comparison']['companies']!=len(overview['companies'])):
+                or not proof['graph_comparison']['equal'] or not covered):
             raise ValueError('Verification does not cover this recording')
         validation['state_matches']=True
-        validation['state_match_basis']='Verified repeat: complete 100-turn state graph matches after renaming three declared treaty IDs; every non-timing recorded field and company history matches the original recording exactly'
+        count=proof['graph_comparison']['normalized_treaty_identities']
+        validation['state_match_basis']=f'Complete state graph matches after consistently renaming {count} declared treaty identifiers'
+        if not direct:
+            validation['state_match_basis']+='; every non-timing recorded field and company history matches the verified repeat exactly'
         validation['verification']=proof
     overview['validation']=validation
+    if overview.get('social_details'):
+        from client.web.inspector_lineages import export_lineages
+        export_lineages(directory, overview)
     if (directory/'profile.json').exists():overview['profile']=json.loads((directory/'profile.json').read_text())
     # Metadata summaries also retain separate currencies, even if a company's
     # native wallet changed after a national boundary change.

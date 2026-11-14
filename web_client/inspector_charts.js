@@ -40,7 +40,7 @@
     }
     s.append(node('text',{x:cx,y:20,'text-anchor':'middle',class:'axis-label'},`${compact(edges.reduce((n,e)=>n+e.value,0))} ${unit} recorded`));
   }
-  function line(container,series,{unit='',selected,onSelect=()=>{}}={}){
+  function line(container,series,{unit='',selected,onSelect=()=>{},xLabel='Turn'}={}){
     const all=series.flatMap(s=>s.points.filter(p=>p.y!=null&&Number.isFinite(p.y)));
     if(!all.length){empty(container);return;}
     const {s,w,h}=svg(container,285,`${series.map(s=>s.name).join(', ')} by turn, measured in ${unit}.`);
@@ -49,7 +49,7 @@
     const x=v=>pad.l+(v-x0)/Math.max(1,x1-x0)*(w-pad.l-pad.r),y=v=>h-pad.b-(v-y0)/(y1-y0)*(h-pad.t-pad.b);
     for(let i=0;i<=4;i++){const v=y0+(y1-y0)*i/4;s.append(node('line',{x1:pad.l,x2:w-pad.r,y1:y(v),y2:y(v),stroke:'var(--line)'}));s.append(node('text',{x:pad.l-8,y:y(v)+4,'text-anchor':'end'},compact(v)));}
     const ticks=Math.min(5,x1-x0+1);for(let i=0;i<ticks;i++){const t=Math.round(x0+(x1-x0)*i/Math.max(1,ticks-1));s.append(node('text',{x:x(t),y:h-17,'text-anchor':'middle'},String(t)));}
-    s.append(node('text',{x:pad.l,y:12},unit));s.append(node('text',{x:w-pad.r,y:h-2,'text-anchor':'end'},'Turn'));
+    s.append(node('text',{x:pad.l,y:12},unit));s.append(node('text',{x:w-pad.r,y:h-2,'text-anchor':'end'},xLabel));
     series.forEach((row,i)=>{let d='',gap=true;row.points.forEach(p=>{if(p.y==null||!Number.isFinite(p.y)){gap=true;return;}d+=`${gap?'M':'L'}${x(p.x)} ${y(p.y)} `;gap=false;});s.append(node('path',{d,fill:'none',stroke:row.color||colors[i%colors.length],'stroke-width':2.2}));
       const point=row.points.find(p=>p.x===selected);if(point&&point.y!=null)s.append(node('circle',{cx:x(point.x),cy:y(point.y),r:4,fill:row.color||colors[i%colors.length]}));});
     if(selected>=x0&&selected<=x1)s.append(node('line',{x1:x(selected),x2:x(selected),y1:pad.t,y2:h-pad.b,stroke:'var(--muted)','stroke-dasharray':'3 4',opacity:.5}));

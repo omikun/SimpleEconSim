@@ -23,7 +23,7 @@ def read_recording(path, directory=DEFAULT_RECORDINGS):
         raise FileNotFoundError('Recording not found')
     filename = root/parts[1]/'overview.json'
     if len(parts)==4:
-        if parts[2] not in ('companies', 'society') or not re.fullmatch(r'[0-9]+',parts[3]):
+        if parts[2] not in ('companies', 'society', 'lineages') or not re.fullmatch(r'[0-9]+',parts[3]):
             raise ValueError('Invalid detail identity')
         filename = root/parts[1]/parts[2]/(parts[3]+'.json')
     if not filename.resolve().is_relative_to(root):
