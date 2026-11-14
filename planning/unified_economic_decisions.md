@@ -1,6 +1,6 @@
 # Economic decision architecture review
 
-Date: 2026-11-12. Status: implementation in progress (updated 2026-11-13).
+Date: 2026-11-12. Status: implemented and evaluated (updated 2026-11-13).
 Branch: `feature/unified-economic-decisions`, based on main
 `d2e7001`. Main contains one squash of `feature/elite-operator-runner`; the
 original branch and its individual commits remain intact at `f3397ec`.
@@ -91,15 +91,16 @@ payments, settles named obligations and runs the post-payroll food market.
 Forecasts must follow these boundaries. Current production cannot fund an
 earlier input purchase unless an actual advance or loan supplies liquidity.
 
-`economy/credit_policy.py` currently permits positive **recent** operating
-results (three-account average), or 20 distinct turns with actual borrowing
-under nonpositive/unknown results. Several loans in one turn count once; a
-positive trailing result resets the counter. Idle loss turns do not consume it.
+At the review baseline, `economy/credit_policy.py` permitted positive **recent**
+operating results (three-account average), or 20 distinct turns with actual
+borrowing under nonpositive/unknown results. Several loans in one turn counted
+once; a positive trailing result reset the counter. Idle loss turns did not
+consume it.
 `Bank.available_credit()` and `Bank.Borrow()` both consult this policy, but
 repeat the bank-capacity formula. Sovereigns have a separate eligibility rule.
 
-The requested expected-profit rule is not implemented by this backward-looking
-assessment. Add plan-backed expected profitability to the same bank-owned
+The requested expected-profit rule was missing from that backward-looking
+assessment. The implementation adds plan-backed expected profitability to the same bank-owned
 assessment, so both its quote and actual lending agree. A borrower cannot
 approve itself merely by asserting that a plan will be profitable. Forecasts
 must derive from recipes, work, actual contracts or reachable funded demand,
@@ -329,3 +330,36 @@ spending retains its public authorization path. Loan refinancing uses installmen
 liquidity needs rather than negative net worth; loan journal dates follow the
 actual issuance turn. Household meal credit now covers cultivators' real food
 gaps through the same bank policy and bid allowance. Final validation is pending.
+
+
+### Final validation policy clarification
+
+The user subsequently chose company profitability as the primary success
+criterion and asked that household costs remain visible. The original six
+campaign diagnostics remain in the results; passing the business criterion
+must not be described as passing every welfare/production diagnostic. The
+current frozen validation, completed tuning failures, exact revisions and
+limits are recorded in [the implementation report](reports/unified_decisions/README.md).
+
+Later fixes replaced ordinary corporate/public consumption with explicit role
+boundaries, matched account cash windows to opening balances, included shared
+rental/cross-region receipts in credit accounts, and replaced unjournaled legacy
+transport settlement with the common auction. No region/actor/seed exceptions
+or separate feature-flag registry were introduced. The `af2bbb5` focused regression passed 342 tests plus four full checkpoint
+checks. Runtime revision `c2fc5bd` adds bank posting context and limits production
+commitment updates to actual production/input/wage/sale receipts. Its focused
+53-test checks and four full checkpoint checks pass. All eight frozen final
+100-turn campaigns completed; shadow/off matches exactly on two seeds. The
+declared profit-first check passes with a mean surplus-change/off-sales index
+of +0.02698 (two winning seeds, one losing), while household costs total 64
+additional starvation deaths and 312 additional underfed person-turns. Expanded tests identified a supply
+fixture whose imaginary unstaffed profitability no longer meets the shared
+forecast contract, and a separate labor-offer failure reproduced on main.
+The release report retains both rather than presenting an entirely green suite.
+
+Final release evidence is in [the validation report](reports/unified_decisions/README.md).
+The expanded regression has 299 passes and one failure reproduced on main;
+the unsupported speculative-input fixture is corrected. Runtime source remained
+fixed at `c2fc5bd`; subsequent edits are tests and reports only. Remaining public
+account posting residuals, narrow search coverage and the unchanged default-off
+gate are explicit limits, not omitted validation failures.

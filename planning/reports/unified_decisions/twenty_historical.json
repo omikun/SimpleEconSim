@@ -42,7 +42,7 @@
         "first_decision": {
           "action_taken": "PRODUCTION_PLAN",
           "details": {
-            "plan_id": "Planning fixture:275:1",
+            "plan_id": "Planning fixture:844:1",
             "cursor": 0,
             "status": "ready",
             "input_quantity": 2
@@ -102,7 +102,7 @@
           "reason": "higher_terminal_value"
         },
         "opening_projection": {
-          "firm_id": 275,
+          "firm_id": 844,
           "region": "Planning fixture",
           "currency": "Planning fixture",
           "turn": 1,
@@ -130,7 +130,7 @@
             2,
             1,
             [
-              276
+              845
             ],
             1,
             [],
@@ -182,7 +182,7 @@
             "decision": {
               "action_taken": "PRODUCTION_PLAN",
               "details": {
-                "plan_id": "Planning fixture:275:1",
+                "plan_id": "Planning fixture:844:1",
                 "cursor": 0,
                 "status": "ready",
                 "input_quantity": 2
@@ -195,7 +195,7 @@
             "decision": {
               "action_taken": "PRODUCTION_PLAN",
               "details": {
-                "plan_id": "Planning fixture:275:2",
+                "plan_id": "Planning fixture:844:2",
                 "cursor": 0,
                 "status": "ready",
                 "input_quantity": 2
@@ -248,7 +248,7 @@
         "measured_turns": 2,
         "forecast": null,
         "opening_projection": {
-          "firm_id": 275,
+          "firm_id": 844,
           "region": "Planning fixture",
           "currency": "Planning fixture",
           "turn": 1,
@@ -276,7 +276,7 @@
             2,
             1,
             [
-              276
+              845
             ],
             1,
             [],
@@ -366,7 +366,7 @@
         "first_decision": {
           "action_taken": "PRODUCTION_PLAN",
           "details": {
-            "plan_id": "Planning fixture:293:1",
+            "plan_id": "Planning fixture:862:1",
             "cursor": 0,
             "status": "ready",
             "input_quantity": 2
@@ -426,7 +426,7 @@
           "reason": "higher_terminal_value"
         },
         "opening_projection": {
-          "firm_id": 293,
+          "firm_id": 862,
           "region": "Planning fixture",
           "currency": "Planning fixture",
           "turn": 1,
@@ -454,7 +454,7 @@
             2,
             1,
             [
-              294
+              863
             ],
             1,
             [],
@@ -506,7 +506,7 @@
             "decision": {
               "action_taken": "PRODUCTION_PLAN",
               "details": {
-                "plan_id": "Planning fixture:293:1",
+                "plan_id": "Planning fixture:862:1",
                 "cursor": 0,
                 "status": "ready",
                 "input_quantity": 2
@@ -519,7 +519,7 @@
             "decision": {
               "action_taken": "PRODUCTION_PLAN",
               "details": {
-                "plan_id": "Planning fixture:293:2",
+                "plan_id": "Planning fixture:862:2",
                 "cursor": 0,
                 "status": "ready",
                 "input_quantity": 2
@@ -572,7 +572,7 @@
         "measured_turns": 2,
         "forecast": null,
         "opening_projection": {
-          "firm_id": 293,
+          "firm_id": 862,
           "region": "Planning fixture",
           "currency": "Planning fixture",
           "turn": 1,
@@ -600,7 +600,7 @@
             2,
             1,
             [
-              294
+              863
             ],
             1,
             [],
@@ -690,7 +690,7 @@
         "first_decision": {
           "action_taken": "PRODUCTION_PLAN",
           "details": {
-            "plan_id": "Planning fixture:311:1",
+            "plan_id": "Planning fixture:880:1",
             "cursor": 0,
             "status": "ready",
             "input_quantity": 2
@@ -750,7 +750,7 @@
           "reason": "higher_terminal_value"
         },
         "opening_projection": {
-          "firm_id": 311,
+          "firm_id": 880,
           "region": "Planning fixture",
           "currency": "Planning fixture",
           "turn": 1,
@@ -778,7 +778,7 @@
             2,
             1,
             [
-              312
+              881
             ],
             1,
             [],
@@ -830,7 +830,7 @@
             "decision": {
               "action_taken": "PRODUCTION_PLAN",
               "details": {
-                "plan_id": "Planning fixture:311:1",
+                "plan_id": "Planning fixture:880:1",
                 "cursor": 0,
                 "status": "ready",
                 "input_quantity": 2
@@ -843,7 +843,7 @@
             "decision": {
               "action_taken": "PRODUCTION_PLAN",
               "details": {
-                "plan_id": "Planning fixture:311:2",
+                "plan_id": "Planning fixture:880:2",
                 "cursor": 0,
                 "status": "ready",
                 "input_quantity": 2
@@ -896,7 +896,7 @@
         "measured_turns": 2,
         "forecast": null,
         "opening_projection": {
-          "firm_id": 311,
+          "firm_id": 880,
           "region": "Planning fixture",
           "currency": "Planning fixture",
           "turn": 1,
@@ -924,7 +924,7 @@
             2,
             1,
             [
-              312
+              881
             ],
             1,
             [],
@@ -1014,7 +1014,7 @@
         "first_decision": {
           "action_taken": "PRODUCTION_PLAN",
           "details": {
-            "plan_id": "Planning fixture:329:1",
+            "plan_id": "Planning fixture:898:1",
             "cursor": 0,
             "status": "ready",
             "input_quantity": 2
@@ -1074,7 +1074,7 @@
           "reason": "higher_terminal_value"
         },
         "opening_projection": {
-          "firm_id": 329,
+          "firm_id": 898,
           "region": "Planning fixture",
           "currency": "Planning fixture",
           "turn": 1,
@@ -1102,7 +1102,7 @@
             2,
             1,
             [
-              330
+              899
             ],
             1,
             [],
@@ -1154,7 +1154,7 @@
             "decision": {
               "action_taken": "PRODUCTION_PLAN",
               "details": {
-                "plan_id": "Planning fixture:329:1",
+                "plan_id": "Planning fixture:898:1",
                 "cursor": 0,
                 "status": "ready",
                 "input_quantity": 2
@@ -1167,7 +1167,7 @@
             "decision": {
               "action_taken": "PRODUCTION_PLAN",
               "details": {
-                "plan_id": "Planning fixture:329:2",
+                "plan_id": "Planning fixture:898:2",
                 "cursor": 0,
                 "status": "ready",
                 "input_quantity": 2
@@ -1220,7 +1220,7 @@
         "measured_turns": 2,
         "forecast": null,
         "opening_projection": {
-          "firm_id": 329,
+          "firm_id": 898,
           "region": "Planning fixture",
           "currency": "Planning fixture",
           "turn": 1,
@@ -1248,7 +1248,7 @@
             2,
             1,
             [
-              330
+              899
             ],
             1,
             [],
@@ -1338,7 +1338,7 @@
         "first_decision": {
           "action_taken": "PRODUCTION_PLAN",
           "details": {
-            "plan_id": "Planning fixture:347:1",
+            "plan_id": "Planning fixture:916:1",
             "cursor": 0,
             "status": "ready",
             "input_quantity": 2
@@ -1398,7 +1398,7 @@
           "reason": "higher_terminal_value"
         },
         "opening_projection": {
-          "firm_id": 347,
+          "firm_id": 916,
           "region": "Planning fixture",
           "currency": "Planning fixture",
           "turn": 1,
@@ -1426,7 +1426,7 @@
             2,
             1,
             [
-              348
+              917
             ],
             1,
             [],
@@ -1483,7 +1483,7 @@
             "decision": {
               "action_taken": "PRODUCTION_PLAN",
               "details": {
-                "plan_id": "Planning fixture:347:1",
+                "plan_id": "Planning fixture:916:1",
                 "cursor": 0,
                 "status": "ready",
                 "input_quantity": 2
@@ -1496,7 +1496,7 @@
             "decision": {
               "action_taken": "PRODUCTION_PLAN",
               "details": {
-                "plan_id": "Planning fixture:347:2",
+                "plan_id": "Planning fixture:916:2",
                 "cursor": 0,
                 "status": "ready",
                 "input_quantity": 2
@@ -1549,7 +1549,7 @@
         "measured_turns": 2,
         "forecast": null,
         "opening_projection": {
-          "firm_id": 347,
+          "firm_id": 916,
           "region": "Planning fixture",
           "currency": "Planning fixture",
           "turn": 1,
@@ -1577,7 +1577,7 @@
             2,
             1,
             [
-              348
+              917
             ],
             1,
             [],
@@ -1672,7 +1672,7 @@
         "first_decision": {
           "action_taken": "PRODUCTION_PLAN",
           "details": {
-            "plan_id": "Planning fixture:365:1",
+            "plan_id": "Planning fixture:934:1",
             "cursor": 0,
             "status": "ready",
             "input_quantity": 4
@@ -1732,7 +1732,7 @@
           "reason": "higher_terminal_value"
         },
         "opening_projection": {
-          "firm_id": 365,
+          "firm_id": 934,
           "region": "Planning fixture",
           "currency": "Planning fixture",
           "turn": 1,
@@ -1760,8 +1760,8 @@
             2,
             1,
             [
-              366,
-              369
+              935,
+              938
             ],
             1,
             [],
@@ -1818,7 +1818,7 @@
             "decision": {
               "action_taken": "PRODUCTION_PLAN",
               "details": {
-                "plan_id": "Planning fixture:365:1",
+                "plan_id": "Planning fixture:934:1",
                 "cursor": 0,
                 "status": "ready",
                 "input_quantity": 4
@@ -1831,7 +1831,7 @@
             "decision": {
               "action_taken": "PRODUCTION_PLAN",
               "details": {
-                "plan_id": "Planning fixture:365:2",
+                "plan_id": "Planning fixture:934:2",
                 "cursor": 0,
                 "status": "ready",
                 "input_quantity": 4
@@ -1879,7 +1879,7 @@
         "measured_turns": 2,
         "forecast": null,
         "opening_projection": {
-          "firm_id": 365,
+          "firm_id": 934,
           "region": "Planning fixture",
           "currency": "Planning fixture",
           "turn": 1,
@@ -1907,8 +1907,8 @@
             2,
             1,
             [
-              366,
-              369
+              935,
+              938
             ],
             1,
             [],
@@ -2003,7 +2003,7 @@
         "first_decision": {
           "action_taken": "PRODUCTION_PLAN",
           "details": {
-            "plan_id": "Planning fixture:384:1",
+            "plan_id": "Planning fixture:953:1",
             "cursor": 0,
             "status": "ready",
             "input_quantity": 6
@@ -2063,7 +2063,7 @@
           "reason": "higher_terminal_value"
         },
         "opening_projection": {
-          "firm_id": 384,
+          "firm_id": 953,
           "region": "Planning fixture",
           "currency": "Planning fixture",
           "turn": 1,
@@ -2091,9 +2091,9 @@
             2,
             1,
             [
-              385,
-              388,
-              389
+              954,
+              957,
+              958
             ],
             1,
             [],
@@ -2155,7 +2155,7 @@
             "decision": {
               "action_taken": "PRODUCTION_PLAN",
               "details": {
-                "plan_id": "Planning fixture:384:1",
+                "plan_id": "Planning fixture:953:1",
                 "cursor": 0,
                 "status": "ready",
                 "input_quantity": 6
@@ -2168,7 +2168,7 @@
             "decision": {
               "action_taken": "PRODUCTION_PLAN",
               "details": {
-                "plan_id": "Planning fixture:384:2",
+                "plan_id": "Planning fixture:953:2",
                 "cursor": 0,
                 "status": "ready",
                 "input_quantity": 6
@@ -2221,7 +2221,7 @@
         "measured_turns": 2,
         "forecast": null,
         "opening_projection": {
-          "firm_id": 384,
+          "firm_id": 953,
           "region": "Planning fixture",
           "currency": "Planning fixture",
           "turn": 1,
@@ -2249,9 +2249,9 @@
             2,
             1,
             [
-              385,
-              388,
-              389
+              954,
+              957,
+              958
             ],
             1,
             [],
@@ -2351,7 +2351,7 @@
         "first_decision": {
           "action_taken": "PRODUCTION_PLAN",
           "details": {
-            "plan_id": "Planning fixture:404:1",
+            "plan_id": "Planning fixture:973:1",
             "cursor": 0,
             "status": "ready",
             "input_quantity": 8
@@ -2411,7 +2411,7 @@
           "reason": "higher_terminal_value"
         },
         "opening_projection": {
-          "firm_id": 404,
+          "firm_id": 973,
           "region": "Planning fixture",
           "currency": "Planning fixture",
           "turn": 1,
@@ -2439,10 +2439,10 @@
             2,
             1,
             [
-              405,
-              408,
-              409,
-              410
+              974,
+              977,
+              978,
+              979
             ],
             1,
             [],
@@ -2509,7 +2509,7 @@
             "decision": {
               "action_taken": "PRODUCTION_PLAN",
               "details": {
-                "plan_id": "Planning fixture:404:1",
+                "plan_id": "Planning fixture:973:1",
                 "cursor": 0,
                 "status": "ready",
                 "input_quantity": 8
@@ -2522,7 +2522,7 @@
             "decision": {
               "action_taken": "PRODUCTION_PLAN",
               "details": {
-                "plan_id": "Planning fixture:404:2",
+                "plan_id": "Planning fixture:973:2",
                 "cursor": 0,
                 "status": "ready",
                 "input_quantity": 8
@@ -2570,7 +2570,7 @@
         "measured_turns": 2,
         "forecast": null,
         "opening_projection": {
-          "firm_id": 404,
+          "firm_id": 973,
           "region": "Planning fixture",
           "currency": "Planning fixture",
           "turn": 1,
@@ -2598,10 +2598,10 @@
             2,
             1,
             [
-              405,
-              408,
-              409,
-              410
+              974,
+              977,
+              978,
+              979
             ],
             1,
             [],
@@ -2706,7 +2706,7 @@
         "first_decision": {
           "action_taken": "PRODUCTION_PLAN",
           "details": {
-            "plan_id": "Planning fixture:425:1",
+            "plan_id": "Planning fixture:994:1",
             "cursor": 0,
             "status": "ready",
             "input_quantity": 4
@@ -2766,7 +2766,7 @@
           "reason": "higher_terminal_value"
         },
         "opening_projection": {
-          "firm_id": 425,
+          "firm_id": 994,
           "region": "Planning fixture",
           "currency": "Planning fixture",
           "turn": 1,
@@ -2794,8 +2794,8 @@
             2,
             1,
             [
-              426,
-              429
+              995,
+              998
             ],
             1,
             [],
@@ -2852,7 +2852,7 @@
             "decision": {
               "action_taken": "PRODUCTION_PLAN",
               "details": {
-                "plan_id": "Planning fixture:425:1",
+                "plan_id": "Planning fixture:994:1",
                 "cursor": 0,
                 "status": "ready",
                 "input_quantity": 4
@@ -2865,7 +2865,7 @@
             "decision": {
               "action_taken": "PRODUCTION_PLAN",
               "details": {
-                "plan_id": "Planning fixture:425:2",
+                "plan_id": "Planning fixture:994:2",
                 "cursor": 0,
                 "status": "ready",
                 "input_quantity": 4
@@ -2918,7 +2918,7 @@
         "measured_turns": 2,
         "forecast": null,
         "opening_projection": {
-          "firm_id": 425,
+          "firm_id": 994,
           "region": "Planning fixture",
           "currency": "Planning fixture",
           "turn": 1,
@@ -2946,8 +2946,8 @@
             2,
             1,
             [
-              426,
-              429
+              995,
+              998
             ],
             1,
             [],
@@ -3042,7 +3042,7 @@
         "first_decision": {
           "action_taken": "PRODUCTION_PLAN",
           "details": {
-            "plan_id": "Planning fixture:444:1",
+            "plan_id": "Planning fixture:1013:1",
             "cursor": 0,
             "status": "ready",
             "input_quantity": 6
@@ -3102,7 +3102,7 @@
           "reason": "higher_terminal_value"
         },
         "opening_projection": {
-          "firm_id": 444,
+          "firm_id": 1013,
           "region": "Planning fixture",
           "currency": "Planning fixture",
           "turn": 1,
@@ -3130,9 +3130,9 @@
             2,
             1,
             [
-              445,
-              448,
-              449
+              1014,
+              1017,
+              1018
             ],
             1,
             [],
@@ -3194,7 +3194,7 @@
             "decision": {
               "action_taken": "PRODUCTION_PLAN",
               "details": {
-                "plan_id": "Planning fixture:444:1",
+                "plan_id": "Planning fixture:1013:1",
                 "cursor": 0,
                 "status": "ready",
                 "input_quantity": 6
@@ -3207,7 +3207,7 @@
             "decision": {
               "action_taken": "PRODUCTION_PLAN",
               "details": {
-                "plan_id": "Planning fixture:444:2",
+                "plan_id": "Planning fixture:1013:2",
                 "cursor": 0,
                 "status": "ready",
                 "input_quantity": 6
@@ -3260,7 +3260,7 @@
         "measured_turns": 2,
         "forecast": null,
         "opening_projection": {
-          "firm_id": 444,
+          "firm_id": 1013,
           "region": "Planning fixture",
           "currency": "Planning fixture",
           "turn": 1,
@@ -3288,9 +3288,9 @@
             2,
             1,
             [
-              445,
-              448,
-              449
+              1014,
+              1017,
+              1018
             ],
             1,
             [],
@@ -3390,7 +3390,7 @@
         "first_decision": {
           "action_taken": "WAIT_INPUT",
           "details": {
-            "plan_id": "Planning fixture:464:1",
+            "plan_id": "Planning fixture:1033:1",
             "cursor": 0,
             "status": "waiting_sale",
             "input_quantity": 0
@@ -3456,7 +3456,7 @@
           "reason": "same_value_lower_commitment"
         },
         "opening_projection": {
-          "firm_id": 464,
+          "firm_id": 1033,
           "region": "Planning fixture",
           "currency": "Planning fixture",
           "turn": 1,
@@ -3484,7 +3484,7 @@
             2,
             1,
             [
-              465
+              1034
             ],
             1,
             [],
@@ -3536,7 +3536,7 @@
             "decision": {
               "action_taken": "WAIT_INPUT",
               "details": {
-                "plan_id": "Planning fixture:464:1",
+                "plan_id": "Planning fixture:1033:1",
                 "cursor": 0,
                 "status": "waiting_sale",
                 "input_quantity": 0
@@ -3549,7 +3549,7 @@
             "decision": {
               "action_taken": "WAIT_INPUT",
               "details": {
-                "plan_id": "Planning fixture:464:2",
+                "plan_id": "Planning fixture:1033:2",
                 "cursor": 0,
                 "status": "waiting_sale",
                 "input_quantity": 0
@@ -3608,7 +3608,7 @@
         "measured_turns": 2,
         "forecast": null,
         "opening_projection": {
-          "firm_id": 464,
+          "firm_id": 1033,
           "region": "Planning fixture",
           "currency": "Planning fixture",
           "turn": 1,
@@ -3636,7 +3636,7 @@
             2,
             1,
             [
-              465
+              1034
             ],
             1,
             [],
@@ -3764,7 +3764,7 @@
         "measured_turns": 3,
         "forecast": null,
         "opening_projection": {
-          "firm_id": 482,
+          "firm_id": 1051,
           "region": "Planning fixture",
           "currency": "Planning fixture",
           "turn": 1,
@@ -3792,8 +3792,8 @@
             2,
             1,
             [
-              483,
-              486
+              1052,
+              1055
             ],
             1,
             [],
@@ -3856,7 +3856,7 @@
             "decision": {
               "action_taken": "WAIT_INPUT",
               "details": {
-                "plan_id": "Planning fixture:482:1",
+                "plan_id": "Planning fixture:1051:1",
                 "cursor": 0,
                 "status": "waiting_sale",
                 "input_quantity": 0
@@ -3869,7 +3869,7 @@
             "decision": {
               "action_taken": "WAIT_INPUT",
               "details": {
-                "plan_id": "Planning fixture:482:2",
+                "plan_id": "Planning fixture:1051:2",
                 "cursor": 0,
                 "status": "waiting_sale",
                 "input_quantity": 0
@@ -3926,7 +3926,7 @@
         "measured_turns": 3,
         "forecast": null,
         "opening_projection": {
-          "firm_id": 482,
+          "firm_id": 1051,
           "region": "Planning fixture",
           "currency": "Planning fixture",
           "turn": 1,
@@ -3954,8 +3954,8 @@
             2,
             1,
             [
-              483,
-              486
+              1052,
+              1055
             ],
             1,
             [],
@@ -4056,7 +4056,7 @@
         "first_decision": {
           "action_taken": "WAIT_INPUT",
           "details": {
-            "plan_id": "Planning fixture:501:1",
+            "plan_id": "Planning fixture:1070:1",
             "cursor": 0,
             "status": "waiting_sale",
             "input_quantity": 0
@@ -4122,7 +4122,7 @@
           "reason": "same_value_lower_commitment"
         },
         "opening_projection": {
-          "firm_id": 501,
+          "firm_id": 1070,
           "region": "Planning fixture",
           "currency": "Planning fixture",
           "turn": 1,
@@ -4150,7 +4150,7 @@
             2,
             1,
             [
-              502
+              1071
             ],
             1,
             [],
@@ -4202,7 +4202,7 @@
             "decision": {
               "action_taken": "WAIT_INPUT",
               "details": {
-                "plan_id": "Planning fixture:501:1",
+                "plan_id": "Planning fixture:1070:1",
                 "cursor": 0,
                 "status": "waiting_sale",
                 "input_quantity": 0
@@ -4215,7 +4215,7 @@
             "decision": {
               "action_taken": "WAIT_INPUT",
               "details": {
-                "plan_id": "Planning fixture:501:2",
+                "plan_id": "Planning fixture:1070:2",
                 "cursor": 0,
                 "status": "waiting_sale",
                 "input_quantity": 0
@@ -4274,7 +4274,7 @@
         "measured_turns": 2,
         "forecast": null,
         "opening_projection": {
-          "firm_id": 501,
+          "firm_id": 1070,
           "region": "Planning fixture",
           "currency": "Planning fixture",
           "turn": 1,
@@ -4302,7 +4302,7 @@
             2,
             1,
             [
-              502
+              1071
             ],
             1,
             [],
@@ -4430,7 +4430,7 @@
         "measured_turns": 3,
         "forecast": null,
         "opening_projection": {
-          "firm_id": 519,
+          "firm_id": 1088,
           "region": "Planning fixture",
           "currency": "Planning fixture",
           "turn": 1,
@@ -4458,8 +4458,8 @@
             2,
             1,
             [
-              520,
-              523
+              1089,
+              1092
             ],
             1,
             [],
@@ -4522,7 +4522,7 @@
             "decision": {
               "action_taken": "WAIT_INPUT",
               "details": {
-                "plan_id": "Planning fixture:519:1",
+                "plan_id": "Planning fixture:1088:1",
                 "cursor": 0,
                 "status": "waiting_sale",
                 "input_quantity": 0
@@ -4535,7 +4535,7 @@
             "decision": {
               "action_taken": "WAIT_INPUT",
               "details": {
-                "plan_id": "Planning fixture:519:2",
+                "plan_id": "Planning fixture:1088:2",
                 "cursor": 0,
                 "status": "waiting_sale",
                 "input_quantity": 0
@@ -4592,7 +4592,7 @@
         "measured_turns": 3,
         "forecast": null,
         "opening_projection": {
-          "firm_id": 519,
+          "firm_id": 1088,
           "region": "Planning fixture",
           "currency": "Planning fixture",
           "turn": 1,
@@ -4620,8 +4620,8 @@
             2,
             1,
             [
-              520,
-              523
+              1089,
+              1092
             ],
             1,
             [],
@@ -4722,7 +4722,7 @@
         "first_decision": {
           "action_taken": "WAIT_INPUT",
           "details": {
-            "plan_id": "Planning fixture:538:1",
+            "plan_id": "Planning fixture:1107:1",
             "cursor": 0,
             "status": "waiting_sale",
             "input_quantity": 0
@@ -4788,7 +4788,7 @@
           "reason": "same_value_lower_commitment"
         },
         "opening_projection": {
-          "firm_id": 538,
+          "firm_id": 1107,
           "region": "Planning fixture",
           "currency": "Planning fixture",
           "turn": 1,
@@ -4816,7 +4816,7 @@
             2,
             1,
             [
-              539
+              1108
             ],
             1,
             [],
@@ -4868,7 +4868,7 @@
             "decision": {
               "action_taken": "WAIT_INPUT",
               "details": {
-                "plan_id": "Planning fixture:538:1",
+                "plan_id": "Planning fixture:1107:1",
                 "cursor": 0,
                 "status": "waiting_sale",
                 "input_quantity": 0
@@ -4881,7 +4881,7 @@
             "decision": {
               "action_taken": "WAIT_INPUT",
               "details": {
-                "plan_id": "Planning fixture:538:2",
+                "plan_id": "Planning fixture:1107:2",
                 "cursor": 0,
                 "status": "waiting_sale",
                 "input_quantity": 0
@@ -4940,7 +4940,7 @@
         "measured_turns": 2,
         "forecast": null,
         "opening_projection": {
-          "firm_id": 538,
+          "firm_id": 1107,
           "region": "Planning fixture",
           "currency": "Planning fixture",
           "turn": 1,
@@ -4968,7 +4968,7 @@
             2,
             1,
             [
-              539
+              1108
             ],
             1,
             [],
@@ -5058,7 +5058,7 @@
         "first_decision": {
           "action_taken": "PAUSE_PRODUCTION",
           "details": {
-            "plan_id": "Planning fixture:556:1",
+            "plan_id": "Planning fixture:1125:1",
             "cursor": 0,
             "status": "waiting_sale",
             "input_quantity": 0
@@ -5112,7 +5112,7 @@
           "reason": "higher_terminal_value"
         },
         "opening_projection": {
-          "firm_id": 556,
+          "firm_id": 1125,
           "region": "Planning fixture",
           "currency": "Planning fixture",
           "turn": 1,
@@ -5140,7 +5140,7 @@
             2,
             1,
             [
-              557
+              1126
             ],
             1,
             [],
@@ -5192,7 +5192,7 @@
             "decision": {
               "action_taken": "PAUSE_PRODUCTION",
               "details": {
-                "plan_id": "Planning fixture:556:1",
+                "plan_id": "Planning fixture:1125:1",
                 "cursor": 0,
                 "status": "waiting_sale",
                 "input_quantity": 0
@@ -5205,7 +5205,7 @@
             "decision": {
               "action_taken": "PAUSE_PRODUCTION",
               "details": {
-                "plan_id": "Planning fixture:556:1",
+                "plan_id": "Planning fixture:1125:1",
                 "cursor": 1,
                 "status": "waiting_sale",
                 "input_quantity": 0
@@ -5222,7 +5222,7 @@
           "action_taken": "REDUCE_OR_PAUSE_OUTPUT",
           "details": {
             "worker_ids": [
-              557
+              1126
             ],
             "resume_turn": 6,
             "estimated_margin": -7.0,
@@ -5276,7 +5276,7 @@
         "measured_turns": 2,
         "forecast": null,
         "opening_projection": {
-          "firm_id": 556,
+          "firm_id": 1125,
           "region": "Planning fixture",
           "currency": "Planning fixture",
           "turn": 1,
@@ -5304,7 +5304,7 @@
             2,
             1,
             [
-              557
+              1126
             ],
             1,
             [],
@@ -5357,7 +5357,7 @@
               "action_taken": "REDUCE_OR_PAUSE_OUTPUT",
               "details": {
                 "worker_ids": [
-                  557
+                  1126
                 ],
                 "resume_turn": 6,
                 "estimated_margin": -7.0,
@@ -5417,7 +5417,7 @@
         "first_decision": {
           "action_taken": "PAUSE_PRODUCTION",
           "details": {
-            "plan_id": "Planning fixture:574:1",
+            "plan_id": "Planning fixture:1143:1",
             "cursor": 0,
             "status": "waiting_sale",
             "input_quantity": 0
@@ -5471,7 +5471,7 @@
           "reason": "higher_terminal_value"
         },
         "opening_projection": {
-          "firm_id": 574,
+          "firm_id": 1143,
           "region": "Planning fixture",
           "currency": "Planning fixture",
           "turn": 1,
@@ -5499,7 +5499,7 @@
             2,
             1,
             [
-              575
+              1144
             ],
             1,
             [],
@@ -5551,7 +5551,7 @@
             "decision": {
               "action_taken": "PAUSE_PRODUCTION",
               "details": {
-                "plan_id": "Planning fixture:574:1",
+                "plan_id": "Planning fixture:1143:1",
                 "cursor": 0,
                 "status": "waiting_sale",
                 "input_quantity": 0
@@ -5564,7 +5564,7 @@
             "decision": {
               "action_taken": "PAUSE_PRODUCTION",
               "details": {
-                "plan_id": "Planning fixture:574:1",
+                "plan_id": "Planning fixture:1143:1",
                 "cursor": 1,
                 "status": "waiting_sale",
                 "input_quantity": 0
@@ -5581,7 +5581,7 @@
           "action_taken": "REDUCE_OR_PAUSE_OUTPUT",
           "details": {
             "worker_ids": [
-              575
+              1144
             ],
             "resume_turn": 6,
             "estimated_margin": -7.0,
@@ -5635,7 +5635,7 @@
         "measured_turns": 2,
         "forecast": null,
         "opening_projection": {
-          "firm_id": 574,
+          "firm_id": 1143,
           "region": "Planning fixture",
           "currency": "Planning fixture",
           "turn": 1,
@@ -5663,7 +5663,7 @@
             2,
             1,
             [
-              575
+              1144
             ],
             1,
             [],
@@ -5716,7 +5716,7 @@
               "action_taken": "REDUCE_OR_PAUSE_OUTPUT",
               "details": {
                 "worker_ids": [
-                  575
+                  1144
                 ],
                 "resume_turn": 6,
                 "estimated_margin": -7.0,
@@ -5776,7 +5776,7 @@
         "first_decision": {
           "action_taken": "PAUSE_PRODUCTION",
           "details": {
-            "plan_id": "Planning fixture:592:1",
+            "plan_id": "Planning fixture:1161:1",
             "cursor": 0,
             "status": "waiting_sale",
             "input_quantity": 0
@@ -5830,7 +5830,7 @@
           "reason": "higher_terminal_value"
         },
         "opening_projection": {
-          "firm_id": 592,
+          "firm_id": 1161,
           "region": "Planning fixture",
           "currency": "Planning fixture",
           "turn": 1,
@@ -5858,7 +5858,7 @@
             2,
             1,
             [
-              593
+              1162
             ],
             1,
             [],
@@ -5910,7 +5910,7 @@
             "decision": {
               "action_taken": "PAUSE_PRODUCTION",
               "details": {
-                "plan_id": "Planning fixture:592:1",
+                "plan_id": "Planning fixture:1161:1",
                 "cursor": 0,
                 "status": "waiting_sale",
                 "input_quantity": 0
@@ -5923,7 +5923,7 @@
             "decision": {
               "action_taken": "PAUSE_PRODUCTION",
               "details": {
-                "plan_id": "Planning fixture:592:1",
+                "plan_id": "Planning fixture:1161:1",
                 "cursor": 1,
                 "status": "waiting_sale",
                 "input_quantity": 0
@@ -5940,7 +5940,7 @@
           "action_taken": "REDUCE_OR_PAUSE_OUTPUT",
           "details": {
             "worker_ids": [
-              593
+              1162
             ],
             "resume_turn": 6,
             "estimated_margin": -7.6,
@@ -5994,7 +5994,7 @@
         "measured_turns": 2,
         "forecast": null,
         "opening_projection": {
-          "firm_id": 592,
+          "firm_id": 1161,
           "region": "Planning fixture",
           "currency": "Planning fixture",
           "turn": 1,
@@ -6022,7 +6022,7 @@
             2,
             1,
             [
-              593
+              1162
             ],
             1,
             [],
@@ -6075,7 +6075,7 @@
               "action_taken": "REDUCE_OR_PAUSE_OUTPUT",
               "details": {
                 "worker_ids": [
-                  593
+                  1162
                 ],
                 "resume_turn": 6,
                 "estimated_margin": -7.6,
@@ -6167,7 +6167,7 @@
         "measured_turns": 2,
         "forecast": null,
         "opening_projection": {
-          "firm_id": 610,
+          "firm_id": 1179,
           "region": "Planning fixture",
           "currency": "Planning fixture",
           "turn": 1,
@@ -6195,7 +6195,7 @@
             2,
             1,
             [
-              611
+              1180
             ],
             1,
             [],
@@ -6252,7 +6252,7 @@
             "decision": {
               "action_taken": "PRODUCTION_PLAN",
               "details": {
-                "plan_id": "Planning fixture:610:1",
+                "plan_id": "Planning fixture:1179:1",
                 "cursor": 0,
                 "status": "ready",
                 "input_quantity": 2
@@ -6298,7 +6298,7 @@
         "measured_turns": 2,
         "forecast": null,
         "opening_projection": {
-          "firm_id": 610,
+          "firm_id": 1179,
           "region": "Planning fixture",
           "currency": "Planning fixture",
           "turn": 1,
@@ -6326,7 +6326,7 @@
             2,
             1,
             [
-              611
+              1180
             ],
             1,
             [],
@@ -6416,7 +6416,7 @@
         "first_decision": {
           "action_taken": "PAUSE_PRODUCTION",
           "details": {
-            "plan_id": "Planning fixture:628:1",
+            "plan_id": "Planning fixture:1197:1",
             "cursor": 0,
             "status": "waiting_sale",
             "input_quantity": 0
@@ -6470,7 +6470,7 @@
           "reason": "higher_terminal_value"
         },
         "opening_projection": {
-          "firm_id": 628,
+          "firm_id": 1197,
           "region": "Planning fixture",
           "currency": "Planning fixture",
           "turn": 1,
@@ -6498,7 +6498,7 @@
             2,
             1,
             [
-              629
+              1198
             ],
             1,
             [],
@@ -6550,7 +6550,7 @@
             "decision": {
               "action_taken": "PAUSE_PRODUCTION",
               "details": {
-                "plan_id": "Planning fixture:628:1",
+                "plan_id": "Planning fixture:1197:1",
                 "cursor": 0,
                 "status": "waiting_sale",
                 "input_quantity": 0
@@ -6563,7 +6563,7 @@
             "decision": {
               "action_taken": "PAUSE_PRODUCTION",
               "details": {
-                "plan_id": "Planning fixture:628:1",
+                "plan_id": "Planning fixture:1197:1",
                 "cursor": 1,
                 "status": "waiting_sale",
                 "input_quantity": 0
@@ -6605,7 +6605,7 @@
         "measured_turns": 2,
         "forecast": null,
         "opening_projection": {
-          "firm_id": 628,
+          "firm_id": 1197,
           "region": "Planning fixture",
           "currency": "Planning fixture",
           "turn": 1,
@@ -6633,7 +6633,7 @@
             2,
             1,
             [
-              629
+              1198
             ],
             1,
             [],
