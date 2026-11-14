@@ -7,25 +7,41 @@ from statistics import mean, median
 from scripts.economic_inspector.export import offline_bundle, write_data
 
 
-def finalize(root, run_id, verification=None):
+def finalize(root, run_id, verification=None, timing_reference=None):
     root=Path(root)
     directory=root/run_id
     overview=json.loads((directory/'overview.json').read_text())
     control=json.loads((root/(run_id+'-control')/'control.json').read_text())
+    proof=json.loads(Path(verification).read_text()) if verification is not None else None
     a,b=overview['metadata'],control['metadata']
-    for key in ('seed','mode','nation','currency','source_signature','initial_fingerprint','flags','settings','hash_seed'):
+    paired_fields=('seed','mode','nation','currency','initial_fingerprint','flags','settings','hash_seed')
+    for key in paired_fields:
         if a[key]!=b[key]:raise ValueError('Unpaired control: '+key)
+    if a['source_signature']!=b['source_signature'] and not (proof
+            and proof.get('control_source_signature')==b['source_signature']
+            and proof.get('source_signature')==a['source_signature']
+            and proof.get('gameplay_source_comparison',{}).get('equal')):
+        raise ValueError('Control source differs without a matching gameplay-tree proof')
     if not a['source_unchanged'] or not b['source_unchanged']:raise ValueError('Runtime changed during recording')
     if len(overview['turns'])!=len(control['step_seconds']):raise ValueError('Control turn count differs')
-    times=sorted(control['step_seconds'])
+    measured=control
+    if timing_reference is not None:
+        measured=json.loads(Path(timing_reference).read_text())
+        for key in (*paired_fields,'source_signature'):
+            if measured['metadata'][key]!=b[key]:raise ValueError('Unpaired timing reference: '+key)
+        if len(measured['step_seconds'])!=len(control['step_seconds']):raise ValueError('Timing reference turn count differs')
+        if not measured['metadata']['source_unchanged']:raise ValueError('Timing reference runtime changed')
+    times=sorted(measured['step_seconds'])
     validation=dict(turns=len(times),state_matches=a['final_state_signature']==b['final_state_signature'],
         rng_matches=a['gameplay_rng']==b['gameplay_rng'],control_mean_seconds=mean(times),
         control_median_seconds=median(times),control_p95_seconds=times[max(0,int(len(times)*.95+.999)-1)],
-        control_maximum_seconds=max(times),control_first_ten_mean=mean(control['step_seconds'][:10]),
-        control_last_ten_mean=mean(control['step_seconds'][-10:]),control_step_seconds=control['step_seconds'])
+        control_maximum_seconds=max(times),control_first_ten_mean=mean(measured['step_seconds'][:10]),
+        control_last_ten_mean=mean(measured['step_seconds'][-10:]),control_step_seconds=measured['step_seconds'])
+    if timing_reference is not None:
+        validation['timing_reference']=dict(metadata=measured['metadata'],
+            note='Previously completed isolated unobserved control with identical gameplay code and settings. Full-state verification uses a separate saved control graph; its diagnostic elapsed times are not used for latency.')
     validation['raw_state_hashes_match']=validation['state_matches']
     if verification is not None:
-        proof=json.loads(Path(verification).read_text())
         direct = proof.get('comparison_kind') == 'direct_graph_pair'
         covered = (proof.get('turns') == len(overview['turns'])) if direct else (
             proof['recording_comparison']['equal']
@@ -70,8 +86,9 @@ def main():
     p.add_argument('--run',required=True)
     p.add_argument('--export',type=Path)
     p.add_argument('--verification',type=Path,help='Strict normalized state and repeat-data comparison proof')
+    p.add_argument('--timing-reference',type=Path,help='Completed isolated timing control, separate from diagnostic graph export')
     args=p.parse_args()
-    overview=finalize(args.recordings,args.run,args.verification)
+    overview=finalize(args.recordings,args.run,args.verification,args.timing_reference)
     if args.export:offline_bundle(args.recordings,args.export)
     print(json.dumps(overview['validation'],indent=2))
 

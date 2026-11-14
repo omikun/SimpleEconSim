@@ -24,7 +24,9 @@ class InspectorLineageTests(unittest.TestCase):
             event = dict(kind='estate_company_inherited', inputs=dict(decedent_id=1, new_owner_id=2))
             for turn in (0, 1):
                 (directory/'society'/f'{turn}.json').write_text(json.dumps(dict(
-                    turn=turn, people=[person] if turn else [], estates=[event] if turn else [])))
+                    turn=turn, people=[person] if turn else [], estates=[event] if turn else [],
+                    holders=[dict(id=2, name='Heir', sector='agents', accounts=person['accounts'],
+                                  evidence=['not repeated'], nutrition={'deficit': 0})])))
             export_lineages(directory, overview)
             history = json.loads((directory/'lineages/1.json').read_text())
             self.assertEqual(history['members'], [1, 2])
@@ -35,6 +37,10 @@ class InspectorLineageTests(unittest.TestCase):
             self.assertEqual(len(history['estates']), 1)
             self.assertEqual(history['estates'][0]['recorded_turn'], 1)
             self.assertIn('EconomicInspectorData.lineages', (directory/'lineages/1.js').read_text())
+            compact = json.loads((directory/'society/1.json').read_text())
+            self.assertEqual(compact['holders'][0]['accounts'], person['accounts'])
+            self.assertNotIn('evidence', compact['holders'][0])
+            self.assertEqual(compact['people'], [person])
 
 
 if __name__ == '__main__':

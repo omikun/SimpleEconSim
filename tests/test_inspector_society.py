@@ -1,4 +1,7 @@
 """Balance-sheet definitions, concentration, source evidence and safe detail reads."""
+import json
+import os
+from pathlib import Path
 import unittest
 from types import SimpleNamespace
 
@@ -11,6 +14,30 @@ from tests.test_nation_inspector import world, event
 
 
 class SocietyInspectorTests(unittest.TestCase):
+    @unittest.skipUnless(os.environ.get('INSPECTOR_RECORDING'), 'Set INSPECTOR_RECORDING for full-data acceptance')
+    def test_recorded_people_reconcile_to_every_turn_summary_and_family_history(self):
+        directory = Path(os.environ['INSPECTOR_RECORDING'])
+        overview = json.loads((directory/'overview.json').read_text())
+        family_totals = {}
+        for filename in (directory/'lineages').glob('*.json'):
+            history = json.loads(filename.read_text())
+            for row in history['turns']:
+                for unit, account in row['accounts'].items():
+                    key = (row['turn'], unit)
+                    family_totals[key] = family_totals.get(key, 0) + account['net']
+        for row in overview['turns']:
+            with self.subTest(turn=row['turn']):
+                detail = json.loads((directory/'society'/f'{row["turn"]}.json').read_text())
+                people = detail['people']; summary = row['snapshot']['society']
+                self.assertEqual(len({p['id'] for p in people}), row['snapshot']['population'])
+                self.assertEqual(sum(p['nutrition']['deficit'] > 0 for p in people), row['snapshot']['underfed'])
+                self.assertEqual(len(people), summary['hunger']['people'])
+                for unit, money in summary['money'].items():
+                    self.assertAlmostEqual(money['domestic'], sum(p['accounts'].get(unit, {}).get('liquid', 0) for p in detail['holders']), places=5)
+                    personal = sum(p['accounts'].get(unit, {}).get('net', 0) for p in people)
+                    self.assertAlmostEqual(personal, summary['distributions'][unit]['wealth']['total'], places=5)
+                    self.assertAlmostEqual(personal, family_totals.get((row['turn'], unit), 0), places=5)
+
     def test_even_unequal_zero_and_negative_distribution_definitions(self):
         self.assertAlmostEqual(inequality([5, 5, 5])['gini'], 0)
         self.assertAlmostEqual(inequality([0, 0, 0, 100])['gini'], .75)

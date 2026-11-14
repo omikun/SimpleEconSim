@@ -41,6 +41,21 @@ class InspectorFinalizationTests(unittest.TestCase):
                     filename.write_text(json.dumps(dict(proof, **{key: value})))
                     with self.assertRaises(ValueError):
                         finalize(root, 'run', filename)
+            reference = dict(metadata=dict(metadata, source_signature='older-observer', final_state_signature='reference'), step_seconds=[2])
+            (root/'run-control/control.json').write_text(json.dumps(reference))
+            filename.write_text(json.dumps(proof))
+            with self.assertRaisesRegex(ValueError, 'Control source differs'):
+                finalize(root, 'run', filename)
+            cross_source = dict(proof, original_control_hash='reference', control_source_signature='older-observer',
+                                gameplay_source_comparison=dict(equal=True))
+            filename.write_text(json.dumps(cross_source))
+            timing = root/'timing.json'; timing.write_text(json.dumps(dict(reference, step_seconds=[3])))
+            result = finalize(root, 'run', filename, timing)['validation']
+            self.assertEqual(result['control_mean_seconds'], 3)
+            self.assertIn('separate saved control graph', result['timing_reference']['note'])
+            reference['metadata']['seed'] = 99; timing.write_text(json.dumps(reference))
+            with self.assertRaisesRegex(ValueError, 'Unpaired timing reference'):
+                finalize(root, 'run', filename, timing)
 
 
 if __name__ == '__main__':

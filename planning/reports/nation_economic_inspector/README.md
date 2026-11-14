@@ -6,6 +6,11 @@ elite planning, normal gameplay flags. Other nations remain in the simulation;
 their transactions are shown as rest-of-world counterparties. This particular
 nation stays at three tiles; changing membership is supported and tested.
 
+This original recording is now archived intact in
+`tmp/nation-inspector-pre-social-20261114`. The expanded money, inequality,
+hunger, unrest and family views use a new recording; see
+[the social extension results](social_extension/README.md).
+
 ## Views
 
 - **Money flows:** directed circular transfers between corporations, individual
