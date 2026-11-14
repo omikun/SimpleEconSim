@@ -12,7 +12,7 @@ def initial_fingerprint(server):
 
 
 def measure(server, events, prices):
-    people, firms, accounts, deaths = {}, {}, {}, Counter()
+    people, firms, accounts, account_currencies, deaths = {}, {}, {}, {}, Counter()
     for region in server.tiles:
         deaths.update(getattr(region, 'deaths_by_cause_this_turn', {}))
         for actor in region.agents:
@@ -22,6 +22,9 @@ def measure(server, events, prices):
                 people[actor.id] = actor
         accounts.update({row['actor_id']: row for row in getattr(region, 'actor_turn_accounts', ())
                          if row['turn'] == server.turn})
+        account_currencies.update({row['actor_id']: region.home_currency
+                                  for row in getattr(region, 'actor_turn_accounts', ())
+                                  if row['turn'] == server.turn})
     currencies = defaultdict(lambda: defaultdict(float))
     production = Counter()
     for event in events:
@@ -34,8 +37,16 @@ def measure(server, events, prices):
             if event['recipient_id'] in firms:
                 row['commercial_output_at_initial_quotes'] += value
         if event['payer_id'] in firms and event['kind'] in ('wage', 'scrip_wage', 'bank_loan_repayment',
-                                                         'wage_arrears_accrued', 'bank_loan'):
+                                                         'wage_arrears_accrued'):
             row[event['kind']] += event['amount']
+        if event['recipient_id'] in firms and event['kind'] == 'bank_loan':
+            row['bank_loan'] += event['amount']
+    for ident, account in accounts.items():
+        row = currencies[account_currencies[ident] or 'unknown']
+        residual = abs(account.get('unposted_cash_change', 0))
+        row['cash_accounts_checked'] += 1
+        row['unposted_cash_accounts'] += residual > 1e-7
+        row['absolute_unposted_cash_change'] += residual
     for ident, (firm, region) in firms.items():
         row = currencies[region.home_currency]
         row['commercial_firms'] += 1

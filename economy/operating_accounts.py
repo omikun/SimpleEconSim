@@ -9,8 +9,10 @@ def operating_result(events, actor):
         detail = event.get('detail', {})
         if event['recipient_id'] == actor.id:
             if kind in ('spot_sale', 'contract_delivery', 'market_sale_cash_receipt'):
-                income += detail.get('cash_receipt', detail.get('seller_receipt', amount))
-            elif not company and kind in ('wage', 'rent', 'crop_share_rent', 'owner_salary', 'dividend'):
+                seller_tile = detail.get('seller_account_tile')
+                if kind != 'spot_sale' or seller_tile is None or seller_tile == event.get('tile'):
+                    income += detail.get('cash_receipt', detail.get('seller_receipt', amount))
+            elif kind in ('wage', 'rent', 'crop_share_rent', 'owner_salary', 'dividend'):
                 income += amount
         if event['payer_id'] != actor.id:
             continue
