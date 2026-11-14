@@ -17,7 +17,7 @@
     if(!edges.length){empty(container,'No transfers match these filters.');return;}
     const names=[...new Set(edges.flatMap(e=>[e.source,e.target]))];
     const {s,w,h}=svg(container,Math.max(360,Math.min(520,container.clientWidth*.85)),`Directed ${unit} transfers between ${names.length} groups. Exact values are in the adjacent list.`);
-    const cx=w/2,cy=h/2,r=Math.min(w*.32,h*.34),max=Math.max(...edges.map(e=>e.value),1);
+    const cx=w/2,cy=h/2,r=Math.min(w*(w<500?.24:.32),h*.34),max=Math.max(...edges.map(e=>e.value),1);
     const positions=new Map(names.map((n,i)=>{const a=-Math.PI/2+i*2*Math.PI/names.length;return [n,{x:cx+Math.cos(a)*r,y:cy+Math.sin(a)*r,a}];}));
     const defs=node('defs');s.append(defs);
     edges.slice().sort((a,b)=>b.value-a.value).forEach((e,i)=>{
@@ -33,13 +33,12 @@
       s.append(node('circle',{cx:p.x,cy:p.y,r:7,fill:sectorColors[name]||'var(--muted)'}));
       let x=Math.min(w-5,Math.max(5,p.x+Math.cos(p.a)*22));const y=p.y+Math.sin(p.a)*25;
       const anchor=Math.cos(p.a)>.25?'start':Math.cos(p.a)<-.25?'end':'middle';
-      const words=label(name).split(' ');const lines=label(name).length>14?[words.slice(0,Math.ceil(words.length/2)).join(' '),words.slice(Math.ceil(words.length/2)).join(' ')]:[label(name)];
-      const textWidth=Math.max(...lines.map(l=>l.length))*6.8;
+      const words=label(name).split(' ');const lines=label(name).length>(w<500?10:14)&&words.length>1?[words.slice(0,Math.ceil(words.length/2)).join(' '),words.slice(Math.ceil(words.length/2)).join(' ')]:[label(name)];
+      const textWidth=Math.max(...lines.map(l=>l.length))*(w<500?5.7:6.5);
       if(anchor==='end')x=Math.max(textWidth+4,x);if(anchor==='start')x=Math.min(w-textWidth-4,x);
       lines.forEach((line,i)=>s.append(node('text',{x,y:y+i*14,'text-anchor':anchor,class:'axis-label'},line)));
     }
-    s.append(node('text',{x:cx,y:cy-3,'text-anchor':'middle',class:'axis-label'},'Recorded transfers'));
-    s.append(node('text',{x:cx,y:cy+17,'text-anchor':'middle'},`${compact(edges.reduce((n,e)=>n+e.value,0))} ${unit}`));
+    s.append(node('text',{x:cx,y:20,'text-anchor':'middle',class:'axis-label'},`${compact(edges.reduce((n,e)=>n+e.value,0))} ${unit} recorded`));
   }
   function line(container,series,{unit='',selected,onSelect=()=>{}}={}){
     const all=series.flatMap(s=>s.points.filter(p=>p.y!=null&&Number.isFinite(p.y)));

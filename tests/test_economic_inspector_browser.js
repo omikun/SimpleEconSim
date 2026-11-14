@@ -39,6 +39,7 @@ const {pathToFileURL}=require('node:url');
       assert.match(await page.locator('#company-detail').innerText(),/Every recorded company turn/);
       await page.locator('[data-company-turn]').first().click();
       await page.getByRole('heading',{name:'Decisions and conditions at the time',exact:true}).waitFor();
+      await page.locator('#selected-decision').scrollIntoViewIfNeeded();
       const firstTurn=await page.locator('#turn-label').innerText();
       assert.ok(+firstTurn>=1&&+firstTurn<=100);
       await page.screenshot({path:path.join(screenshots,`company-${width}.png`),fullPage:false});
