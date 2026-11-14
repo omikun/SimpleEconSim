@@ -1,0 +1,1467 @@
+{
+  "status": "Complete: final runtime passes the declared profit-first aggregate criterion; individual losses and household costs retained",
+  "trials": [
+    {
+      "revision": "2df4a6e2e777f60ad030ff5f10158b04a12307b2",
+      "trial": "v2",
+      "seed": 4243,
+      "operating_relative_change": -0.08284231971956518,
+      "output_index": 0.9692049395626708,
+      "active_population": 602,
+      "off_population": 606,
+      "active_starvation": 500,
+      "off_starvation": 496,
+      "active_underfed": 33228,
+      "off_underfed": 32527,
+      "gates": {
+        "recorded_operating_result_improves": false,
+        "physical_output_value_not_lower": false,
+        "final_population_not_lower": false,
+        "starvation_deaths_not_higher": false,
+        "food_access_not_worse": false,
+        "no_world_currency_violations": true
+      },
+      "all_gates": false,
+      "by_currency": {
+        "CNY": {
+          "active": {
+            "recorded_operating_result": 1704.1800000000017,
+            "sales_cash": 2862.9199999999996,
+            "output_at_initial_quotes": 312429.777
+          },
+          "off": {
+            "recorded_operating_result": 1020.8200000000007,
+            "sales_cash": 1833.2900000000004,
+            "output_at_initial_quotes": 300637.7139999999
+          }
+        },
+        "JPY": {
+          "active": {
+            "recorded_operating_result": 3210.729999999998,
+            "sales_cash": 5091.1,
+            "output_at_initial_quotes": 68147.336
+          },
+          "off": {
+            "recorded_operating_result": 2938.2499999999995,
+            "sales_cash": 4632.32,
+            "output_at_initial_quotes": 79278.95700000001
+          }
+        },
+        "USD": {
+          "active": {
+            "recorded_operating_result": -528.8799999999999,
+            "sales_cash": 222.26999999999998,
+            "output_at_initial_quotes": 193531.3690000001
+          },
+          "off": {
+            "recorded_operating_result": 14.72999999999457,
+            "sales_cash": 799.3100000000002,
+            "output_at_initial_quotes": 191842.748
+          }
+        }
+      },
+      "raw_active": "/private/tmp/unified-v2-active-4243",
+      "raw_off": "/private/tmp/unified-v2-off-4243",
+      "source_signature": "55d07466b4fde0193055d3ef608024d795a442e51bcbdfa3bc4d66d99d668f0f"
+    },
+    {
+      "revision": "d3c0e6e73ab3b36378a9caa25af4a02fa458fd7f",
+      "trial": "v4",
+      "seed": 4243,
+      "operating_relative_change": -0.08511000424252689,
+      "output_index": 1.0595327000836399,
+      "active_population": 1543,
+      "off_population": 1498,
+      "active_starvation": 699,
+      "off_starvation": 742,
+      "active_underfed": 43268,
+      "off_underfed": 46189,
+      "gates": {
+        "recorded_operating_result_improves": false,
+        "physical_output_value_not_lower": true,
+        "final_population_not_lower": true,
+        "starvation_deaths_not_higher": true,
+        "food_access_not_worse": true,
+        "no_world_currency_violations": true
+      },
+      "all_gates": false,
+      "by_currency": {
+        "CNY": {
+          "active": {
+            "recorded_operating_result": -534.5000000000001,
+            "sales_cash": 195.98999999999998,
+            "output_at_initial_quotes": 371665.0730000001
+          },
+          "off": {
+            "recorded_operating_result": -502.73999999999995,
+            "sales_cash": 181.01000000000002,
+            "output_at_initial_quotes": 365776.84300000017
+          }
+        },
+        "JPY": {
+          "active": {
+            "recorded_operating_result": -200.10999999999973,
+            "sales_cash": 3899.5999999999995,
+            "output_at_initial_quotes": 65187.91800000002
+          },
+          "off": {
+            "recorded_operating_result": 7516.210000000001,
+            "sales_cash": 20095.219999999998,
+            "output_at_initial_quotes": 55553.444
+          }
+        },
+        "USD": {
+          "active": {
+            "recorded_operating_result": 4236.43,
+            "sales_cash": 7658.429999999999,
+            "output_at_initial_quotes": 204252.86700000003
+          },
+          "off": {
+            "recorded_operating_result": 2648.02,
+            "sales_cash": 5223.01,
+            "output_at_initial_quotes": 206509.37400000007
+          }
+        }
+      },
+      "raw_active": "/private/tmp/unified-v4-active-4243",
+      "raw_off": "/private/tmp/unified-v4-off-4243",
+      "source_signature": "fee82391221ab877387b0408c46365bb5f134080eb6374ee583feaf825ffce9f"
+    },
+    {
+      "revision": "d3c0e6e73ab3b36378a9caa25af4a02fa458fd7f",
+      "trial": "v4",
+      "seed": 4245,
+      "operating_relative_change": 0.5327486156593672,
+      "output_index": 1.005773100034258,
+      "active_population": 2331,
+      "off_population": 2309,
+      "active_starvation": 599,
+      "off_starvation": 631,
+      "active_underfed": 50276,
+      "off_underfed": 50252,
+      "gates": {
+        "recorded_operating_result_improves": true,
+        "physical_output_value_not_lower": true,
+        "final_population_not_lower": true,
+        "starvation_deaths_not_higher": true,
+        "food_access_not_worse": false,
+        "no_world_currency_violations": true
+      },
+      "all_gates": false,
+      "by_currency": {
+        "CNY": {
+          "active": {
+            "recorded_operating_result": 606.7300000000002,
+            "sales_cash": 882.2,
+            "output_at_initial_quotes": 480219.82099999994
+          },
+          "off": {
+            "recorded_operating_result": 47.650000000000006,
+            "sales_cash": 326.14000000000004,
+            "output_at_initial_quotes": 489955.18500000006
+          }
+        },
+        "JPY": {
+          "active": {
+            "recorded_operating_result": -187.40999999999963,
+            "sales_cash": 6316.529999999999,
+            "output_at_initial_quotes": 256263.76400000008
+          },
+          "off": {
+            "recorded_operating_result": 1780.2599999999998,
+            "sales_cash": 10096.690000000002,
+            "output_at_initial_quotes": 247373.32500000007
+          }
+        },
+        "USD": {
+          "active": {
+            "recorded_operating_result": -726.02,
+            "sales_cash": 235.53000000000003,
+            "output_at_initial_quotes": 256189.49400000004
+          },
+          "off": {
+            "recorded_operating_result": -761.16,
+            "sales_cash": 445.4,
+            "output_at_initial_quotes": 255869.69599999997
+          }
+        }
+      },
+      "raw_active": "/private/tmp/unified-v4-active-4245",
+      "raw_off": "/private/tmp/unified-v4-off-4245",
+      "source_signature": "fee82391221ab877387b0408c46365bb5f134080eb6374ee583feaf825ffce9f"
+    },
+    {
+      "revision": "d259eee5372a2cff7a7d9f0db5324a294b220db1",
+      "trial": "v5",
+      "seed": 4243,
+      "operating_relative_change": -0.2310603166596817,
+      "output_index": 1.0002376568153686,
+      "active_population": 1449,
+      "off_population": 1378,
+      "active_starvation": 708,
+      "off_starvation": 710,
+      "active_underfed": 41174,
+      "off_underfed": 40316,
+      "gates": {
+        "recorded_operating_result_improves": false,
+        "physical_output_value_not_lower": true,
+        "final_population_not_lower": true,
+        "starvation_deaths_not_higher": true,
+        "food_access_not_worse": false,
+        "no_world_currency_violations": true
+      },
+      "all_gates": false,
+      "by_currency": {
+        "CNY": {
+          "active": {
+            "recorded_operating_result": -1017.4600000000002,
+            "sales_cash": 2257.1899999999987,
+            "output_at_initial_quotes": 352013.06299999997
+          },
+          "off": {
+            "recorded_operating_result": 1178.9299999999998,
+            "sales_cash": 3566.929999999998,
+            "output_at_initial_quotes": 351283.5279999999
+          }
+        },
+        "JPY": {
+          "active": {
+            "recorded_operating_result": -3362.940000000001,
+            "sales_cash": 3917.8900000000003,
+            "output_at_initial_quotes": 69096.12999999999
+          },
+          "off": {
+            "recorded_operating_result": 648.16,
+            "sales_cash": 10097.07,
+            "output_at_initial_quotes": 69928.36799999999
+          }
+        },
+        "USD": {
+          "active": {
+            "recorded_operating_result": -1092.3500000000001,
+            "sales_cash": 1574.49,
+            "output_at_initial_quotes": 203912.34600000002
+          },
+          "off": {
+            "recorded_operating_result": -1676.5400000000004,
+            "sales_cash": 1826.52,
+            "output_at_initial_quotes": 201786.02700000003
+          }
+        }
+      },
+      "raw_active": "/private/tmp/unified-v5-active-4243",
+      "raw_off": "/private/tmp/unified-v5-off-4243",
+      "source_signature": "0a07c338e93ca8790829524cfe0fba12eefc45b5c6dac6dfd06647e60c54080a"
+    },
+    {
+      "revision": "d259eee5372a2cff7a7d9f0db5324a294b220db1",
+      "trial": "v5",
+      "seed": 4244,
+      "operating_relative_change": -0.16571404825568004,
+      "output_index": 0.988056348814481,
+      "active_population": 1328,
+      "off_population": 1390,
+      "active_starvation": 746,
+      "off_starvation": 690,
+      "active_underfed": 52672,
+      "off_underfed": 52875,
+      "gates": {
+        "recorded_operating_result_improves": false,
+        "physical_output_value_not_lower": false,
+        "final_population_not_lower": false,
+        "starvation_deaths_not_higher": false,
+        "food_access_not_worse": true,
+        "no_world_currency_violations": true
+      },
+      "all_gates": false,
+      "by_currency": {
+        "CNY": {
+          "active": {
+            "recorded_operating_result": 6965.449999999999,
+            "sales_cash": 13710.230000000001,
+            "output_at_initial_quotes": 190678.925
+          },
+          "off": {
+            "recorded_operating_result": 7980.93,
+            "sales_cash": 17698.760000000002,
+            "output_at_initial_quotes": 184768.836
+          }
+        },
+        "JPY": {
+          "active": {
+            "recorded_operating_result": -626.7999999999997,
+            "sales_cash": 10567.739999999998,
+            "output_at_initial_quotes": 278326.60800000007
+          },
+          "off": {
+            "recorded_operating_result": 3260.36,
+            "sales_cash": 16096.909999999998,
+            "output_at_initial_quotes": 287898.929
+          }
+        },
+        "USD": {
+          "active": {
+            "recorded_operating_result": 2558.94,
+            "sales_cash": 4079.4700000000003,
+            "output_at_initial_quotes": 226346.8449999999
+          },
+          "off": {
+            "recorded_operating_result": 3671.2199999999993,
+            "sales_cash": 5609.599999999999,
+            "output_at_initial_quotes": 234451.46999999994
+          }
+        }
+      },
+      "raw_active": "/private/tmp/unified-v5-active-4244",
+      "raw_off": "/private/tmp/unified-v5-off-4244",
+      "source_signature": "0a07c338e93ca8790829524cfe0fba12eefc45b5c6dac6dfd06647e60c54080a"
+    },
+    {
+      "revision": "d259eee5372a2cff7a7d9f0db5324a294b220db1",
+      "trial": "v5",
+      "seed": 4245,
+      "operating_relative_change": 0.08482374829872238,
+      "output_index": 0.9973544822481931,
+      "active_population": 1912,
+      "off_population": 1950,
+      "active_starvation": 572,
+      "off_starvation": 598,
+      "active_underfed": 44517,
+      "off_underfed": 43832,
+      "gates": {
+        "recorded_operating_result_improves": true,
+        "physical_output_value_not_lower": false,
+        "final_population_not_lower": false,
+        "starvation_deaths_not_higher": true,
+        "food_access_not_worse": false,
+        "no_world_currency_violations": true
+      },
+      "all_gates": false,
+      "by_currency": {
+        "CNY": {
+          "active": {
+            "recorded_operating_result": 5204.250000000003,
+            "sales_cash": 6424.650000000001,
+            "output_at_initial_quotes": 482678.22799999977
+          },
+          "off": {
+            "recorded_operating_result": 5829.699999999999,
+            "sales_cash": 7101.349999999998,
+            "output_at_initial_quotes": 478637.3719999999
+          }
+        },
+        "JPY": {
+          "active": {
+            "recorded_operating_result": 3360.3799999999997,
+            "sales_cash": 12762.569999999998,
+            "output_at_initial_quotes": 214253.481
+          },
+          "off": {
+            "recorded_operating_result": -1111.2500000000005,
+            "sales_cash": 8744.61,
+            "output_at_initial_quotes": 218986.42700000005
+          }
+        },
+        "USD": {
+          "active": {
+            "recorded_operating_result": 105.5,
+            "sales_cash": 1759.3000000000006,
+            "output_at_initial_quotes": 253593.25599999994
+          },
+          "off": {
+            "recorded_operating_result": 470.6800000000002,
+            "sales_cash": 2163.2300000000005,
+            "output_at_initial_quotes": 252272.861
+          }
+        }
+      },
+      "raw_active": "/private/tmp/unified-v5-active-4245",
+      "raw_off": "/private/tmp/unified-v5-off-4245",
+      "source_signature": "0a07c338e93ca8790829524cfe0fba12eefc45b5c6dac6dfd06647e60c54080a"
+    },
+    {
+      "revision": "ae5c732350e0b62282e881b60dead7a1b2a231d8",
+      "trial": "v6",
+      "seed": 4243,
+      "operating_relative_change": -0.2310603166596817,
+      "output_index": 1.0002376568153686,
+      "active_population": 1449,
+      "off_population": 1378,
+      "active_starvation": 708,
+      "off_starvation": 710,
+      "active_underfed": 41174,
+      "off_underfed": 40316,
+      "gates": {
+        "recorded_operating_result_improves": false,
+        "physical_output_value_not_lower": true,
+        "final_population_not_lower": true,
+        "starvation_deaths_not_higher": true,
+        "food_access_not_worse": false,
+        "no_world_currency_violations": true
+      },
+      "all_gates": false,
+      "by_currency": {
+        "CNY": {
+          "active": {
+            "recorded_operating_result": -1017.4600000000002,
+            "sales_cash": 2257.1899999999987,
+            "output_at_initial_quotes": 352013.06299999997
+          },
+          "off": {
+            "recorded_operating_result": 1178.9299999999998,
+            "sales_cash": 3566.929999999998,
+            "output_at_initial_quotes": 351283.5279999999
+          }
+        },
+        "JPY": {
+          "active": {
+            "recorded_operating_result": -3362.940000000001,
+            "sales_cash": 3917.8900000000003,
+            "output_at_initial_quotes": 69096.12999999999
+          },
+          "off": {
+            "recorded_operating_result": 648.16,
+            "sales_cash": 10097.07,
+            "output_at_initial_quotes": 69928.36799999999
+          }
+        },
+        "USD": {
+          "active": {
+            "recorded_operating_result": -1092.3500000000001,
+            "sales_cash": 1574.49,
+            "output_at_initial_quotes": 203912.34600000002
+          },
+          "off": {
+            "recorded_operating_result": -1676.5400000000004,
+            "sales_cash": 1826.52,
+            "output_at_initial_quotes": 201786.02700000003
+          }
+        }
+      },
+      "raw_active": "/private/tmp/unified-v6-active-4243",
+      "raw_off": "/private/tmp/unified-v6-off-4243",
+      "source_signature": "d46f5ea1f735253d5d3bf01f76e7368025ea7cb358868db07033160822b88db6"
+    },
+    {
+      "revision": "ae5c732350e0b62282e881b60dead7a1b2a231d8",
+      "trial": "v6",
+      "seed": 4244,
+      "operating_relative_change": 0.010768270234077207,
+      "output_index": 0.9733718467234357,
+      "active_population": 1286,
+      "off_population": 1390,
+      "active_starvation": 725,
+      "off_starvation": 690,
+      "active_underfed": 52607,
+      "off_underfed": 52875,
+      "gates": {
+        "recorded_operating_result_improves": true,
+        "physical_output_value_not_lower": false,
+        "final_population_not_lower": false,
+        "starvation_deaths_not_higher": false,
+        "food_access_not_worse": true,
+        "no_world_currency_violations": true
+      },
+      "all_gates": false,
+      "by_currency": {
+        "CNY": {
+          "active": {
+            "recorded_operating_result": 2269.1899999999996,
+            "sales_cash": 9903.639999999996,
+            "output_at_initial_quotes": 184527.654
+          },
+          "off": {
+            "recorded_operating_result": 7980.93,
+            "sales_cash": 17698.760000000002,
+            "output_at_initial_quotes": 184768.836
+          }
+        },
+        "JPY": {
+          "active": {
+            "recorded_operating_result": 1308.3799999999997,
+            "sales_cash": 11624.080000000004,
+            "output_at_initial_quotes": 274096.82600000006
+          },
+          "off": {
+            "recorded_operating_result": 3260.36,
+            "sales_cash": 16096.909999999998,
+            "output_at_initial_quotes": 287898.929
+          }
+        },
+        "USD": {
+          "active": {
+            "recorded_operating_result": 6343.009999999999,
+            "sales_cash": 8331.8,
+            "output_at_initial_quotes": 227268.2639999999
+          },
+          "off": {
+            "recorded_operating_result": 3671.2199999999993,
+            "sales_cash": 5609.599999999999,
+            "output_at_initial_quotes": 234451.46999999994
+          }
+        }
+      },
+      "raw_active": "/private/tmp/unified-v6-active-4244",
+      "raw_off": "/private/tmp/unified-v6-off-4244",
+      "source_signature": "d46f5ea1f735253d5d3bf01f76e7368025ea7cb358868db07033160822b88db6"
+    },
+    {
+      "revision": "ae5c732350e0b62282e881b60dead7a1b2a231d8",
+      "trial": "v6",
+      "seed": 4245,
+      "operating_relative_change": 0.08482374829872238,
+      "output_index": 0.9973544822481931,
+      "active_population": 1912,
+      "off_population": 1950,
+      "active_starvation": 572,
+      "off_starvation": 598,
+      "active_underfed": 44517,
+      "off_underfed": 43832,
+      "gates": {
+        "recorded_operating_result_improves": true,
+        "physical_output_value_not_lower": false,
+        "final_population_not_lower": false,
+        "starvation_deaths_not_higher": true,
+        "food_access_not_worse": false,
+        "no_world_currency_violations": true
+      },
+      "all_gates": false,
+      "by_currency": {
+        "CNY": {
+          "active": {
+            "recorded_operating_result": 5204.250000000003,
+            "sales_cash": 6424.650000000001,
+            "output_at_initial_quotes": 482678.22799999977
+          },
+          "off": {
+            "recorded_operating_result": 5829.699999999999,
+            "sales_cash": 7101.349999999998,
+            "output_at_initial_quotes": 478637.3719999999
+          }
+        },
+        "JPY": {
+          "active": {
+            "recorded_operating_result": 3360.3799999999997,
+            "sales_cash": 12762.569999999998,
+            "output_at_initial_quotes": 214253.481
+          },
+          "off": {
+            "recorded_operating_result": -1111.2500000000005,
+            "sales_cash": 8744.61,
+            "output_at_initial_quotes": 218986.42700000005
+          }
+        },
+        "USD": {
+          "active": {
+            "recorded_operating_result": 105.5,
+            "sales_cash": 1759.3000000000006,
+            "output_at_initial_quotes": 253593.25599999994
+          },
+          "off": {
+            "recorded_operating_result": 470.6800000000002,
+            "sales_cash": 2163.2300000000005,
+            "output_at_initial_quotes": 252272.861
+          }
+        }
+      },
+      "raw_active": "/private/tmp/unified-v6-active-4245",
+      "raw_off": "/private/tmp/unified-v6-off-4245",
+      "source_signature": "d46f5ea1f735253d5d3bf01f76e7368025ea7cb358868db07033160822b88db6"
+    },
+    {
+      "revision": "6a8ad3f8cafb5223851c6f1966640d5d5cbc1c48",
+      "trial": "v7",
+      "seed": 4243,
+      "operating_relative_change": 0.015934326367175244,
+      "output_index": 0.9878925182779872,
+      "active_population": 1510,
+      "off_population": 1597,
+      "active_starvation": 601,
+      "off_starvation": 598,
+      "active_underfed": 41982,
+      "off_underfed": 41465,
+      "gates": {
+        "recorded_operating_result_improves": true,
+        "physical_output_value_not_lower": false,
+        "final_population_not_lower": false,
+        "starvation_deaths_not_higher": false,
+        "food_access_not_worse": false,
+        "no_world_currency_violations": true
+      },
+      "all_gates": false,
+      "by_currency": {
+        "CNY": {
+          "active": {
+            "recorded_operating_result": 4352.8700000000035,
+            "sales_cash": 8645.619999999999,
+            "output_at_initial_quotes": 334238.32599999994
+          },
+          "off": {
+            "recorded_operating_result": 4827.66,
+            "sales_cash": 9251.369999999999,
+            "output_at_initial_quotes": 336008.2139999999
+          }
+        },
+        "JPY": {
+          "active": {
+            "recorded_operating_result": 504.25999999999965,
+            "sales_cash": 9734.600000000002,
+            "output_at_initial_quotes": 74488.087
+          },
+          "off": {
+            "recorded_operating_result": 1483.35,
+            "sales_cash": 10502.52,
+            "output_at_initial_quotes": 76060.89899999998
+          }
+        },
+        "USD": {
+          "active": {
+            "recorded_operating_result": 774.07,
+            "sales_cash": 3845.89,
+            "output_at_initial_quotes": 211202.57200000007
+          },
+          "off": {
+            "recorded_operating_result": 83.92999999999995,
+            "sales_cash": 3587.97,
+            "output_at_initial_quotes": 213417.14300000007
+          }
+        }
+      },
+      "raw_active": "/private/tmp/unified-v7-active-4243",
+      "raw_off": "/private/tmp/unified-v7-off-4243",
+      "source_signature": "3cb67f0bcdcec92e3d2b5baf5b441830aa1d06936bc1391aadf50b26b724c4e8"
+    },
+    {
+      "revision": "6a8ad3f8cafb5223851c6f1966640d5d5cbc1c48",
+      "trial": "v7",
+      "seed": 4244,
+      "operating_relative_change": 0.06413191737063219,
+      "output_index": 1.031361565658625,
+      "active_population": 1274,
+      "off_population": 1246,
+      "active_starvation": 806,
+      "off_starvation": 764,
+      "active_underfed": 51776,
+      "off_underfed": 51698,
+      "gates": {
+        "recorded_operating_result_improves": true,
+        "physical_output_value_not_lower": true,
+        "final_population_not_lower": true,
+        "starvation_deaths_not_higher": false,
+        "food_access_not_worse": false,
+        "no_world_currency_violations": true
+      },
+      "all_gates": false,
+      "by_currency": {
+        "CNY": {
+          "active": {
+            "recorded_operating_result": 1725.0799999999988,
+            "sales_cash": 7957.239999999997,
+            "output_at_initial_quotes": 149927.45899999997
+          },
+          "off": {
+            "recorded_operating_result": 940.8800000000001,
+            "sales_cash": 8173.609999999994,
+            "output_at_initial_quotes": 141117.49599999998
+          }
+        },
+        "JPY": {
+          "active": {
+            "recorded_operating_result": 680.4600000000004,
+            "sales_cash": 8093.9,
+            "output_at_initial_quotes": 271613.26800000016
+          },
+          "off": {
+            "recorded_operating_result": 720.6100000000001,
+            "sales_cash": 10680.280000000006,
+            "output_at_initial_quotes": 259048.29300000012
+          }
+        },
+        "USD": {
+          "active": {
+            "recorded_operating_result": 2410.8999999999996,
+            "sales_cash": 4386.77,
+            "output_at_initial_quotes": 225157.41
+          },
+          "off": {
+            "recorded_operating_result": 1999.37,
+            "sales_cash": 4106.59,
+            "output_at_initial_quotes": 229016.25600000002
+          }
+        }
+      },
+      "raw_active": "/private/tmp/unified-v7-active-4244",
+      "raw_off": "/private/tmp/unified-v7-off-4244",
+      "source_signature": "3cb67f0bcdcec92e3d2b5baf5b441830aa1d06936bc1391aadf50b26b724c4e8"
+    },
+    {
+      "revision": "6a8ad3f8cafb5223851c6f1966640d5d5cbc1c48",
+      "trial": "v7",
+      "seed": 4245,
+      "operating_relative_change": 0.13387949917440023,
+      "output_index": 0.9985300213190055,
+      "active_population": 1400,
+      "off_population": 1413,
+      "active_starvation": 872,
+      "off_starvation": 899,
+      "active_underfed": 58482,
+      "off_underfed": 58333,
+      "gates": {
+        "recorded_operating_result_improves": true,
+        "physical_output_value_not_lower": false,
+        "final_population_not_lower": false,
+        "starvation_deaths_not_higher": true,
+        "food_access_not_worse": false,
+        "no_world_currency_violations": true
+      },
+      "all_gates": false,
+      "by_currency": {
+        "CNY": {
+          "active": {
+            "recorded_operating_result": 6739.57,
+            "sales_cash": 13008.339999999995,
+            "output_at_initial_quotes": 242457.30699999997
+          },
+          "off": {
+            "recorded_operating_result": 5631.2699999999995,
+            "sales_cash": 12534.31,
+            "output_at_initial_quotes": 241394.72799999997
+          }
+        },
+        "JPY": {
+          "active": {
+            "recorded_operating_result": 5990.619999999997,
+            "sales_cash": 20189.9,
+            "output_at_initial_quotes": 217446.70599999995
+          },
+          "off": {
+            "recorded_operating_result": 3808.7500000000014,
+            "sales_cash": 15596.879999999996,
+            "output_at_initial_quotes": 220472.82399999996
+          }
+        },
+        "USD": {
+          "active": {
+            "recorded_operating_result": 1789.8299999999997,
+            "sales_cash": 4428.679999999999,
+            "output_at_initial_quotes": 255584.936
+          },
+          "off": {
+            "recorded_operating_result": 1140.1600000000005,
+            "sales_cash": 3748.259999999998,
+            "output_at_initial_quotes": 254335.18
+          }
+        }
+      },
+      "raw_active": "/private/tmp/unified-v7-active-4245",
+      "raw_off": "/private/tmp/unified-v7-off-4245",
+      "source_signature": "3cb67f0bcdcec92e3d2b5baf5b441830aa1d06936bc1391aadf50b26b724c4e8"
+    },
+    {
+      "revision": "387b24349f99c138631697c0e597dedac658ebf6",
+      "trial": "v8",
+      "seed": 4243,
+      "operating_relative_change": 0.015934326367175244,
+      "output_index": 0.9878925182779872,
+      "active_population": 1510,
+      "off_population": 1597,
+      "active_starvation": 601,
+      "off_starvation": 598,
+      "active_underfed": 41982,
+      "off_underfed": 41465,
+      "gates": {
+        "recorded_operating_result_improves": true,
+        "physical_output_value_not_lower": false,
+        "final_population_not_lower": false,
+        "starvation_deaths_not_higher": false,
+        "food_access_not_worse": false,
+        "no_world_currency_violations": true
+      },
+      "all_gates": false,
+      "by_currency": {
+        "CNY": {
+          "active": {
+            "recorded_operating_result": 4352.8700000000035,
+            "sales_cash": 8645.619999999999,
+            "output_at_initial_quotes": 334238.32599999994
+          },
+          "off": {
+            "recorded_operating_result": 4827.66,
+            "sales_cash": 9251.369999999999,
+            "output_at_initial_quotes": 336008.2139999999
+          }
+        },
+        "JPY": {
+          "active": {
+            "recorded_operating_result": 504.25999999999965,
+            "sales_cash": 9734.600000000002,
+            "output_at_initial_quotes": 74488.087
+          },
+          "off": {
+            "recorded_operating_result": 1483.35,
+            "sales_cash": 10502.52,
+            "output_at_initial_quotes": 76060.89899999998
+          }
+        },
+        "USD": {
+          "active": {
+            "recorded_operating_result": 774.07,
+            "sales_cash": 3845.89,
+            "output_at_initial_quotes": 211202.57200000007
+          },
+          "off": {
+            "recorded_operating_result": 83.92999999999995,
+            "sales_cash": 3587.97,
+            "output_at_initial_quotes": 213417.14300000007
+          }
+        }
+      },
+      "raw_active": "/private/tmp/unified-v8-active-4243",
+      "raw_off": "/private/tmp/unified-v8-off-4243",
+      "source_signature": "d0aac3edf414421b42cc36fab926fd3d9c16e3a1507eb8a743e57979fbdc7661"
+    },
+    {
+      "revision": "387b24349f99c138631697c0e597dedac658ebf6",
+      "trial": "v8",
+      "seed": 4246,
+      "operating_relative_change": -0.029239141493677623,
+      "output_index": 1.026664022401715,
+      "active_population": 943,
+      "off_population": 890,
+      "active_starvation": 1067,
+      "off_starvation": 1094,
+      "active_underfed": 54347,
+      "off_underfed": 53422,
+      "gates": {
+        "recorded_operating_result_improves": false,
+        "physical_output_value_not_lower": true,
+        "final_population_not_lower": true,
+        "starvation_deaths_not_higher": true,
+        "food_access_not_worse": false,
+        "no_world_currency_violations": true
+      },
+      "all_gates": false,
+      "by_currency": {
+        "CNY": {
+          "active": {
+            "recorded_operating_result": 89.30000000000004,
+            "sales_cash": 12991.1,
+            "output_at_initial_quotes": 108191.23899999997
+          },
+          "off": {
+            "recorded_operating_result": -1261.0199999999998,
+            "sales_cash": 6715.1500000000015,
+            "output_at_initial_quotes": 104671.99299999996
+          }
+        },
+        "JPY": {
+          "active": {
+            "recorded_operating_result": 3838.1899999999996,
+            "sales_cash": 12351.11,
+            "output_at_initial_quotes": 199793.06100000005
+          },
+          "off": {
+            "recorded_operating_result": 6196.370000000001,
+            "sales_cash": 15901.519999999997,
+            "output_at_initial_quotes": 191245.57500000007
+          }
+        },
+        "USD": {
+          "active": {
+            "recorded_operating_result": 1383.9400000000003,
+            "sales_cash": 5697.259999999998,
+            "output_at_initial_quotes": 179323.96000000005
+          },
+          "off": {
+            "recorded_operating_result": 2292.2,
+            "sales_cash": 6464.299999999999,
+            "output_at_initial_quotes": 179023.80200000005
+          }
+        }
+      },
+      "raw_active": "/private/tmp/unified-v8-active-4246",
+      "raw_off": "/private/tmp/unified-v8-off-4246",
+      "source_signature": "d0aac3edf414421b42cc36fab926fd3d9c16e3a1507eb8a743e57979fbdc7661"
+    },
+    {
+      "revision": "1c7357479abc5954e633a21fdf0ecf0aa0e35478",
+      "trial": "v9",
+      "seed": 4243,
+      "operating_relative_change": 0.13530177773590382,
+      "output_index": 0.9841751639110374,
+      "active_population": 1484,
+      "off_population": 1518,
+      "active_starvation": 539,
+      "off_starvation": 581,
+      "active_underfed": 43307,
+      "off_underfed": 43462,
+      "gates": {
+        "recorded_operating_result_improves": true,
+        "physical_output_value_not_lower": false,
+        "final_population_not_lower": false,
+        "starvation_deaths_not_higher": true,
+        "food_access_not_worse": true,
+        "no_world_currency_violations": true
+      },
+      "all_gates": false,
+      "by_currency": {
+        "CNY": {
+          "active": {
+            "recorded_operating_result": 4364.620000000002,
+            "sales_cash": 7893.689999999998,
+            "output_at_initial_quotes": 312935.9259999999
+          },
+          "off": {
+            "recorded_operating_result": 3348.619999999999,
+            "sales_cash": 7395.590000000002,
+            "output_at_initial_quotes": 319042.883
+          }
+        },
+        "JPY": {
+          "active": {
+            "recorded_operating_result": 6225.48,
+            "sales_cash": 20489.49,
+            "output_at_initial_quotes": 80214.387
+          },
+          "off": {
+            "recorded_operating_result": 1614.1100000000008,
+            "sales_cash": 12484.469999999996,
+            "output_at_initial_quotes": 82845.44399999997
+          }
+        },
+        "USD": {
+          "active": {
+            "recorded_operating_result": 117.04999999999976,
+            "sales_cash": 3705.32,
+            "output_at_initial_quotes": 208791.0940000001
+          },
+          "off": {
+            "recorded_operating_result": 459.9199999999995,
+            "sales_cash": 3400.06,
+            "output_at_initial_quotes": 208078.30000000005
+          }
+        }
+      },
+      "raw_active": "/private/tmp/unified-v9-active-4243",
+      "raw_off": "/private/tmp/unified-v9-off-4243",
+      "source_signature": "6452bfc046a561980dbfc068b1e50f719a3a061e6d392435df3f66784ae3a1c4"
+    },
+    {
+      "revision": "1c7357479abc5954e633a21fdf0ecf0aa0e35478",
+      "trial": "v9",
+      "seed": 4246,
+      "operating_relative_change": -0.005613807055491786,
+      "output_index": 1.0034829027654824,
+      "active_population": 946,
+      "off_population": 907,
+      "active_starvation": 1116,
+      "off_starvation": 1088,
+      "active_underfed": 56071,
+      "off_underfed": 54201,
+      "gates": {
+        "recorded_operating_result_improves": false,
+        "physical_output_value_not_lower": true,
+        "final_population_not_lower": true,
+        "starvation_deaths_not_higher": false,
+        "food_access_not_worse": false,
+        "no_world_currency_violations": true
+      },
+      "all_gates": false,
+      "by_currency": {
+        "CNY": {
+          "active": {
+            "recorded_operating_result": -1331.8000000000006,
+            "sales_cash": 10932.910000000002,
+            "output_at_initial_quotes": 107949.77000000002
+          },
+          "off": {
+            "recorded_operating_result": 2145.8199999999997,
+            "sales_cash": 11909.34,
+            "output_at_initial_quotes": 106538.47200000001
+          }
+        },
+        "JPY": {
+          "active": {
+            "recorded_operating_result": 2876.9700000000016,
+            "sales_cash": 12819.390000000001,
+            "output_at_initial_quotes": 207192.38100000005
+          },
+          "off": {
+            "recorded_operating_result": 476.8700000000002,
+            "sales_cash": 10574.739999999998,
+            "output_at_initial_quotes": 204035.73900000006
+          }
+        },
+        "USD": {
+          "active": {
+            "recorded_operating_result": -1369.4399999999998,
+            "sales_cash": 3314.8299999999995,
+            "output_at_initial_quotes": 171390.66700000007
+          },
+          "off": {
+            "recorded_operating_result": -1513.1699999999996,
+            "sales_cash": 2981.889999999999,
+            "output_at_initial_quotes": 174580.09800000006
+          }
+        }
+      },
+      "raw_active": "/private/tmp/unified-v9-active-4246",
+      "raw_off": "/private/tmp/unified-v9-off-4246",
+      "source_signature": "6452bfc046a561980dbfc068b1e50f719a3a061e6d392435df3f66784ae3a1c4"
+    },
+    {
+      "revision": "af2bbb59763e3e4c6e2b051f365dff0700755bd2",
+      "trial": "v10",
+      "seed": 4243,
+      "operating_relative_change": -0.22823220446690062,
+      "output_index": 1.0095683783022293,
+      "active_population": 1505,
+      "off_population": 1420,
+      "active_starvation": 547,
+      "off_starvation": 608,
+      "active_underfed": 43114,
+      "off_underfed": 43458,
+      "gates": {
+        "recorded_operating_result_improves": false,
+        "physical_output_value_not_lower": true,
+        "final_population_not_lower": true,
+        "starvation_deaths_not_higher": true,
+        "food_access_not_worse": true,
+        "no_world_currency_violations": true
+      },
+      "all_gates": false,
+      "by_currency": {
+        "CNY": {
+          "active": {
+            "recorded_operating_result": 4259.35,
+            "sales_cash": 7711.549999999997,
+            "output_at_initial_quotes": 314387.63300000003
+          },
+          "off": {
+            "recorded_operating_result": 6703.109999999998,
+            "sales_cash": 12138.540000000006,
+            "output_at_initial_quotes": 313728.028
+          }
+        },
+        "JPY": {
+          "active": {
+            "recorded_operating_result": 2667.920000000002,
+            "sales_cash": 13573.640000000003,
+            "output_at_initial_quotes": 81778.77599999998
+          },
+          "off": {
+            "recorded_operating_result": 7040.740000000001,
+            "sales_cash": 15962.920000000002,
+            "output_at_initial_quotes": 78508.50499999999
+          }
+        },
+        "USD": {
+          "active": {
+            "recorded_operating_result": 277.99999999999966,
+            "sales_cash": 3874.6899999999996,
+            "output_at_initial_quotes": 205689.63900000005
+          },
+          "off": {
+            "recorded_operating_result": 1381.3199999999997,
+            "sales_cash": 5268.0,
+            "output_at_initial_quotes": 208833.06300000002
+          }
+        }
+      },
+      "raw_active": "/private/tmp/unified-v10-active-4243",
+      "raw_off": "/private/tmp/unified-v10-off-4243",
+      "source_signature": "1032ee36df569f82ae925d03a0c09b220b573b6d4d2895519380e9f8cd3d9c9c"
+    },
+    {
+      "revision": "af2bbb59763e3e4c6e2b051f365dff0700755bd2",
+      "trial": "v10",
+      "seed": 4246,
+      "operating_relative_change": 0.23634828225566826,
+      "output_index": 1.018226635945636,
+      "active_population": 920,
+      "off_population": 907,
+      "active_starvation": 1144,
+      "off_starvation": 1120,
+      "active_underfed": 54928,
+      "off_underfed": 54781,
+      "gates": {
+        "recorded_operating_result_improves": true,
+        "physical_output_value_not_lower": true,
+        "final_population_not_lower": true,
+        "starvation_deaths_not_higher": false,
+        "food_access_not_worse": false,
+        "no_world_currency_violations": true
+      },
+      "all_gates": false,
+      "by_currency": {
+        "CNY": {
+          "active": {
+            "recorded_operating_result": -1492.3600000000004,
+            "sales_cash": 11859.810000000001,
+            "output_at_initial_quotes": 105383.721
+          },
+          "off": {
+            "recorded_operating_result": -2995.7999999999997,
+            "sales_cash": 8862.23,
+            "output_at_initial_quotes": 103241.00100000002
+          }
+        },
+        "JPY": {
+          "active": {
+            "recorded_operating_result": 4736.770000000001,
+            "sales_cash": 15258.539999999999,
+            "output_at_initial_quotes": 210175.809
+          },
+          "off": {
+            "recorded_operating_result": 2571.58,
+            "sales_cash": 12792.280000000004,
+            "output_at_initial_quotes": 204967.39300000004
+          }
+        },
+        "USD": {
+          "active": {
+            "recorded_operating_result": 213.97000000000025,
+            "sales_cash": 5215.86,
+            "output_at_initial_quotes": 174613.87900000004
+          },
+          "off": {
+            "recorded_operating_result": -1070.8799999999999,
+            "sales_cash": 3471.2399999999984,
+            "output_at_initial_quotes": 173139.69600000005
+          }
+        }
+      },
+      "raw_active": "/private/tmp/unified-v10-active-4246",
+      "raw_off": "/private/tmp/unified-v10-off-4246",
+      "source_signature": "1032ee36df569f82ae925d03a0c09b220b573b6d4d2895519380e9f8cd3d9c9c"
+    },
+    {
+      "revision": "af2bbb59763e3e4c6e2b051f365dff0700755bd2",
+      "trial": "v10",
+      "seed": 4247,
+      "operating_relative_change": 0.07282793887626891,
+      "output_index": 0.980021050006135,
+      "active_population": 959,
+      "off_population": 1002,
+      "active_starvation": 975,
+      "off_starvation": 874,
+      "active_underfed": 52290,
+      "off_underfed": 51781,
+      "gates": {
+        "recorded_operating_result_improves": true,
+        "physical_output_value_not_lower": false,
+        "final_population_not_lower": false,
+        "starvation_deaths_not_higher": false,
+        "food_access_not_worse": false,
+        "no_world_currency_violations": true
+      },
+      "all_gates": false,
+      "by_currency": {
+        "CNY": {
+          "active": {
+            "recorded_operating_result": -1474.2599999999998,
+            "sales_cash": 6190.950000000001,
+            "output_at_initial_quotes": 112891.48999999999
+          },
+          "off": {
+            "recorded_operating_result": 1560.1800000000003,
+            "sales_cash": 9648.769999999997,
+            "output_at_initial_quotes": 119006.721
+          }
+        },
+        "JPY": {
+          "active": {
+            "recorded_operating_result": 1084.5299999999993,
+            "sales_cash": 15854.050000000001,
+            "output_at_initial_quotes": 227311.91799999998
+          },
+          "off": {
+            "recorded_operating_result": 1094.5799999999995,
+            "sales_cash": 13128.280000000002,
+            "output_at_initial_quotes": 224020.952
+          }
+        },
+        "USD": {
+          "active": {
+            "recorded_operating_result": 2981.8799999999997,
+            "sales_cash": 7189.710000000001,
+            "output_at_initial_quotes": 168183.91799999998
+          },
+          "off": {
+            "recorded_operating_result": 985.4500000000003,
+            "sales_cash": 3740.4599999999996,
+            "output_at_initial_quotes": 172185.80799999996
+          }
+        }
+      },
+      "raw_active": "/private/tmp/unified-v10-active-4247",
+      "raw_off": "/private/tmp/unified-v10-off-4247",
+      "source_signature": "1032ee36df569f82ae925d03a0c09b220b573b6d4d2895519380e9f8cd3d9c9c"
+    },
+    {
+      "revision": "c2fc5bde06866eb088afe33a336bf0cde97fff02",
+      "trial": "v11",
+      "seed": 4243,
+      "operating_relative_change": -0.22823220446690062,
+      "output_index": 1.0095683783022293,
+      "active_population": 1505,
+      "off_population": 1420,
+      "active_starvation": 547,
+      "off_starvation": 608,
+      "active_underfed": 43114,
+      "off_underfed": 43458,
+      "gates": {
+        "recorded_operating_result_improves": false,
+        "physical_output_value_not_lower": true,
+        "final_population_not_lower": true,
+        "starvation_deaths_not_higher": true,
+        "food_access_not_worse": true,
+        "no_world_currency_violations": true
+      },
+      "all_gates": false,
+      "by_currency": {
+        "CNY": {
+          "active": {
+            "recorded_operating_result": 4259.35,
+            "sales_cash": 7711.549999999997,
+            "output_at_initial_quotes": 314387.63300000003
+          },
+          "off": {
+            "recorded_operating_result": 6703.109999999998,
+            "sales_cash": 12138.540000000006,
+            "output_at_initial_quotes": 313728.028
+          }
+        },
+        "JPY": {
+          "active": {
+            "recorded_operating_result": 2667.920000000002,
+            "sales_cash": 13573.640000000003,
+            "output_at_initial_quotes": 81778.77599999998
+          },
+          "off": {
+            "recorded_operating_result": 7040.740000000001,
+            "sales_cash": 15962.920000000002,
+            "output_at_initial_quotes": 78508.50499999999
+          }
+        },
+        "USD": {
+          "active": {
+            "recorded_operating_result": 277.99999999999966,
+            "sales_cash": 3874.6899999999996,
+            "output_at_initial_quotes": 205689.63900000005
+          },
+          "off": {
+            "recorded_operating_result": 1381.3199999999997,
+            "sales_cash": 5268.0,
+            "output_at_initial_quotes": 208833.06300000002
+          }
+        }
+      },
+      "raw_active": "/private/tmp/unified-v11-active-4243",
+      "raw_off": "/private/tmp/unified-v11-off-4243",
+      "source_signature": "53dc4a60dd5076af72c5b85cf23532afa6ab72159ccae54d26e446db7afc5575"
+    },
+    {
+      "revision": "c2fc5bde06866eb088afe33a336bf0cde97fff02",
+      "trial": "v11",
+      "seed": 4246,
+      "operating_relative_change": 0.23634828225566826,
+      "output_index": 1.018226635945636,
+      "active_population": 920,
+      "off_population": 907,
+      "active_starvation": 1144,
+      "off_starvation": 1120,
+      "active_underfed": 54928,
+      "off_underfed": 54781,
+      "gates": {
+        "recorded_operating_result_improves": true,
+        "physical_output_value_not_lower": true,
+        "final_population_not_lower": true,
+        "starvation_deaths_not_higher": false,
+        "food_access_not_worse": false,
+        "no_world_currency_violations": true
+      },
+      "all_gates": false,
+      "by_currency": {
+        "CNY": {
+          "active": {
+            "recorded_operating_result": -1492.3600000000004,
+            "sales_cash": 11859.810000000001,
+            "output_at_initial_quotes": 105383.721
+          },
+          "off": {
+            "recorded_operating_result": -2995.7999999999997,
+            "sales_cash": 8862.23,
+            "output_at_initial_quotes": 103241.00100000002
+          }
+        },
+        "JPY": {
+          "active": {
+            "recorded_operating_result": 4736.770000000001,
+            "sales_cash": 15258.539999999999,
+            "output_at_initial_quotes": 210175.809
+          },
+          "off": {
+            "recorded_operating_result": 2571.58,
+            "sales_cash": 12792.280000000004,
+            "output_at_initial_quotes": 204967.39300000004
+          }
+        },
+        "USD": {
+          "active": {
+            "recorded_operating_result": 213.97000000000025,
+            "sales_cash": 5215.86,
+            "output_at_initial_quotes": 174613.87900000004
+          },
+          "off": {
+            "recorded_operating_result": -1070.8799999999999,
+            "sales_cash": 3471.2399999999984,
+            "output_at_initial_quotes": 173139.69600000005
+          }
+        }
+      },
+      "raw_active": "/private/tmp/unified-v11-active-4246",
+      "raw_off": "/private/tmp/unified-v11-off-4246",
+      "source_signature": "53dc4a60dd5076af72c5b85cf23532afa6ab72159ccae54d26e446db7afc5575"
+    },
+    {
+      "revision": "c2fc5bde06866eb088afe33a336bf0cde97fff02",
+      "trial": "v11",
+      "seed": 4247,
+      "operating_relative_change": 0.07282793887626891,
+      "output_index": 0.980021050006135,
+      "active_population": 959,
+      "off_population": 1002,
+      "active_starvation": 975,
+      "off_starvation": 874,
+      "active_underfed": 52290,
+      "off_underfed": 51781,
+      "gates": {
+        "recorded_operating_result_improves": true,
+        "physical_output_value_not_lower": false,
+        "final_population_not_lower": false,
+        "starvation_deaths_not_higher": false,
+        "food_access_not_worse": false,
+        "no_world_currency_violations": true
+      },
+      "all_gates": false,
+      "by_currency": {
+        "CNY": {
+          "active": {
+            "recorded_operating_result": -1474.2599999999998,
+            "sales_cash": 6190.950000000001,
+            "output_at_initial_quotes": 112891.48999999999
+          },
+          "off": {
+            "recorded_operating_result": 1560.1800000000003,
+            "sales_cash": 9648.769999999997,
+            "output_at_initial_quotes": 119006.721
+          }
+        },
+        "JPY": {
+          "active": {
+            "recorded_operating_result": 1084.5299999999993,
+            "sales_cash": 15854.050000000001,
+            "output_at_initial_quotes": 227311.91799999998
+          },
+          "off": {
+            "recorded_operating_result": 1094.5799999999995,
+            "sales_cash": 13128.280000000002,
+            "output_at_initial_quotes": 224020.952
+          }
+        },
+        "USD": {
+          "active": {
+            "recorded_operating_result": 2981.8799999999997,
+            "sales_cash": 7189.710000000001,
+            "output_at_initial_quotes": 168183.91799999998
+          },
+          "off": {
+            "recorded_operating_result": 985.4500000000003,
+            "sales_cash": 3740.4599999999996,
+            "output_at_initial_quotes": 172185.80799999996
+          }
+        }
+      },
+      "raw_active": "/private/tmp/unified-v11-active-4247",
+      "raw_off": "/private/tmp/unified-v11-off-4247",
+      "source_signature": "53dc4a60dd5076af72c5b85cf23532afa6ab72159ccae54d26e446db7afc5575"
+    }
+  ],
+  "incomplete_trials": [
+    {
+      "trial": "v1",
+      "reason": "initial bankless-tile fingerprint error; no turns"
+    },
+    {
+      "trial": "v3",
+      "reason": "pre-market trade fee cache error; no 100-turn result"
+    },
+    {
+      "trial": "v4",
+      "seed": 4244,
+      "reason": "missing wilderness mortality carrying capacity; no 100-turn result"
+    },
+    {
+      "trial": "v8",
+      "mode": "off",
+      "seed": 4247,
+      "reason": "Audit observer failed while sorting a missing local currency after an elite moved into bankless wilderness. No complete paired result; fixed in af2bbb5."
+    },
+    {
+      "trial": "v9",
+      "mode": "active",
+      "seed": 4247,
+      "reason": "Audit observer failed while sorting a missing local currency after an elite moved into bankless wilderness. No complete paired result; fixed in af2bbb5."
+    }
+  ],
+  "primary_objective": "User clarification: prioritize company profitability and report household costs; all original diagnostic gates remain visible.",
+  "shadow_checks": [
+    {
+      "trial": "v9",
+      "seed": 4243,
+      "revision": "1c7357479abc5954e633a21fdf0ecf0aa0e35478",
+      "turns": 100,
+      "equal_all_turn_metrics_groups_violations_and_final_actors": true
+    },
+    {
+      "trial": "v9",
+      "seed": 4246,
+      "revision": "1c7357479abc5954e633a21fdf0ecf0aa0e35478",
+      "turns": 100,
+      "equal_all_turn_metrics_groups_violations_and_final_actors": true
+    },
+    {
+      "trial": "v10",
+      "seed": 4243,
+      "revision": "af2bbb59763e3e4c6e2b051f365dff0700755bd2",
+      "turns": 100,
+      "equal_all_turn_metrics_groups_violations_and_final_actors": true
+    },
+    {
+      "trial": "v10",
+      "seed": 4246,
+      "revision": "af2bbb59763e3e4c6e2b051f365dff0700755bd2",
+      "turns": 100,
+      "equal_all_turn_metrics_groups_violations_and_final_actors": true
+    },
+    {
+      "trial": "v11",
+      "seed": 4243,
+      "revision": "c2fc5bde06866eb088afe33a336bf0cde97fff02",
+      "turns": 100,
+      "equal_all_turn_metrics_groups_violations_and_final_actors": true
+    },
+    {
+      "trial": "v11",
+      "seed": 4246,
+      "revision": "c2fc5bde06866eb088afe33a336bf0cde97fff02",
+      "turns": 100,
+      "equal_all_turn_metrics_groups_violations_and_final_actors": true
+    }
+  ],
+  "final_runtime_revision": "c2fc5bde06866eb088afe33a336bf0cde97fff02",
+  "passes_primary_criteria": true,
+  "mean_business_index": 0.026981338888345516,
+  "additional_pair_mean_business_index": 0.15458811056596858
+}

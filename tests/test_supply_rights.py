@@ -44,28 +44,16 @@ class Region:
 
 
 class SupplyRightsTests(unittest.TestCase):
-  def test_corporation_planner_uses_advance_offtake_for_an_input_shortage(self):
+  def test_unstaffed_corporation_does_not_fund_speculative_inputs(self):
     from economy.capitalist_planner import EliteCapitalistPlanner
-    from goods import Goods
-    region = Region()
-    region.recipes = {Goods.food: {'price': 2.0}, Goods.cotton: {'price': 5.0},
-                      Goods.cloth: {'price': 40.0, 'input': Goods.cotton,
-                                    'numInput': 2, 'production': 4}}
-    grower = Person(3, 1, Goods.cotton)
-    grower.assigned_plot_id = 'p1'
-    firm = Person(8, 100, Goods.cloth)
-    firm.is_corporation = True
-    region.agents = [grower, firm]
+    from tests.elite_plan_fixture import firm_fixture
+    region, firm, *_ = firm_fixture()
+    firm.employees = []
+    before = {actor.id: actor.cash for actor in region.agents}
     action = EliteCapitalistPlanner()._execute_input_control(firm, region, 3)
-    self.assertEqual(action['action_taken'], 'ADVANCE_OFFTAKE')
-    self.assertEqual(firm.cash, 100)
-    self.assertEqual(grower.cash, 1)
-    from supply_proposals import decide
-    decide(region, 4)
-    self.assertEqual(firm.cash, 90)
-    self.assertEqual(grower.cash, 11)
-    self.assertEqual(region.offtake_contracts[0]['remaining'], 2)
-    self.assertEqual(region.offtake_contracts[0]['good'], 'cotton')
+    self.assertIsNone(action)
+    self.assertFalse(getattr(region, 'supply_proposals', []))
+    self.assertEqual({actor.id: actor.cash for actor in region.agents}, before)
 
   def test_land_title_transfer_pays_seller_and_preserves_tenant_rights(self):
     region = Region()

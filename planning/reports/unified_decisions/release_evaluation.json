@@ -1,0 +1,921 @@
+{
+  "schema_version": 1,
+  "runtime_revision": "c2fc5bde06866eb088afe33a336bf0cde97fff02",
+  "source_signature": "53dc4a60dd5076af72c5b85cf23532afa6ab72159ccae54d26e446db7afc5575",
+  "primary_objective": "Company recorded operating surplus takes priority; household costs remain visible",
+  "measure": "Within currency: (active recorded commercial operating surplus - off surplus) / max(1, abs(off sales)); equal currencies then equal seeds. Not net-profit percentage growth.",
+  "declared_criteria": {
+    "positive_mean_all_three_seeds": true,
+    "positive_mean_additional_pair": true,
+    "no_world_currency_violations": true
+  },
+  "passes_primary_criteria": true,
+  "mean_business_index": 0.026981338888345516,
+  "additional_pair_mean_business_index": 0.15458811056596858,
+  "individual_seed_wins": 2,
+  "individual_seed_losses": 1,
+  "household_count_deltas_active_minus_off": {
+    "final_population": 55,
+    "starvation_deaths": 64,
+    "underfed_person_turns": 312
+  },
+  "seeds": [
+    {
+      "seed": 4243,
+      "business_surplus_change_over_off_sales": -0.22823220446690062,
+      "output_index": 1.0095683783022293,
+      "gates": {
+        "recorded_operating_result_improves": false,
+        "physical_output_value_not_lower": true,
+        "final_population_not_lower": true,
+        "starvation_deaths_not_higher": true,
+        "food_access_not_worse": true,
+        "no_world_currency_violations": true
+      },
+      "modes": {
+        "active": {
+          "final_population": 1505,
+          "starvation_deaths": 547,
+          "underfed_person_turns": 43114,
+          "calorie_deficit": 59226377.983045064,
+          "world_currency_violation_turns": 0,
+          "cash_diagnostics_by_currency": {
+            "USD": {
+              "cash_accounts_checked": 63874.0,
+              "unposted_cash_accounts": 0.0,
+              "absolute_unposted_cash_change": 0.0
+            },
+            "CNY": {
+              "cash_accounts_checked": 87492.0,
+              "unposted_cash_accounts": 0.0,
+              "absolute_unposted_cash_change": 0.0
+            },
+            "JPY": {
+              "cash_accounts_checked": 49227.0,
+              "unposted_cash_accounts": 0.0,
+              "absolute_unposted_cash_change": 0.0
+            }
+          },
+          "search": {
+            "requests": 23372,
+            "expanded_requests": 7,
+            "states": 583,
+            "reasons": {
+              "unsupported_production_or_financing": 23247,
+              "unsupported_workforce_or_crop_work": 118,
+              "higher_terminal_value": 7
+            }
+          },
+          "final_actor_groups": {
+            "corporation": {
+              "ever_seen": 887,
+              "alive_present": 887,
+              "dead": 0,
+              "missing_alive": 0,
+              "employees": 105,
+              "no_employees": 837,
+              "input_short": 5,
+              "currencies": {
+                "CNY": {
+                  "count": 327,
+                  "cash": 4693.17980788252,
+                  "deposits": 6605.564723195697,
+                  "bank_debt": 2479.12315673816,
+                  "arrears": 0
+                },
+                "JPY": {
+                  "count": 179,
+                  "cash": 9822.06495302444,
+                  "deposits": 989.5226863037562,
+                  "bank_debt": 2899.4657561427425,
+                  "arrears": 0
+                },
+                "USD": {
+                  "count": 381,
+                  "cash": 1268.097814719861,
+                  "deposits": 0,
+                  "bank_debt": 3508.4348153933324,
+                  "arrears": 0
+                }
+              }
+            },
+            "lord": {
+              "ever_seen": 13,
+              "alive_present": 7,
+              "dead": 6,
+              "missing_alive": 0,
+              "employees": 0,
+              "no_employees": 7,
+              "input_short": 0,
+              "currencies": {
+                "CNY": {
+                  "count": 5,
+                  "cash": 643.4282145467379,
+                  "deposits": 1539.8526224492666,
+                  "bank_debt": 23.806167812031223,
+                  "arrears": 0
+                },
+                "USD": {
+                  "count": 2,
+                  "cash": 2268.264266122842,
+                  "deposits": 756.5018820739716,
+                  "bank_debt": 0,
+                  "arrears": 0
+                }
+              }
+            },
+            "capitalist_owner": {
+              "ever_seen": 70,
+              "alive_present": 70,
+              "dead": 0,
+              "missing_alive": 0,
+              "employees": 0,
+              "no_employees": 70,
+              "input_short": 0,
+              "currencies": {
+                "CNY": {
+                  "count": 27,
+                  "cash": 8629.805740049318,
+                  "deposits": 1342.291195066117,
+                  "bank_debt": 530.601232811875,
+                  "arrears": 0
+                },
+                "JPY": {
+                  "count": 19,
+                  "cash": 6954.261940653894,
+                  "deposits": 0,
+                  "bank_debt": 44.13729512798622,
+                  "arrears": 0
+                },
+                "USD": {
+                  "count": 24,
+                  "cash": 5630.847652567101,
+                  "deposits": 1129.4380942684077,
+                  "bank_debt": 256.62401651514267,
+                  "arrears": 0
+                }
+              }
+            }
+          },
+          "raw_observations": "/private/tmp/unified-v11-active-4243"
+        },
+        "off": {
+          "final_population": 1420,
+          "starvation_deaths": 608,
+          "underfed_person_turns": 43458,
+          "calorie_deficit": 59506883.056677505,
+          "world_currency_violation_turns": 0,
+          "cash_diagnostics_by_currency": {
+            "USD": {
+              "cash_accounts_checked": 64355.0,
+              "unposted_cash_accounts": 0.0,
+              "absolute_unposted_cash_change": 0.0
+            },
+            "CNY": {
+              "cash_accounts_checked": 88115.0,
+              "unposted_cash_accounts": 0.0,
+              "absolute_unposted_cash_change": 0.0
+            },
+            "JPY": {
+              "cash_accounts_checked": 48105.0,
+              "unposted_cash_accounts": 1.0,
+              "absolute_unposted_cash_change": 35.0
+            }
+          },
+          "search": {
+            "requests": 0,
+            "expanded_requests": 0,
+            "states": 0,
+            "reasons": {}
+          },
+          "final_actor_groups": {
+            "corporation": {
+              "ever_seen": 906,
+              "alive_present": 906,
+              "dead": 0,
+              "missing_alive": 0,
+              "employees": 135,
+              "no_employees": 851,
+              "input_short": 6,
+              "currencies": {
+                "CNY": {
+                  "count": 361,
+                  "cash": 7678.226870040698,
+                  "deposits": 8303.230703911788,
+                  "bank_debt": 2799.0262797891533,
+                  "arrears": 0
+                },
+                "JPY": {
+                  "count": 165,
+                  "cash": 9726.18532398839,
+                  "deposits": 275.41059550927264,
+                  "bank_debt": 2442.1385547886057,
+                  "arrears": 0
+                },
+                "USD": {
+                  "count": 380,
+                  "cash": 2077.9853196028002,
+                  "deposits": 0,
+                  "bank_debt": 4475.641930783805,
+                  "arrears": 0
+                }
+              }
+            },
+            "lord": {
+              "ever_seen": 14,
+              "alive_present": 7,
+              "dead": 7,
+              "missing_alive": 0,
+              "employees": 0,
+              "no_employees": 7,
+              "input_short": 0,
+              "currencies": {
+                "CNY": {
+                  "count": 3,
+                  "cash": 104.54205162609276,
+                  "deposits": 0.06761598647513267,
+                  "bank_debt": 23.78802910114685,
+                  "arrears": 0
+                },
+                "JPY": {
+                  "count": 2,
+                  "cash": 2154.695117632477,
+                  "deposits": 0,
+                  "bank_debt": 0,
+                  "arrears": 0
+                },
+                "USD": {
+                  "count": 2,
+                  "cash": 2556.2118027611195,
+                  "deposits": 932.8887719515461,
+                  "bank_debt": 0,
+                  "arrears": 0
+                }
+              }
+            },
+            "capitalist_owner": {
+              "ever_seen": 85,
+              "alive_present": 85,
+              "dead": 0,
+              "missing_alive": 0,
+              "employees": 0,
+              "no_employees": 85,
+              "input_short": 0,
+              "currencies": {
+                "CNY": {
+                  "count": 21,
+                  "cash": 3779.8983047138668,
+                  "deposits": 1344.7416812871008,
+                  "bank_debt": 584.1803087895133,
+                  "arrears": 0
+                },
+                "JPY": {
+                  "count": 38,
+                  "cash": 8209.8998108383,
+                  "deposits": 428.94801558361274,
+                  "bank_debt": 1440.1004976882923,
+                  "arrears": 0
+                },
+                "USD": {
+                  "count": 26,
+                  "cash": 3056.8251907237222,
+                  "deposits": 427.32526519966467,
+                  "bank_debt": 588.4750110071599,
+                  "arrears": 0
+                }
+              }
+            }
+          },
+          "raw_observations": "/private/tmp/unified-v11-off-4243"
+        }
+      }
+    },
+    {
+      "seed": 4246,
+      "business_surplus_change_over_off_sales": 0.23634828225566826,
+      "output_index": 1.018226635945636,
+      "gates": {
+        "recorded_operating_result_improves": true,
+        "physical_output_value_not_lower": true,
+        "final_population_not_lower": true,
+        "starvation_deaths_not_higher": false,
+        "food_access_not_worse": false,
+        "no_world_currency_violations": true
+      },
+      "modes": {
+        "active": {
+          "final_population": 920,
+          "starvation_deaths": 1144,
+          "underfed_person_turns": 54928,
+          "calorie_deficit": 74160637.1199112,
+          "world_currency_violation_turns": 0,
+          "cash_diagnostics_by_currency": {
+            "USD": {
+              "cash_accounts_checked": 62867.0,
+              "unposted_cash_accounts": 0.0,
+              "absolute_unposted_cash_change": 0.0
+            },
+            "CNY": {
+              "cash_accounts_checked": 62935.0,
+              "unposted_cash_accounts": 0.0,
+              "absolute_unposted_cash_change": 0.0
+            },
+            "JPY": {
+              "cash_accounts_checked": 83313.0,
+              "unposted_cash_accounts": 0.0,
+              "absolute_unposted_cash_change": 0.0
+            }
+          },
+          "search": {
+            "requests": 36954,
+            "expanded_requests": 12,
+            "states": 744,
+            "reasons": {
+              "unsupported_production_or_financing": 36632,
+              "unsupported_workforce_or_crop_work": 310,
+              "higher_terminal_value": 12
+            }
+          },
+          "final_actor_groups": {
+            "corporation": {
+              "ever_seen": 1119,
+              "alive_present": 1119,
+              "dead": 0,
+              "missing_alive": 0,
+              "employees": 162,
+              "no_employees": 1062,
+              "input_short": 11,
+              "currencies": {
+                "CNY": {
+                  "count": 318,
+                  "cash": 9954.626865096798,
+                  "deposits": 6648.056849258221,
+                  "bank_debt": 5424.708144631539,
+                  "arrears": 0
+                },
+                "JPY": {
+                  "count": 433,
+                  "cash": 10157.637913863966,
+                  "deposits": 7447.448268059823,
+                  "bank_debt": 5985.856153908972,
+                  "arrears": 0
+                },
+                "USD": {
+                  "count": 368,
+                  "cash": 1616.6239556694454,
+                  "deposits": 0,
+                  "bank_debt": 2930.738985619219,
+                  "arrears": 0
+                }
+              }
+            },
+            "lord": {
+              "ever_seen": 15,
+              "alive_present": 4,
+              "dead": 11,
+              "missing_alive": 0,
+              "employees": 0,
+              "no_employees": 4,
+              "input_short": 0,
+              "currencies": {
+                "JPY": {
+                  "count": 3,
+                  "cash": 2316.290945188975,
+                  "deposits": 1752.3881299478471,
+                  "bank_debt": 0,
+                  "arrears": 0
+                },
+                "USD": {
+                  "count": 1,
+                  "cash": 574.728734442426,
+                  "deposits": 329.87718291266094,
+                  "bank_debt": 0,
+                  "arrears": 0
+                }
+              }
+            },
+            "capitalist_owner": {
+              "ever_seen": 99,
+              "alive_present": 99,
+              "dead": 0,
+              "missing_alive": 0,
+              "employees": 0,
+              "no_employees": 99,
+              "input_short": 0,
+              "currencies": {
+                "CNY": {
+                  "count": 22,
+                  "cash": 9152.142602882004,
+                  "deposits": 281.77705793246525,
+                  "bank_debt": 1329.0367835219206,
+                  "arrears": 0
+                },
+                "JPY": {
+                  "count": 44,
+                  "cash": 11737.65189516341,
+                  "deposits": 2603.471165680197,
+                  "bank_debt": 687.3402192864745,
+                  "arrears": 0
+                },
+                "USD": {
+                  "count": 33,
+                  "cash": 8836.579211544602,
+                  "deposits": 1604.9660185992518,
+                  "bank_debt": 173.8075116677577,
+                  "arrears": 0
+                }
+              }
+            }
+          },
+          "raw_observations": "/private/tmp/unified-v11-active-4246"
+        },
+        "off": {
+          "final_population": 907,
+          "starvation_deaths": 1120,
+          "underfed_person_turns": 54781,
+          "calorie_deficit": 73954407.10208677,
+          "world_currency_violation_turns": 0,
+          "cash_diagnostics_by_currency": {
+            "USD": {
+              "cash_accounts_checked": 62898.0,
+              "unposted_cash_accounts": 0.0,
+              "absolute_unposted_cash_change": 0.0
+            },
+            "CNY": {
+              "cash_accounts_checked": 62929.0,
+              "unposted_cash_accounts": 0.0,
+              "absolute_unposted_cash_change": 0.0
+            },
+            "JPY": {
+              "cash_accounts_checked": 82729.0,
+              "unposted_cash_accounts": 0.0,
+              "absolute_unposted_cash_change": 0.0
+            }
+          },
+          "search": {
+            "requests": 0,
+            "expanded_requests": 0,
+            "states": 0,
+            "reasons": {}
+          },
+          "final_actor_groups": {
+            "corporation": {
+              "ever_seen": 1092,
+              "alive_present": 1092,
+              "dead": 0,
+              "missing_alive": 0,
+              "employees": 144,
+              "no_employees": 1021,
+              "input_short": 16,
+              "currencies": {
+                "CNY": {
+                  "count": 321,
+                  "cash": 9054.439543616443,
+                  "deposits": 6036.345545170946,
+                  "bank_debt": 5566.181811681996,
+                  "arrears": 0
+                },
+                "JPY": {
+                  "count": 415,
+                  "cash": 9457.473258296399,
+                  "deposits": 7034.067887114092,
+                  "bank_debt": 5699.044711617286,
+                  "arrears": 0
+                },
+                "USD": {
+                  "count": 356,
+                  "cash": 1088.3079433515181,
+                  "deposits": 0,
+                  "bank_debt": 2698.1053097087015,
+                  "arrears": 0
+                }
+              }
+            },
+            "lord": {
+              "ever_seen": 15,
+              "alive_present": 3,
+              "dead": 12,
+              "missing_alive": 0,
+              "employees": 0,
+              "no_employees": 3,
+              "input_short": 0,
+              "currencies": {
+                "CNY": {
+                  "count": 1,
+                  "cash": 3099.1324048340093,
+                  "deposits": 1778.2318437020158,
+                  "bank_debt": 0,
+                  "arrears": 0
+                },
+                "JPY": {
+                  "count": 1,
+                  "cash": 1623.4749531668115,
+                  "deposits": 705.0376049412554,
+                  "bank_debt": 0,
+                  "arrears": 0
+                },
+                "USD": {
+                  "count": 1,
+                  "cash": 1677.7145909610256,
+                  "deposits": 690.8466062962883,
+                  "bank_debt": 0,
+                  "arrears": 0
+                }
+              }
+            },
+            "capitalist_owner": {
+              "ever_seen": 116,
+              "alive_present": 116,
+              "dead": 0,
+              "missing_alive": 0,
+              "employees": 0,
+              "no_employees": 116,
+              "input_short": 0,
+              "currencies": {
+                "CNY": {
+                  "count": 27,
+                  "cash": 9810.669711942091,
+                  "deposits": 1600.013253281867,
+                  "bank_debt": 1370.356614242571,
+                  "arrears": 0
+                },
+                "JPY": {
+                  "count": 50,
+                  "cash": 12587.379540669343,
+                  "deposits": 2050.755606049276,
+                  "bank_debt": 756.7774619280519,
+                  "arrears": 0
+                },
+                "USD": {
+                  "count": 39,
+                  "cash": 8503.112178741367,
+                  "deposits": 1600.5164379278087,
+                  "bank_debt": 199.11434983215653,
+                  "arrears": 0
+                }
+              }
+            }
+          },
+          "raw_observations": "/private/tmp/unified-v11-off-4246"
+        }
+      }
+    },
+    {
+      "seed": 4247,
+      "business_surplus_change_over_off_sales": 0.07282793887626891,
+      "output_index": 0.980021050006135,
+      "gates": {
+        "recorded_operating_result_improves": true,
+        "physical_output_value_not_lower": false,
+        "final_population_not_lower": false,
+        "starvation_deaths_not_higher": false,
+        "food_access_not_worse": false,
+        "no_world_currency_violations": true
+      },
+      "modes": {
+        "active": {
+          "final_population": 959,
+          "starvation_deaths": 975,
+          "underfed_person_turns": 52290,
+          "calorie_deficit": 73236771.94677411,
+          "world_currency_violation_turns": 0,
+          "cash_diagnostics_by_currency": {
+            "USD": {
+              "cash_accounts_checked": 52100.0,
+              "unposted_cash_accounts": 12.0,
+              "absolute_unposted_cash_change": 1.1600000000000001
+            },
+            "CNY": {
+              "cash_accounts_checked": 62131.0,
+              "unposted_cash_accounts": 0.0,
+              "absolute_unposted_cash_change": 0.0
+            },
+            "JPY": {
+              "cash_accounts_checked": 92676.0,
+              "unposted_cash_accounts": 0.0,
+              "absolute_unposted_cash_change": 0.0
+            }
+          },
+          "search": {
+            "requests": 35769,
+            "expanded_requests": 16,
+            "states": 1131,
+            "reasons": {
+              "unsupported_production_or_financing": 35585,
+              "unsupported_workforce_or_crop_work": 168,
+              "higher_terminal_value": 16
+            }
+          },
+          "final_actor_groups": {
+            "corporation": {
+              "ever_seen": 1164,
+              "alive_present": 1164,
+              "dead": 0,
+              "missing_alive": 0,
+              "employees": 138,
+              "no_employees": 1101,
+              "input_short": 17,
+              "currencies": {
+                "CNY": {
+                  "count": 351,
+                  "cash": 9470.523136282407,
+                  "deposits": 5770.6024630632655,
+                  "bank_debt": 3242.253256882423,
+                  "arrears": 0
+                },
+                "JPY": {
+                  "count": 492,
+                  "cash": 11767.765182865902,
+                  "deposits": 7385.1897468508705,
+                  "bank_debt": 6315.9877332794185,
+                  "arrears": 0
+                },
+                "USD": {
+                  "count": 321,
+                  "cash": 1525.7308073887316,
+                  "deposits": 0,
+                  "bank_debt": 2529.3984369546897,
+                  "arrears": 0
+                }
+              }
+            },
+            "lord": {
+              "ever_seen": 15,
+              "alive_present": 8,
+              "dead": 7,
+              "missing_alive": 0,
+              "employees": 0,
+              "no_employees": 8,
+              "input_short": 0,
+              "currencies": {
+                "CNY": {
+                  "count": 3,
+                  "cash": 4420.75557479582,
+                  "deposits": 1707.9018324089452,
+                  "bank_debt": 171.42430201619823,
+                  "arrears": 0
+                },
+                "JPY": {
+                  "count": 2,
+                  "cash": 1012.1486852384268,
+                  "deposits": 435.5043661486008,
+                  "bank_debt": 44.92646841187624,
+                  "arrears": 0
+                },
+                "USD": {
+                  "count": 3,
+                  "cash": 1515.1597392627602,
+                  "deposits": 607.7105992761884,
+                  "bank_debt": 0,
+                  "arrears": 0
+                }
+              }
+            },
+            "capitalist_owner": {
+              "ever_seen": 114,
+              "alive_present": 114,
+              "dead": 0,
+              "missing_alive": 0,
+              "employees": 0,
+              "no_employees": 114,
+              "input_short": 0,
+              "currencies": {
+                "CNY": {
+                  "count": 27,
+                  "cash": 6108.514663105776,
+                  "deposits": 934.9344237157501,
+                  "bank_debt": 1001.9717102369832,
+                  "arrears": 0
+                },
+                "JPY": {
+                  "count": 62,
+                  "cash": 16621.575126058706,
+                  "deposits": 1662.8150505715992,
+                  "bank_debt": 3921.0129969607997,
+                  "arrears": 0
+                },
+                "USD": {
+                  "count": 25,
+                  "cash": 4477.39081249648,
+                  "deposits": 416.48892463169153,
+                  "bank_debt": 772.8247719383302,
+                  "arrears": 0
+                }
+              }
+            }
+          },
+          "raw_observations": "/private/tmp/unified-v11-active-4247"
+        },
+        "off": {
+          "final_population": 1002,
+          "starvation_deaths": 874,
+          "underfed_person_turns": 51781,
+          "calorie_deficit": 72113148.98334496,
+          "world_currency_violation_turns": 0,
+          "cash_diagnostics_by_currency": {
+            "USD": {
+              "cash_accounts_checked": 50910.0,
+              "unposted_cash_accounts": 17.0,
+              "absolute_unposted_cash_change": 1.2900000000000003
+            },
+            "CNY": {
+              "cash_accounts_checked": 61446.0,
+              "unposted_cash_accounts": 0.0,
+              "absolute_unposted_cash_change": 0.0
+            },
+            "JPY": {
+              "cash_accounts_checked": 91800.0,
+              "unposted_cash_accounts": 0.0,
+              "absolute_unposted_cash_change": 0.0
+            }
+          },
+          "search": {
+            "requests": 0,
+            "expanded_requests": 0,
+            "states": 0,
+            "reasons": {}
+          },
+          "final_actor_groups": {
+            "corporation": {
+              "ever_seen": 1103,
+              "alive_present": 1103,
+              "dead": 0,
+              "missing_alive": 0,
+              "employees": 128,
+              "no_employees": 1049,
+              "input_short": 14,
+              "currencies": {
+                "CNY": {
+                  "count": 340,
+                  "cash": 11490.909564966038,
+                  "deposits": 6644.079684819091,
+                  "bank_debt": 3767.104385961853,
+                  "arrears": 0
+                },
+                "JPY": {
+                  "count": 489,
+                  "cash": 10791.364570309652,
+                  "deposits": 6867.6846482972105,
+                  "bank_debt": 7801.418018222335,
+                  "arrears": 0
+                },
+                "USD": {
+                  "count": 274,
+                  "cash": 820.9826285550043,
+                  "deposits": 0,
+                  "bank_debt": 3104.380531814615,
+                  "arrears": 0
+                }
+              }
+            },
+            "lord": {
+              "ever_seen": 15,
+              "alive_present": 6,
+              "dead": 9,
+              "missing_alive": 0,
+              "employees": 0,
+              "no_employees": 6,
+              "input_short": 0,
+              "currencies": {
+                "CNY": {
+                  "count": 1,
+                  "cash": 350.6722711262087,
+                  "deposits": 0,
+                  "bank_debt": 373.1142559503766,
+                  "arrears": 0
+                },
+                "JPY": {
+                  "count": 2,
+                  "cash": 862.7311766632488,
+                  "deposits": 1099.5583876230169,
+                  "bank_debt": 0,
+                  "arrears": 0
+                },
+                "USD": {
+                  "count": 3,
+                  "cash": 2128.6907337095263,
+                  "deposits": 1165.9228071258756,
+                  "bank_debt": 0,
+                  "arrears": 0
+                }
+              }
+            },
+            "capitalist_owner": {
+              "ever_seen": 96,
+              "alive_present": 96,
+              "dead": 0,
+              "missing_alive": 0,
+              "employees": 0,
+              "no_employees": 96,
+              "input_short": 0,
+              "currencies": {
+                "CNY": {
+                  "count": 22,
+                  "cash": 5005.147578121889,
+                  "deposits": 297.2750194551392,
+                  "bank_debt": 393.38389532503356,
+                  "arrears": 0
+                },
+                "JPY": {
+                  "count": 47,
+                  "cash": 14662.209233495303,
+                  "deposits": 1481.267134217374,
+                  "bank_debt": 1486.900541957788,
+                  "arrears": 0
+                },
+                "USD": {
+                  "count": 27,
+                  "cash": 4189.51036556789,
+                  "deposits": 828.4146985448413,
+                  "bank_debt": 351.58646541027446,
+                  "arrears": 0
+                }
+              }
+            }
+          },
+          "raw_observations": "/private/tmp/unified-v11-off-4247"
+        }
+      }
+    }
+  ],
+  "shadow_checks": [
+    {
+      "seed": 4243,
+      "turns": 100,
+      "all_turn_metrics_groups_violations_equal": true,
+      "final_actor_snapshots_equal": true
+    },
+    {
+      "seed": 4246,
+      "turns": 100,
+      "all_turn_metrics_groups_violations_equal": true,
+      "final_actor_snapshots_equal": true
+    }
+  ],
+  "controlled_cases": {
+    "financing": {
+      "cases": 20,
+      "outcomes": {
+        "lower": 8,
+        "higher": 6,
+        "tie": 6
+      },
+      "fixture_local_net_asset_delta_at_manufacturing_cost": 64.41564867229363
+    },
+    "historical": {
+      "cases": 20,
+      "outcomes": {
+        "higher": 9,
+        "lower": 7,
+        "tie": 4
+      },
+      "fixture_local_net_asset_delta_at_manufacturing_cost": 1.8435875472485925
+    }
+  },
+  "limits": [
+    "Recorded operating surplus is incomplete accounting, not audited net worth",
+    "Production uses common initial local quotes, including intermediate goods",
+    "Equal-weight currency indices are dimensionless, not currency conversion",
+    "Later RNG/event paths diverge; multiple seeds are required",
+    "Small local replication after tuning; not evidence of universal superiority.",
+    "Search covers supported nonfood production/input supply; most economic requests remain unsupported.",
+    "Shared treasury and other account residual diagnostics remain reported; world money conservation alone does not reconcile every actor statement.",
+    "Commercial surplus excludes lord corporations and is not a direct measure of lord decision quality.",
+    "Runtime source stayed fixed. Follow-up test/documentation changes do not change this evaluated runtime."
+  ],
+  "runtime_files_unchanged_after_evaluation": true,
+  "validation_checks": {
+    "focused_bank_receipt_accounts": {
+      "revision": "c2fc5bd",
+      "passed": 53,
+      "failures": 0,
+      "errors": 0,
+      "seconds": 3.949
+    },
+    "full_checkpoint_continuation": {
+      "revision": "c2fc5bd",
+      "passed": 4,
+      "failures": 0,
+      "errors": 0,
+      "seconds": 148.611
+    },
+    "expanded_regression_after_test_fixture_update": {
+      "runtime_revision": "c2fc5bd",
+      "tests": 300,
+      "passed": 299,
+      "failures": 1,
+      "errors": 0,
+      "seconds": 38.73,
+      "known_baseline_failure": "tests.test_livelihood_opportunities.LivelihoodOpportunityTests.test_rejected_top_offer_does_not_hide_funded_lower_offer",
+      "reproduced_on_main": "d2e7001",
+      "runtime_changed": false
+    },
+    "preceding_targeted_regression": {
+      "revision": "af2bbb5",
+      "passed": 342,
+      "failures": 0,
+      "errors": 0,
+      "seconds": 206.803
+    }
+  }
+}
