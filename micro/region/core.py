@@ -695,15 +695,6 @@ class Region:
     def _clear_discriminatory(self, good, ref, total_asks, total_bids, imp_pool, agents, t):
         return _market.clear_discriminatory(self, good, ref, total_asks, total_bids, imp_pool, agents, t)
 
-    def _sell_imports(self, pool, good, price, remaining_qty):
-        return _market.sell_imports(self, pool, good, price, remaining_qty)
-
-    def _buy(self, t, good, price, total_asks):
-        return _market.legacy_buy(self, t, good, price, total_asks)
-
-    def _sell(self, askers, good, price, t, total_bought, total_cash_purchases):
-        return _market.legacy_sell(self, askers, good, price, t, total_bought, total_cash_purchases)
-
     def _price_decay(self, good):
         return _market.price_decay(self, good)
 
