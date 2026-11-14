@@ -1259,103 +1259,6 @@ def clear_discriminatory(region, good, ref, total_asks, total_bids,
     return units, cash_collected, realized
 
 
-def sell_imports(region, pool, good, price, remaining_qty):
-    """Sell remaining auction demand to import owners."""
-    sold = 0
-    value = 0.0
-    for item in pool:
-        if remaining_qty <= 0:
-            break
-        trader, qty = item[0], item[1]
-        is_parked = item[2] if len(item) > 2 else False
-        take = min(qty, remaining_qty)
-        if take <= 0:
-            continue
-        if is_parked:
-            trader.parked_sub(region.name, good, take)
-        else:
-            trader.inventory_foreign[good.value] -= take
-        home = take * price
-        _fx.fx_add(trader, region.home_currency, home)
-        item[1] -= take
-        remaining_qty -= take
-        sold += take
-        value += home
-    return sold, value
-
-
-def legacy_buy(region, t, good, price, total_asks):
-    """Legacy buy matching logic (used for transport)."""
-    if not hasattr(region, '_cached_hungry_sorted') or region._cached_hungry_turn != t:
-        region._cached_hungry_sorted = sorted(region.agents, key=lambda a: a.hungry_steps, reverse=True)
-        region._cached_hungry_turn = t
-    bidders = region._cached_hungry_sorted
-    total_bought = 0
-    total_cash_purchases = 0.0
-    for a in bidders:
-        if total_asks > total_bought:
-            agent_bid = getattr(a, f'bid_{good.name}', a.bid)
-            bought = max(0, min(agent_bid, min(total_asks - total_bought, int(a.cash / price))))
-            cash = bought * price
-            if bought > 0:
-                _public_write = begin_public_change(None, a)
-                a.cash = max(0.0, a.cash - cash)
-                finish_public_change(_public_write, 'region_market:legacy_buy',
-                                     inputs={'source_writer': 'region_market.py:legacy_buy:f849e32350fdcbd1:1', 'semantic_operation_id': locals().get('operation_id')})
-            total_cash_purchases += cash
-            if bought > 0:
-                if a.is_trader:
-                    if good == Goods.transport:
-                        a.inv_add(good, bought)
-                    elif good != Goods.food:
-                        old_q = a.inv_get(good, 0)
-                        old_c = a.cost_get(good, 0)
-                        total_q = old_q + bought
-                        a.cost_set(good, ((old_q * old_c + bought * price)
-                                          / total_q) if total_q > 0 else price)
-                        a.inventory_export[good.value] += bought
-                    else:
-                        food_needed = max(0, 8 - a.inv_get(good, 0))
-                        keep = min(food_needed, bought)
-                        export = bought - keep
-                        a.inv_add(good, keep)
-                        if export > 0:
-                            old_q = a.inv_get(good, 0)
-                            old_c = a.cost_get(good, 0)
-                            total_q = old_q + export
-                            a.cost_set(good, ((old_q * old_c + export * price)
-                                              / total_q) if total_q > 0 else price)
-                            a.inventory_export[good.value] += export
-                else:
-                    old_quantity = a.inv_get(good, 0)
-                    old_cost = a.cost_get(good, 0)
-                    a.cost_set(good, ((old_quantity * old_cost + bought * price) / (old_quantity + bought)) if (old_quantity + bought) > 0 else price)
-                    a.inv_add(good, bought)
-                    if good == Goods.food:
-                        a.food_purchased += int(bought)
-                total_bought += bought
-                region.bought_log[a.output][good][-1] += bought
-    return total_bought, total_cash_purchases
-
-
-def legacy_sell(region, askers, good, price, t, total_bought, total_cash_purchases):
-    """Legacy sell matching logic (used for transport)."""
-    total_sold = 0
-    total_cash_sales = 0.0
-    for a in askers:
-        if total_sold < total_bought and total_cash_purchases > total_cash_sales:
-            agent_ask = getattr(a, f'ask_{good.name}', a.ask)
-            sold = min(agent_ask, total_bought - total_sold)
-            total_sold += sold
-            _public_write = begin_public_change(None, a)
-            a.cash += sold * price
-            finish_public_change(_public_write, 'region_market:legacy_sell',
-                                 inputs={'source_writer': 'region_market.py:legacy_sell:d3aa7bfd2155e8f7:1', 'semantic_operation_id': locals().get('operation_id')})
-            a.inv_add(good, -sold)
-            total_cash_sales += sold * price
-    return total_cash_sales, total_sold
-
-
 def price_decay(region, good, *, cause_event_ids=None):
     from run_trace import emit
     r = region.recipes[good]
@@ -2452,17 +2355,15 @@ def trade(region, t, *, defer_food_price=False):
             max_demand_ratio = dr
         price = set_price(region, dr, Goods.transport)
         if dr > 0 and tr_bids > 0 and tr_asks > 0:
-            total_bought, tcash = legacy_buy(region, t, Goods.transport, price, tr_asks)
-            askers = sorted(agents, key=lambda a: a.ask_transport, reverse=True)
-            _, total_sold = legacy_sell(region, askers, Goods.transport, price, t,
-                                        total_bought, tcash)
+            from transport_market import settle_transport
+            total_sold = settle_transport(region, agents, price, t)
             region.sold_log[Goods.transport].append(total_sold)
         else:
             region.sold_log[Goods.transport].append(0)
         emit(region, kind='transport_units_sold', record_class='calculation',
              subject=transport_subject, metric_id='goods.sold', unit='units',
              after=region.sold_log[Goods.transport][-1],
-             formula_id='market.legacy_transport_clear.v1',
+             formula_id='market.uniform_transport_clear.v2',
              inputs={'bids': tr_bids, 'asks': tr_asks})
 
     recorded_chart_goods = set(goods_goods) | {Goods.transport}
