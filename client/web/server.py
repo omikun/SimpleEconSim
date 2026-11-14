@@ -75,6 +75,11 @@ class CoCHTTPRequestHandler(BaseHTTPRequestHandler):
         path = parsed.path
         query = urllib.parse.parse_qs(parsed.query)
 
+        if path.startswith('/api/economic-inspector/'):
+            from client.web.economic_inspector import handle_request
+            handle_request(self, path)
+            return
+
         if path.startswith('/api/ai-'):
             self._ai_request('GET', path, query)
             return
