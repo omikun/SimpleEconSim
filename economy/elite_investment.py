@@ -1,8 +1,10 @@
 """Sector selection, company expansion and incorporation."""
 from goods import Goods
 from run_trace import emit
+from read_observations import read_only
 
 
+@read_only
 def scan_sectors(region, trace_enabled):
     """Compare evidenced operating margins, including wages and reachable inputs."""
     from economy.market_math import funded_sales, household_baskets
@@ -17,6 +19,7 @@ def scan_sectors(region, trace_enabled):
     wage = evaluate_worker_reservation_wage(None, region, calculate_labor_market_tightness(region)) if available else 0
     best, margin, evaluations, exclusions = None, 0, [], []
     baskets = household_baskets(region)
+    input_supplies = {None: 0}
     for good, recipe in region.recipes.items():
         if (good in (Goods.gov, Goods.none, Goods.foreign_luxuries, Goods.food)
                 or recipe.get('import_only') or recipe.get('production', 0) <= 0):
@@ -25,13 +28,17 @@ def scan_sectors(region, trace_enabled):
         price = recipe['price'] * getattr(region, 'ASK_URGENCY_MIN', .7)
         demand, _ = funded_sales(region, None, good, turn, price, baskets=baskets)
         from region_market import calculate_ask
-        offers = sum(calculate_ask(region, a, good, price, a.employer is not None)
-                     for a in region.agents if a.alive)
+        offers = (sum(calculate_ask(region, a, good, price, a.employer is not None)
+                      for a in region.agents if a.alive and (
+                          a.inventory_export[good] if a.is_trader else a.inventory[good]) > 0)
+                  if demand > 0 else 0)
         demand = max(0, demand - offers)
         need = recipe.get('numInput', 0)
         source = recipe.get('input')
         input_price = region.recipes.get(source, {}).get('price', 0)
-        supply = sum(a.inv_get(source, 0) for a in region.agents if source is not None and a.alive)
+        if source not in input_supplies:
+            input_supplies[source] = sum(a.inv_get(source, 0) for a in region.agents if a.alive)
+        supply = input_supplies[source]
         feasible = bool(available and demand > 0 and supply >= need)
         units = recipe['production'] * terrain_bonus(region, good) if feasible else 0
         value = min(units, demand) * price - need * input_price - wage

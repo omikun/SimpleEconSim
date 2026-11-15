@@ -2,8 +2,10 @@
 from goods import Goods
 from food_access import household_bid, household_demand, protected_food, MEAL_BID_MULTIPLIER
 from market_order_purpose import OrderPurpose
+from read_observations import fixed_physical_state
 
 
+@fixed_physical_state
 def meal_orders(region, turn, reference, funds):
     from region_market import withdraw_if_needed, calculate_bid_limit, calculate_ask, calculate_ask_price
     from run_trace import emit

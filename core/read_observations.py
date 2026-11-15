@@ -1,8 +1,9 @@
-"""Short-lived observations for explicitly read-only planning stages.
+"""Short-lived observations with explicit economic input lifetimes.
 
-Never wrap a stage that changes cash, inventory, people, rights or prices.
-Nested readers share observations; leaving the outer stage discards everything.
-Context-local storage avoids putting disposable caches in saved game objects.
+Full read stages freeze every input. Financing stages may move money while
+physical facts stay fixed; each nested assessment gets fresh wallet observations.
+Inventory, roster, rights, work or price writers end both kinds of observation.
+Context-local storage keeps these caches outside saved game objects.
 """
 from contextlib import contextmanager
 from contextvars import ContextVar
@@ -11,20 +12,49 @@ from functools import wraps
 _current = ContextVar('economic_read_observations', default=None)
 
 
+class _Window:
+    def __init__(self, physical, financial):
+        self.physical = physical
+        self.financial = financial
+
+
 def observing():
     return _current.get() is not None
 
 
 @contextmanager
 def read_scope():
-    if _current.get() is not None:
+    previous = _current.get()
+    if previous is not None and previous.financial is not None:
         yield
         return
-    token = _current.set({})
+    token = _current.set(_Window(previous.physical if previous else {}, {}))
     try:
         yield
     finally:
         _current.reset(token)
+
+
+@contextmanager
+def physical_scope():
+    """Share physical facts while cash/debt may change; wallets stay live."""
+    if _current.get() is not None:
+        yield
+        return
+    token = _current.set(_Window({}, None))
+    try:
+        yield
+    finally:
+        _current.reset(token)
+
+
+def fixed_physical_state(function):
+    """A stage that keeps people, inventories, rights, work and prices fixed."""
+    @wraps(function)
+    def read(*args, **kwargs):
+        with physical_scope():
+            return function(*args, **kwargs)
+    return read
 
 
 def read_only(function):
@@ -37,7 +67,17 @@ def read_only(function):
 
 
 def observed(function):
-    """Reuse a pure query only inside a declared read-only stage.
+    """Reuse a physical query while its physical inputs remain fixed."""
+    return _observed(function, financial=False)
+
+
+def financial_observed(function):
+    """Reuse a wallet-sensitive query only inside a full read-only stage."""
+    return _observed(function, financial=True)
+
+
+def _observed(function, *, financial):
+    """Reuse a pure query only inside a stage that freezes its inputs.
 
     Arguments must be hashable (game actors and regions have identity hashes).
     Unhashable test/compatibility objects fall back to uncached evaluation.
@@ -45,7 +85,10 @@ def observed(function):
     """
     @wraps(function)
     def read(*args, **kwargs):
-        cache = _current.get()
+        window = _current.get()
+        if window is None:
+            return function(*args, **kwargs)
+        cache = window.financial if financial else window.physical
         if cache is None:
             return function(*args, **kwargs)
         key = function, args, tuple(kwargs.items())

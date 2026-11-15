@@ -9,6 +9,7 @@ import econsim_trade_money as _tm
 import forex as _fx
 from region_logistics import all_routes, transport_cost_per_unit
 from market_order_purpose import OrderPurpose
+from read_observations import fixed_physical_state
 
 
 def borrow_food(region, agent, food_price, t=None):
@@ -59,6 +60,7 @@ def deposit_excess(region, agent, all_goods_price, t=None):
             trace_region=region, t=t, reason='excess_cash_sweep')
 
 
+@fixed_physical_state
 def decide_borrow_deposit(region, agents, all_goods_price, food_price, t):
     for a in agents:
         if not a.alive or getattr(a, 'military_unit_id', None):
