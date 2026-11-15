@@ -340,9 +340,9 @@ def allocate_seasonal_land(region, turn, *, opening=False):
         region._commons_allotment_epoch = epoch
 
 
-def planting_area(region, farm, operator, turn):
+def planting_area(region, farm, operator, turn, *, demand=None):
     """The same replenishment plan is used for sowing and conditional forecasts."""
-    active_area, ordinary = planting_demand(region)
+    active_area, ordinary = planting_demand(region) if demand is None else demand
     share = ordinary * farm['area'] / max(.001, active_area)
     until = turns_until_harvest(region, turn)
     company = getattr(operator, 'company_owned', None)
@@ -364,6 +364,7 @@ def begin_crops(region, turn):
     from households import human
     growers = [f for f in region.farms.values() if f['operator_id'] in people
                and can_operate(region, f, people[f['operator_id']])]
+    demand = planting_demand(region)
     for farm in region.farms.values():
         operator = people.get(farm['operator_id'])
         epoch = (turn + int(getattr(region, 'seasonal_phase_offset', 0))) // 10
@@ -374,7 +375,7 @@ def begin_crops(region, turn):
             continue
         # Plan replenishment at the next harvest, not an inventory on/off gate.
         # Existing grain pays for meals/sales until then and is not all surplus.
-        planned_area, share, stock_at_harvest = planting_area(region, farm, operator, turn)
+        planned_area, share, stock_at_harvest = planting_area(region, farm, operator, turn, demand=demand)
         farm['planting_plan'] = {'turn': turn, 'area': planned_area,
                                  'expected_need_share': share, 'expected_stock_at_harvest': stock_at_harvest}
         seed_need = planned_area * SEED_PER_AREA

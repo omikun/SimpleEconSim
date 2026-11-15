@@ -30,7 +30,7 @@ class FoodInventory(list):
     def __getitem__(self, index):
         if isinstance(index, slice):
             return list(self)[index]
-        value = super().__getitem__(index)
+        value = list.__getitem__(self, index)
         i = index if index >= 0 else len(self) + index
         return value / SCALE if i in EDIBLE else value
 

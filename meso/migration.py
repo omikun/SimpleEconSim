@@ -158,13 +158,19 @@ def run_migrations(t, regions, rng=None):
     for source in regions:
         rebuild(source, t)
         moved = 0
+        people = {a.id: a for a in source.agents}
+        positions = {a.id: i for i, a in enumerate(source.agents)}
+        offers = None
+        closing_needs = {}
         for row in source.households.values():
             if moved >= MIGRATION_MAX_PER_TILE:
                 break
-            person = next((a for a in source.agents if a.id == row['buyer_id']), None)
+            person = people.get(row['buyer_id'])
             if person is None or not working_adult(person, t) or getattr(person, 'subsistence_journey', None):
                 continue
-            family = [a for a in source.agents if a.id in row['members'] and human(a)]
+            family = sorted((people[pid] for pid in row['members']
+                             if pid in people and human(people[pid])),
+                            key=lambda a: positions[a.id])
             meal_need = sum(basic_food_units(a) for a in family)
             # Use the actual closing gap and inability to buy the next meal.
             missing = max(0, meal_need - sum(food(a) for a in family))
@@ -173,7 +179,10 @@ def run_migrations(t, regions, rng=None):
             price = max(.01, source.recipes[Goods.food]['price'])
             local_food = sum(potential(a, source) for a in family)
             from food_access import food_surplus
-            offered = sum(food_surplus(a, source) for a in source.agents if a not in family)
+            if offers is None:
+                offers = [(a.id, food_surplus(a, source)) for a in source.agents]
+            family_ids = {a.id for a in family}
+            offered = sum(value for ident, value in offers if ident not in family_ids)
             purchased = min(offered, max(0, funds) / price)
             if not missing or purchased + local_food >= missing:
                 continue
@@ -204,7 +213,10 @@ def run_migrations(t, regions, rng=None):
                     source.subsistence_migration_log = [*getattr(source, 'subsistence_migration_log', []),
                         {'turn': t, 'person_id': person.id, 'destination': dest.name, 'reason': reason}][-100:]
                     continue
-                local = sum(max(0, basic_food_units(a) - food(a)) for a in dest.agents if human(a))
+                if dest.name not in closing_needs:
+                    closing_needs[dest.name] = sum(max(0, basic_food_units(a) - food(a))
+                                                  for a in dest.agents if human(a))
+                local = closing_needs[dest.name]
                 spare = capacity(dest, t) - local - reserved.get(dest.name, 0)
                 if spare >= meal_need:
                     choices.append((spare, dest.name, dest))

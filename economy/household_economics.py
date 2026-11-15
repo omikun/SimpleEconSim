@@ -24,11 +24,11 @@ def operating_outlook(person, region, turn, output=None):
         return None
     price = recipe.get('price', 0)
     if good == Goods.food:
-        demand, _ = funded_sales(region, person, good, turn, price)
         from agriculture import farm_return
         value, _ = farm_return(region, person, turn)
         units = value / max(.01, price)
         kept = min(need, units)
+        demand = funded_sales(region, person, good, turn, price)[0] if units > kept else 0
         return (kept + min(max(0, units - kept), demand)) * price - costs
     from labor_choice import can_enter_independent_trade, occupational_tenure_multiplier
     if not can_enter_independent_trade(person, good, 0, turn)[0]:
