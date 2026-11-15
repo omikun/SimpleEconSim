@@ -1,0 +1,59 @@
+{
+  "left": "tmp/performance-budget/baseline",
+  "right": "tmp/performance-budget/read-scans",
+  "gameplay_equal": true,
+  "census_metrics_rng_equal": true,
+  "state": {
+    "objects": 678928,
+    "raw_differing_objects": 2,
+    "normalized_treaty_identities": 1,
+    "normalized_object_stream_sha256": "f30ff2b50173a853d39ba668a1c23d7b044b45b47b56ecd699b17c4fa5a2cee7",
+    "equal": true,
+    "identity_maps": [
+      {
+        "tr_trad_Chi_Jap_e977e5": "treaty:[\"China\",\"Japan\",\"trade_pact\",23]"
+      },
+      {
+        "tr_trad_Chi_Jap_3cc43b": "treaty:[\"China\",\"Japan\",\"trade_pact\",23]"
+      }
+    ],
+    "rule": "Only Treaty.treaty_id and exact references to its declared identity are renamed; every other byte in the canonical object stream remains compared"
+  },
+  "latency": [
+    {
+      "turns": 30,
+      "mean": 3.9333954361577828,
+      "median": 3.076556687359698,
+      "p95": 7.759311374975368,
+      "maximum": 8.894938832847401,
+      "below_one_second": 0
+    },
+    {
+      "turns": 30,
+      "mean": 1.9331594444733733,
+      "median": 1.4891515834024176,
+      "p95": 3.7883517080917954,
+      "maximum": 4.654774708906189,
+      "below_one_second": 5
+    }
+  ],
+  "last_ten_latency": [
+    {
+      "turns": 8,
+      "mean": 6.91840354676242,
+      "median": 6.740880645927973,
+      "p95": 8.894938832847401,
+      "maximum": 8.894938832847401,
+      "below_one_second": 0
+    },
+    {
+      "turns": 8,
+      "mean": 3.366966484405566,
+      "median": 3.1324926459928975,
+      "p95": 4.654774708906189,
+      "maximum": 4.654774708906189,
+      "below_one_second": 0
+    }
+  ],
+  "note": "Only declared opaque treaty identities are normalized. All other canonical state is compared exactly. Profiled turns are excluded from latency summaries."
+}
