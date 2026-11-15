@@ -200,12 +200,15 @@ class Bank():
                              'bank_deposits': self.total_deposits})
             return 0
         from economy.credit_policy import assessment, record_borrow, credit_limit, MAX_UNPROFITABLE_BORROW_TURNS
-        borrowable_amount = credit_limit(region, self, agent, t)
-        amount = clamp(amount, 0, borrowable_amount)
-        # The numeric limit already enforces eligibility and proposed interest.
-        # Build explanatory evidence only when a recorder will consume it.
-        credit = (assessment(region, agent, t, amount)
-                  if getattr(trace_region, '_run_trace', None) is not None else None)
+        from read_observations import read_scope
+        # Reuse operating evidence while quoting; discard it before cash/debt writes.
+        with read_scope():
+            borrowable_amount = credit_limit(region, self, agent, t)
+            amount = clamp(amount, 0, borrowable_amount)
+            # The numeric limit already enforces eligibility and proposed interest.
+            # Build explanatory evidence only when a recorder will consume it.
+            credit = (assessment(region, agent, t, amount)
+                      if getattr(trace_region, '_run_trace', None) is not None else None)
         if credit is not None and not credit['allowed']:
             if trace_region is not None:
                 from run_trace import emit

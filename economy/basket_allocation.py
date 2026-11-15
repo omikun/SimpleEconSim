@@ -7,12 +7,16 @@ from functools import lru_cache
 
 
 def allocate_basket(cash, resources, requests, choices):
+    return orders_from_rows(basket_rows(cash, resources, requests, choices))
+
+
+def orders_from_rows(rows):
     return {good: {'quantity': quantity, 'limit': limit, 'uses': list(uses)}
-            for good, quantity, limit, uses in _allocate(cash, resources, requests, choices)}
+            for good, quantity, limit, uses in rows}
 
 
 @lru_cache(maxsize=8192)
-def _allocate(cash, resources, requests, choices):
+def basket_rows(cash, resources, requests, choices):
     remaining = cash
     orders = {}
 

@@ -1,5 +1,5 @@
 """Pure local asking terms; tracing remains in the market owner."""
-from read_observations import financial_observed
+from read_observations import financial_observed, observed
 
 
 def ask_terms(reference, stock, maximum, hungry, lower, upper):
@@ -12,16 +12,16 @@ def ask_terms(reference, stock, maximum, hungry, lower, upper):
 @financial_observed
 def household_baskets(region):
     """Preview the actual household order rule without withdrawing savings."""
-    from abundance import enabled, household, household_plan
+    from abundance import enabled, household, household_plan_view
     from economy.credit_policy import accessible_deposits
     if not enabled(region):
         return {}
     bank = getattr(region, 'bank', None)
-    return {a.id: household_plan(region, a, budget=max(0, a.cash) + accessible_deposits(bank, a))
+    return {a.id: household_plan_view(region, a, max(0, a.cash) + accessible_deposits(bank, a))
             for a in region.agents if household(a)}
 
 
-@financial_observed
+@observed
 def _recent_sales(region, turn):
     latest, quantities = {}, {}
     for event in getattr(region, 'economic_events', ()):
@@ -37,7 +37,7 @@ def _recent_sales(region, turn):
     return quantities
 
 
-@financial_observed
+@observed
 def _buyers(region):
     return {a.id: a for a in getattr(region, 'agents', ()) if getattr(a, 'alive', True)}
 
