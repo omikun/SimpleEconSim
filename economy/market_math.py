@@ -1,4 +1,5 @@
 """Pure local asking terms; tracing remains in the market owner."""
+from read_observations import observed
 
 
 def ask_terms(reference, stock, maximum, hungry, lower, upper):
@@ -8,6 +9,7 @@ def ask_terms(reference, stock, maximum, hungry, lower, upper):
     return reference * multiplier, scarcity, urgency, multiplier
 
 
+@observed
 def household_baskets(region):
     """Preview the actual household order rule without withdrawing savings."""
     from abundance import enabled, household, household_plan

@@ -1,6 +1,7 @@
 """Finite regional commons food, gathered using the shared work budget."""
 from goods import Goods
 from food_inventory import milli
+from read_observations import observed
 
 BASE_FORAGE_YIELD = 8
 
@@ -30,11 +31,17 @@ def capacity(region, turn=None):
     return max(0, float(getattr(region, 'commons_capacity', 0)) - background_use) * commons_access(region) * seasonal
 
 
+@observed
+def _eligible_users(region):
+    return sum(can_forage(a, region) for a in region.agents)
+
+
+@observed
 def potential(agent, region):
     from nutrition import basic_food_units
     if not can_forage(agent, region):
         return 0.0
-    users = sum(can_forage(a, region) for a in region.agents)
+    users = _eligible_users(region)
     return min(basic_food_units(agent), capacity(region) / max(1, users), BASE_FORAGE_YIELD)
 
 

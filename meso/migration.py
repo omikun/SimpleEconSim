@@ -7,6 +7,7 @@ law restricts it; destination commons capacity is reserved before travel.
 import forex as fx
 import wilderness as wd
 from goods import Goods
+from read_observations import read_only
 
 
 MIGRATION_COOLDOWN = 20
@@ -141,6 +142,7 @@ def arrive_subsistence_moves(t, regions):
     return events
 
 
+@read_only
 def run_migrations(t, regions, rng=None):
     """Plan one-turn household moves after loss of viable local subsistence."""
     from households import rebuild, human, food

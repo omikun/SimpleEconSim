@@ -4,6 +4,7 @@ from __future__ import annotations
 import math
 from goods import Goods
 from nutrition import appetite_units, basic_food_units
+from read_observations import observed
 
 MEAL_BID_MULTIPLIER = 1.75
 
@@ -64,6 +65,7 @@ def protected_food(actor, region, *, emergency=False):
     return max(0, demand['target'] + independent_food_inputs(actor, region) - other_food)
 
 
+@observed
 def food_surplus(actor, region, *, emergency=False):
     if not actor.alive or actor.is_government or actor.is_trader:
         return 0

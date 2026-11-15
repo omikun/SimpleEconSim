@@ -5,6 +5,7 @@ Money remains individually owned; household_finance delegates meal payments.
 from __future__ import annotations
 from goods import Goods
 from nutrition import appetite_units, basic_food_units
+from read_observations import observed
 
 
 def human(person):
@@ -70,6 +71,7 @@ def food(person):
     return max(0, person.inv_get(Goods.food, 0)) + max(0, person.inv_get(Goods.prepared_food, 0))
 
 
+@observed
 def demand(person, region, *, reserve_turns=None):
     family = members(person, region)
     ordinary = sum(basic_food_units(p) for p in family)
