@@ -8,6 +8,7 @@ from logger import loginfo
 import econsim_trade_money as _tm
 import forex as _fx
 from region_logistics import all_routes, transport_cost_per_unit
+from market_order_purpose import OrderPurpose
 
 
 def borrow_food(region, agent, food_price, t=None):
@@ -399,12 +400,16 @@ def calculate_ask_price(region, agent, good, ref, *, offer_quantity=None,
     return ask
 
 
-def calculate_bid_limit(region, agent, good, ref, demand_ratio, quantity, *, use_household_plan=True):
+def calculate_bid_limit(region, agent, good, ref, demand_ratio, quantity, *,
+                        use_household_plan=True, purpose=None):
     """Maximum price this submitted order will pay per unit.
 
     The reference is the neutral quote. Funded excess demand raises the limit
-    gradually, allowing competing buyers to bid for scarce stock.
+    gradually. Explicit consumption orders bypass business margin/reserve caps;
+    production and resale purposes retain their respective value ceilings.
     """
+    if purpose is not None:
+        purpose = OrderPurpose(purpose)
     if quantity <= 0 or ref <= 0:
         return 0.0
     pressure = max(0.0, min(2.0, float(demand_ratio) - 1.0))
@@ -417,7 +422,8 @@ def calculate_bid_limit(region, agent, good, ref, demand_ratio, quantity, *, use
     # Bound productive buyers by output value after direct payroll. This is a
     # ceiling, not a profit forecast: debts, transport, and unsold output can
     # still make the recipe unprofitable. A person's meal is not an input bid.
-    if input_good(region, agent) == good and (good != Goods.food or agent.is_corporation):
+    if (purpose in (None, OrderPurpose.PRODUCTION) and input_good(region, agent) == good
+            and (purpose == OrderPurpose.PRODUCTION or good != Goods.food or agent.is_corporation)):
         recipe = region.recipes.get(agent.output, {})
         input_units = max(0.0, float(recipe.get('numInput', 0)))
         output_units = max(0.0, float(recipe.get('production', 0)))
@@ -428,7 +434,7 @@ def calculate_bid_limit(region, agent, good, ref, demand_ratio, quantity, *, use
                          * len(getattr(agent, 'employees', ())))
             limit = min(limit, max(0.0, (output_value - payroll) / input_units))
 
-    if getattr(agent, 'is_trader', False):
+    if purpose in (None, OrderPurpose.RESALE) and getattr(agent, 'is_trader', False):
         dest = getattr(agent, 'destination_region', None) or region.destination_region
         if dest is not None:
             desk = region.forex_desks.get(dest.name) or getattr(region, 'forex', None)
@@ -447,8 +453,11 @@ def calculate_bid_limit(region, agent, good, ref, demand_ratio, quantity, *, use
     planned = household_order(region, agent, good) if use_household_plan else None
     if planned is not None:
         limit = min(limit, planned['limit'])
+    limit = max(0.0, min(limit, available_cash / quantity))
+    if purpose == OrderPurpose.CONSUMPTION:
+        return limit
     from economy.elite_plan_orders import cap_limit
-    return cap_limit(region, agent, good, quantity, max(0.0, min(limit, available_cash / quantity)))
+    return cap_limit(region, agent, good, quantity, limit)
 
 
 def import_ask_price(region, trader, good, *, source_unit_cost=None,
@@ -691,6 +700,9 @@ def clear_discriminatory(region, good, ref, total_asks, total_bids,
     """Clear one good, using the exact submitted local quantities when given."""
     from run_trace import emit
     book = []
+    buyer_orders = {row['agent'].id: row for row in (local_orders or {}).get('buyers', ())}
+    for row in buyer_orders.values():
+        row['spent_cash'] = 0.0
     if local_orders is not None:
         for row in local_orders.get('sellers', ()):
             seller, qty = row['agent'], int(row['quantity'])
@@ -811,7 +823,10 @@ def clear_discriminatory(region, good, ref, total_asks, total_bids,
                 break
             unit_price = (ask + bid_limit) / 2.0 if math.isfinite(bid_limit) else ask
             from economy.elite_plan_orders import spendable_cash
-            afford = int(spendable_cash(region, buyer) / unit_price) if unit_price > 0 else want
+            order = buyer_orders.get(buyer.id, {})
+            consumption = order.get('purpose') == OrderPurpose.CONSUMPTION
+            available = max(0, buyer.cash) if consumption else spendable_cash(region, buyer)
+            afford = int(available / unit_price) if unit_price > 0 else want
             take = min(remaining, want, max(0, afford), total_bids - units)
             if take <= 0:
                 bi += 1
@@ -829,6 +844,8 @@ def clear_discriminatory(region, good, ref, total_asks, total_bids,
             seller_cash_write_ids = []
             _public_write = begin_public_change(None, buyer)
             buyer.cash -= cost
+            if buyer.id in buyer_orders:
+                order['spent_cash'] += cost
             buyer_cash_write_ids = finish_public_change(
                 _public_write, 'region_market:clear_discriminatory',
                 inputs={'source_writer': 'region_market.py:clear_discriminatory:0454d7f101b16a8d:1',
@@ -913,7 +930,7 @@ def clear_discriminatory(region, good, ref, total_asks, total_bids,
                 seller.inventory[good.value] -= take
 
             exported_acquisition_qty = 0
-            if getattr(buyer, 'is_trader', False):
+            if getattr(buyer, 'is_trader', False) and not consumption:
                 if good == Goods.transport:
                     buyer.inv_add(good, take)
                 elif good != Goods.food:
@@ -1022,6 +1039,7 @@ def clear_discriminatory(region, good, ref, total_asks, total_bids,
                                    'route_history': route_history,
                                    'source_acquisitions': sold_source_acquisitions,
                                    'unit_price': unit_price, 'total_paid': cost,
+                                   'order_purpose': order.get('purpose'),
                                    **shipment_cost_detail,
                                    'buyer_cash_before': buyer_cash_before,
                                    'buyer_cash_after': buyer.cash,
@@ -1112,6 +1130,7 @@ def clear_discriminatory(region, good, ref, total_asks, total_bids,
                 amount=cost, source_id=sale_id,
                 detail={**buyer_order_provenance.get(buyer.id, {}),
                         'unit_price': unit_price, 'imported': bool(is_import),
+                        'order_purpose': order.get('purpose'),
                         'parked': bool(is_parked), 'shipment_id': shipment_id,
                         'source_unit_cost': source_unit_cost,
                         'freight_per_unit': freight_per_unit,
@@ -1227,7 +1246,8 @@ def clear_discriminatory(region, good, ref, total_asks, total_bids,
                                   if buyer_order_event_ids.get(buyer.id) else None),
                  inputs={'submitted': submitted, 'unfilled': unfilled, 'reason': reason,
                          'cash_before': opening_cash[buyer.id], 'cash_after': buyer.cash,
-                         'unit_limit': bid_limits.get(buyer.id), 'lowest_ask': lowest_ask})
+                         'unit_limit': bid_limits.get(buyer.id), 'lowest_ask': lowest_ask,
+                         'order_purpose': buyer_orders.get(buyer.id, {}).get('purpose')})
     region.__dict__.setdefault('_auction_import_sales_by_source', {})
     region.__dict__.setdefault('_auction_import_sale_trace_ids', {})
     region._auction_import_sales_by_source[good] = import_sales_by_source
@@ -2388,53 +2408,13 @@ def food_after_payroll(region, t):
     if getattr(region, '_food_after_payroll_turn', None) == t:
         return 0
     region._food_after_payroll_turn = t
-    from food_access import household_bid
+    from household_finance import HouseholdMealFunds
+    from household_market import meal_orders
     from run_trace import emit
     pending = getattr(region, '_food_market_pending', None)
     if pending is not None and pending['turn'] != t:
         pending = None
     ref = pending['reference'] if pending else region.recipes[Goods.food]['price']
-    orders = {'buyers': [], 'sellers': []}
-    for a in region.agents:
-        if not a.alive or getattr(a, 'military_unit_id', None) or a.is_government or getattr(a, 'business_closed', False):
-            continue
-        quantity = 0
-        if not a.is_corporation:
-            # The one household purchasing phase covers meals and credible reserves.
-            a.remainingCash = a.cash
-            desired = household_demand(a, region)['desired']
-            funding_ids = list(getattr(region, 'household_budget_funding', {}).get(a.id, []))
-            withdraw_if_needed(region, a, ref * 1.75, desired, t=t, trace_event_ids=funding_ids)
-            quantity, demand, _ = household_bid(a, region, ref, a.cash)
-            if quantity:
-                limit = calculate_bid_limit(region, a, Goods.food, ref, 2, quantity, use_household_plan=False)
-                event_id = emit(region, kind='market_buyer_order_submitted', record_class='decision',
-                    phase='trade', subject={'type': 'tile', 'id': region.name,
-                                          'buyer_id': a.id, 'good': 'food'},
-                    metric_id='goods.buyer_bid_quantity', unit='units', after=quantity,
-                    confidence='exact', explanation_status='submitted_order_inputs_recorded',
-                    cause_event_ids=funding_ids or None,
-                    inputs={'order_rule': 'household_meal_and_replenishment', 'food_demand': demand,
-                            'cash_funding_event_ids': funding_ids,
-                            'cash_at_bid': a.cash, 'reference_price': ref,
-                            'unit_limit': limit, 'submitted_quantity': quantity})
-                orders['buyers'].append({'agent': a, 'quantity': quantity,
-                                         'limit_price': limit, 'quantity_event_id': event_id})
-        offer = calculate_ask(region, a, Goods.food, ref, a.employer is not None)
-        if offer > 0 and quantity == 0:
-            seller_event = emit(region, kind='market_seller_order_submitted', record_class='decision',
-                phase='trade', subject={'type': 'tile', 'id': region.name,
-                                       'seller_id': a.id, 'good': 'food'},
-                metric_id='goods.seller_offer_quantity', unit='units', after=int(offer),
-                confidence='exact', explanation_status='submitted_order_inputs_recorded',
-                inputs={'offer_rule': 'post_payroll_food_surplus', 'quantity': int(offer),
-                        'inventory_before_order': a.inv_get(Goods.food, 0),
-                        'reserved_inventory': protected_food(a, region)})
-            orders['sellers'].append({'agent': a, 'quantity': int(offer),
-                'limit_price': calculate_ask_price(region, a, Goods.food, ref),
-                'quantity_event_id': seller_event})
-    bids = sum(r['quantity'] for r in orders['buyers'])
-    asks = sum(r['quantity'] for r in orders['sellers'])
     old_imports = {name: getattr(region, name, {}).get(Goods.food) for name in
                   ('_auction_import_sales', '_auction_import_sales_by_source',
                    '_auction_import_sale_trace_ids')}
@@ -2442,8 +2422,12 @@ def food_after_payroll(region, t):
     import_pool = []
     for other in region.neighbors.values():
         import_pool.extend(list(item) for item in pending_imports(region, other).get(Goods.food, ()))
-    units, paid, realized = clear_discriminatory(region, Goods.food, ref, asks, bids,
-                                                import_pool, region.agents, t, local_orders=orders)
+    with HouseholdMealFunds(region, t) as funds:
+        orders = meal_orders(region, t, ref, funds)
+        bids = sum(row['quantity'] for row in orders['buyers'])
+        asks = sum(row['quantity'] for row in orders['sellers'])
+        units, paid, realized = clear_discriminatory(
+            region, Goods.food, ref, asks, bids, import_pool, region.agents, t, local_orders=orders)
     late_id = region._auction_import_sale_trace_ids.get(Goods.food)
     early = old_imports['_auction_import_sales'] or (0, 0.0)
     late = region._auction_import_sales.get(Goods.food, (0, 0.0))

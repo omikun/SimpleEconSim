@@ -5,6 +5,8 @@ import math
 from goods import Goods
 from nutrition import appetite_units, basic_food_units
 
+MEAL_BID_MULTIPLIER = 1.75
+
 
 def prepared_food_units(person):
     """Read the calorie-equivalent meal stock, including older/mock wallets."""
@@ -76,6 +78,6 @@ def household_bid(person, region, price, cash, *, reserve_turns=None):
         demand['desired'] += demand['input_reserve']
     # Establish the per-unit budget before the quantity. The maximum nutrition
     # urgency premium is 75%; unspent cash remains available at settlement.
-    unit_budget = min(max(0, cash), max(0, price) * 1.75)
+    unit_budget = min(max(0, cash), max(0, price) * MEAL_BID_MULTIPLIER)
     quantity = min(math.ceil(demand['desired']), max(0, math.floor(cash / unit_budget))) if unit_budget else 0
     return quantity, demand, unit_budget
