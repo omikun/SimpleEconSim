@@ -134,16 +134,24 @@ def can_operate(region, farm, operator):
 def seed_gap(region, person):
     if phase(region) not in (8, 9, 0, 1):
         return 0.0
+    from read_observations import observing
+    gaps = _seed_requirements(region) if observing() else _seed_requirements(region, person)
+    return gaps.get(id(person), 0.0)
+
+
+@observed
+def _seed_requirements(region, person=None):
     actors = living_actors(region)
-    gap = 0.0
+    gaps = {}
     for farm in getattr(region, 'farms', {}).values():
         operator = actors.get(farm['operator_id'])
-        company = getattr(operator, 'company_owned', None)
-        funder = company if company is not None and company.output == Goods.food and not getattr(company, 'business_closed', False) else operator
-        if (funder is person and can_operate(region, farm, operator)
+        funder = operating_producer(operator)
+        if (funder is not None and (person is None or funder is person)
+                and can_operate(region, farm, operator)
                 and (not farm.get('crop') or farm['crop']['closed'])):
-            gap += max(0, farm['area'] * SEED_PER_AREA - balance(farm))
-    return gap
+            key = id(funder)
+            gaps[key] = gaps.get(key, 0.0) + max(0, farm['area'] * SEED_PER_AREA - balance(farm))
+    return gaps
 
 
 def yield_factor(region, operator, turn, *, farm=None):

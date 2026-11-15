@@ -3,7 +3,7 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
-from read_observations import observed, read_scope
+from read_observations import observed, financial_observed, read_scope, physical_scope
 
 
 class Holder:
@@ -11,6 +11,29 @@ class Holder:
 
 
 class ReadObservationTests(unittest.TestCase):
+    def test_cash_writers_share_physical_facts_but_next_assessment_reads_new_wallet(self):
+        state = Holder()
+        state.cash, state.food = 5, 3
+        physical_calls = []
+
+        @observed
+        def food(actor):
+            physical_calls.append(actor.food)
+            return actor.food
+
+        wallet = financial_observed(lambda actor: actor.cash)
+        with physical_scope():
+            self.assertEqual(wallet(state), 5)
+            with read_scope():
+                self.assertEqual(wallet(state), 5)
+                self.assertEqual(food(state), 3)
+            state.cash = 9
+            self.assertEqual(wallet(state), 9)
+            with read_scope():
+                self.assertEqual(wallet(state), 9)
+                self.assertEqual(food(state), 3)
+        self.assertEqual(physical_calls, [3])
+
     def test_nested_queries_share_observations_but_later_stages_refresh(self):
         state = Holder()
         state.cash = 5

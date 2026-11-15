@@ -7,9 +7,10 @@ from __future__ import annotations
 
 import math
 from collections import Counter
-from read_observations import read_only
+from read_observations import read_only, observed
 
 
+@observed
 def working_adult(person, turn):
     from labor_choice import career_lifecycle_age
     return (getattr(person, 'alive', True)
@@ -20,6 +21,7 @@ def working_adult(person, turn):
             and career_lifecycle_age(person, turn) >= 14)
 
 
+@observed
 def profession(person):
     from goods import Goods
     employer = getattr(person, 'employer', None)
