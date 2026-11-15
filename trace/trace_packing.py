@@ -143,8 +143,11 @@ def _same(left, right):
             and (type(left) is not float or math.copysign(1, left) == math.copysign(1, right)))
 
 
+_CANONICAL_ENCODER = json.JSONEncoder(sort_keys=True, separators=(',', ':'), allow_nan=False)
+
+
 def canonical(value):
-    return json.dumps(value, sort_keys=True, separators=(',', ':'), allow_nan=False)
+    return _CANONICAL_ENCODER.encode(value)
 
 
 def freeze(value, budget):
@@ -283,6 +286,10 @@ def pack(rows, *, sparse=True):
 
 
 def unpack(packet):
+    if packet.get('version') == 3:
+        from trace_json_capture import unpack_json
+        yield from unpack_json(packet)
+        return
     if packet.get('version') not in (1, 2): raise ValueError('unsupported packed event version')
     header, schemas, rows = packet['header'], packet['schemas'], packet['rows']
     if not isinstance(header, dict) or not isinstance(schemas, list) or not isinstance(rows, list) or not rows:

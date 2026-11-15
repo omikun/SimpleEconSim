@@ -17,6 +17,9 @@ from trace_packing import (PreparedEvent, RecentEvents, COVERAGE_RULE, BASELINE_
 
 
 SCHEMA_VERSION = 1
+PERSON_FLOW_KINDS = frozenset(('birth', 'person_died', 'person_role_conversion',
+    'migration_departure', 'migration_arrival', 'enlisted_person_departure',
+    'enlisted_person_arrival', 'scenario_person_departure', 'scenario_person_arrival'))
 
 
 @lru_cache(maxsize=32768, typed=True)
@@ -444,14 +447,8 @@ class RunTrace:
                     and subject is not None):
                 self._technology_events[(str(subject.get('id')),
                                          str(subject.get('tech_id')))] = row['event_id']
-        person_flow_kinds = {
-            'birth', 'person_died', 'person_role_conversion',
-            'migration_departure', 'migration_arrival',
-            'enlisted_person_departure', 'enlisted_person_arrival',
-            'scenario_person_departure', 'scenario_person_arrival',
-        }
         if (self.write_error is None
-                and (kind in person_flow_kinds
+                and (kind in PERSON_FLOW_KINDS
                      or metric_id in ('labor.occupation_change', 'labor.status_change', 'people.role'))):
             event_inputs = row.get('inputs') or {}
             event_subject = row.get('subject') or {}

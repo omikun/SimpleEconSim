@@ -1041,7 +1041,7 @@ def clear_discriminatory(region, good, ref, total_asks, total_bids,
                                    'route_history': route_history,
                                    'source_acquisitions': sold_source_acquisitions,
                                    'unit_price': unit_price, 'total_paid': cost,
-                                   'order_purpose': order.get('purpose'),
+                                   'order_purpose': str(order['purpose']) if order.get('purpose') is not None else None,
                                    **shipment_cost_detail,
                                    'buyer_cash_before': buyer_cash_before,
                                    'buyer_cash_after': buyer.cash,
@@ -1249,7 +1249,8 @@ def clear_discriminatory(region, good, ref, total_asks, total_bids,
                  inputs={'submitted': submitted, 'unfilled': unfilled, 'reason': reason,
                          'cash_before': opening_cash[buyer.id], 'cash_after': buyer.cash,
                          'unit_limit': bid_limits.get(buyer.id), 'lowest_ask': lowest_ask,
-                         'order_purpose': buyer_orders.get(buyer.id, {}).get('purpose')})
+                         'order_purpose': (str(buyer_orders[buyer.id]['purpose'])
+                                           if buyer_orders.get(buyer.id, {}).get('purpose') is not None else None)})
     region.__dict__.setdefault('_auction_import_sales_by_source', {})
     region.__dict__.setdefault('_auction_import_sale_trace_ids', {})
     region._auction_import_sales_by_source[good] = import_sales_by_source
