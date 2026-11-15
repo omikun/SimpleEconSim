@@ -1,4 +1,7 @@
-"""Stable guardian/dependent households; food sharing does not pool money."""
+"""Stable guardian/dependent households and shared physical food requirements.
+
+Money remains individually owned; household_finance delegates meal payments.
+"""
 from __future__ import annotations
 from goods import Goods
 from nutrition import appetite_units, basic_food_units

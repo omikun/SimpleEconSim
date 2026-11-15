@@ -1,0 +1,21 @@
+{
+  "branch": "codex/household-food-purchasing",
+  "tests_passed": 103,
+  "new_regression_tests": 12,
+  "turns": 20,
+  "seed": 4243,
+  "source_signature": "0e89cc8918dc3a2567a709e3258d4e1d45446ac9c58370f67b0d8d7c8e21525f",
+  "source_unchanged": true,
+  "final_state_signature": "d4d4a6918973679f682799a976a6b136b9f6f104b8dd1833b020c9a7af12b600",
+  "cash_conservation_violations": [],
+  "observed_personal_food_purchase_results": 3369,
+  "zero_price_consumption_bids": 0,
+  "dependent_advances": 2,
+  "dependent_refunds": 2,
+  "dataset": "/private/tmp/coc-gameplay-clean/tmp/household-food-fix-final/4243-active",
+  "existing_100_turn_dashboard": "Pre-fix baseline; not replaced by this 20-turn smoke run",
+  "known_baseline_failures": [
+    "tests.test_market_affordability_trace (2 tests)",
+    "tests.test_state_handler.TestStateMutationHandler.test_strict_mode_rejects_overdraft_nan_and_dead_agent_mutation"
+  ]
+}

@@ -156,6 +156,7 @@ class FoodAccessTests(unittest.TestCase):
         firm.wage = 2
         firm.max_employees = 4
         self.region.scenario_owner_policy = True
+        self.region.responsive_wages = False
         with patch('region_labor.calculate_labor_market_tightness', return_value=2), patch(
                 'region_labor.calculate_firm_wage_ceiling', return_value=10), patch(
                 'region_labor.evaluate_worker_reservation_wage', return_value=8):
