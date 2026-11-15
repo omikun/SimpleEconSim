@@ -4,8 +4,10 @@ from goods import Goods
 from nutrition import basic_food_units
 from households import human, food
 from food_accounts import stocks
+from read_observations import read_only
 
 
+@read_only
 def snapshot(region):
     from agriculture import expected_harvest, phase, turns_until_harvest, SEED_PER_AREA
     from career_transitions import profession, working_adult

@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import math
 from collections import Counter
+from read_observations import read_only
 
 
 def working_adult(person, turn):
@@ -134,9 +135,9 @@ def step_careers(region, turn, *, independent=True):
     if not gameplay_flags_for(region).career_mobility:
         region.labor_scheduler_last_turn = turn
         return {'disabled': True, 'processed': 0, 'switched': 0, 'hired': 0}
-    from goods import Goods
+    from livelihood_viability import secured_meals
     from labor_choice import evaluate_offer, attach_worker, apply_career_switch
-    from region_labor import calculate_labor_market_tightness, _record_labor_decision
+    from region_labor import _record_labor_decision
     from run_trace import emit
 
     state = begin_turn(region, turn)
@@ -150,6 +151,66 @@ def step_careers(region, turn, *, independent=True):
     firms = sorted((f for f in region.agents if getattr(f, 'alive', True)
                     and getattr(f, 'is_corporation', False)
                     and not getattr(f, 'business_closed', False)), key=lambda f: f.id)
+    proposals, gains, food_market = _collect_proposals(
+        region, turn, counts, people, firms, independent)
+    prepare_budgets(region, turn, gains)
+    done, switched, hired, entered = set(), 0, 0, 0
+    for gain, _, _, _, person, good, firm, decision, current, value, explanation, penalty in sorted(
+            proposals, key=lambda row: (-row[0], -row[1], row[2], row[3], getattr(row[6], 'id', -1))):
+        if person.id in done:
+            continue
+        old = profession(person)
+        old_employer = getattr(person, 'employer', None)
+        if firm is not None:
+            # Vacancy, complete payroll and input funding can have changed.
+            decision = evaluate_offer(person, firm, region, turn, career_phase=True)
+            if not decision.accepted:
+                continue
+            success = attach_worker(person, firm, turn, decision, region=region)
+            if success:
+                _record_labor_decision(region, decision)
+                hired += 1
+        else:
+            # Recheck physical capacity after earlier entrants took places.
+            fresh, _ = _returns(region, person, good, populations(region, turn), turn)
+            if (fresh - penalty <= current + 1e-9
+                    and secured_meals(region, person, good, fresh - penalty, market=food_market) <=
+                    secured_meals(region, person, old, current, old_employer, food_market) + .001):
+                continue
+            success = apply_career_switch(region, person, good, turn,
+                reason='better_feasible_return', formula_id='labor.career_return.v1',
+                inputs={'current_return': current, 'new_return': value, 'relative_gain': gain,
+                        'feasibility': explanation})
+            if old == good and old_employer is not None:
+                success = True  # Leaving paid work for the same occupation.
+            if success and old_employer is not None:
+                from labor_contract import quit_job
+                quit_job(person, region, turn, penalty=penalty)
+        if success:
+            done.add(person.id)
+            entered += int(old is None)
+            switched += int(old is not None and old != good)
+            emit(region, kind='career_choice', record_class='decision', phase='labor',
+                 subject={'type': 'agent', 'id': person.id, 'tile': region.name},
+                 metric_id='labor.career_choice', unit='occupation', after=good.name,
+                 inputs={'current_return': current, 'new_return': value,
+                         'relative_gain': gain, 'feasibility': explanation})
+    for key, row in state['budgets'].items():
+        emit(region, kind='profession_departure_budget', record_class='calculation', phase='labor',
+             subject={'type': 'tile', 'id': region.name, 'good': key},
+             metric_id='labor.departure_budget', unit='workers', after=row['used'],
+             formula_id='labor.profession_departure_budget.v1', inputs=dict(row))
+    return {'processed': len(people), 'switched': switched, 'hired': hired, 'entered': entered,
+            'n_groups': 1, 'active_group': 0, 'deferred': 0}
+
+
+@read_only
+def _collect_proposals(region, turn, counts, people, firms, independent):
+    """Compare choices against one fixed economic observation window."""
+    from goods import Goods
+    from labor_choice import evaluate_offer
+    from region_labor import calculate_labor_market_tightness, _record_labor_decision
+    from run_trace import emit
     tightness = calculate_labor_market_tightness(region)
     proposals, gains = [], {}
     # Candidate observations are shared across workers; commitments recheck live funding.
@@ -239,52 +300,4 @@ def step_careers(region, turn, *, independent=True):
         emit(region, kind='worker_livelihood_options', record_class='decision', phase='labor',
              subject={'type': 'agent', 'id': person.id, 'tile': region.name},
              metric_id='labor.career_options', unit='return', inputs=record)
-    prepare_budgets(region, turn, gains)
-    done, switched, hired, entered = set(), 0, 0, 0
-    for gain, _, _, _, person, good, firm, decision, current, value, explanation, penalty in sorted(
-            proposals, key=lambda row: (-row[0], -row[1], row[2], row[3], getattr(row[6], 'id', -1))):
-        if person.id in done:
-            continue
-        old = profession(person)
-        old_employer = getattr(person, 'employer', None)
-        if firm is not None:
-            # Vacancy, complete payroll and input funding can have changed.
-            decision = evaluate_offer(person, firm, region, turn, career_phase=True)
-            if not decision.accepted:
-                continue
-            success = attach_worker(person, firm, turn, decision, region=region)
-            if success:
-                _record_labor_decision(region, decision)
-                hired += 1
-        else:
-            # Recheck physical capacity after earlier entrants took places.
-            fresh, _ = _returns(region, person, good, populations(region, turn), turn)
-            if (fresh - penalty <= current + 1e-9
-                    and secured_meals(region, person, good, fresh - penalty, market=food_market) <=
-                    secured_meals(region, person, old, current, old_employer, food_market) + .001):
-                continue
-            success = apply_career_switch(region, person, good, turn,
-                reason='better_feasible_return', formula_id='labor.career_return.v1',
-                inputs={'current_return': current, 'new_return': value, 'relative_gain': gain,
-                        'feasibility': explanation})
-            if old == good and old_employer is not None:
-                success = True  # Leaving paid work for the same occupation.
-            if success and old_employer is not None:
-                from labor_contract import quit_job
-                quit_job(person, region, turn, penalty=penalty)
-        if success:
-            done.add(person.id)
-            entered += int(old is None)
-            switched += int(old is not None and old != good)
-            emit(region, kind='career_choice', record_class='decision', phase='labor',
-                 subject={'type': 'agent', 'id': person.id, 'tile': region.name},
-                 metric_id='labor.career_choice', unit='occupation', after=good.name,
-                 inputs={'current_return': current, 'new_return': value,
-                         'relative_gain': gain, 'feasibility': explanation})
-    for key, row in state['budgets'].items():
-        emit(region, kind='profession_departure_budget', record_class='calculation', phase='labor',
-             subject={'type': 'tile', 'id': region.name, 'good': key},
-             metric_id='labor.departure_budget', unit='workers', after=row['used'],
-             formula_id='labor.profession_departure_budget.v1', inputs=dict(row))
-    return {'processed': len(people), 'switched': switched, 'hired': hired, 'entered': entered,
-            'n_groups': 1, 'active_group': 0, 'deferred': 0}
+    return proposals, gains, food_market

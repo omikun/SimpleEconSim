@@ -36,6 +36,7 @@ ROOT = Path(__file__).resolve().parents[1]
 # account state are already retained through the simulation graph.
 SERVICE_PREFIXES = ('client.', 'render_engine', 'worldview', 'test_', 'tests',
                     'explanations',
+                    'read_observations', 'core.read_observations',
                     'scripts', 'benchmarks', 'sitecustomize', 'logger', 'simulation_checkpoint',
                     'trace_', 'run_trace', 'causal_gap_inventory', 'state_handler')
 

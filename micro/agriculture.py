@@ -3,6 +3,7 @@ from __future__ import annotations
 import math
 from goods import Goods
 from food_accounts import balance, transfer, create, consume, record, reserve, release
+from read_observations import observed
 
 SOW = (0, 1)
 TEND = (2, 3, 4, 5)
@@ -128,6 +129,7 @@ def can_operate(region, farm, operator):
         profession(operator) == Goods.food and effective_access(operator, region, 'field') > 0)
 
 
+@observed
 def seed_gap(region, person):
     if phase(region) not in (8, 9, 0, 1):
         return 0.0
