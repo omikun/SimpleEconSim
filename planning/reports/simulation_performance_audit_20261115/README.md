@@ -1,5 +1,9 @@
 # Simulation turn budget — 15 November 2026
 
+Production implementation and repeated acceptance results are now documented in
+[the implementation report](implementation/README.md). The investigation below
+records the earlier baseline and prototype, before production changes.
+
 The one-second target is not met. Repeated population scans are a substantial
 avoidable cost: an isolated prototype halved native turn time without changing
 the compared canonical economy. Repeated profitability forecasts and recording

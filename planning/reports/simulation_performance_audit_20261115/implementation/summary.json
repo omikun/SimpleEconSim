@@ -1,0 +1,1211 @@
+{
+  "date": "2026-11-15",
+  "gameplay_revision": "9e88d30",
+  "runs": {
+    "acceptance-native": {
+      "seed": 4243,
+      "prototype": "baseline",
+      "trace": false,
+      "revision": "9e88d301fbe7cefc44fd3271269cc1a9d79f6fe7",
+      "source_signature": "df24ea2bc7c6b28b599e121ccaaaa51a20908ab6be37136ae4ab89fe5db5875c",
+      "source_unchanged": true,
+      "tiles": 81,
+      "construction_seconds": 0.0626769580412656,
+      "turns": [
+        {
+          "turn": 1,
+          "seconds": 0.6717798339668661,
+          "profiled": false,
+          "people": 920,
+          "actors": 927,
+          "firms": 2
+        },
+        {
+          "turn": 2,
+          "seconds": 0.6717612501233816,
+          "profiled": false,
+          "people": 919,
+          "actors": 929,
+          "firms": 3
+        },
+        {
+          "turn": 3,
+          "seconds": 0.5926542081870139,
+          "profiled": false,
+          "people": 917,
+          "actors": 931,
+          "firms": 5
+        },
+        {
+          "turn": 4,
+          "seconds": 0.6134844168554991,
+          "profiled": false,
+          "people": 916,
+          "actors": 945,
+          "firms": 18
+        },
+        {
+          "turn": 5,
+          "seconds": 0.6422284999862313,
+          "profiled": false,
+          "people": 915,
+          "actors": 976,
+          "firms": 48
+        },
+        {
+          "turn": 6,
+          "seconds": 0.570566707989201,
+          "profiled": false,
+          "people": 914,
+          "actors": 991,
+          "firms": 62
+        },
+        {
+          "turn": 7,
+          "seconds": 0.5659638331271708,
+          "profiled": false,
+          "people": 914,
+          "actors": 1006,
+          "firms": 75
+        },
+        {
+          "turn": 8,
+          "seconds": 0.6084228339605033,
+          "profiled": false,
+          "people": 955,
+          "actors": 1061,
+          "firms": 89
+        },
+        {
+          "turn": 9,
+          "seconds": 0.5471402921248227,
+          "profiled": false,
+          "people": 989,
+          "actors": 1095,
+          "firms": 89
+        },
+        {
+          "turn": 10,
+          "seconds": 0.7393889168743044,
+          "profiled": false,
+          "people": 1018,
+          "actors": 1136,
+          "firms": 101
+        },
+        {
+          "turn": 11,
+          "seconds": 0.6443840409629047,
+          "profiled": false,
+          "people": 1054,
+          "actors": 1172,
+          "firms": 101
+        },
+        {
+          "turn": 12,
+          "seconds": 0.6617743331007659,
+          "profiled": false,
+          "people": 1082,
+          "actors": 1202,
+          "firms": 103
+        },
+        {
+          "turn": 13,
+          "seconds": 0.7801444171927869,
+          "profiled": false,
+          "people": 1123,
+          "actors": 1243,
+          "firms": 103
+        },
+        {
+          "turn": 14,
+          "seconds": 0.717405749950558,
+          "profiled": false,
+          "people": 1145,
+          "actors": 1266,
+          "firms": 103
+        },
+        {
+          "turn": 15,
+          "seconds": 0.7531825420446694,
+          "profiled": false,
+          "people": 1162,
+          "actors": 1310,
+          "firms": 129
+        },
+        {
+          "turn": 16,
+          "seconds": 0.6730328751727939,
+          "profiled": false,
+          "people": 1183,
+          "actors": 1333,
+          "firms": 129
+        },
+        {
+          "turn": 17,
+          "seconds": 0.6791110001504421,
+          "profiled": false,
+          "people": 1206,
+          "actors": 1358,
+          "firms": 129
+        },
+        {
+          "turn": 18,
+          "seconds": 0.7060614998918027,
+          "profiled": false,
+          "people": 1235,
+          "actors": 1389,
+          "firms": 129
+        },
+        {
+          "turn": 19,
+          "seconds": 0.81524045788683,
+          "profiled": false,
+          "people": 1264,
+          "actors": 1420,
+          "firms": 129
+        },
+        {
+          "turn": 20,
+          "seconds": 0.9759813749697059,
+          "profiled": false,
+          "people": 1274,
+          "actors": 1502,
+          "firms": 199
+        },
+        {
+          "turn": 21,
+          "seconds": 0.931056542089209,
+          "profiled": false,
+          "people": 1284,
+          "actors": 1516,
+          "firms": 201
+        },
+        {
+          "turn": 22,
+          "seconds": 0.929938750108704,
+          "profiled": false,
+          "people": 1298,
+          "actors": 1532,
+          "firms": 201
+        },
+        {
+          "turn": 23,
+          "seconds": 1.1110724590253085,
+          "profiled": false,
+          "people": 1301,
+          "actors": 1537,
+          "firms": 201
+        },
+        {
+          "turn": 24,
+          "seconds": 1.069548208033666,
+          "profiled": false,
+          "people": 1314,
+          "actors": 1558,
+          "firms": 207
+        },
+        {
+          "turn": 25,
+          "seconds": 1.203612708952278,
+          "profiled": false,
+          "people": 1318,
+          "actors": 1612,
+          "firms": 255
+        },
+        {
+          "turn": 26,
+          "seconds": 1.1683466660324484,
+          "profiled": false,
+          "people": 1319,
+          "actors": 1615,
+          "firms": 255
+        },
+        {
+          "turn": 27,
+          "seconds": 1.074939375044778,
+          "profiled": false,
+          "people": 1321,
+          "actors": 1619,
+          "firms": 255
+        },
+        {
+          "turn": 28,
+          "seconds": 1.0706534159835428,
+          "profiled": false,
+          "people": 1328,
+          "actors": 1628,
+          "firms": 255
+        },
+        {
+          "turn": 29,
+          "seconds": 1.0977328340522945,
+          "profiled": false,
+          "people": 1346,
+          "actors": 1648,
+          "firms": 255
+        },
+        {
+          "turn": 30,
+          "seconds": 1.4133272080216557,
+          "profiled": false,
+          "people": 1364,
+          "actors": 1710,
+          "firms": 297
+        },
+        {
+          "turn": 31,
+          "seconds": 1.2536663331557065,
+          "profiled": false,
+          "people": 1369,
+          "actors": 1718,
+          "firms": 298
+        },
+        {
+          "turn": 32,
+          "seconds": 1.2815065409522504,
+          "profiled": false,
+          "people": 1378,
+          "actors": 1729,
+          "firms": 298
+        }
+      ],
+      "latency": {
+        "turns": 32,
+        "mean": 0.8510971914365655,
+        "median": 0.7462857294594869,
+        "p95": 1.2815065409522504,
+        "maximum": 1.4133272080216557,
+        "below_one_second": 22
+      },
+      "last_ten_latency": {
+        "turns": 10,
+        "mean": 1.1744405749253928,
+        "median": 1.1397095625288785,
+        "p95": 1.4133272080216557,
+        "maximum": 1.4133272080216557,
+        "below_one_second": 0
+      },
+      "profiles": [],
+      "prototype_counts": {},
+      "flags": {
+        "nation_ai": true,
+        "construction_projects": true,
+        "private_technology_adoption": true,
+        "wage_quotes": true,
+        "trade_epidemic_spread": true,
+        "migration": true,
+        "frontier_claims": true,
+        "regime": true,
+        "military": true,
+        "wars": true,
+        "diplomacy": true,
+        "innovation": true,
+        "popular_resistance": true,
+        "imperialism": true,
+        "sovereign_bonds": true,
+        "scenario_progression": true,
+        "workhouse": true,
+        "elite_planning": true,
+        "career_mobility": true,
+        "workplace_resistance": true,
+        "foraging": true,
+        "wilderness": true,
+        "feudal_tribute": true,
+        "abundance": true,
+        "national_food_logistics": true,
+        "food_spoilage": true,
+        "food_relief": true,
+        "household_food": true,
+        "taxation": true,
+        "profits": true,
+        "household_lifecycle": true,
+        "local_market": true,
+        "labor_market": true,
+        "wages": true,
+        "production": true,
+        "independent_input_requests": true,
+        "forex": true,
+        "regional_trade": true,
+        "land_rent": true,
+        "crop_credit": true,
+        "crop_share_tenancy": true,
+        "alienation": true,
+        "pollution": true,
+        "disease": true,
+        "factions": true,
+        "unrest": true
+      },
+      "settings": {
+        "mode": "active",
+        "max_decisions": 3,
+        "horizon": 4,
+        "max_states": 200,
+        "world_max_states": 2000,
+        "replans": 2
+      },
+      "metrics_digest": "aac9f93388a96361514e5e74eedd7aa93215e977b858db7a095e3aaf9dcccd99",
+      "python_rng": "30dcc4d9d3463952f625ffd98a6db7c626b0b922281fcb0e7814edc7b6b84816",
+      "numpy_rng": "a9e64ea95edde1734abbb9c2b4e28caff70f5b879a606fbe5dbfcee82fba57f2",
+      "violations": [],
+      "notes": [
+        "Full 81-tile world; all gameplay flags retained, active planning.",
+        "No UI, HTTP server or economic-inspector recorder.",
+        "Construction, output collection and state diagnostics are outside measured steps.",
+        "cProfile distorts timing; profiled turns are excluded from latency summaries."
+      ],
+      "state_signature": "d7f9451b48e46e726b1e93c5baa36818780bacce9c4c43c806cfdcebebc6cba9"
+    },
+    "acceptance-repeat": {
+      "seed": 4243,
+      "prototype": "baseline",
+      "trace": false,
+      "revision": "9e88d301fbe7cefc44fd3271269cc1a9d79f6fe7",
+      "source_signature": "df24ea2bc7c6b28b599e121ccaaaa51a20908ab6be37136ae4ab89fe5db5875c",
+      "source_unchanged": true,
+      "tiles": 81,
+      "construction_seconds": 0.06305324984714389,
+      "turns": [
+        {
+          "turn": 1,
+          "seconds": 0.6684048341121525,
+          "profiled": false,
+          "people": 920,
+          "actors": 927,
+          "firms": 2
+        },
+        {
+          "turn": 2,
+          "seconds": 0.6711460410151631,
+          "profiled": false,
+          "people": 919,
+          "actors": 929,
+          "firms": 3
+        },
+        {
+          "turn": 3,
+          "seconds": 0.5899506250862032,
+          "profiled": false,
+          "people": 917,
+          "actors": 931,
+          "firms": 5
+        },
+        {
+          "turn": 4,
+          "seconds": 0.613062916090712,
+          "profiled": false,
+          "people": 916,
+          "actors": 945,
+          "firms": 18
+        },
+        {
+          "turn": 5,
+          "seconds": 0.6409316658973694,
+          "profiled": false,
+          "people": 915,
+          "actors": 976,
+          "firms": 48
+        },
+        {
+          "turn": 6,
+          "seconds": 0.5681398750748485,
+          "profiled": false,
+          "people": 914,
+          "actors": 991,
+          "firms": 62
+        },
+        {
+          "turn": 7,
+          "seconds": 0.5643245410174131,
+          "profiled": false,
+          "people": 914,
+          "actors": 1006,
+          "firms": 75
+        },
+        {
+          "turn": 8,
+          "seconds": 0.608220208901912,
+          "profiled": false,
+          "people": 955,
+          "actors": 1061,
+          "firms": 89
+        },
+        {
+          "turn": 9,
+          "seconds": 0.5475742500275373,
+          "profiled": false,
+          "people": 989,
+          "actors": 1095,
+          "firms": 89
+        },
+        {
+          "turn": 10,
+          "seconds": 0.7380592920817435,
+          "profiled": false,
+          "people": 1018,
+          "actors": 1136,
+          "firms": 101
+        },
+        {
+          "turn": 11,
+          "seconds": 0.6414858330972493,
+          "profiled": false,
+          "people": 1054,
+          "actors": 1172,
+          "firms": 101
+        },
+        {
+          "turn": 12,
+          "seconds": 0.6630638339556754,
+          "profiled": false,
+          "people": 1082,
+          "actors": 1202,
+          "firms": 103
+        },
+        {
+          "turn": 13,
+          "seconds": 0.7820594999939203,
+          "profiled": false,
+          "people": 1123,
+          "actors": 1243,
+          "firms": 103
+        },
+        {
+          "turn": 14,
+          "seconds": 0.7187069589272141,
+          "profiled": false,
+          "people": 1145,
+          "actors": 1266,
+          "firms": 103
+        },
+        {
+          "turn": 15,
+          "seconds": 0.7504907499533147,
+          "profiled": false,
+          "people": 1162,
+          "actors": 1310,
+          "firms": 129
+        },
+        {
+          "turn": 16,
+          "seconds": 0.6750539171043783,
+          "profiled": false,
+          "people": 1183,
+          "actors": 1333,
+          "firms": 129
+        },
+        {
+          "turn": 17,
+          "seconds": 0.6760045001283288,
+          "profiled": false,
+          "people": 1206,
+          "actors": 1358,
+          "firms": 129
+        },
+        {
+          "turn": 18,
+          "seconds": 0.7036949580069631,
+          "profiled": false,
+          "people": 1235,
+          "actors": 1389,
+          "firms": 129
+        },
+        {
+          "turn": 19,
+          "seconds": 0.8138747089542449,
+          "profiled": false,
+          "people": 1264,
+          "actors": 1420,
+          "firms": 129
+        },
+        {
+          "turn": 20,
+          "seconds": 0.9763241671025753,
+          "profiled": false,
+          "people": 1274,
+          "actors": 1502,
+          "firms": 199
+        },
+        {
+          "turn": 21,
+          "seconds": 0.9259315000381321,
+          "profiled": false,
+          "people": 1284,
+          "actors": 1516,
+          "firms": 201
+        },
+        {
+          "turn": 22,
+          "seconds": 0.9255732921883464,
+          "profiled": false,
+          "people": 1298,
+          "actors": 1532,
+          "firms": 201
+        },
+        {
+          "turn": 23,
+          "seconds": 1.1075387918390334,
+          "profiled": false,
+          "people": 1301,
+          "actors": 1537,
+          "firms": 201
+        },
+        {
+          "turn": 24,
+          "seconds": 1.0247303750365973,
+          "profiled": false,
+          "people": 1314,
+          "actors": 1558,
+          "firms": 207
+        },
+        {
+          "turn": 25,
+          "seconds": 1.1430690840352327,
+          "profiled": false,
+          "people": 1318,
+          "actors": 1612,
+          "firms": 255
+        },
+        {
+          "turn": 26,
+          "seconds": 1.1142154999542981,
+          "profiled": false,
+          "people": 1319,
+          "actors": 1615,
+          "firms": 255
+        },
+        {
+          "turn": 27,
+          "seconds": 1.013650625012815,
+          "profiled": false,
+          "people": 1321,
+          "actors": 1619,
+          "firms": 255
+        },
+        {
+          "turn": 28,
+          "seconds": 1.0255635830108076,
+          "profiled": false,
+          "people": 1328,
+          "actors": 1628,
+          "firms": 255
+        },
+        {
+          "turn": 29,
+          "seconds": 1.0566210420802236,
+          "profiled": false,
+          "people": 1346,
+          "actors": 1648,
+          "firms": 255
+        },
+        {
+          "turn": 30,
+          "seconds": 1.3574125410523266,
+          "profiled": false,
+          "people": 1364,
+          "actors": 1710,
+          "firms": 297
+        },
+        {
+          "turn": 31,
+          "seconds": 1.2137265410274267,
+          "profiled": false,
+          "people": 1369,
+          "actors": 1718,
+          "firms": 298
+        },
+        {
+          "turn": 32,
+          "seconds": 1.2279242498334497,
+          "profiled": false,
+          "people": 1378,
+          "actors": 1729,
+          "firms": 298
+        }
+      ],
+      "latency": {
+        "turns": 32,
+        "mean": 0.8358290781761752,
+        "median": 0.7442750210175291,
+        "p95": 1.2279242498334497,
+        "maximum": 1.3574125410523266,
+        "below_one_second": 22
+      },
+      "last_ten_latency": {
+        "turns": 10,
+        "mean": 1.128445233288221,
+        "median": 1.1108771458966658,
+        "p95": 1.3574125410523266,
+        "maximum": 1.3574125410523266,
+        "below_one_second": 0
+      },
+      "profiles": [],
+      "prototype_counts": {},
+      "flags": {
+        "nation_ai": true,
+        "construction_projects": true,
+        "private_technology_adoption": true,
+        "wage_quotes": true,
+        "trade_epidemic_spread": true,
+        "migration": true,
+        "frontier_claims": true,
+        "regime": true,
+        "military": true,
+        "wars": true,
+        "diplomacy": true,
+        "innovation": true,
+        "popular_resistance": true,
+        "imperialism": true,
+        "sovereign_bonds": true,
+        "scenario_progression": true,
+        "workhouse": true,
+        "elite_planning": true,
+        "career_mobility": true,
+        "workplace_resistance": true,
+        "foraging": true,
+        "wilderness": true,
+        "feudal_tribute": true,
+        "abundance": true,
+        "national_food_logistics": true,
+        "food_spoilage": true,
+        "food_relief": true,
+        "household_food": true,
+        "taxation": true,
+        "profits": true,
+        "household_lifecycle": true,
+        "local_market": true,
+        "labor_market": true,
+        "wages": true,
+        "production": true,
+        "independent_input_requests": true,
+        "forex": true,
+        "regional_trade": true,
+        "land_rent": true,
+        "crop_credit": true,
+        "crop_share_tenancy": true,
+        "alienation": true,
+        "pollution": true,
+        "disease": true,
+        "factions": true,
+        "unrest": true
+      },
+      "settings": {
+        "mode": "active",
+        "max_decisions": 3,
+        "horizon": 4,
+        "max_states": 200,
+        "world_max_states": 2000,
+        "replans": 2
+      },
+      "metrics_digest": "aac9f93388a96361514e5e74eedd7aa93215e977b858db7a095e3aaf9dcccd99",
+      "python_rng": "30dcc4d9d3463952f625ffd98a6db7c626b0b922281fcb0e7814edc7b6b84816",
+      "numpy_rng": "a9e64ea95edde1734abbb9c2b4e28caff70f5b879a606fbe5dbfcee82fba57f2",
+      "violations": [],
+      "notes": [
+        "Full 81-tile world; all gameplay flags retained, active planning.",
+        "No UI, HTTP server or economic-inspector recorder.",
+        "Construction, output collection and state diagnostics are outside measured steps.",
+        "cProfile distorts timing; profiled turns are excluded from latency summaries."
+      ]
+    },
+    "acceptance-recording": {
+      "seed": 4243,
+      "prototype": "baseline",
+      "trace": true,
+      "revision": "9e88d301fbe7cefc44fd3271269cc1a9d79f6fe7",
+      "source_signature": "df24ea2bc7c6b28b599e121ccaaaa51a20908ab6be37136ae4ab89fe5db5875c",
+      "source_unchanged": true,
+      "tiles": 81,
+      "construction_seconds": 0.0780993748921901,
+      "turns": [
+        {
+          "turn": 1,
+          "seconds": 1.4374138750135899,
+          "profiled": false,
+          "people": 920,
+          "actors": 927,
+          "firms": 2
+        },
+        {
+          "turn": 2,
+          "seconds": 1.5330095838289708,
+          "profiled": false,
+          "people": 919,
+          "actors": 929,
+          "firms": 3
+        },
+        {
+          "turn": 3,
+          "seconds": 1.3589860000647604,
+          "profiled": false,
+          "people": 917,
+          "actors": 931,
+          "firms": 5
+        },
+        {
+          "turn": 4,
+          "seconds": 1.3952162920031697,
+          "profiled": false,
+          "people": 916,
+          "actors": 945,
+          "firms": 18
+        },
+        {
+          "turn": 5,
+          "seconds": 1.5798311659600586,
+          "profiled": false,
+          "people": 915,
+          "actors": 976,
+          "firms": 48
+        },
+        {
+          "turn": 6,
+          "seconds": 1.4344679999630898,
+          "profiled": false,
+          "people": 914,
+          "actors": 991,
+          "firms": 62
+        },
+        {
+          "turn": 7,
+          "seconds": 1.5126700419932604,
+          "profiled": false,
+          "people": 914,
+          "actors": 1006,
+          "firms": 75
+        },
+        {
+          "turn": 8,
+          "seconds": 1.519472167128697,
+          "profiled": false,
+          "people": 955,
+          "actors": 1061,
+          "firms": 89
+        },
+        {
+          "turn": 9,
+          "seconds": 1.4983555839862674,
+          "profiled": false,
+          "people": 989,
+          "actors": 1095,
+          "firms": 89
+        },
+        {
+          "turn": 10,
+          "seconds": 1.903581416932866,
+          "profiled": false,
+          "people": 1018,
+          "actors": 1136,
+          "firms": 101
+        },
+        {
+          "turn": 11,
+          "seconds": 1.5176492079626769,
+          "profiled": false,
+          "people": 1054,
+          "actors": 1172,
+          "firms": 101
+        },
+        {
+          "turn": 12,
+          "seconds": 1.6480269590392709,
+          "profiled": false,
+          "people": 1082,
+          "actors": 1202,
+          "firms": 103
+        },
+        {
+          "turn": 13,
+          "seconds": 1.7222601249814034,
+          "profiled": false,
+          "people": 1123,
+          "actors": 1243,
+          "firms": 103
+        },
+        {
+          "turn": 14,
+          "seconds": 1.6332522919401526,
+          "profiled": false,
+          "people": 1145,
+          "actors": 1266,
+          "firms": 103
+        },
+        {
+          "turn": 15,
+          "seconds": 2.062824125168845,
+          "profiled": false,
+          "people": 1162,
+          "actors": 1310,
+          "firms": 129
+        },
+        {
+          "turn": 16,
+          "seconds": 1.8754316670820117,
+          "profiled": false,
+          "people": 1183,
+          "actors": 1333,
+          "firms": 129
+        },
+        {
+          "turn": 17,
+          "seconds": 1.6928149999585003,
+          "profiled": false,
+          "people": 1206,
+          "actors": 1358,
+          "firms": 129
+        },
+        {
+          "turn": 18,
+          "seconds": 1.889913875143975,
+          "profiled": false,
+          "people": 1235,
+          "actors": 1389,
+          "firms": 129
+        },
+        {
+          "turn": 19,
+          "seconds": 1.9445598751772195,
+          "profiled": false,
+          "people": 1264,
+          "actors": 1420,
+          "firms": 129
+        },
+        {
+          "turn": 20,
+          "seconds": 2.539777624886483,
+          "profiled": false,
+          "people": 1274,
+          "actors": 1502,
+          "firms": 199
+        },
+        {
+          "turn": 21,
+          "seconds": 2.12208200013265,
+          "profiled": false,
+          "people": 1284,
+          "actors": 1516,
+          "firms": 201
+        },
+        {
+          "turn": 22,
+          "seconds": 2.249753707787022,
+          "profiled": false,
+          "people": 1298,
+          "actors": 1532,
+          "firms": 201
+        },
+        {
+          "turn": 23,
+          "seconds": 2.427199167199433,
+          "profiled": false,
+          "people": 1301,
+          "actors": 1537,
+          "firms": 201
+        },
+        {
+          "turn": 24,
+          "seconds": 2.55369137506932,
+          "profiled": false,
+          "people": 1314,
+          "actors": 1558,
+          "firms": 207
+        },
+        {
+          "turn": 25,
+          "seconds": 2.830622958019376,
+          "profiled": false,
+          "people": 1318,
+          "actors": 1612,
+          "firms": 255
+        },
+        {
+          "turn": 26,
+          "seconds": 2.624815250048414,
+          "profiled": false,
+          "people": 1319,
+          "actors": 1615,
+          "firms": 255
+        },
+        {
+          "turn": 27,
+          "seconds": 2.612642915919423,
+          "profiled": false,
+          "people": 1321,
+          "actors": 1619,
+          "firms": 255
+        },
+        {
+          "turn": 28,
+          "seconds": 2.6435521251987666,
+          "profiled": false,
+          "people": 1328,
+          "actors": 1628,
+          "firms": 255
+        },
+        {
+          "turn": 29,
+          "seconds": 2.7465328329708427,
+          "profiled": false,
+          "people": 1346,
+          "actors": 1648,
+          "firms": 255
+        },
+        {
+          "turn": 30,
+          "seconds": 3.4317369589116424,
+          "profiled": false,
+          "people": 1364,
+          "actors": 1710,
+          "firms": 297
+        },
+        {
+          "turn": 31,
+          "seconds": 2.8885678749065846,
+          "profiled": false,
+          "people": 1369,
+          "actors": 1718,
+          "firms": 298
+        },
+        {
+          "turn": 32,
+          "seconds": 2.9351955000311136,
+          "profiled": false,
+          "people": 1378,
+          "actors": 1729,
+          "firms": 298
+        }
+      ],
+      "latency": {
+        "turns": 32,
+        "mean": 2.055184610762808,
+        "median": 1.8967476460384205,
+        "p95": 2.9351955000311136,
+        "maximum": 3.4317369589116424,
+        "below_one_second": 0
+      },
+      "last_ten_latency": {
+        "turns": 10,
+        "mean": 2.7694556958274914,
+        "median": 2.6950424790848047,
+        "p95": 3.4317369589116424,
+        "maximum": 3.4317369589116424,
+        "below_one_second": 0
+      },
+      "profiles": [],
+      "prototype_counts": {},
+      "flags": {
+        "nation_ai": true,
+        "construction_projects": true,
+        "private_technology_adoption": true,
+        "wage_quotes": true,
+        "trade_epidemic_spread": true,
+        "migration": true,
+        "frontier_claims": true,
+        "regime": true,
+        "military": true,
+        "wars": true,
+        "diplomacy": true,
+        "innovation": true,
+        "popular_resistance": true,
+        "imperialism": true,
+        "sovereign_bonds": true,
+        "scenario_progression": true,
+        "workhouse": true,
+        "elite_planning": true,
+        "career_mobility": true,
+        "workplace_resistance": true,
+        "foraging": true,
+        "wilderness": true,
+        "feudal_tribute": true,
+        "abundance": true,
+        "national_food_logistics": true,
+        "food_spoilage": true,
+        "food_relief": true,
+        "household_food": true,
+        "taxation": true,
+        "profits": true,
+        "household_lifecycle": true,
+        "local_market": true,
+        "labor_market": true,
+        "wages": true,
+        "production": true,
+        "independent_input_requests": true,
+        "forex": true,
+        "regional_trade": true,
+        "land_rent": true,
+        "crop_credit": true,
+        "crop_share_tenancy": true,
+        "alienation": true,
+        "pollution": true,
+        "disease": true,
+        "factions": true,
+        "unrest": true
+      },
+      "settings": {
+        "mode": "active",
+        "max_decisions": 3,
+        "horizon": 4,
+        "max_states": 200,
+        "world_max_states": 2000,
+        "replans": 2
+      },
+      "metrics_digest": "aac9f93388a96361514e5e74eedd7aa93215e977b858db7a095e3aaf9dcccd99",
+      "python_rng": "30dcc4d9d3463952f625ffd98a6db7c626b0b922281fcb0e7814edc7b6b84816",
+      "numpy_rng": "a9e64ea95edde1734abbb9c2b4e28caff70f5b879a606fbe5dbfcee82fba57f2",
+      "violations": [],
+      "notes": [
+        "Full 81-tile world; all gameplay flags retained, active planning.",
+        "No UI, HTTP server or economic-inspector recorder.",
+        "Construction, output collection and state diagnostics are outside measured steps.",
+        "cProfile distorts timing; profiled turns are excluded from latency summaries."
+      ]
+    }
+  },
+  "matched_native_comparison": {
+    "turns": 30,
+    "baseline_mean": 3.9333954361577828,
+    "optimized_mean": 0.8180092125665397,
+    "speedup": 4.8084977231693795
+  },
+  "acceptance": {
+    "scope": "Original audit setup: complete 32-turn native step timings, detailed causal recording off.",
+    "all_32_unprofiled": true,
+    "repeated_average_below_one": true,
+    "all_gameplay_flags_on": true,
+    "metrics_rng_settings_equal": true,
+    "default_recording_average_below_one": false
+  },
+  "iterations": [
+    {
+      "name": "production-credit",
+      "latency": {
+        "turns": 32,
+        "mean": 1.5321825195715064,
+        "median": 1.4002177499933168,
+        "p95": 2.6446485829073936,
+        "maximum": 2.7564051249064505,
+        "below_one_second": 5
+      },
+      "revision": "8746e9504fd7cb70157a1326a93d25dd521cf7e5",
+      "source_signature": "fdd53a6b456a706baa1ad43e7d5039a6c33c79198a66bf25b5d089a3d200ac70"
+    },
+    {
+      "name": "production-regional",
+      "latency": {
+        "turns": 32,
+        "mean": 1.312176214727515,
+        "median": 1.128893728950061,
+        "p95": 2.2583941670600325,
+        "maximum": 2.4149662079289556,
+        "below_one_second": 14
+      },
+      "revision": "0c9fe9309fdf103ffba2f35abd42c6921200becf",
+      "source_signature": "de6f703e2f344dc3c2f760cd05cda8d7deb110e1618baf33c9ed27692f4b9613"
+    },
+    {
+      "name": "production-allocation",
+      "latency": {
+        "turns": 32,
+        "mean": 1.199564911374182,
+        "median": 1.0564265205757692,
+        "p95": 1.8692207080312073,
+        "maximum": 2.075026165926829,
+        "below_one_second": 14
+      },
+      "revision": "171a1e62e5824f51d947fb55fae130d83f3b4940",
+      "source_signature": "2a5cfde2bf7e4ac2aef31118a2aa3ff27d98147738d2b59719ed284283d0af6e"
+    },
+    {
+      "name": "production-batched",
+      "latency": {
+        "turns": 32,
+        "mean": 1.1701443463316537,
+        "median": 1.031123875058256,
+        "p95": 1.7737906251568347,
+        "maximum": 1.9606202498544008,
+        "below_one_second": 15
+      },
+      "revision": "171a1e62e5824f51d947fb55fae130d83f3b4940",
+      "source_signature": "4eea53a43b5e03be95bd0552e5b8113784db0cda12295166ca3671e27e01bdf7"
+    },
+    {
+      "name": "production-physical",
+      "latency": {
+        "turns": 32,
+        "mean": 1.1340051121005672,
+        "median": 1.0481452705571428,
+        "p95": 1.7538456248585135,
+        "maximum": 1.9307312502060086,
+        "below_one_second": 16
+      },
+      "revision": "b471edfe81e52ea19c978df6f65008afa1c27e34",
+      "source_signature": "733a9c6eba3d53cfa5fce07aea17114045fbbf8589c424a4c5f963ed2c309f66"
+    },
+    {
+      "name": "production-sector",
+      "latency": {
+        "turns": 32,
+        "mean": 1.0770003449433716,
+        "median": 1.03633804153651,
+        "p95": 1.5335037498734891,
+        "maximum": 1.8229215419851243,
+        "below_one_second": 16
+      },
+      "revision": "b471edfe81e52ea19c978df6f65008afa1c27e34",
+      "source_signature": "611cfb90c378d80d2cf0d51e280e57dd70595afd1be209b747285068509afc89"
+    },
+    {
+      "name": "production-demand",
+      "latency": {
+        "turns": 32,
+        "mean": 0.9979424842968001,
+        "median": 0.9039366455981508,
+        "p95": 1.4647374581545591,
+        "maximum": 1.6793949159327894,
+        "below_one_second": 18
+      },
+      "revision": "b471edfe81e52ea19c978df6f65008afa1c27e34",
+      "source_signature": "48bdcae3c4d6977d1b8bdf1a4e0d2d4966053ea329f814e8494b5b41dff352b2"
+    },
+    {
+      "name": "final-native",
+      "latency": {
+        "turns": 32,
+        "mean": 1.0205499843650614,
+        "median": 0.924224729067646,
+        "p95": 1.5113417499233037,
+        "maximum": 1.7044379999861121,
+        "below_one_second": 18
+      },
+      "revision": "c8e505f52599b4dcaf495ed2af0988e99eb915fe",
+      "source_signature": "8536ad6740b66c8fcb3d9204842a8867a8c335b5c37199ca8d1a8f92c39dd22c"
+    },
+    {
+      "name": "final-repeat-gc",
+      "latency": {
+        "turns": 32,
+        "mean": 0.9868659856147133,
+        "median": 0.8956958336057141,
+        "p95": 1.5710222909692675,
+        "maximum": 1.614823541836813,
+        "below_one_second": 19
+      },
+      "revision": "c8e505f52599b4dcaf495ed2af0988e99eb915fe",
+      "source_signature": "8536ad6740b66c8fcb3d9204842a8867a8c335b5c37199ca8d1a8f92c39dd22c"
+    }
+  ],
+  "experiments_rejected": [
+    {
+      "name": "JSON encode/decode replacement for trace capture",
+      "rows": 20000,
+      "existing_seconds": 0.22014175006188452,
+      "candidate_seconds": 0.3398154580499977,
+      "equal": true,
+      "shipped": false
+    },
+    {
+      "name": "Collector policy changes",
+      "observed_seconds_per_turn": 0.04330582534748828,
+      "shipped": false
+    }
+  ]
+}
