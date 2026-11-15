@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from world_config import MAX_UNPROFITABLE_BORROW_TURNS, PROFITABILITY_LOOKBACK_TURNS
+from read_observations import read_only
 
 
 def actor_result(region, actor_id):
@@ -75,6 +76,7 @@ def expected_result(region, actor, turn, new_debt=0, activity=None):
     return outlook['operating_result'] - interest - salary
 
 
+@read_only
 def assessment(region, actor, turn, new_debt=0, activity=None):
     """Describe whether this actor may borrow at this turn."""
     if not getattr(actor, 'alive', True) or getattr(actor, 'business_closed', False):
@@ -140,6 +142,15 @@ def credit_limit(region, bank, actor, turn, withdrawal=0, activity=None):
     capacity = lending_capacity(bank, withdrawal)
     if capacity <= 0:
         return 0
+    if not getattr(actor, 'alive', True) or getattr(actor, 'business_closed', False):
+        return 0
+    # A numeric limit needs no outlook when existing policy already fixes it.
+    # Full assessments at issuance still construct and record their evidence.
+    if getattr(actor, 'is_government', False) or loss_turns(actor) < MAX_UNPROFITABLE_BORROW_TURNS:
+        return capacity
+    result, _ = actor_result(region, actor.id) if region is not None else (None, 0)
+    if result is not None and result > 1e-9:
+        return capacity
     credit = assessment(region, actor, turn, activity=activity)
     if not credit['allowed']:
         return 0
