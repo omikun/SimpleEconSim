@@ -1,0 +1,26 @@
+Final gameplay revision: 9e88d30
+
+Command (run from the repository):
+env PYTHONPATH=. PYTHONHASHSEED=0 MPLCONFIGDIR=/private/tmp/engineering-mpl SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy /Users/sli/Code/venv/bin/python -m unittest tests.test_market_forecast_observations tests.test_funded_market_outlook tests.test_read_observations tests.test_basket_allocation tests.test_credit_limit_shortcuts tests.test_credit_policy tests.test_abundance tests.test_food_economy_v2 tests.test_feudal_subsistence tests.test_career_transitions tests.test_elite_plan_search tests.test_household_meal_purchasing tests.test_bank_closing_trace tests.test_operating_accounts tests.test_elite_economic_accounts tests.test_simulation_semantics tests.test_simulation_checkpoint -q
+
+Ran 161 tests in 58.478s
+OK
+
+Acceptance: two independent sequential native runs, 32 turns each, seed 4243.
+Means: 0.8510971914365655s and 0.8358290781761752s.
+No profiled turns, UI, HTTP server or inspector callbacks in these timing arms.
+All gameplay flags enabled; active elite planning; detailed causal recording off.
+The ordinary history pipeline remains included in step timing.
+
+Full canonical comparison against baseline:
+678,928 objects match, normalizing one generated treaty identity and its reference.
+Per-turn census, economic metrics, Python/NumPy RNG, settings and cash checks match.
+
+Separate 32-turn recording-on run:
+Mean 2.055184610762808s; matching final metrics, both RNG streams and configuration.
+This mode remains above one second and remains the web server default.
+
+Excluded existing failures (also reproduced on audit revision 3400785):
+tests.test_crop_credit_accounting.CropCreditAccountingTests.test_crop_lien_records_harvest_credit_and_any_uncredited_value
+tests.test_crop_credit_accounting.CropCreditAccountingTests.test_crop_share_rent_records_quantity_value_and_actor_sides
+Both expect crop journal rows absent from the baseline implementation.

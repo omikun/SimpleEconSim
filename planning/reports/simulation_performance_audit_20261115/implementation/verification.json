@@ -1,0 +1,68 @@
+{
+  "left": "tmp/performance-budget/baseline",
+  "right": "tmp/performance-budget/acceptance-native",
+  "gameplay_equal": true,
+  "changed_source": true,
+  "source_signatures": [
+    "0e89cc8918dc3a2567a709e3258d4e1d45446ac9c58370f67b0d8d7c8e21525f",
+    "df24ea2bc7c6b28b599e121ccaaaa51a20908ab6be37136ae4ab89fe5db5875c"
+  ],
+  "revisions": [
+    "7ac5f3cbfa6ee540d427060aa476f6651703c1af",
+    "9e88d301fbe7cefc44fd3271269cc1a9d79f6fe7"
+  ],
+  "census_metrics_rng_equal": true,
+  "state": {
+    "objects": 678928,
+    "raw_differing_objects": 2,
+    "normalized_treaty_identities": 1,
+    "normalized_object_stream_sha256": "f30ff2b50173a853d39ba668a1c23d7b044b45b47b56ecd699b17c4fa5a2cee7",
+    "equal": true,
+    "identity_maps": [
+      {
+        "tr_trad_Chi_Jap_e977e5": "treaty:[\"China\",\"Japan\",\"trade_pact\",23]"
+      },
+      {
+        "tr_trad_Chi_Jap_4c8361": "treaty:[\"China\",\"Japan\",\"trade_pact\",23]"
+      }
+    ],
+    "rule": "Only Treaty.treaty_id and exact references to its declared identity are renamed; every other byte in the canonical object stream remains compared"
+  },
+  "latency": [
+    {
+      "turns": 30,
+      "mean": 3.9333954361577828,
+      "median": 3.076556687359698,
+      "p95": 7.759311374975368,
+      "maximum": 8.894938832847401,
+      "below_one_second": 0
+    },
+    {
+      "turns": 32,
+      "mean": 0.8510971914365655,
+      "median": 0.7462857294594869,
+      "p95": 1.2815065409522504,
+      "maximum": 1.4133272080216557,
+      "below_one_second": 22
+    }
+  ],
+  "last_ten_latency": [
+    {
+      "turns": 8,
+      "mean": 6.91840354676242,
+      "median": 6.740880645927973,
+      "p95": 8.894938832847401,
+      "maximum": 8.894938832847401,
+      "below_one_second": 0
+    },
+    {
+      "turns": 10,
+      "mean": 1.1744405749253928,
+      "median": 1.1397095625288785,
+      "p95": 1.4133272080216557,
+      "maximum": 1.4133272080216557,
+      "below_one_second": 0
+    }
+  ],
+  "note": "Only declared opaque treaty identities are normalized. All other canonical state is compared exactly. Profiled turns are excluded from latency summaries."
+}
