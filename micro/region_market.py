@@ -1541,6 +1541,7 @@ def trade(region, t, *, defer_food_price=False):
     """Run market trading session for goods and transport services."""
     region._last_turn = t
     from run_trace import emit
+    tracing = getattr(region, '_run_trace', None) is not None
     region._auction_import_sales_by_source = {}
     region._auction_import_sale_trace_ids = {}
     region._food_log_starts = {name: len(getattr(region, name, {}).get(Goods.food, []))
@@ -1736,7 +1737,7 @@ def trade(region, t, *, defer_food_price=False):
                 from economy.elite_plan_orders import attach_order
                 attach_order(region, a, g, row, t)
                 local_orders[g]['buyers'].append(row)
-            else:
+            elif tracing:
                 input_commodity = input_good(region, a)
                 zero_order_evidence[g]['buyers'].append({
                     'agent_id': a.id, 'reason': bid_reason,
@@ -1766,7 +1767,7 @@ def trade(region, t, *, defer_food_price=False):
             # separately priced import pool below.
             local_ask = 0 if getattr(a, 'is_trader', False) else ask
             total_asks[g] += local_ask
-            if local_ask <= 0:
+            if local_ask <= 0 and tracing:
                 zero_order_evidence[g]['sellers'].append({
                     'agent_id': a.id,
                     'reason': ('trader_export_inventory_uses_route_pipeline'
