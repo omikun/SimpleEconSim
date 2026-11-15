@@ -202,8 +202,11 @@ class Bank():
         from economy.credit_policy import assessment, record_borrow, credit_limit, MAX_UNPROFITABLE_BORROW_TURNS
         borrowable_amount = credit_limit(region, self, agent, t)
         amount = clamp(amount, 0, borrowable_amount)
-        credit = assessment(region, agent, t, amount)
-        if not credit['allowed']:
+        # The numeric limit already enforces eligibility and proposed interest.
+        # Build explanatory evidence only when a recorder will consume it.
+        credit = (assessment(region, agent, t, amount)
+                  if getattr(trace_region, '_run_trace', None) is not None else None)
+        if credit is not None and not credit['allowed']:
             if trace_region is not None:
                 from run_trace import emit
                 emit(trace_region, kind='bank_loan_denied', record_class='outcome',
@@ -247,7 +250,7 @@ class Bank():
         self._record_account_event(agent, 'bank_loan', float(amount), recipient=True,
                                    detail={'loan_principal': amount}, region=trace_region, turn=t)
         credit_event_id = None
-        if trace_region is not None:
+        if credit is not None:
             from run_trace import emit
             credit_event_id = emit(trace_region, kind='bank_loan_issued', record_class='transfer',
                  subject={'type': 'tile', 'id': trace_region.name,

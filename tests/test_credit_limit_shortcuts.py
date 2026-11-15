@@ -56,6 +56,17 @@ class CreditLimitShortcutTests(unittest.TestCase):
         self.bank.is_frozen = True
         self.assertEqual(credit_limit(self.region, self.bank, self.actor, 25), 0)
 
+    def test_unrecorded_loan_still_issues_cash_and_debt_without_unused_explanation(self):
+        from tests.elite_plan_fixture import firm_fixture
+        region, firm, *_ = firm_fixture()
+        region._run_trace = None
+        before_cash, before_debt = firm.cash, region.bank.total_liabilities
+        with patch('economy.credit_policy.assessment', side_effect=AssertionError('unused explanation')):
+            borrowed = region.bank.Borrow(1, firm, 5, trace_region=region)
+        self.assertEqual(borrowed, 5)
+        self.assertEqual(firm.cash, before_cash + 5)
+        self.assertEqual(region.bank.total_liabilities, before_debt + 5)
+
 
 if __name__ == '__main__':
     unittest.main()

@@ -10,6 +10,7 @@ import math
 from dataclasses import dataclass
 
 from goods import Goods
+from economy.basket_allocation import allocate_basket
 
 
 @dataclass(frozen=True)
@@ -94,8 +95,8 @@ def household_plan(region, agent, *, budget=None):
             and parent is not None and parent.alive and parent in region.agents):
         return {}
     cash = max(0.0, float(agent.remainingCash if budget is None else budget))
-    remaining = cash
-    orders = {}
+    if cash == 0:
+        return {}  # Every order requires a positive payment; no basket can be funded.
     production = recipes.get(agent.output, {}) if agent.employer is None else {}
     productive_good = production.get('input')
     input_reserve = max(0, int(production.get('numInput', 0))) * 2
@@ -106,61 +107,38 @@ def household_plan(region, agent, *, budget=None):
                      and getattr(child, 'region', None) == getattr(agent, 'region', None))
     meal = appetite_units(agent) + dependents
 
-    def add(good, wanted, reason):
-        nonlocal remaining
-        price = max(0.1, float(recipes.get(good, {}).get('price', 0.1)))
-        limit = 1.5 * price
-        quantity = min(max(0, int(wanted)), int((remaining + 1e-9) / limit))
-        if quantity:
-            row = orders.setdefault(good, {'quantity': 0, 'limit': limit, 'uses': []})
-            row['quantity'] += quantity
-            row['uses'].append(reason)
-            remaining -= quantity * limit
+    requests = []
+    def request(good, target, reason, *, subtract_prior=False):
+        limit = 1.5 * max(0.1, float(recipes.get(good, {}).get('price', 0.1)))
+        requests.append((good, target, subtract_prior, reason, limit))
 
     from food_access import household_demand
     food_plan = household_demand(agent, region)
-    add(Goods.food, math.ceil(food_plan['desired']), 'meals_and_replenishment')
+    request(Goods.food, math.ceil(food_plan['desired']), 'meals_and_replenishment')
     if productive_good in recipes and input_reserve:
         held = agent.inv_get(productive_good, 0)
-        already = orders.get(productive_good, {}).get('quantity', 0)
         protected_meals = 2 * meal if productive_good == Goods.food else 0
-        add(productive_good, input_reserve + protected_meals - held - already,
-            'working_inputs')
+        request(productive_good, input_reserve + protected_meals - held,
+                'working_inputs', subtract_prior=True)
     setup = production.get('setup_good')
     if setup is not None and not getattr(agent, 'workshop_equipped', False):
-        add(setup, production.get('setup_units', 1) - agent.inv_get(setup, 0), 'workshop_equipment')
+        request(setup, production.get('setup_units', 1) - agent.inv_get(setup, 0), 'workshop_equipment')
 
     # A stable spending anchor is independent of the food price. Cheap staples
     # therefore leave more money for other uses instead of shrinking all wants.
     resources = cash + max(0.0, float(getattr(agent, 'wage', 0.0)))
-    discretionary = min(remaining, max(0.0, 0.25 * resources))
-    spent = 0.0
-    while True:
-        best = None
-        for good, use in USES.items():
-            if good not in recipes or good == agent.output or good == setup:
-                continue
-            held = max(0, agent.inv_get(good, 0))
-            if good == productive_good:
-                held = max(0, held - input_reserve)
-            planned = orders.get(good, {}).get('quantity', 0)
-            position = held + planned
-            if position >= use.saturation:
-                continue
-            price = max(0.1, float(recipes[good]['price']))
-            limit = 1.5 * price
-            benefit = resources * 0.12 * use.weight / (1 + position)
-            if benefit < limit or spent + limit > discretionary + 1e-9:
-                continue
-            score = benefit / limit
-            if best is None or score > best[0]:
-                best = (score, good, limit)
-        if best is None:
-            break
-        _, good, limit = best
-        add(good, 1, 'comfort_and_variety')
-        spent += limit
-    return orders
+    # Stocks and asking limits do not change while allocating this basket.
+    # Preserve USES order so equal marginal scores keep the same tie breaker.
+    choices = []
+    for good, use in USES.items():
+        if good not in recipes or good == agent.output or good == setup:
+            continue
+        held = max(0, agent.inv_get(good, 0))
+        if good == productive_good:
+            held = max(0, held - input_reserve)
+        limit = 1.5 * max(0.1, float(recipes[good]['price']))
+        choices.append((good, use.saturation, held, limit, resources * 0.12 * use.weight))
+    return allocate_basket(cash, resources, tuple(requests), tuple(choices))
 
 
 def prepare_household_orders(region, turn):
