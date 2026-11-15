@@ -5,6 +5,7 @@ from native step times. Run each arm in a fresh process, sequentially.
 """
 import argparse
 import cProfile
+import gc
 import hashlib
 import json
 from pathlib import Path
@@ -44,11 +45,21 @@ def run(args):
                        elite_planning_config=ElitePlanningConfig(mode='active'))
     construction = time.perf_counter()-started
     rows, profiles = [], []
+    gc_times, gc_started = [0.0, 0.0, 0.0], {}
+    def gc_timing(phase, info):
+        generation = info['generation']
+        if phase == 'start':
+            gc_started[generation] = time.perf_counter()
+        elif generation in gc_started:
+            gc_times[generation] += time.perf_counter() - gc_started.pop(generation)
+    if args.gc_stats:
+        gc.callbacks.append(gc_timing)
     try:
         with prototype(args.prototype) as counts:
             for turn in range(1, args.turns+1):
                 profiler = cProfile.Profile() if turn in args.profile_turns else None
                 started = time.perf_counter()
+                before_gc = list(gc_times)
                 if profiler:
                     profiler.enable()
                 try:
@@ -62,6 +73,8 @@ def run(args):
                     people=sum(a.alive and not a.is_corporation and not a.is_government for a in actors.values()),
                     actors=len(actors), firms=sum(a.alive and a.is_corporation for a in actors.values()))
                 rows.append(row)
+                if args.gc_stats:
+                    row['gc_seconds'] = [a-b for a,b in zip(gc_times,before_gc)]
                 if profiler:
                     path = args.output/f'turn-{turn}.prof'; profiler.dump_stats(str(path))
                     profiles.append(dict(turn=turn, report=summarize_profile(path, ROOT)))
@@ -106,6 +119,8 @@ def run(args):
                 turn=server.turn, report=summarize_profile(path, ROOT)), indent=2)+'\n')
             print('Completed extra profile at turn', server.turn, flush=True)
     finally:
+        if args.gc_stats:
+            gc.callbacks.remove(gc_timing)
         if server.run_trace is not None:
             server.run_trace._compact_writer.close()
 
@@ -116,6 +131,7 @@ def main():
     p.add_argument('--turns',type=int,default=32)
     p.add_argument('--profile-turns',type=int,nargs='*',default=[])
     p.add_argument('--trace',action='store_true')
+    p.add_argument('--gc-stats',action='store_true', help='Measure collector pauses within each step')
     p.add_argument('--prototype',choices=['baseline','migration','read-scans'],default='baseline')
     p.add_argument('--state',action='store_true')
     p.add_argument('--profile-after',action='store_true',

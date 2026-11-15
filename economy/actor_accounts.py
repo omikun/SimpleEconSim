@@ -296,8 +296,8 @@ def record(region, kind, *, turn=None, payer_id=None, recipient_id=None,
     cutoff = len(history) - 2000
     active_turn = max(event['turn'], getattr(region, '_last_turn', event['turn']),
                       getattr(region, '_economic_opening_turn', event['turn']))
-    region.economic_events = ([e for i, e in enumerate(history)
-                               if i >= cutoff or e['turn'] >= active_turn]
+    region.economic_events = ([e for e in history[:cutoff] if e['turn'] >= active_turn]
+                              + history[cutoff:]
                               if cutoff > 0 else history)
     if getattr(getattr(region, 'elite_planner', None), '_active_plans', None):
         from economy.elite_plan_receipts import observe_receipt
