@@ -78,6 +78,25 @@ class ReadObservationTests(unittest.TestCase):
                                  for name, _, _ in values))
             canonical_state([], [])  # A context variable must never enter this graph.
 
+    def test_debt_payment_and_farm_transfer_are_visible_to_the_next_scope(self):
+        from livelihood_access import due_cash_for
+        from farm_observations import operations_for
+        region = Holder()
+        claim = SimpleNamespace(debtor_id=7, status='active', due_turn=1,
+                                origin='advance', balance=4, interest_rate=.1,
+                                last_accrued_turn=1)
+        farm = {'operator_id': 7}
+        region.cash_obligations, region.farms = [claim], {'plot': farm}
+        with read_scope():
+            self.assertEqual(due_cash_for(7, region, 1), 4)
+            self.assertEqual(list(operations_for(region, 7)), [farm])
+        claim.balance = 1
+        farm['operator_id'] = 8
+        with read_scope():
+            self.assertEqual(due_cash_for(7, region, 1), 1)
+            self.assertEqual(list(operations_for(region, 7)), [])
+            self.assertEqual(list(operations_for(region, 8)), [farm])
+
 
 if __name__ == '__main__':
     unittest.main()

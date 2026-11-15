@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from labor_institutions import AccessRight, CashObligation
 from land_tenure import TenureStatus
+from read_observations import observed, observing
 
 
 def _ensure(region):
@@ -46,6 +47,7 @@ def grant_access(region, person_id, plot_id, resource, legal=1.0, usable=1.0, so
     return right
 
 
+@observed
 def effective_access(person, region, resource='commons_food', official=False):
     _ensure(region)
     seed_access_rights(region)
@@ -149,6 +151,8 @@ def due_cash_for(person_id, region, turn):
     from world_config import gameplay_flags_for
     flags = gameplay_flags_for(region)
     _ensure(region)
+    if observing():
+        return _due_cash_totals(region, turn).get(int(person_id), 0.0)
     total = 0.0
     for claim in region.cash_obligations:
         if (claim.debtor_id != int(person_id) or claim.status != 'active'
@@ -159,6 +163,21 @@ def due_cash_for(person_id, region, turn):
         projected = claim.balance * (1.0 + claim.interest_rate if claim.last_accrued_turn < turn else 1.0)
         total += projected
     return total
+
+
+@observed
+def _due_cash_totals(region, turn):
+    from world_config import gameplay_flags_for
+    flags = gameplay_flags_for(region)
+    totals = {}
+    for claim in region.cash_obligations:
+        if (claim.status != 'active' or claim.due_turn > turn
+                or (claim.origin == 'rent' and not flags.land_rent)
+                or (claim.origin == 'advance' and not flags.crop_credit)):
+            continue
+        projected = claim.balance * (1.0 + claim.interest_rate if claim.last_accrued_turn < turn else 1.0)
+        totals[claim.debtor_id] = totals.get(claim.debtor_id, 0.0) + projected
+    return totals
 
 
 def accrue_obligations(region, turn):

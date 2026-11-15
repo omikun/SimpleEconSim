@@ -23,8 +23,8 @@ def operating_outlook(person, region, turn, output=None):
     if not recipe or recipe.get('import_only'):
         return None
     price = recipe.get('price', 0)
-    demand, _ = funded_sales(region, person, good, turn, price)
     if good == Goods.food:
+        demand, _ = funded_sales(region, person, good, turn, price)
         from agriculture import farm_return
         value, _ = farm_return(region, person, turn)
         units = value / max(.01, price)
@@ -62,4 +62,5 @@ def operating_outlook(person, region, turn, output=None):
         probability = work * max(0, 1 - person.inv_get(good, 0) / max(1, recipe.get('maxinv', 1)))
         units = int(round(units)) * probability
         materials = inputs * probability
+    demand, _ = funded_sales(region, person, good, turn, price)
     return min(units, demand) * price - materials * region.recipes.get(source, {}).get('price', 0) - costs

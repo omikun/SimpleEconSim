@@ -11,6 +11,10 @@ from functools import wraps
 _current = ContextVar('economic_read_observations', default=None)
 
 
+def observing():
+    return _current.get() is not None
+
+
 @contextmanager
 def read_scope():
     if _current.get() is not None:

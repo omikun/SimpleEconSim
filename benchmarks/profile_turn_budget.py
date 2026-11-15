@@ -96,6 +96,15 @@ def run(args):
         if not report['source_unchanged']:
             raise RuntimeError('Gameplay source changed during measurement')
         print('Completed',args.output/'report.json',flush=True)
+        if args.profile_after:
+            # Preserve all 32 native timings and the exact comparison boundary.
+            profiler = cProfile.Profile()
+            profiler.runcall(server.step)
+            path = args.output / 'after-turn.prof'
+            profiler.dump_stats(str(path))
+            (args.output / 'after-profile.json').write_text(json.dumps(dict(
+                turn=server.turn, report=summarize_profile(path, ROOT)), indent=2)+'\n')
+            print('Completed extra profile at turn', server.turn, flush=True)
     finally:
         if server.run_trace is not None:
             server.run_trace._compact_writer.close()
@@ -109,6 +118,8 @@ def main():
     p.add_argument('--trace',action='store_true')
     p.add_argument('--prototype',choices=['baseline','migration','read-scans'],default='baseline')
     p.add_argument('--state',action='store_true')
+    p.add_argument('--profile-after',action='store_true',
+                   help='Profile one extra turn after capturing the native run and comparison state')
     p.add_argument('--output',type=Path,required=True)
     args = p.parse_args()
     if args.turns < 1 or any(t<1 or t>args.turns for t in args.profile_turns):

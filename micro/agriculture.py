@@ -4,6 +4,7 @@ import math
 from goods import Goods
 from food_accounts import balance, transfer, create, consume, record, reserve, release
 from read_observations import observed
+from farm_observations import living_actors, operations_for, planting_demand
 
 SOW = (0, 1)
 TEND = (2, 3, 4, 5)
@@ -133,7 +134,7 @@ def can_operate(region, farm, operator):
 def seed_gap(region, person):
     if phase(region) not in (8, 9, 0, 1):
         return 0.0
-    actors = {a.id: a for a in getattr(region, 'agents', ()) if a.alive}
+    actors = living_actors(region)
     gap = 0.0
     for farm in getattr(region, 'farms', {}).values():
         operator = actors.get(farm['operator_id'])
@@ -341,12 +342,7 @@ def allocate_seasonal_land(region, turn, *, opening=False):
 
 def planting_area(region, farm, operator, turn):
     """The same replenishment plan is used for sowing and conditional forecasts."""
-    from households import human
-    from nutrition import basic_food_units
-    actors = {a.id: a for a in region.agents if a.alive}
-    active_area = sum(f['area'] for f in region.farms.values()
-                      if can_operate(region, f, actors.get(f['operator_id'])))
-    ordinary = sum(basic_food_units(p) for p in actors.values() if human(p))
+    active_area, ordinary = planting_demand(region)
     share = ordinary * farm['area'] / max(.001, active_area)
     until = turns_until_harvest(region, turn)
     company = getattr(operator, 'company_owned', None)
@@ -363,7 +359,7 @@ def begin_crops(region, turn):
     current = phase(region, turn)
     if current not in SOW:
         return
-    people = {a.id: a for a in region.agents if a.alive}
+    people = living_actors(region)
     from nutrition import basic_food_units
     from households import human
     growers = [f for f in region.farms.values() if f['operator_id'] in people
@@ -404,7 +400,7 @@ def staff_capacity(region, farm, turn):
     from work_allocation import available_work
     from households import food
     from nutrition import basic_food_units
-    people = {a.id: a for a in region.agents if a.alive}
+    people = living_actors(region)
     operator = people.get(farm['operator_id'])
     company = operator if getattr(operator, 'is_corporation', False) else getattr(operator, 'company_owned', None)
     staff = ([operator] if operator is not None and not getattr(operator, 'is_corporation', False) else [])
@@ -420,8 +416,7 @@ def staff_capacity(region, farm, turn):
         gathering = min(max(0, basic_food_units(person) - food(person)), potential(person, region)) / 8
         from engineering import production_work_share
         capacity += max(0, work - gathering - production_work_share(person, turn))
-    all_area = sum(f['area'] for f in getattr(region, 'farms', {}).values()
-                   if f['operator_id'] == farm['operator_id'])
+    all_area = sum(f['area'] for f in operations_for(region, farm['operator_id']))
     return capacity * farm['area'] / max(.001, all_area)
 
 
@@ -429,7 +424,7 @@ def expected_harvest(region, farm, turn):
     """Central harvest conditional on observed crops and feasible remaining work."""
     from career_transitions import profession
     crop = farm.get('crop')
-    operator = next((a for a in region.agents if a.id == farm['operator_id'] and a.alive), None)
+    operator = living_actors(region).get(farm['operator_id'])
     capacity = staff_capacity(region, farm, turn)
     current = phase(region, turn)
     area = crop['planted_area'] if crop and not crop['closed'] else farm['area']
@@ -557,8 +552,9 @@ def produce(region, turn, totals, receipts):
                     learn(region, people[pid], Goods.food, work, turn)
 
 
+@observed
 def farm_return(region, person, turn):
-    farms = [f for f in getattr(region, 'farms', {}).values() if f['operator_id'] == person.id]
+    farms = list(operations_for(region, person.id))
     if not farms:
         from livelihood_access import effective_access
         if effective_access(person, region, 'field') <= 0:
