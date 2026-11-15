@@ -36,6 +36,7 @@ def household_demand(person, region, *, reserve_turns=None):
     return demand(person, region, reserve_turns=reserve_turns)
 
 
+@observed
 def business_food_target(firm, region):
     recipe = getattr(region, 'recipes', {}).get(firm.output, {})
     inputs = (2 * max(0, recipe.get('numInput', 0)) * (1 + len(firm.employees))
@@ -50,6 +51,7 @@ def business_food_target(firm, region):
     return math.ceil(inputs + meals + contracted + seed_gap(region, firm))
 
 
+@observed
 def independent_food_inputs(person, region):
     recipe = getattr(region, 'recipes', {}).get(person.output, {})
     from agriculture import seed_gap
@@ -57,6 +59,7 @@ def independent_food_inputs(person, region):
             if person.employer is None and recipe.get('input') == Goods.food else 0)
 
 
+@observed
 def protected_food(actor, region, *, emergency=False):
     if actor.is_corporation:
         return business_food_target(actor, region)

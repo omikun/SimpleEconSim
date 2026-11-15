@@ -9,7 +9,7 @@ import econsim_trade_money as _tm
 import forex as _fx
 from region_logistics import all_routes, transport_cost_per_unit
 from market_order_purpose import OrderPurpose
-from read_observations import fixed_physical_state
+from read_observations import fixed_physical_state, physical_scope
 
 
 def borrow_food(region, agent, food_price, t=None):
@@ -1563,301 +1563,306 @@ def trade(region, t, *, defer_food_price=False):
         region.market_chart_goods = {
             Goods.food, Goods.wood, Goods.furniture, Goods.transport}
 
-    decide_borrow_deposit(region, region.agents, all_goods_price, food_price, t)
-    from abundance import enabled as abundance_enabled, prepare_household_orders, USES, order as household_order
-    if abundance_enabled(region):
-        prepare_household_orders(region, t)
+    # Quotes move money but not stocks; end observations before any market fill.
+    with physical_scope():
+        decide_borrow_deposit(region, region.agents, all_goods_price, food_price, t)
+        from abundance import enabled as abundance_enabled, prepare_household_orders, USES, order as household_order
+        if abundance_enabled(region):
+            prepare_household_orders(region, t)
 
-    def record_chart_demand_ratio(good, value, event_id):
-        chart_log = getattr(region, 'market_demand_ratio_chart_log', None)
-        if chart_log is None:
-            chart_log = {}
-            region.market_demand_ratio_chart_log = chart_log
-        rows = chart_log.setdefault(good, [])
-        point = {'turn': int(t), 'value': float(value),
-                 'event_id': event_id}
-        if rows and rows[-1].get('turn') == int(t):
-            rows[-1] = point
-        else:
-            rows.append(point)
-        if len(rows) > 50:
-            del rows[:-50]
+        def record_chart_demand_ratio(good, value, event_id):
+            chart_log = getattr(region, 'market_demand_ratio_chart_log', None)
+            if chart_log is None:
+                chart_log = {}
+                region.market_demand_ratio_chart_log = chart_log
+            rows = chart_log.setdefault(good, [])
+            point = {'turn': int(t), 'value': float(value),
+                     'event_id': event_id}
+            if rows and rows[-1].get('turn') == int(t):
+                rows[-1] = point
+            else:
+                rows.append(point)
+            if len(rows) > 50:
+                del rows[:-50]
 
-    # ---- Phase A: trade food, wood, furniture, and active local goods ----
-    recipes = region.recipes
-    agents = region.agents
-    goods_goods = [Goods.food, Goods.wood, Goods.furniture]
-    for g in getattr(region, 'goods', []):
-        if (g in goods_goods or g in (Goods.gov, Goods.none, Goods.transport)
-                or g not in recipes or recipes[g].get('import_only', False)):
-            continue
-        has_market_activity = any(
-            getattr(a, 'alive', True) and (
-                a.output == g
-                or a.inv_get(g, 0) > 0
-                or input_good(region, a) == g
-            )
-            for a in agents
-        ) or bool((getattr(region, 'pending_imports', None) or {}).get(g))
-        if has_market_activity or (abundance_enabled(region) and g in USES):
-            goods_goods.append(g)
-            region._price_ref.setdefault(g, max(0.1, recipes[g].get('price', 1.0)))
-            region.demand_ratio_log.setdefault(g, [])
-            region.demand_log.setdefault(g, [])
-            region.supply_log.setdefault(g, [])
-            region.sold_log.setdefault(g, [])
-    region.market_chart_goods.update(goods_goods)
-    region.market_chart_goods.add(Goods.transport)
+        # ---- Phase A: trade food, wood, furniture, and active local goods ----
+        recipes = region.recipes
+        agents = region.agents
+        goods_goods = [Goods.food, Goods.wood, Goods.furniture]
+        for g in getattr(region, 'goods', []):
+            if (g in goods_goods or g in (Goods.gov, Goods.none, Goods.transport)
+                    or g not in recipes or recipes[g].get('import_only', False)):
+                continue
+            has_market_activity = any(
+                getattr(a, 'alive', True) and (
+                    a.output == g
+                    or a.inv_get(g, 0) > 0
+                    or input_good(region, a) == g
+                )
+                for a in agents
+            ) or bool((getattr(region, 'pending_imports', None) or {}).get(g))
+            if has_market_activity or (abundance_enabled(region) and g in USES):
+                goods_goods.append(g)
+                region._price_ref.setdefault(g, max(0.1, recipes[g].get('price', 1.0)))
+                region.demand_ratio_log.setdefault(g, [])
+                region.demand_log.setdefault(g, [])
+                region.supply_log.setdefault(g, [])
+                region.sold_log.setdefault(g, [])
+        region.market_chart_goods.update(goods_goods)
+        region.market_chart_goods.add(Goods.transport)
 
-    desired_food = 16
-    desired_wood = 10
-    desired_furn = max(1, int(16 / max(1, recipes[Goods.furniture]['price'])))
-    desires = {Goods.food: desired_food, Goods.wood: desired_wood,
-               Goods.furniture: desired_furn}
-    for g in goods_goods:
-        if g not in desires:
-            desires[g] = max(1, int(12 / max(1.0, recipes[g]['price'])))
-    prices = {g: recipes[g]['price'] for g in goods_goods}
-    total_asks = {g: 0 for g in goods_goods}
-    total_bids = {g: 0 for g in goods_goods}
-    local_orders = {g: {'buyers': [], 'sellers': []} for g in goods_goods}
-    order_source_events = {g: {'buyers': [], 'sellers': [],
-                               'zero_buyers': [], 'zero_sellers': []}
-                           for g in goods_goods}
-    zero_order_evidence = {g: {'buyers': [], 'sellers': []} for g in goods_goods}
-    for a in agents:
-        if not getattr(a, 'alive', True):
-            for g in goods_goods:
-                setattr(a, f'bid_{g.name}', 0)
-                setattr(a, f'ask_{g.name}', 0)
-                zero_order_evidence[g]['buyers'].append(
-                    {'agent_id': a.id, 'reason': 'dead_agent_not_evaluated',
-                     'cash_affordable_units_at_bid': None,
-                     'cash_affordability_basis': 'not_evaluated',
-                     'cash_affordability_formula_id': None,
-                     'cash_funding_event_ids': []})
-                zero_order_evidence[g]['sellers'].append(
-                    {'agent_id': a.id, 'reason': 'dead_agent_not_evaluated'})
-            continue
-        if getattr(a, 'military_unit_id', None):
-            for g in goods_goods:
-                setattr(a, f'bid_{g.name}', 0)
-                setattr(a, f'ask_{g.name}', 0)
-                zero_order_evidence[g]['buyers'].append(
-                    {'agent_id': a.id,
-                     'reason': 'military_service_not_market_eligible',
-                     'cash_affordable_units_at_bid': None,
-                     'cash_affordability_basis': 'not_evaluated',
-                     'cash_affordability_formula_id': None,
-                     'cash_funding_event_ids': []})
-                zero_order_evidence[g]['sellers'].append(
-                    {'agent_id': a.id, 'reason': 'military_service_not_market_eligible'})
-            continue
-        ar = recipes.get(a.output, {})
-        is_emp = a.employer is not None
-        mult = a.consumption_multiplier
+        desired_food = 16
+        desired_wood = 10
+        desired_furn = max(1, int(16 / max(1, recipes[Goods.furniture]['price'])))
+        desires = {Goods.food: desired_food, Goods.wood: desired_wood,
+                   Goods.furniture: desired_furn}
         for g in goods_goods:
-            p = prices[g]
-            base_desired = desires[g]
-            d = _analysis_demand_target(region, g, a.id, base_desired)
-            cash_before_funding = float(getattr(a, 'cash', 0.0))
-            remaining_before_funding = float(getattr(a, 'remainingCash', 0.0))
-            inventory_before_order = float(a.inv_get(g, 0))
-            cash_funding_event_ids = list(getattr(region, 'household_budget_funding', {}).get(a.id, []))
-            if household_order(region, a, g) is None:
-                withdraw_if_needed(region, a, p, d, t=t,
-                                   trace_event_ids=cash_funding_event_ids)
-            cash_at_bid = float(getattr(a, 'cash', 0.0))
-            remaining_at_bid = float(getattr(a, 'remainingCash', 0.0))
-            cash_affordable_units = (int(max(0.0, remaining_at_bid) // p)
-                                     if p > 0 else None)
-            bid, bid_reason = calculate_bid(
-                region, a, g, p, d, ar, is_emp, mult, return_reason=True)
-            a.bid = bid
-            a.remainingCash -= (min(max(0, a.remainingCash), bid * p * 1.75)
-                                if g == Goods.food else bid * p)
-            total_bids[g] += bid
-            if bid > 0:
-                bid_quantity = int(bid)
-                input_commodity = input_good(region, a)
-                if getattr(a, 'is_trader', False):
-                    bid_rule = ('trader_food_need' if g == Goods.food
-                                else 'trader_export_arbitrage')
-                elif g == Goods.food and not a.is_corporation and not a.is_government:
-                    bid_rule = 'production_seed_and_inputs'
-                elif not is_emp and input_commodity == g:
-                    bid_rule = 'production_input_replenishment'
-                else:
-                    bid_rule = 'household_or_employer_inventory_need'
-                employee_count = len(getattr(a, 'employees', ()))
-                quantity_event_id = emit(
-                    region, kind='market_buyer_order_submitted',
-                    record_class='decision', phase='trade',
-                    subject={'type': 'tile', 'id': region.name,
-                             'good': g.name, 'buyer_id': a.id},
-                    metric_id='goods.buyer_bid_quantity', unit='units',
-                    after=bid_quantity, confidence='exact',
-                    explanation_status='submitted_order_inputs_recorded',
-                    cause_event_ids=cash_funding_event_ids or None,
-                    inputs={'buyer_id': a.id, 'good': g.name,
-                            'quantity_calculated': bid,
-                            'submitted_quantity': bid_quantity,
-                            'order_rule': bid_rule,
-                            'buyer_output': getattr(a.output, 'name', str(a.output)),
-                            'input_good': getattr(input_commodity, 'name', str(input_commodity)),
-                            'input_units_per_output': ar.get('numInput', 0),
-                            'output_units_per_turn': ar.get('production', 0),
-                            'current_desired': d,
-                            **({'base_desired_target': base_desired,
-                                'analysis_demand_target_override': True}
-                               if d != base_desired else {}),
-                            'consumption_multiplier': mult,
-                            'inventory_before_order': inventory_before_order,
-                            'cash_before_funding': cash_before_funding,
-                            'remaining_cash_before_funding': remaining_before_funding,
-                            'cash_at_bid': cash_at_bid,
-                            'remaining_cash_at_bid': remaining_at_bid,
-                            'cash_affordable_units_at_bid': cash_affordable_units,
-                            'cash_affordability_basis': 'remainingCash',
-                            'cash_affordability_formula_id':
-                                'market.cash_affordability_ceiling.v1',
-                            'cash_funding_event_ids': cash_funding_event_ids,
-                            'reference_price': p,
-                            'hungry_steps': getattr(a, 'hungry_steps', 0),
-                            'is_employee': is_emp,
-                            'is_corporation': bool(getattr(a, 'is_corporation', False)),
-                            'is_trader': bool(getattr(a, 'is_trader', False)),
-                            'employee_count': employee_count,
-                            **({'food_demand': household_demand(a, region)}
-                               if g == Goods.food and not a.is_corporation and not a.is_government else {}),
-                            'destination': getattr(getattr(a, 'destination_region', None),
-                                                   'name', None)})
-                if quantity_event_id is not None:
-                    order_source_events[g]['buyers'].append(quantity_event_id)
-                row = {'agent': a, 'quantity': bid_quantity, 'quantity_event_id': quantity_event_id}
-                from economy.elite_plan_orders import attach_order
-                attach_order(region, a, g, row, t)
-                local_orders[g]['buyers'].append(row)
-            elif tracing:
-                input_commodity = input_good(region, a)
-                zero_order_evidence[g]['buyers'].append({
-                    'agent_id': a.id, 'reason': bid_reason,
-                    'inventory': inventory_before_order,
-                    'cash_at_bid': cash_at_bid,
-                    'remaining_cash_at_bid': remaining_at_bid,
-                    'cash_affordable_units_at_bid': cash_affordable_units,
-                    'cash_affordability_basis': 'remainingCash',
-                    'cash_affordability_formula_id':
-                        'market.cash_affordability_ceiling.v1',
-                    'cash_funding_event_ids': cash_funding_event_ids,
-                    'desired_quantity': d, 'reference_price': p,
-                    'consumption_multiplier': mult,
-                    'output_good': getattr(a.output, 'name', str(a.output)),
-                    'input_good': getattr(input_commodity, 'name', str(input_commodity)),
-                    'is_employee': is_emp,
-                    'is_corporation': bool(getattr(a, 'is_corporation', False)),
-                    'is_trader': bool(getattr(a, 'is_trader', False)),
-                    'trade_good': getattr(getattr(a, 'trade_good', None),
-                                          'name', None),
-                    'employee_count': len(getattr(a, 'employees', ()))})
-            ask, ask_reason = calculate_ask(
-                region, a, g, p, is_emp, return_reason=True)
-            a.ask = ask
-            # Trader export inventory is committed to the route pipeline; it
-            # is not a local seller offer. Foreign stock enters through the
-            # separately priced import pool below.
-            local_ask = 0 if getattr(a, 'is_trader', False) else ask
-            total_asks[g] += local_ask
-            if local_ask <= 0 and tracing:
-                zero_order_evidence[g]['sellers'].append({
-                    'agent_id': a.id,
-                    'reason': ('trader_export_inventory_uses_route_pipeline'
-                               if getattr(a, 'is_trader', False) else ask_reason),
-                    'inventory': float(a.inv_get(g, 0)),
-                    'export_inventory': int(a.inventory_export[g.value])
-                    if getattr(a, 'is_trader', False) else None,
-                    'reference_price': p, 'calculated_ask': ask,
-                    'output_good': getattr(a.output, 'name', str(a.output)),
-                    'is_employee': is_emp,
-                    'producer_cost_basis': (a.cost_get(g, 0)
-                                            if a.output == g else None)})
-            if local_ask > 0:
-                stock = float(a.inv_get(g, 0))
-                if (g == Goods.food and a.id == getattr(region, 'scenario_grain_holder_id', None)
-                        and getattr(region, 'scenario_grain_policy', 'open') == 'hold'):
-                    offer_rule = 'scenario_grain_hold_policy'
-                    reserved = min(stock, max(0, int(
-                        getattr(region, 'scenario_grain_reserved_units', 0))))
-                    offer_units = max(0, int(
-                        getattr(region, 'scenario_grain_offer_units', 0)))
-                    food_reserve = None
-                elif a.output != g:
-                    offer_rule = 'nonproducer_excess_inventory'
-                    reserved = (3 if g == Goods.wood else 2
-                                if g == Goods.furniture else 0)
-                    offer_units = 0
-                    food_reserve = None
-                else:
-                    offer_rule = ('producer_food_surplus' if g == Goods.food
-                                  else 'producer_inventory')
-                    reserved = 0
-                    offer_units = 0
-                    food_reserve = food_reserve_units(a) if g == Goods.food else None
-                if g == Goods.food:
-                    from food_access import protected_food
-                    offer_rule = ('scenario_grain_hold_policy' if offer_rule == 'scenario_grain_hold_policy'
-                                  else 'protected_food_surplus')
-                    if offer_rule != 'scenario_grain_hold_policy':
-                        reserved = protected_food(a, region)
-                        food_reserve = reserved
-                production_event_id = getattr(
-                    getattr(region, '_run_trace', None), '_turn_production_events', {}).get(
-                        (str(a.id), g.name))
-                source_ids = ([production_event_id]
-                              if production_event_id is not None else [])
-                seller_order_event_id = emit(
-                    region, kind='market_seller_order_submitted',
-                    record_class='decision', phase='trade',
-                    subject={'type': 'tile', 'id': region.name,
-                             'good': g.name, 'seller_id': a.id},
-                    metric_id='goods.seller_offer_quantity', unit='units',
-                    after=int(local_ask), confidence='exact',
-                    explanation_status='submitted_offer_inputs_recorded',
-                    cause_event_ids=source_ids or None,
-                    inputs={'seller_id': a.id, 'good': g.name,
-                            'quantity': int(local_ask), 'offer_rule': offer_rule,
-                            'seller_output': getattr(a.output, 'name', str(a.output)),
-                            'seller_role': ('government' if a.is_government else
-                                            'corporation' if a.is_corporation else
-                                            'landlord' if getattr(a, 'is_lord', False) else
-                                            'trader' if a.is_trader else 'person'),
-                            'inventory_before_order': stock,
-                            'reserved_inventory': reserved,
-                            'food_meal_reserve': food_reserve,
-                            'scenario_offer_units': offer_units,
-                            'reference_price': p,
-                            'reference_limit_price': (max(0.05, p)
-                                                      if a.output != g else None),
-                            'producer_cost_basis': (a.cost_get(g, 0)
-                                                    if a.output == g else None),
-                            'source_stock': ('current_turn_production_plus_carried_stock'
-                                             if a.output == g else
-                                             'nonproducer_carried_or_acquired_stock'),
-                            'current_turn_production_event_id': production_event_id})
-                if seller_order_event_id is not None:
-                    order_source_events[g]['sellers'].append(seller_order_event_id)
-                seller_limit = (calculate_ask_price(
-                    region, a, g, p, offer_quantity=int(local_ask),
-                    cause_event_ids=[seller_order_event_id]
-                    if seller_order_event_id is not None else None)
-                    if a.output == g else max(0.05, p))
-                local_orders[g]['sellers'].append({
-                    'agent': a, 'quantity': int(local_ask),
-                    'limit_price': seller_limit,
-                    'quantity_event_id': seller_order_event_id,
-                })
-            setattr(a, f'bid_{g.name}', bid)
-            setattr(a, f'ask_{g.name}', ask)
+            if g not in desires:
+                desires[g] = max(1, int(12 / max(1.0, recipes[g]['price'])))
+        prices = {g: recipes[g]['price'] for g in goods_goods}
+        total_asks = {g: 0 for g in goods_goods}
+        total_bids = {g: 0 for g in goods_goods}
+        local_orders = {g: {'buyers': [], 'sellers': []} for g in goods_goods}
+        order_source_events = {g: {'buyers': [], 'sellers': [],
+                                   'zero_buyers': [], 'zero_sellers': []}
+                               for g in goods_goods}
+        zero_order_evidence = {g: {'buyers': [], 'sellers': []} for g in goods_goods}
+        for a in agents:
+            if not getattr(a, 'alive', True):
+                for g in goods_goods:
+                    setattr(a, f'bid_{g.name}', 0)
+                    setattr(a, f'ask_{g.name}', 0)
+                    zero_order_evidence[g]['buyers'].append(
+                        {'agent_id': a.id, 'reason': 'dead_agent_not_evaluated',
+                         'cash_affordable_units_at_bid': None,
+                         'cash_affordability_basis': 'not_evaluated',
+                         'cash_affordability_formula_id': None,
+                         'cash_funding_event_ids': []})
+                    zero_order_evidence[g]['sellers'].append(
+                        {'agent_id': a.id, 'reason': 'dead_agent_not_evaluated'})
+                continue
+            if getattr(a, 'military_unit_id', None):
+                for g in goods_goods:
+                    setattr(a, f'bid_{g.name}', 0)
+                    setattr(a, f'ask_{g.name}', 0)
+                    zero_order_evidence[g]['buyers'].append(
+                        {'agent_id': a.id,
+                         'reason': 'military_service_not_market_eligible',
+                         'cash_affordable_units_at_bid': None,
+                         'cash_affordability_basis': 'not_evaluated',
+                         'cash_affordability_formula_id': None,
+                         'cash_funding_event_ids': []})
+                    zero_order_evidence[g]['sellers'].append(
+                        {'agent_id': a.id, 'reason': 'military_service_not_market_eligible'})
+                continue
+            ar = recipes.get(a.output, {})
+            is_emp = a.employer is not None
+            mult = a.consumption_multiplier
+            input_commodity = input_good(region, a)
+            output_name = getattr(a.output, 'name', str(a.output))
+            input_name = getattr(input_commodity, 'name', str(input_commodity))
+            is_trader = bool(getattr(a, 'is_trader', False))
+            is_corporation = bool(getattr(a, 'is_corporation', False))
+            employee_count = len(getattr(a, 'employees', ()))
+            trade_good_name = getattr(getattr(a, 'trade_good', None), 'name', None)
+            for g in goods_goods:
+                p = prices[g]
+                base_desired = desires[g]
+                d = _analysis_demand_target(region, g, a.id, base_desired)
+                cash_before_funding = float(getattr(a, 'cash', 0.0))
+                remaining_before_funding = float(getattr(a, 'remainingCash', 0.0))
+                inventory_before_order = float(a.inv_get(g, 0))
+                cash_funding_event_ids = list(getattr(region, 'household_budget_funding', {}).get(a.id, []))
+                if household_order(region, a, g) is None:
+                    withdraw_if_needed(region, a, p, d, t=t,
+                                       trace_event_ids=cash_funding_event_ids)
+                cash_at_bid = float(getattr(a, 'cash', 0.0))
+                remaining_at_bid = float(getattr(a, 'remainingCash', 0.0))
+                cash_affordable_units = (int(max(0.0, remaining_at_bid) // p)
+                                         if p > 0 else None)
+                bid, bid_reason = calculate_bid(
+                    region, a, g, p, d, ar, is_emp, mult, return_reason=True)
+                a.bid = bid
+                a.remainingCash -= (min(max(0, a.remainingCash), bid * p * 1.75)
+                                    if g == Goods.food else bid * p)
+                total_bids[g] += bid
+                if bid > 0:
+                    bid_quantity = int(bid)
+                    if is_trader:
+                        bid_rule = ('trader_food_need' if g == Goods.food
+                                    else 'trader_export_arbitrage')
+                    elif g == Goods.food and not a.is_corporation and not a.is_government:
+                        bid_rule = 'production_seed_and_inputs'
+                    elif not is_emp and input_commodity == g:
+                        bid_rule = 'production_input_replenishment'
+                    else:
+                        bid_rule = 'household_or_employer_inventory_need'
+                    quantity_event_id = emit(
+                        region, kind='market_buyer_order_submitted',
+                        record_class='decision', phase='trade',
+                        subject={'type': 'tile', 'id': region.name,
+                                 'good': g.name, 'buyer_id': a.id},
+                        metric_id='goods.buyer_bid_quantity', unit='units',
+                        after=bid_quantity, confidence='exact',
+                        explanation_status='submitted_order_inputs_recorded',
+                        cause_event_ids=cash_funding_event_ids or None,
+                        inputs={'buyer_id': a.id, 'good': g.name,
+                                'quantity_calculated': bid,
+                                'submitted_quantity': bid_quantity,
+                                'order_rule': bid_rule,
+                                'buyer_output': output_name,
+                                'input_good': input_name,
+                                'input_units_per_output': ar.get('numInput', 0),
+                                'output_units_per_turn': ar.get('production', 0),
+                                'current_desired': d,
+                                **({'base_desired_target': base_desired,
+                                    'analysis_demand_target_override': True}
+                                   if d != base_desired else {}),
+                                'consumption_multiplier': mult,
+                                'inventory_before_order': inventory_before_order,
+                                'cash_before_funding': cash_before_funding,
+                                'remaining_cash_before_funding': remaining_before_funding,
+                                'cash_at_bid': cash_at_bid,
+                                'remaining_cash_at_bid': remaining_at_bid,
+                                'cash_affordable_units_at_bid': cash_affordable_units,
+                                'cash_affordability_basis': 'remainingCash',
+                                'cash_affordability_formula_id':
+                                    'market.cash_affordability_ceiling.v1',
+                                'cash_funding_event_ids': cash_funding_event_ids,
+                                'reference_price': p,
+                                'hungry_steps': getattr(a, 'hungry_steps', 0),
+                                'is_employee': is_emp,
+                                'is_corporation': is_corporation,
+                                'is_trader': is_trader,
+                                'employee_count': employee_count,
+                                **({'food_demand': household_demand(a, region)}
+                                   if g == Goods.food and not a.is_corporation and not a.is_government else {}),
+                                'destination': getattr(getattr(a, 'destination_region', None),
+                                                       'name', None)})
+                    if quantity_event_id is not None:
+                        order_source_events[g]['buyers'].append(quantity_event_id)
+                    row = {'agent': a, 'quantity': bid_quantity, 'quantity_event_id': quantity_event_id}
+                    from economy.elite_plan_orders import attach_order
+                    attach_order(region, a, g, row, t)
+                    local_orders[g]['buyers'].append(row)
+                elif tracing:
+                    zero_order_evidence[g]['buyers'].append({
+                        'agent_id': a.id, 'reason': bid_reason,
+                        'inventory': inventory_before_order,
+                        'cash_at_bid': cash_at_bid,
+                        'remaining_cash_at_bid': remaining_at_bid,
+                        'cash_affordable_units_at_bid': cash_affordable_units,
+                        'cash_affordability_basis': 'remainingCash',
+                        'cash_affordability_formula_id':
+                            'market.cash_affordability_ceiling.v1',
+                        'cash_funding_event_ids': cash_funding_event_ids,
+                        'desired_quantity': d, 'reference_price': p,
+                        'consumption_multiplier': mult,
+                        'output_good': output_name,
+                        'input_good': input_name,
+                        'is_employee': is_emp,
+                        'is_corporation': is_corporation,
+                        'is_trader': is_trader,
+                        'trade_good': trade_good_name,
+                        'employee_count': employee_count})
+                ask, ask_reason = calculate_ask(
+                    region, a, g, p, is_emp, return_reason=True)
+                a.ask = ask
+                # Trader export inventory is committed to the route pipeline; it
+                # is not a local seller offer. Foreign stock enters through the
+                # separately priced import pool below.
+                local_ask = 0 if is_trader else ask
+                total_asks[g] += local_ask
+                if local_ask <= 0 and tracing:
+                    zero_order_evidence[g]['sellers'].append({
+                        'agent_id': a.id,
+                        'reason': ('trader_export_inventory_uses_route_pipeline'
+                                   if is_trader else ask_reason),
+                        'inventory': float(a.inv_get(g, 0)),
+                        'export_inventory': int(a.inventory_export[g.value])
+                        if is_trader else None,
+                        'reference_price': p, 'calculated_ask': ask,
+                        'output_good': output_name,
+                        'is_employee': is_emp,
+                        'producer_cost_basis': (a.cost_get(g, 0)
+                                                if a.output == g else None)})
+                if local_ask > 0:
+                    stock = float(a.inv_get(g, 0))
+                    if (g == Goods.food and a.id == getattr(region, 'scenario_grain_holder_id', None)
+                            and getattr(region, 'scenario_grain_policy', 'open') == 'hold'):
+                        offer_rule = 'scenario_grain_hold_policy'
+                        reserved = min(stock, max(0, int(
+                            getattr(region, 'scenario_grain_reserved_units', 0))))
+                        offer_units = max(0, int(
+                            getattr(region, 'scenario_grain_offer_units', 0)))
+                        food_reserve = None
+                    elif a.output != g:
+                        offer_rule = 'nonproducer_excess_inventory'
+                        reserved = (3 if g == Goods.wood else 2
+                                    if g == Goods.furniture else 0)
+                        offer_units = 0
+                        food_reserve = None
+                    else:
+                        offer_rule = ('producer_food_surplus' if g == Goods.food
+                                      else 'producer_inventory')
+                        reserved = 0
+                        offer_units = 0
+                        food_reserve = food_reserve_units(a) if g == Goods.food else None
+                    if g == Goods.food:
+                        from food_access import protected_food
+                        offer_rule = ('scenario_grain_hold_policy' if offer_rule == 'scenario_grain_hold_policy'
+                                      else 'protected_food_surplus')
+                        if offer_rule != 'scenario_grain_hold_policy':
+                            reserved = protected_food(a, region)
+                            food_reserve = reserved
+                    production_event_id = getattr(
+                        getattr(region, '_run_trace', None), '_turn_production_events', {}).get(
+                            (str(a.id), g.name))
+                    source_ids = ([production_event_id]
+                                  if production_event_id is not None else [])
+                    seller_order_event_id = emit(
+                        region, kind='market_seller_order_submitted',
+                        record_class='decision', phase='trade',
+                        subject={'type': 'tile', 'id': region.name,
+                                 'good': g.name, 'seller_id': a.id},
+                        metric_id='goods.seller_offer_quantity', unit='units',
+                        after=int(local_ask), confidence='exact',
+                        explanation_status='submitted_offer_inputs_recorded',
+                        cause_event_ids=source_ids or None,
+                        inputs={'seller_id': a.id, 'good': g.name,
+                                'quantity': int(local_ask), 'offer_rule': offer_rule,
+                                'seller_output': output_name,
+                                'seller_role': ('government' if a.is_government else
+                                                'corporation' if a.is_corporation else
+                                                'landlord' if getattr(a, 'is_lord', False) else
+                                                'trader' if a.is_trader else 'person'),
+                                'inventory_before_order': stock,
+                                'reserved_inventory': reserved,
+                                'food_meal_reserve': food_reserve,
+                                'scenario_offer_units': offer_units,
+                                'reference_price': p,
+                                'reference_limit_price': (max(0.05, p)
+                                                          if a.output != g else None),
+                                'producer_cost_basis': (a.cost_get(g, 0)
+                                                        if a.output == g else None),
+                                'source_stock': ('current_turn_production_plus_carried_stock'
+                                                 if a.output == g else
+                                                 'nonproducer_carried_or_acquired_stock'),
+                                'current_turn_production_event_id': production_event_id})
+                    if seller_order_event_id is not None:
+                        order_source_events[g]['sellers'].append(seller_order_event_id)
+                    seller_limit = (calculate_ask_price(
+                        region, a, g, p, offer_quantity=int(local_ask),
+                        cause_event_ids=[seller_order_event_id]
+                        if seller_order_event_id is not None else None)
+                        if a.output == g else max(0.05, p))
+                    local_orders[g]['sellers'].append({
+                        'agent': a, 'quantity': int(local_ask),
+                        'limit_price': seller_limit,
+                        'quantity_event_id': seller_order_event_id,
+                    })
+                setattr(a, f'bid_{g.name}', bid)
+                setattr(a, f'ask_{g.name}', ask)
 
     # Active state concessions alter which funded bids may legally execute.
     # Show the remaining eligible demand in the market totals and later fills.

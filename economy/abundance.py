@@ -8,9 +8,11 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass
+from types import MappingProxyType
 
 from goods import Goods
-from economy.basket_allocation import allocate_basket
+from economy.basket_allocation import basket_rows, orders_from_rows
+from read_observations import observed
 
 
 @dataclass(frozen=True)
@@ -82,6 +84,28 @@ def learn(region, agent, good, work, turn):
 
 
 def household_plan(region, agent, *, budget=None):
+    """Return independent meal-first orders against a current explicit wallet."""
+    # Explicit budget is part of the observation key: other actors' borrowing
+    # need not rebuild this household's unchanged basket in a financing stage.
+    rows = (_plan_rows(region, agent, budget) if budget is None else
+            _budgeted_rows(region, agent, budget))
+    return orders_from_rows(rows)
+
+
+@observed
+def _budgeted_rows(region, agent, budget):
+    return _plan_rows(region, agent, budget)
+
+
+@observed
+def household_plan_view(region, agent, budget):
+    """Immutable order observations for forecasts sharing physical inputs."""
+    return MappingProxyType({good: MappingProxyType({
+        'quantity': quantity, 'limit': limit, 'uses': uses})
+        for good, quantity, limit, uses in _budgeted_rows(region, agent, budget)})
+
+
+def _plan_rows(region, agent, budget):
     """Allocate one funded basket, protecting meals and working inputs first.
 
     A 50% price allowance funds auction competition. Marginal benefit falls
@@ -93,10 +117,10 @@ def household_plan(region, agent, *, budget=None):
     if (getattr(agent, 'is_native_child', False)
             and agent.age(getattr(region, '_last_turn', 0)) < 14
             and parent is not None and parent.alive and parent in region.agents):
-        return {}
+        return ()
     cash = max(0.0, float(agent.remainingCash if budget is None else budget))
     if cash == 0:
-        return {}  # Every order requires a positive payment; no basket can be funded.
+        return ()  # Every order requires a positive payment; no basket can be funded.
     production = recipes.get(agent.output, {}) if agent.employer is None else {}
     productive_good = production.get('input')
     input_reserve = max(0, int(production.get('numInput', 0))) * 2
@@ -138,7 +162,7 @@ def household_plan(region, agent, *, budget=None):
             held = max(0, held - input_reserve)
         limit = 1.5 * max(0.1, float(recipes[good]['price']))
         choices.append((good, use.saturation, held, limit, resources * 0.12 * use.weight))
-    return allocate_basket(cash, resources, tuple(requests), tuple(choices))
+    return basket_rows(cash, resources, tuple(requests), tuple(choices))
 
 
 def prepare_household_orders(region, turn):

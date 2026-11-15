@@ -3,6 +3,7 @@
 These observations are used by banking, labor, investment and planning; none
 of the functions issues a loan, posts an order or mutates production.
 """
+from read_observations import financial_observed
 def production_parameters(firm, region, turn, worker_limit=None):
     from goods import Goods
     from labor_contract import preview_labor_agreement, calculate_work_effort
@@ -75,6 +76,7 @@ def market_parameters(firm, region, turn, recipe, good, output):
     return input_price, output_price, supply, demand, budget
 
 
+@financial_observed
 def operating_outlook(firm, region, turn, *, inputs_available=None):
     """One physical/funded-demand operating estimate for all business callers."""
     from abundance import enabled

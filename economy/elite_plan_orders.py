@@ -1,14 +1,17 @@
 """Data-only plan intents replace ordinary input bids; the market settles them."""
 from world_config import elite_planning_for
 from economy.firm_economics import cash_reserve, scheduled_obligations
+from read_observations import observed
 
 
 def active_plan(region, actor):
+    planner = getattr(region, 'elite_planner', None)
+    plan = getattr(planner, '_active_plans', {}).get(actor.id)
+    if not plan:
+        return None
     from economy.elite_plan_execution import planning_enabled
     if elite_planning_for(region).mode != 'active' or not planning_enabled(region):
         return None
-    planner = getattr(region, 'elite_planner', None)
-    plan = getattr(planner, '_active_plans', {}).get(actor.id)
     return plan if (plan and plan.get('kind') in ('production_chain', 'production_hold')
                     and plan['status'] not in ('completed', 'cancelled')
                     and plan['deadline'] >= getattr(region, '_last_turn', 0)) else None
@@ -37,6 +40,7 @@ def input_bid(region, actor, good, *, submitted=False):
     return max(0, int(min(quantity, cash // plan['limit_price'])))
 
 
+@observed
 def current_signature(actor, region):
     recipe = region.recipes.get(actor.output, {})
     workers = tuple(w.id for w in actor.employees if getattr(w, 'alive', True)

@@ -1,7 +1,9 @@
 """Evidence-backed household earning capacity, separate from hunger utility."""
 from goods import Goods
+from read_observations import financial_observed
 
 
+@financial_observed
 def operating_outlook(person, region, turn, output=None):
     from food_access import household_demand
     from livelihood_access import due_cash_for, effective_access
