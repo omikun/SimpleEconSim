@@ -1,0 +1,2106 @@
+{
+  "date": "2026-11-15",
+  "python": "3.13.1 (main, Dec  3 2024, 17:59:52) [Clang 16.0.0 (clang-1600.0.26.4)]",
+  "platform": "macOS-27.2-arm64-arm-64bit-Mach-O",
+  "hash_seed": "0",
+  "method": "Fresh sequential processes; baseline then read-scans; no HTTP server or browser. One seed, no repeated timing arms.",
+  "runs": {
+    "baseline": {
+      "seed": 4243,
+      "prototype": "baseline",
+      "trace": false,
+      "revision": "7ac5f3cbfa6ee540d427060aa476f6651703c1af",
+      "source_signature": "0e89cc8918dc3a2567a709e3258d4e1d45446ac9c58370f67b0d8d7c8e21525f",
+      "source_unchanged": true,
+      "tiles": 81,
+      "construction_seconds": 0.06795012508518994,
+      "turns": [
+        {
+          "turn": 1,
+          "seconds": 3.7854126249440014,
+          "profiled": false,
+          "people": 920,
+          "actors": 927,
+          "firms": 2
+        },
+        {
+          "turn": 2,
+          "seconds": 3.913705375045538,
+          "profiled": false,
+          "people": 919,
+          "actors": 929,
+          "firms": 3
+        },
+        {
+          "turn": 3,
+          "seconds": 3.391975542064756,
+          "profiled": false,
+          "people": 917,
+          "actors": 931,
+          "firms": 5
+        },
+        {
+          "turn": 4,
+          "seconds": 2.8077991669997573,
+          "profiled": false,
+          "people": 916,
+          "actors": 945,
+          "firms": 18
+        },
+        {
+          "turn": 5,
+          "seconds": 2.138518583960831,
+          "profiled": false,
+          "people": 915,
+          "actors": 976,
+          "firms": 48
+        },
+        {
+          "turn": 6,
+          "seconds": 1.859569750027731,
+          "profiled": false,
+          "people": 914,
+          "actors": 991,
+          "firms": 62
+        },
+        {
+          "turn": 7,
+          "seconds": 1.527868082979694,
+          "profiled": false,
+          "people": 914,
+          "actors": 1006,
+          "firms": 75
+        },
+        {
+          "turn": 8,
+          "seconds": 1.474281125003472,
+          "profiled": false,
+          "people": 955,
+          "actors": 1061,
+          "firms": 89
+        },
+        {
+          "turn": 9,
+          "seconds": 1.581233917037025,
+          "profiled": false,
+          "people": 989,
+          "actors": 1095,
+          "firms": 89
+        },
+        {
+          "turn": 10,
+          "seconds": 2.2814875841140747,
+          "profiled": false,
+          "people": 1018,
+          "actors": 1136,
+          "firms": 101
+        },
+        {
+          "turn": 11,
+          "seconds": 2.9006754579022527,
+          "profiled": false,
+          "people": 1054,
+          "actors": 1172,
+          "firms": 101
+        },
+        {
+          "turn": 12,
+          "seconds": 3.0866362499073148,
+          "profiled": false,
+          "people": 1082,
+          "actors": 1202,
+          "firms": 103
+        },
+        {
+          "turn": 13,
+          "seconds": 3.0664771248120815,
+          "profiled": false,
+          "people": 1123,
+          "actors": 1243,
+          "firms": 103
+        },
+        {
+          "turn": 14,
+          "seconds": 3.0067777081858367,
+          "profiled": false,
+          "people": 1145,
+          "actors": 1266,
+          "firms": 103
+        },
+        {
+          "turn": 15,
+          "seconds": 2.335815083933994,
+          "profiled": false,
+          "people": 1162,
+          "actors": 1310,
+          "firms": 129
+        },
+        {
+          "turn": 16,
+          "seconds": 2.4041511667892337,
+          "profiled": false,
+          "people": 1183,
+          "actors": 1333,
+          "firms": 129
+        },
+        {
+          "turn": 17,
+          "seconds": 2.247765500098467,
+          "profiled": false,
+          "people": 1206,
+          "actors": 1358,
+          "firms": 129
+        },
+        {
+          "turn": 18,
+          "seconds": 2.900750834029168,
+          "profiled": false,
+          "people": 1235,
+          "actors": 1389,
+          "firms": 129
+        },
+        {
+          "turn": 19,
+          "seconds": 2.9115289577748626,
+          "profiled": false,
+          "people": 1264,
+          "actors": 1420,
+          "firms": 129
+        },
+        {
+          "turn": 20,
+          "seconds": 3.688361667096615,
+          "profiled": false,
+          "people": 1274,
+          "actors": 1502,
+          "firms": 199
+        },
+        {
+          "turn": 21,
+          "seconds": 4.413682667072862,
+          "profiled": false,
+          "people": 1284,
+          "actors": 1516,
+          "firms": 201
+        },
+        {
+          "turn": 22,
+          "seconds": 4.930160540854558,
+          "profiled": false,
+          "people": 1298,
+          "actors": 1532,
+          "firms": 201
+        },
+        {
+          "turn": 23,
+          "seconds": 5.794203666038811,
+          "profiled": false,
+          "people": 1301,
+          "actors": 1537,
+          "firms": 201
+        },
+        {
+          "turn": 24,
+          "seconds": 5.785093708196655,
+          "profiled": false,
+          "people": 1314,
+          "actors": 1558,
+          "firms": 207
+        },
+        {
+          "turn": 25,
+          "seconds": 6.493442666949704,
+          "profiled": false,
+          "people": 1318,
+          "actors": 1612,
+          "firms": 255
+        },
+        {
+          "turn": 26,
+          "seconds": 6.255693749990314,
+          "profiled": false,
+          "people": 1319,
+          "actors": 1615,
+          "firms": 255
+        },
+        {
+          "turn": 27,
+          "seconds": 6.988318624906242,
+          "profiled": false,
+          "people": 1321,
+          "actors": 1619,
+          "firms": 255
+        },
+        {
+          "turn": 28,
+          "seconds": 7.759311374975368,
+          "profiled": false,
+          "people": 1328,
+          "actors": 1628,
+          "firms": 255
+        },
+        {
+          "turn": 29,
+          "seconds": 7.3762257501948625,
+          "profiled": false,
+          "people": 1346,
+          "actors": 1648,
+          "firms": 255
+        },
+        {
+          "turn": 30,
+          "seconds": 18.821498458040878,
+          "profiled": true,
+          "people": 1364,
+          "actors": 1710,
+          "firms": 297
+        },
+        {
+          "turn": 31,
+          "seconds": 8.894938832847401,
+          "profiled": false,
+          "people": 1369,
+          "actors": 1718,
+          "firms": 298
+        },
+        {
+          "turn": 32,
+          "seconds": 30.446448166156188,
+          "profiled": true,
+          "people": 1378,
+          "actors": 1729,
+          "firms": 298
+        }
+      ],
+      "latency": {
+        "turns": 30,
+        "mean": 3.9333954361577828,
+        "median": 3.076556687359698,
+        "p95": 7.759311374975368,
+        "maximum": 8.894938832847401,
+        "below_one_second": 0
+      },
+      "last_ten_latency": {
+        "turns": 8,
+        "mean": 6.91840354676242,
+        "median": 6.740880645927973,
+        "p95": 8.894938832847401,
+        "maximum": 8.894938832847401,
+        "below_one_second": 0
+      },
+      "prototype_counts": {},
+      "flags": {
+        "nation_ai": true,
+        "construction_projects": true,
+        "private_technology_adoption": true,
+        "wage_quotes": true,
+        "trade_epidemic_spread": true,
+        "migration": true,
+        "frontier_claims": true,
+        "regime": true,
+        "military": true,
+        "wars": true,
+        "diplomacy": true,
+        "innovation": true,
+        "popular_resistance": true,
+        "imperialism": true,
+        "sovereign_bonds": true,
+        "scenario_progression": true,
+        "workhouse": true,
+        "elite_planning": true,
+        "career_mobility": true,
+        "workplace_resistance": true,
+        "foraging": true,
+        "wilderness": true,
+        "feudal_tribute": true,
+        "abundance": true,
+        "national_food_logistics": true,
+        "food_spoilage": true,
+        "food_relief": true,
+        "household_food": true,
+        "taxation": true,
+        "profits": true,
+        "household_lifecycle": true,
+        "local_market": true,
+        "labor_market": true,
+        "wages": true,
+        "production": true,
+        "independent_input_requests": true,
+        "forex": true,
+        "regional_trade": true,
+        "land_rent": true,
+        "crop_credit": true,
+        "crop_share_tenancy": true,
+        "alienation": true,
+        "pollution": true,
+        "disease": true,
+        "factions": true,
+        "unrest": true
+      },
+      "settings": {
+        "mode": "active",
+        "max_decisions": 3,
+        "horizon": 4,
+        "max_states": 200,
+        "world_max_states": 2000,
+        "replans": 2
+      },
+      "metrics_digest": "aac9f93388a96361514e5e74eedd7aa93215e977b858db7a095e3aaf9dcccd99",
+      "python_rng": "30dcc4d9d3463952f625ffd98a6db7c626b0b922281fcb0e7814edc7b6b84816",
+      "numpy_rng": "a9e64ea95edde1734abbb9c2b4e28caff70f5b879a606fbe5dbfcee82fba57f2",
+      "violations": [],
+      "notes": [
+        "Full 81-tile world; all gameplay flags retained, active planning.",
+        "No UI, HTTP server or economic-inspector recorder.",
+        "Construction, output collection and state diagnostics are outside measured steps.",
+        "cProfile distorts timing; profiled turns are excluded from latency summaries."
+      ],
+      "state_signature": "096fd5286bcd0be23df65514b655ee146511352a76b8e1510e836b4bfff2128c",
+      "profile_functions": [
+        {
+          "turn": 30,
+          "instrumented_total_seconds": 18.801718142999988,
+          "top_cumulative": [
+            {
+              "file": "sim_server/sim_server.py",
+              "line": 289,
+              "function": "step",
+              "primitive_calls": 1,
+              "calls": 1,
+              "self_seconds": 3.7920000000000003e-06,
+              "cumulative_seconds": 18.821462834000002
+            },
+            {
+              "file": "sim_server/turn_pipeline.py",
+              "line": 9,
+              "function": "advance",
+              "primitive_calls": 1,
+              "calls": 1,
+              "self_seconds": 5.7585000000000005e-05,
+              "cumulative_seconds": 18.821459042
+            },
+            {
+              "file": "core/sim_engine.py",
+              "line": 27,
+              "function": "step_turn",
+              "primitive_calls": 1,
+              "calls": 1,
+              "self_seconds": 0.002441083,
+              "cumulative_seconds": 18.792846333
+            },
+            {
+              "file": "meso/province.py",
+              "line": 126,
+              "function": "step",
+              "primitive_calls": 5,
+              "calls": 5,
+              "self_seconds": 0.002912876,
+              "cumulative_seconds": 12.949859584
+            },
+            {
+              "file": "micro/region/core.py",
+              "line": 571,
+              "function": "step_economy",
+              "primitive_calls": 12,
+              "calls": 12,
+              "self_seconds": 1.0039e-05,
+              "cumulative_seconds": 12.772557457000001
+            },
+            {
+              "file": "micro/region/stepper.py",
+              "line": 58,
+              "function": "step_economy",
+              "primitive_calls": 12,
+              "calls": 12,
+              "self_seconds": 0.000234793,
+              "cumulative_seconds": 12.772547418
+            },
+            {
+              "file": "~",
+              "line": 0,
+              "function": "<built-in method builtins.sum>",
+              "primitive_calls": 845396,
+              "calls": 2508679,
+              "self_seconds": 0.698029678,
+              "cumulative_seconds": 9.90874282
+            },
+            {
+              "file": "micro/region/production_phase.py",
+              "line": 11,
+              "function": "run",
+              "primitive_calls": 12,
+              "calls": 12,
+              "self_seconds": 0.0046058670000000005,
+              "cumulative_seconds": 6.2188761260000005
+            },
+            {
+              "file": "micro/region/opening_phase.py",
+              "line": 9,
+              "function": "run",
+              "primitive_calls": 12,
+              "calls": 12,
+              "self_seconds": 0.001912716,
+              "cumulative_seconds": 6.133659958
+            },
+            {
+              "file": "micro/region_market.py",
+              "line": 1538,
+              "function": "trade",
+              "primitive_calls": 12,
+              "calls": 12,
+              "self_seconds": 0.134246903,
+              "cumulative_seconds": 5.561135458000001
+            },
+            {
+              "file": "micro/households.py",
+              "line": 73,
+              "function": "demand",
+              "primitive_calls": 245914,
+              "calls": 245914,
+              "self_seconds": 0.5213433630000001,
+              "cumulative_seconds": 5.43735102
+            },
+            {
+              "file": "economy/market_math.py",
+              "line": 22,
+              "function": "funded_sales",
+              "primitive_calls": 1781,
+              "calls": 1781,
+              "self_seconds": 0.367995454,
+              "cumulative_seconds": 5.4043543750000005
+            },
+            {
+              "file": "micro/food_access.py",
+              "line": 33,
+              "function": "household_demand",
+              "primitive_calls": 230299,
+              "calls": 230299,
+              "self_seconds": 0.079464991,
+              "cumulative_seconds": 5.330198510000001
+            },
+            {
+              "file": "economy/credit_policy.py",
+              "line": 78,
+              "function": "assessment",
+              "primitive_calls": 1325,
+              "calls": 1325,
+              "self_seconds": 0.0019896740000000003,
+              "cumulative_seconds": 5.157542729
+            },
+            {
+              "file": "economy/credit_policy.py",
+              "line": 50,
+              "function": "expected_result",
+              "primitive_calls": 1187,
+              "calls": 1187,
+              "self_seconds": 0.0017228520000000002,
+              "cumulative_seconds": 5.149759673
+            },
+            {
+              "file": "economy/household_economics.py",
+              "line": 5,
+              "function": "operating_outlook",
+              "primitive_calls": 1062,
+              "calls": 1062,
+              "self_seconds": 0.010891852,
+              "cumulative_seconds": 5.143136331
+            },
+            {
+              "file": "economy/market_math.py",
+              "line": 11,
+              "function": "household_baskets",
+              "primitive_calls": 869,
+              "calls": 869,
+              "self_seconds": 0.075791964,
+              "cumulative_seconds": 5.0736943640000005
+            },
+            {
+              "file": "economy/abundance.py",
+              "line": 83,
+              "function": "household_plan",
+              "primitive_calls": 97904,
+              "calls": 97904,
+              "self_seconds": 1.1837973830000001,
+              "cumulative_seconds": 4.803581454000001
+            },
+            {
+              "file": "meso/migration.py",
+              "line": 144,
+              "function": "run_migrations",
+              "primitive_calls": 1,
+              "calls": 1,
+              "self_seconds": 0.012412185000000001,
+              "cumulative_seconds": 4.661353
+            },
+            {
+              "file": "micro/region_market.py",
+              "line": 62,
+              "function": "decide_borrow_deposit",
+              "primitive_calls": 12,
+              "calls": 12,
+              "self_seconds": 0.003480513,
+              "cumulative_seconds": 4.606531250000001
+            },
+            {
+              "file": "economy/credit_policy.py",
+              "line": 175,
+              "function": "fund_cash",
+              "primitive_calls": 3217,
+              "calls": 3217,
+              "self_seconds": 0.001805348,
+              "cumulative_seconds": 4.463760583
+            },
+            {
+              "file": "micro/career_transitions.py",
+              "line": 126,
+              "function": "step_careers",
+              "primitive_calls": 24,
+              "calls": 24,
+              "self_seconds": 0.022459205000000003,
+              "cumulative_seconds": 4.222302374
+            },
+            {
+              "file": "micro/food_access.py",
+              "line": 67,
+              "function": "food_surplus",
+              "primitive_calls": 176502,
+              "calls": 176502,
+              "self_seconds": 0.097824505,
+              "cumulative_seconds": 4.013406927
+            },
+            {
+              "file": "meso/migration.py",
+              "line": 174,
+              "function": "<genexpr>",
+              "primitive_calls": 168267,
+              "calls": 168267,
+              "self_seconds": 0.034816565,
+              "cumulative_seconds": 3.8469402460000004
+            },
+            {
+              "file": "micro/food_access.py",
+              "line": 59,
+              "function": "protected_food",
+              "primitive_calls": 167818,
+              "calls": 167818,
+              "self_seconds": 0.097294192,
+              "cumulative_seconds": 3.828798023
+            },
+            {
+              "file": "economy/credit_policy.py",
+              "line": 138,
+              "function": "credit_limit",
+              "primitive_calls": 2642,
+              "calls": 2642,
+              "self_seconds": 0.00110374,
+              "cumulative_seconds": 3.7736466350000004
+            },
+            {
+              "file": "micro/foraging.py",
+              "line": 33,
+              "function": "potential",
+              "primitive_calls": 18746,
+              "calls": 18746,
+              "self_seconds": 0.011759749,
+              "cumulative_seconds": 3.7696896310000003
+            },
+            {
+              "file": "micro/foraging.py",
+              "line": 37,
+              "function": "<genexpr>",
+              "primitive_calls": 876350,
+              "calls": 876350,
+              "self_seconds": 0.135135324,
+              "cumulative_seconds": 3.590891017
+            },
+            {
+              "file": "micro/foraging.py",
+              "line": 14,
+              "function": "can_forage",
+              "primitive_calls": 890761,
+              "calls": 890761,
+              "self_seconds": 0.8490888980000001,
+              "cumulative_seconds": 3.5308024340000004
+            },
+            {
+              "file": "micro/region_market.py",
+              "line": 14,
+              "function": "borrow_food",
+              "primitive_calls": 1546,
+              "calls": 1546,
+              "self_seconds": 0.00187436,
+              "cumulative_seconds": 3.2594180170000002
+            }
+          ]
+        },
+        {
+          "turn": 32,
+          "instrumented_total_seconds": 30.428618934999985,
+          "top_cumulative": [
+            {
+              "file": "sim_server/sim_server.py",
+              "line": 289,
+              "function": "step",
+              "primitive_calls": 1,
+              "calls": 1,
+              "self_seconds": 2.499e-06,
+              "cumulative_seconds": 30.446413583000002
+            },
+            {
+              "file": "sim_server/turn_pipeline.py",
+              "line": 9,
+              "function": "advance",
+              "primitive_calls": 1,
+              "calls": 1,
+              "self_seconds": 5.3459000000000004e-05,
+              "cumulative_seconds": 30.446411084
+            },
+            {
+              "file": "core/sim_engine.py",
+              "line": 27,
+              "function": "step_turn",
+              "primitive_calls": 1,
+              "calls": 1,
+              "self_seconds": 0.002389117,
+              "cumulative_seconds": 30.421870333
+            },
+            {
+              "file": "meso/province.py",
+              "line": 126,
+              "function": "step",
+              "primitive_calls": 5,
+              "calls": 5,
+              "self_seconds": 0.002756081,
+              "cumulative_seconds": 18.136916625
+            },
+            {
+              "file": "micro/region/core.py",
+              "line": 571,
+              "function": "step_economy",
+              "primitive_calls": 12,
+              "calls": 12,
+              "self_seconds": 9.542000000000001e-06,
+              "cumulative_seconds": 17.973890584
+            },
+            {
+              "file": "micro/region/stepper.py",
+              "line": 58,
+              "function": "step_economy",
+              "primitive_calls": 12,
+              "calls": 12,
+              "self_seconds": 0.00024049500000000002,
+              "cumulative_seconds": 17.973881042000002
+            },
+            {
+              "file": "~",
+              "line": 0,
+              "function": "<built-in method builtins.sum>",
+              "primitive_calls": 1154064,
+              "calls": 3127161,
+              "self_seconds": 0.853406509,
+              "cumulative_seconds": 16.829564534
+            },
+            {
+              "file": "economy/credit_policy.py",
+              "line": 78,
+              "function": "assessment",
+              "primitive_calls": 2285,
+              "calls": 2285,
+              "self_seconds": 0.003656303,
+              "cumulative_seconds": 11.112563087
+            },
+            {
+              "file": "economy/credit_policy.py",
+              "line": 50,
+              "function": "expected_result",
+              "primitive_calls": 2022,
+              "calls": 2022,
+              "self_seconds": 0.002795114,
+              "cumulative_seconds": 11.097734822000001
+            },
+            {
+              "file": "economy/household_economics.py",
+              "line": 5,
+              "function": "operating_outlook",
+              "primitive_calls": 1928,
+              "calls": 1928,
+              "self_seconds": 0.022314374,
+              "cumulative_seconds": 11.088020796
+            },
+            {
+              "file": "economy/market_math.py",
+              "line": 22,
+              "function": "funded_sales",
+              "primitive_calls": 1704,
+              "calls": 1704,
+              "self_seconds": 0.35970958000000003,
+              "cumulative_seconds": 10.813923228
+            },
+            {
+              "file": "meso/migration.py",
+              "line": 144,
+              "function": "run_migrations",
+              "primitive_calls": 1,
+              "calls": 1,
+              "self_seconds": 0.014575572,
+              "cumulative_seconds": 10.487169000000002
+            },
+            {
+              "file": "economy/market_math.py",
+              "line": 11,
+              "function": "household_baskets",
+              "primitive_calls": 1704,
+              "calls": 1704,
+              "self_seconds": 0.147245603,
+              "cumulative_seconds": 10.168777141000001
+            },
+            {
+              "file": "micro/food_access.py",
+              "line": 67,
+              "function": "food_surplus",
+              "primitive_calls": 186873,
+              "calls": 186873,
+              "self_seconds": 0.11729855600000001,
+              "cumulative_seconds": 9.917318751
+            },
+            {
+              "file": "micro/region/opening_phase.py",
+              "line": 9,
+              "function": "run",
+              "primitive_calls": 12,
+              "calls": 12,
+              "self_seconds": 0.001681285,
+              "cumulative_seconds": 9.916548164
+            },
+            {
+              "file": "micro/food_access.py",
+              "line": 59,
+              "function": "protected_food",
+              "primitive_calls": 177069,
+              "calls": 177069,
+              "self_seconds": 0.11927937000000001,
+              "cumulative_seconds": 9.739530794
+            },
+            {
+              "file": "micro/career_transitions.py",
+              "line": 126,
+              "function": "step_careers",
+              "primitive_calls": 24,
+              "calls": 24,
+              "self_seconds": 0.025086913000000002,
+              "cumulative_seconds": 9.682721206
+            },
+            {
+              "file": "economy/abundance.py",
+              "line": 83,
+              "function": "household_plan",
+              "primitive_calls": 183929,
+              "calls": 183929,
+              "self_seconds": 2.358146444,
+              "cumulative_seconds": 9.589435675
+            },
+            {
+              "file": "economy/credit_policy.py",
+              "line": 138,
+              "function": "credit_limit",
+              "primitive_calls": 2822,
+              "calls": 2822,
+              "self_seconds": 0.0017677860000000001,
+              "cumulative_seconds": 9.511709142
+            },
+            {
+              "file": "meso/migration.py",
+              "line": 174,
+              "function": "<genexpr>",
+              "primitive_calls": 178217,
+              "calls": 178217,
+              "self_seconds": 0.041247465000000004,
+              "cumulative_seconds": 9.444044442000001
+            },
+            {
+              "file": "economy/credit_policy.py",
+              "line": 161,
+              "function": "funding_quote",
+              "primitive_calls": 4948,
+              "calls": 4948,
+              "self_seconds": 0.007407611000000001,
+              "cumulative_seconds": 7.921140680000001
+            },
+            {
+              "file": "micro/households.py",
+              "line": 73,
+              "function": "demand",
+              "primitive_calls": 337126,
+              "calls": 337126,
+              "self_seconds": 0.7588046230000001,
+              "cumulative_seconds": 7.681164249
+            },
+            {
+              "file": "micro/food_access.py",
+              "line": 33,
+              "function": "household_demand",
+              "primitive_calls": 322518,
+              "calls": 322518,
+              "self_seconds": 0.12038923800000001,
+              "cumulative_seconds": 7.62400412
+            },
+            {
+              "file": "micro/region/production_phase.py",
+              "line": 11,
+              "function": "run",
+              "primitive_calls": 12,
+              "calls": 12,
+              "self_seconds": 0.005625870000000001,
+              "cumulative_seconds": 7.579832959000001
+            },
+            {
+              "file": "micro/region_market.py",
+              "line": 1538,
+              "function": "trade",
+              "primitive_calls": 12,
+              "calls": 12,
+              "self_seconds": 0.137525021,
+              "cumulative_seconds": 6.980757752000001
+            },
+            {
+              "file": "micro/career_transitions.py",
+              "line": 116,
+              "function": "_returns",
+              "primitive_calls": 10807,
+              "calls": 10807,
+              "self_seconds": 0.010277022,
+              "cumulative_seconds": 5.986729642
+            },
+            {
+              "file": "micro/region_market.py",
+              "line": 62,
+              "function": "decide_borrow_deposit",
+              "primitive_calls": 12,
+              "calls": 12,
+              "self_seconds": 0.003670907,
+              "cumulative_seconds": 5.7988496210000005
+            },
+            {
+              "file": "micro/agriculture.py",
+              "line": 131,
+              "function": "seed_gap",
+              "primitive_calls": 179735,
+              "calls": 179735,
+              "self_seconds": 3.393667628,
+              "cumulative_seconds": 5.692795504
+            },
+            {
+              "file": "economy/credit_policy.py",
+              "line": 175,
+              "function": "fund_cash",
+              "primitive_calls": 3188,
+              "calls": 3188,
+              "self_seconds": 0.001926944,
+              "cumulative_seconds": 5.647125749000001
+            },
+            {
+              "file": "economy/labor_mobility.py",
+              "line": 46,
+              "function": "independent_return",
+              "primitive_calls": 9972,
+              "calls": 9972,
+              "self_seconds": 0.024084217,
+              "cumulative_seconds": 5.593815833000001
+            }
+          ]
+        }
+      ]
+    },
+    "read-scans": {
+      "seed": 4243,
+      "prototype": "read-scans",
+      "trace": false,
+      "revision": "7ac5f3cbfa6ee540d427060aa476f6651703c1af",
+      "source_signature": "0e89cc8918dc3a2567a709e3258d4e1d45446ac9c58370f67b0d8d7c8e21525f",
+      "source_unchanged": true,
+      "tiles": 81,
+      "construction_seconds": 0.06491366703994572,
+      "turns": [
+        {
+          "turn": 1,
+          "seconds": 1.4797003748826683,
+          "profiled": false,
+          "people": 920,
+          "actors": 927,
+          "firms": 2
+        },
+        {
+          "turn": 2,
+          "seconds": 1.530094417044893,
+          "profiled": false,
+          "people": 919,
+          "actors": 929,
+          "firms": 3
+        },
+        {
+          "turn": 3,
+          "seconds": 1.1853922919835895,
+          "profiled": false,
+          "people": 917,
+          "actors": 931,
+          "firms": 5
+        },
+        {
+          "turn": 4,
+          "seconds": 0.8971301671117544,
+          "profiled": false,
+          "people": 916,
+          "actors": 945,
+          "firms": 18
+        },
+        {
+          "turn": 5,
+          "seconds": 1.1112151669804007,
+          "profiled": false,
+          "people": 915,
+          "actors": 976,
+          "firms": 48
+        },
+        {
+          "turn": 6,
+          "seconds": 0.829454209189862,
+          "profiled": false,
+          "people": 914,
+          "actors": 991,
+          "firms": 62
+        },
+        {
+          "turn": 7,
+          "seconds": 0.7962957911659032,
+          "profiled": false,
+          "people": 914,
+          "actors": 1006,
+          "firms": 75
+        },
+        {
+          "turn": 8,
+          "seconds": 0.7908725410234183,
+          "profiled": false,
+          "people": 955,
+          "actors": 1061,
+          "firms": 89
+        },
+        {
+          "turn": 9,
+          "seconds": 0.8426617498043925,
+          "profiled": false,
+          "people": 989,
+          "actors": 1095,
+          "firms": 89
+        },
+        {
+          "turn": 10,
+          "seconds": 1.3797075832262635,
+          "profiled": false,
+          "people": 1018,
+          "actors": 1136,
+          "firms": 101
+        },
+        {
+          "turn": 11,
+          "seconds": 1.1597231249324977,
+          "profiled": false,
+          "people": 1054,
+          "actors": 1172,
+          "firms": 101
+        },
+        {
+          "turn": 12,
+          "seconds": 1.2966043329797685,
+          "profiled": false,
+          "people": 1082,
+          "actors": 1202,
+          "firms": 103
+        },
+        {
+          "turn": 13,
+          "seconds": 1.3090029158629477,
+          "profiled": false,
+          "people": 1123,
+          "actors": 1243,
+          "firms": 103
+        },
+        {
+          "turn": 14,
+          "seconds": 1.2539942909497768,
+          "profiled": false,
+          "people": 1145,
+          "actors": 1266,
+          "firms": 103
+        },
+        {
+          "turn": 15,
+          "seconds": 1.611035916954279,
+          "profiled": false,
+          "people": 1162,
+          "actors": 1310,
+          "firms": 129
+        },
+        {
+          "turn": 16,
+          "seconds": 1.4528989579994231,
+          "profiled": false,
+          "people": 1183,
+          "actors": 1333,
+          "firms": 129
+        },
+        {
+          "turn": 17,
+          "seconds": 1.34665520908311,
+          "profiled": false,
+          "people": 1206,
+          "actors": 1358,
+          "firms": 129
+        },
+        {
+          "turn": 18,
+          "seconds": 1.7801782919559628,
+          "profiled": false,
+          "people": 1235,
+          "actors": 1389,
+          "firms": 129
+        },
+        {
+          "turn": 19,
+          "seconds": 1.498602791922167,
+          "profiled": false,
+          "people": 1264,
+          "actors": 1420,
+          "firms": 129
+        },
+        {
+          "turn": 20,
+          "seconds": 2.7728494158945978,
+          "profiled": false,
+          "people": 1274,
+          "actors": 1502,
+          "firms": 199
+        },
+        {
+          "turn": 21,
+          "seconds": 2.2349955840036273,
+          "profiled": false,
+          "people": 1284,
+          "actors": 1516,
+          "firms": 201
+        },
+        {
+          "turn": 22,
+          "seconds": 2.4999863340053707,
+          "profiled": false,
+          "people": 1298,
+          "actors": 1532,
+          "firms": 201
+        },
+        {
+          "turn": 23,
+          "seconds": 3.1161587089300156,
+          "profiled": false,
+          "people": 1301,
+          "actors": 1537,
+          "firms": 201
+        },
+        {
+          "turn": 24,
+          "seconds": 2.816406167112291,
+          "profiled": false,
+          "people": 1314,
+          "actors": 1558,
+          "firms": 207
+        },
+        {
+          "turn": 25,
+          "seconds": 3.5657660411670804,
+          "profiled": false,
+          "people": 1318,
+          "actors": 1612,
+          "firms": 255
+        },
+        {
+          "turn": 26,
+          "seconds": 2.8682572080288082,
+          "profiled": false,
+          "people": 1319,
+          "actors": 1615,
+          "firms": 255
+        },
+        {
+          "turn": 27,
+          "seconds": 3.1488265830557793,
+          "profiled": false,
+          "people": 1321,
+          "actors": 1619,
+          "firms": 255
+        },
+        {
+          "turn": 28,
+          "seconds": 3.7883517080917954,
+          "profiled": false,
+          "people": 1328,
+          "actors": 1628,
+          "firms": 255
+        },
+        {
+          "turn": 29,
+          "seconds": 2.9771907499525696,
+          "profiled": false,
+          "people": 1346,
+          "actors": 1648,
+          "firms": 255
+        },
+        {
+          "turn": 30,
+          "seconds": 11.604328459128737,
+          "profiled": true,
+          "people": 1364,
+          "actors": 1710,
+          "firms": 297
+        },
+        {
+          "turn": 31,
+          "seconds": 4.654774708906189,
+          "profiled": false,
+          "people": 1369,
+          "actors": 1718,
+          "firms": 298
+        },
+        {
+          "turn": 32,
+          "seconds": 16.799948583822697,
+          "profiled": true,
+          "people": 1378,
+          "actors": 1729,
+          "firms": 298
+        }
+      ],
+      "latency": {
+        "turns": 30,
+        "mean": 1.9331594444733733,
+        "median": 1.4891515834024176,
+        "p95": 3.7883517080917954,
+        "maximum": 4.654774708906189,
+        "below_one_second": 5
+      },
+      "last_ten_latency": {
+        "turns": 8,
+        "mean": 3.366966484405566,
+        "median": 3.1324926459928975,
+        "p95": 4.654774708906189,
+        "maximum": 4.654774708906189,
+        "below_one_second": 0
+      },
+      "prototype_counts": {
+        "potential_requests": 406372,
+        "potential_computations": 103904,
+        "eligibility_population_scans": 780,
+        "surplus_requests": 3477224,
+        "surplus_computations": 42614
+      },
+      "flags": {
+        "nation_ai": true,
+        "construction_projects": true,
+        "private_technology_adoption": true,
+        "wage_quotes": true,
+        "trade_epidemic_spread": true,
+        "migration": true,
+        "frontier_claims": true,
+        "regime": true,
+        "military": true,
+        "wars": true,
+        "diplomacy": true,
+        "innovation": true,
+        "popular_resistance": true,
+        "imperialism": true,
+        "sovereign_bonds": true,
+        "scenario_progression": true,
+        "workhouse": true,
+        "elite_planning": true,
+        "career_mobility": true,
+        "workplace_resistance": true,
+        "foraging": true,
+        "wilderness": true,
+        "feudal_tribute": true,
+        "abundance": true,
+        "national_food_logistics": true,
+        "food_spoilage": true,
+        "food_relief": true,
+        "household_food": true,
+        "taxation": true,
+        "profits": true,
+        "household_lifecycle": true,
+        "local_market": true,
+        "labor_market": true,
+        "wages": true,
+        "production": true,
+        "independent_input_requests": true,
+        "forex": true,
+        "regional_trade": true,
+        "land_rent": true,
+        "crop_credit": true,
+        "crop_share_tenancy": true,
+        "alienation": true,
+        "pollution": true,
+        "disease": true,
+        "factions": true,
+        "unrest": true
+      },
+      "settings": {
+        "mode": "active",
+        "max_decisions": 3,
+        "horizon": 4,
+        "max_states": 200,
+        "world_max_states": 2000,
+        "replans": 2
+      },
+      "metrics_digest": "aac9f93388a96361514e5e74eedd7aa93215e977b858db7a095e3aaf9dcccd99",
+      "python_rng": "30dcc4d9d3463952f625ffd98a6db7c626b0b922281fcb0e7814edc7b6b84816",
+      "numpy_rng": "a9e64ea95edde1734abbb9c2b4e28caff70f5b879a606fbe5dbfcee82fba57f2",
+      "violations": [],
+      "notes": [
+        "Full 81-tile world; all gameplay flags retained, active planning.",
+        "No UI, HTTP server or economic-inspector recorder.",
+        "Construction, output collection and state diagnostics are outside measured steps.",
+        "cProfile distorts timing; profiled turns are excluded from latency summaries."
+      ],
+      "state_signature": "458e8664973914e27897f7fabcdd01c10ea6ead72f23a797a01faf009aa713f7",
+      "profile_functions": [
+        {
+          "turn": 30,
+          "instrumented_total_seconds": 11.582985515999981,
+          "top_cumulative": [
+            {
+              "file": "sim_server/sim_server.py",
+              "line": 289,
+              "function": "step",
+              "primitive_calls": 1,
+              "calls": 1,
+              "self_seconds": 2.6250000000000003e-06,
+              "cumulative_seconds": 11.604294750000001
+            },
+            {
+              "file": "sim_server/turn_pipeline.py",
+              "line": 9,
+              "function": "advance",
+              "primitive_calls": 1,
+              "calls": 1,
+              "self_seconds": 4.9666e-05,
+              "cumulative_seconds": 11.604292125
+            },
+            {
+              "file": "core/sim_engine.py",
+              "line": 27,
+              "function": "step_turn",
+              "primitive_calls": 1,
+              "calls": 1,
+              "self_seconds": 0.00242038,
+              "cumulative_seconds": 11.576009083
+            },
+            {
+              "file": "meso/province.py",
+              "line": 126,
+              "function": "step",
+              "primitive_calls": 5,
+              "calls": 5,
+              "self_seconds": 0.0028682110000000003,
+              "cumulative_seconds": 10.586148792000001
+            },
+            {
+              "file": "micro/region/core.py",
+              "line": 571,
+              "function": "step_economy",
+              "primitive_calls": 12,
+              "calls": 12,
+              "self_seconds": 9.749000000000001e-06,
+              "cumulative_seconds": 10.406729083
+            },
+            {
+              "file": "micro/region/stepper.py",
+              "line": 58,
+              "function": "step_economy",
+              "primitive_calls": 12,
+              "calls": 12,
+              "self_seconds": 0.000238082,
+              "cumulative_seconds": 10.406719334
+            },
+            {
+              "file": "micro/region/production_phase.py",
+              "line": 11,
+              "function": "run",
+              "primitive_calls": 12,
+              "calls": 12,
+              "self_seconds": 0.0049726990000000006,
+              "cumulative_seconds": 6.367852376
+            },
+            {
+              "file": "micro/region_market.py",
+              "line": 1538,
+              "function": "trade",
+              "primitive_calls": 12,
+              "calls": 12,
+              "self_seconds": 0.13794536400000001,
+              "cumulative_seconds": 5.6974210020000005
+            },
+            {
+              "file": "economy/market_math.py",
+              "line": 22,
+              "function": "funded_sales",
+              "primitive_calls": 1781,
+              "calls": 1781,
+              "self_seconds": 0.361698324,
+              "cumulative_seconds": 5.529385474000001
+            },
+            {
+              "file": "economy/credit_policy.py",
+              "line": 78,
+              "function": "assessment",
+              "primitive_calls": 1325,
+              "calls": 1325,
+              "self_seconds": 0.0018930630000000002,
+              "cumulative_seconds": 5.270273724
+            },
+            {
+              "file": "economy/credit_policy.py",
+              "line": 50,
+              "function": "expected_result",
+              "primitive_calls": 1187,
+              "calls": 1187,
+              "self_seconds": 0.001616049,
+              "cumulative_seconds": 5.262725565
+            },
+            {
+              "file": "economy/household_economics.py",
+              "line": 5,
+              "function": "operating_outlook",
+              "primitive_calls": 1062,
+              "calls": 1062,
+              "self_seconds": 0.010228639000000001,
+              "cumulative_seconds": 5.256315603
+            },
+            {
+              "file": "economy/market_math.py",
+              "line": 11,
+              "function": "household_baskets",
+              "primitive_calls": 869,
+              "calls": 869,
+              "self_seconds": 0.0763105,
+              "cumulative_seconds": 5.20864059
+            },
+            {
+              "file": "economy/abundance.py",
+              "line": 83,
+              "function": "household_plan",
+              "primitive_calls": 97904,
+              "calls": 97904,
+              "self_seconds": 1.2206977270000001,
+              "cumulative_seconds": 4.933409918000001
+            },
+            {
+              "file": "micro/region_market.py",
+              "line": 62,
+              "function": "decide_borrow_deposit",
+              "primitive_calls": 12,
+              "calls": 12,
+              "self_seconds": 0.003469695,
+              "cumulative_seconds": 4.72400071
+            },
+            {
+              "file": "economy/credit_policy.py",
+              "line": 175,
+              "function": "fund_cash",
+              "primitive_calls": 3217,
+              "calls": 3217,
+              "self_seconds": 0.001848306,
+              "cumulative_seconds": 4.578751836
+            },
+            {
+              "file": "economy/credit_policy.py",
+              "line": 138,
+              "function": "credit_limit",
+              "primitive_calls": 2642,
+              "calls": 2642,
+              "self_seconds": 0.00107553,
+              "cumulative_seconds": 3.8495156730000004
+            },
+            {
+              "file": "micro/region/opening_phase.py",
+              "line": 9,
+              "function": "run",
+              "primitive_calls": 12,
+              "calls": 12,
+              "self_seconds": 0.001886286,
+              "cumulative_seconds": 3.60382725
+            },
+            {
+              "file": "micro/region_market.py",
+              "line": 14,
+              "function": "borrow_food",
+              "primitive_calls": 1546,
+              "calls": 1546,
+              "self_seconds": 0.0019294610000000002,
+              "cumulative_seconds": 3.3461355150000003
+            },
+            {
+              "file": "economy/econsim_trade_money.py",
+              "line": 186,
+              "function": "Borrow",
+              "primitive_calls": 493,
+              "calls": 493,
+              "self_seconds": 0.003035887,
+              "cumulative_seconds": 2.870805835
+            },
+            {
+              "file": "~",
+              "line": 0,
+              "function": "<built-in method builtins.sum>",
+              "primitive_calls": 812396,
+              "calls": 847699,
+              "self_seconds": 0.27717719700000004,
+              "cumulative_seconds": 2.5775292490000004
+            },
+            {
+              "file": "micro/households.py",
+              "line": 73,
+              "function": "demand",
+              "primitive_calls": 119387,
+              "calls": 119387,
+              "self_seconds": 0.261398666,
+              "cumulative_seconds": 2.490368521
+            },
+            {
+              "file": "economy/credit_policy.py",
+              "line": 161,
+              "function": "funding_quote",
+              "primitive_calls": 4963,
+              "calls": 4963,
+              "self_seconds": 0.006566740000000001,
+              "cumulative_seconds": 2.442961319
+            },
+            {
+              "file": "micro/food_access.py",
+              "line": 33,
+              "function": "household_demand",
+              "primitive_calls": 103772,
+              "calls": 103772,
+              "self_seconds": 0.038394604000000006,
+              "cumulative_seconds": 2.344742761
+            },
+            {
+              "file": "economy/capitalist_planner.py",
+              "line": 57,
+              "function": "plan_and_execute_elite",
+              "primitive_calls": 426,
+              "calls": 426,
+              "self_seconds": 0.000491969,
+              "cumulative_seconds": 1.7424002170000001
+            },
+            {
+              "file": "economy/capitalist_planner.py",
+              "line": 65,
+              "function": "_plan_and_execute_elite",
+              "primitive_calls": 426,
+              "calls": 426,
+              "self_seconds": 0.00311289,
+              "cumulative_seconds": 1.738396308
+            },
+            {
+              "file": "benchmarks/read_scope_prototype.py",
+              "line": 77,
+              "function": "careers",
+              "primitive_calls": 24,
+              "calls": 24,
+              "self_seconds": 0.000223336,
+              "cumulative_seconds": 1.637723456
+            },
+            {
+              "file": "micro/career_transitions.py",
+              "line": 126,
+              "function": "step_careers",
+              "primitive_calls": 24,
+              "calls": 24,
+              "self_seconds": 0.021419576000000003,
+              "cumulative_seconds": 1.636665336
+            },
+            {
+              "file": "economy/elite_investment.py",
+              "line": 124,
+              "function": "invest_capital",
+              "primitive_calls": 403,
+              "calls": 403,
+              "self_seconds": 0.001733602,
+              "cumulative_seconds": 1.490122034
+            },
+            {
+              "file": "economy/elite_investment.py",
+              "line": 6,
+              "function": "scan_sectors",
+              "primitive_calls": 57,
+              "calls": 57,
+              "self_seconds": 0.008420884,
+              "cumulative_seconds": 1.4718592060000002
+            }
+          ]
+        },
+        {
+          "turn": 32,
+          "instrumented_total_seconds": 16.780667351999995,
+          "top_cumulative": [
+            {
+              "file": "sim_server/sim_server.py",
+              "line": 289,
+              "function": "step",
+              "primitive_calls": 1,
+              "calls": 1,
+              "self_seconds": 2.875e-06,
+              "cumulative_seconds": 16.7999145
+            },
+            {
+              "file": "sim_server/turn_pipeline.py",
+              "line": 9,
+              "function": "advance",
+              "primitive_calls": 1,
+              "calls": 1,
+              "self_seconds": 5.4166e-05,
+              "cumulative_seconds": 16.799911625
+            },
+            {
+              "file": "core/sim_engine.py",
+              "line": 27,
+              "function": "step_turn",
+              "primitive_calls": 1,
+              "calls": 1,
+              "self_seconds": 0.002420334,
+              "cumulative_seconds": 16.774726208
+            },
+            {
+              "file": "meso/province.py",
+              "line": 126,
+              "function": "step",
+              "primitive_calls": 5,
+              "calls": 5,
+              "self_seconds": 0.0028659640000000004,
+              "cumulative_seconds": 15.259173459000001
+            },
+            {
+              "file": "micro/region/core.py",
+              "line": 571,
+              "function": "step_economy",
+              "primitive_calls": 12,
+              "calls": 12,
+              "self_seconds": 1.0791e-05,
+              "cumulative_seconds": 15.090939498000001
+            },
+            {
+              "file": "micro/region/stepper.py",
+              "line": 58,
+              "function": "step_economy",
+              "primitive_calls": 12,
+              "calls": 12,
+              "self_seconds": 0.00023804000000000002,
+              "cumulative_seconds": 15.090928707000002
+            },
+            {
+              "file": "economy/credit_policy.py",
+              "line": 78,
+              "function": "assessment",
+              "primitive_calls": 2285,
+              "calls": 2285,
+              "self_seconds": 0.0037169330000000004,
+              "cumulative_seconds": 11.273847728000002
+            },
+            {
+              "file": "economy/credit_policy.py",
+              "line": 50,
+              "function": "expected_result",
+              "primitive_calls": 2022,
+              "calls": 2022,
+              "self_seconds": 0.002861057,
+              "cumulative_seconds": 11.258652038000001
+            },
+            {
+              "file": "economy/household_economics.py",
+              "line": 5,
+              "function": "operating_outlook",
+              "primitive_calls": 1928,
+              "calls": 1928,
+              "self_seconds": 0.022245772,
+              "cumulative_seconds": 11.248740883
+            },
+            {
+              "file": "economy/market_math.py",
+              "line": 22,
+              "function": "funded_sales",
+              "primitive_calls": 1704,
+              "calls": 1704,
+              "self_seconds": 0.366617562,
+              "cumulative_seconds": 10.970771057
+            },
+            {
+              "file": "economy/market_math.py",
+              "line": 11,
+              "function": "household_baskets",
+              "primitive_calls": 1704,
+              "calls": 1704,
+              "self_seconds": 0.147805668,
+              "cumulative_seconds": 10.313386069
+            },
+            {
+              "file": "economy/abundance.py",
+              "line": 83,
+              "function": "household_plan",
+              "primitive_calls": 183929,
+              "calls": 183929,
+              "self_seconds": 2.384355529,
+              "cumulative_seconds": 9.728511228
+            },
+            {
+              "file": "economy/credit_policy.py",
+              "line": 138,
+              "function": "credit_limit",
+              "primitive_calls": 2822,
+              "calls": 2822,
+              "self_seconds": 0.0017830970000000002,
+              "cumulative_seconds": 9.637423292000001
+            },
+            {
+              "file": "economy/credit_policy.py",
+              "line": 161,
+              "function": "funding_quote",
+              "primitive_calls": 4948,
+              "calls": 4948,
+              "self_seconds": 0.0071628510000000005,
+              "cumulative_seconds": 8.012270653
+            },
+            {
+              "file": "micro/region/production_phase.py",
+              "line": 11,
+              "function": "run",
+              "primitive_calls": 12,
+              "calls": 12,
+              "self_seconds": 0.005719061,
+              "cumulative_seconds": 7.726827168000001
+            },
+            {
+              "file": "micro/region_market.py",
+              "line": 1538,
+              "function": "trade",
+              "primitive_calls": 12,
+              "calls": 12,
+              "self_seconds": 0.14277098500000002,
+              "cumulative_seconds": 7.121199669
+            },
+            {
+              "file": "micro/region/opening_phase.py",
+              "line": 9,
+              "function": "run",
+              "primitive_calls": 12,
+              "calls": 12,
+              "self_seconds": 0.0016627290000000002,
+              "cumulative_seconds": 6.875870583
+            },
+            {
+              "file": "benchmarks/read_scope_prototype.py",
+              "line": 77,
+              "function": "careers",
+              "primitive_calls": 24,
+              "calls": 24,
+              "self_seconds": 0.00021366600000000002,
+              "cumulative_seconds": 6.638482168
+            },
+            {
+              "file": "micro/career_transitions.py",
+              "line": 126,
+              "function": "step_careers",
+              "primitive_calls": 24,
+              "calls": 24,
+              "self_seconds": 0.023710420000000003,
+              "cumulative_seconds": 6.637403582
+            },
+            {
+              "file": "micro/region_market.py",
+              "line": 62,
+              "function": "decide_borrow_deposit",
+              "primitive_calls": 12,
+              "calls": 12,
+              "self_seconds": 0.00366721,
+              "cumulative_seconds": 5.9172516260000005
+            },
+            {
+              "file": "micro/career_transitions.py",
+              "line": 116,
+              "function": "_returns",
+              "primitive_calls": 10807,
+              "calls": 10807,
+              "self_seconds": 0.009781996000000001,
+              "cumulative_seconds": 5.833759208
+            },
+            {
+              "file": "economy/credit_policy.py",
+              "line": 175,
+              "function": "fund_cash",
+              "primitive_calls": 3188,
+              "calls": 3188,
+              "self_seconds": 0.001940964,
+              "cumulative_seconds": 5.762653055
+            },
+            {
+              "file": "economy/labor_mobility.py",
+              "line": 46,
+              "function": "independent_return",
+              "primitive_calls": 9972,
+              "calls": 9972,
+              "self_seconds": 0.023220896,
+              "cumulative_seconds": 5.637566185000001
+            },
+            {
+              "file": "micro/households.py",
+              "line": 73,
+              "function": "demand",
+              "primitive_calls": 202717,
+              "calls": 202717,
+              "self_seconds": 0.44914877700000005,
+              "cumulative_seconds": 4.472432421000001
+            },
+            {
+              "file": "micro/food_access.py",
+              "line": 33,
+              "function": "household_demand",
+              "primitive_calls": 188109,
+              "calls": 188109,
+              "self_seconds": 0.069624876,
+              "cumulative_seconds": 4.369288688
+            },
+            {
+              "file": "micro/region_market.py",
+              "line": 14,
+              "function": "borrow_food",
+              "primitive_calls": 1506,
+              "calls": 1506,
+              "self_seconds": 0.002009145,
+              "cumulative_seconds": 4.180014856000001
+            },
+            {
+              "file": "economy/econsim_trade_money.py",
+              "line": 186,
+              "function": "Borrow",
+              "primitive_calls": 513,
+              "calls": 513,
+              "self_seconds": 0.003606175,
+              "cumulative_seconds": 3.31127042
+            },
+            {
+              "file": "~",
+              "line": 0,
+              "function": "<built-in method builtins.sum>",
+              "primitive_calls": 1117130,
+              "calls": 1156408,
+              "self_seconds": 0.352828966,
+              "cumulative_seconds": 3.0783771690000004
+            },
+            {
+              "file": "~",
+              "line": 0,
+              "function": "<built-in method builtins.any>",
+              "primitive_calls": 502347,
+              "calls": 503909,
+              "self_seconds": 0.915338803,
+              "cumulative_seconds": 2.363392564
+            },
+            {
+              "file": "agents/agent.py",
+              "line": 371,
+              "function": "inv_get",
+              "primitive_calls": 3799265,
+              "calls": 3799265,
+              "self_seconds": 0.6611895120000001,
+              "cumulative_seconds": 2.241390785
+            }
+          ]
+        }
+      ]
+    },
+    "trace-five": {
+      "seed": 4243,
+      "prototype": "baseline",
+      "trace": true,
+      "revision": "7ac5f3cbfa6ee540d427060aa476f6651703c1af",
+      "source_signature": "0e89cc8918dc3a2567a709e3258d4e1d45446ac9c58370f67b0d8d7c8e21525f",
+      "source_unchanged": true,
+      "tiles": 81,
+      "construction_seconds": 0.09091475000604987,
+      "turns": [
+        {
+          "turn": 1,
+          "seconds": 4.813755749957636,
+          "profiled": false,
+          "people": 920,
+          "actors": 927,
+          "firms": 2
+        },
+        {
+          "turn": 2,
+          "seconds": 5.040089166956022,
+          "profiled": false,
+          "people": 919,
+          "actors": 929,
+          "firms": 3
+        },
+        {
+          "turn": 3,
+          "seconds": 4.6589709171094,
+          "profiled": false,
+          "people": 917,
+          "actors": 931,
+          "firms": 5
+        },
+        {
+          "turn": 4,
+          "seconds": 3.951392666902393,
+          "profiled": false,
+          "people": 916,
+          "actors": 945,
+          "firms": 18
+        },
+        {
+          "turn": 5,
+          "seconds": 3.51501033292152,
+          "profiled": false,
+          "people": 915,
+          "actors": 976,
+          "firms": 48
+        }
+      ],
+      "latency": {
+        "turns": 5,
+        "mean": 4.395843766769394,
+        "median": 4.6589709171094,
+        "p95": 5.040089166956022,
+        "maximum": 5.040089166956022,
+        "below_one_second": 0
+      },
+      "last_ten_latency": {
+        "turns": 5,
+        "mean": 4.395843766769394,
+        "median": 4.6589709171094,
+        "p95": 5.040089166956022,
+        "maximum": 5.040089166956022,
+        "below_one_second": 0
+      },
+      "prototype_counts": {},
+      "flags": {
+        "nation_ai": true,
+        "construction_projects": true,
+        "private_technology_adoption": true,
+        "wage_quotes": true,
+        "trade_epidemic_spread": true,
+        "migration": true,
+        "frontier_claims": true,
+        "regime": true,
+        "military": true,
+        "wars": true,
+        "diplomacy": true,
+        "innovation": true,
+        "popular_resistance": true,
+        "imperialism": true,
+        "sovereign_bonds": true,
+        "scenario_progression": true,
+        "workhouse": true,
+        "elite_planning": true,
+        "career_mobility": true,
+        "workplace_resistance": true,
+        "foraging": true,
+        "wilderness": true,
+        "feudal_tribute": true,
+        "abundance": true,
+        "national_food_logistics": true,
+        "food_spoilage": true,
+        "food_relief": true,
+        "household_food": true,
+        "taxation": true,
+        "profits": true,
+        "household_lifecycle": true,
+        "local_market": true,
+        "labor_market": true,
+        "wages": true,
+        "production": true,
+        "independent_input_requests": true,
+        "forex": true,
+        "regional_trade": true,
+        "land_rent": true,
+        "crop_credit": true,
+        "crop_share_tenancy": true,
+        "alienation": true,
+        "pollution": true,
+        "disease": true,
+        "factions": true,
+        "unrest": true
+      },
+      "settings": {
+        "mode": "active",
+        "max_decisions": 3,
+        "horizon": 4,
+        "max_states": 200,
+        "world_max_states": 2000,
+        "replans": 2
+      },
+      "metrics_digest": "be160260247bdffdbd8e240b97c0cd5d04fbf59e328249a6a428a7dadf4d1b37",
+      "python_rng": "9338311c7c8ce543adc258cc3ef14bd321070d66f2956f5298e2bd583aadce3f",
+      "numpy_rng": "a9e64ea95edde1734abbb9c2b4e28caff70f5b879a606fbe5dbfcee82fba57f2",
+      "violations": [],
+      "notes": [
+        "Full 81-tile world; all gameplay flags retained, active planning.",
+        "No UI, HTTP server or economic-inspector recorder.",
+        "Construction, output collection and state diagnostics are outside measured steps.",
+        "cProfile distorts timing; profiled turns are excluded from latency summaries."
+      ],
+      "state_signature": null,
+      "profile_functions": []
+    },
+    "no-trace-five": {
+      "seed": 4243,
+      "prototype": "baseline",
+      "trace": false,
+      "revision": "7ac5f3cbfa6ee540d427060aa476f6651703c1af",
+      "source_signature": "0e89cc8918dc3a2567a709e3258d4e1d45446ac9c58370f67b0d8d7c8e21525f",
+      "source_unchanged": true,
+      "tiles": 81,
+      "construction_seconds": 0.07009616680443287,
+      "turns": [
+        {
+          "turn": 1,
+          "seconds": 4.140026042005047,
+          "profiled": false,
+          "people": 920,
+          "actors": 927,
+          "firms": 2
+        },
+        {
+          "turn": 2,
+          "seconds": 4.199531542137265,
+          "profiled": false,
+          "people": 919,
+          "actors": 929,
+          "firms": 3
+        },
+        {
+          "turn": 3,
+          "seconds": 3.7140207500196993,
+          "profiled": false,
+          "people": 917,
+          "actors": 931,
+          "firms": 5
+        },
+        {
+          "turn": 4,
+          "seconds": 3.001742667052895,
+          "profiled": false,
+          "people": 916,
+          "actors": 945,
+          "firms": 18
+        },
+        {
+          "turn": 5,
+          "seconds": 2.3121112920343876,
+          "profiled": false,
+          "people": 915,
+          "actors": 976,
+          "firms": 48
+        }
+      ],
+      "latency": {
+        "turns": 5,
+        "mean": 3.473486458649859,
+        "median": 3.7140207500196993,
+        "p95": 4.199531542137265,
+        "maximum": 4.199531542137265,
+        "below_one_second": 0
+      },
+      "last_ten_latency": {
+        "turns": 5,
+        "mean": 3.473486458649859,
+        "median": 3.7140207500196993,
+        "p95": 4.199531542137265,
+        "maximum": 4.199531542137265,
+        "below_one_second": 0
+      },
+      "prototype_counts": {},
+      "flags": {
+        "nation_ai": true,
+        "construction_projects": true,
+        "private_technology_adoption": true,
+        "wage_quotes": true,
+        "trade_epidemic_spread": true,
+        "migration": true,
+        "frontier_claims": true,
+        "regime": true,
+        "military": true,
+        "wars": true,
+        "diplomacy": true,
+        "innovation": true,
+        "popular_resistance": true,
+        "imperialism": true,
+        "sovereign_bonds": true,
+        "scenario_progression": true,
+        "workhouse": true,
+        "elite_planning": true,
+        "career_mobility": true,
+        "workplace_resistance": true,
+        "foraging": true,
+        "wilderness": true,
+        "feudal_tribute": true,
+        "abundance": true,
+        "national_food_logistics": true,
+        "food_spoilage": true,
+        "food_relief": true,
+        "household_food": true,
+        "taxation": true,
+        "profits": true,
+        "household_lifecycle": true,
+        "local_market": true,
+        "labor_market": true,
+        "wages": true,
+        "production": true,
+        "independent_input_requests": true,
+        "forex": true,
+        "regional_trade": true,
+        "land_rent": true,
+        "crop_credit": true,
+        "crop_share_tenancy": true,
+        "alienation": true,
+        "pollution": true,
+        "disease": true,
+        "factions": true,
+        "unrest": true
+      },
+      "settings": {
+        "mode": "active",
+        "max_decisions": 3,
+        "horizon": 4,
+        "max_states": 200,
+        "world_max_states": 2000,
+        "replans": 2
+      },
+      "metrics_digest": "be160260247bdffdbd8e240b97c0cd5d04fbf59e328249a6a428a7dadf4d1b37",
+      "python_rng": "9338311c7c8ce543adc258cc3ef14bd321070d66f2956f5298e2bd583aadce3f",
+      "numpy_rng": "a9e64ea95edde1734abbb9c2b4e28caff70f5b879a606fbe5dbfcee82fba57f2",
+      "violations": [],
+      "notes": [
+        "Full 81-tile world; all gameplay flags retained, active planning.",
+        "No UI, HTTP server or economic-inspector recorder.",
+        "Construction, output collection and state diagnostics are outside measured steps.",
+        "cProfile distorts timing; profiled turns are excluded from latency summaries."
+      ],
+      "state_signature": null,
+      "profile_functions": []
+    }
+  },
+  "trace_overhead_five_turns": {
+    "mean_extra_seconds": 0.9223573081195351,
+    "metrics_and_both_rng_equal": true,
+    "full_state_compared": false
+  }
+}
