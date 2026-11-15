@@ -79,10 +79,11 @@ def demand(person, region, *, reserve_turns=None):
     available = sum(food(p) + max(0, getattr(p, 'emergency_food_units', 0)) for p in family)
     if reserve_turns is None:
         from agriculture import turns_until_harvest, can_operate
+        from farm_observations import operations_for
         owns_crop = any(f['operator_id'] == person.id and f['area'] > 0
                        and f.get('employer_id') is None
                        and ((f.get('crop') and not f['crop']['closed']) or can_operate(region, f, person))
-                       for f in getattr(region, 'farms', {}).values())
+                       for f in operations_for(region, person.id))
         reserve_turns = getattr(region, 'household_food_reserve_turns',
                                 turns_until_harvest(region) if owns_crop else 1)
     reserve_turns = max(0, float(reserve_turns))

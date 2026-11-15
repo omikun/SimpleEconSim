@@ -6,6 +6,7 @@ from read_observations import observed
 BASE_FORAGE_YIELD = 8
 
 
+@observed
 def commons_access(region):
     if getattr(region, 'wilderness', False):
         return 1.0
@@ -23,6 +24,7 @@ def can_forage(agent, region):
             and commons_access(region) > 0)
 
 
+@observed
 def capacity(region, turn=None):
     from agriculture import phase
     import math
