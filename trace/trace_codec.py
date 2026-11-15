@@ -13,7 +13,8 @@ import struct
 import threading
 import weakref
 import zlib
-from trace_packing import canonical, freeze, pack, unpack, PreparedEvent, COVERAGE_RULE, BASELINE_RULE
+from trace_packing import canonical, freeze, pack, unpack, PreparedEvent, SharedInputs, COVERAGE_RULE, BASELINE_RULE
+from trace_json_capture import EncodedEvent, encoded_payload
 from trace_state_coverage import (CoverageBuffer, CoverageGroup, CoverageSample, capture_cell,
                             validate_group, context_of, expand_cell, expanded_count)
 from wilderness_trace import validate_record as validate_wilderness_record
@@ -59,9 +60,12 @@ class TraceRecord:
         return hashlib.sha256(self.payload.encode()).hexdigest()
 
 class CompactTraceWriter:
-    def __init__(self, path, *, level=6, resume=False, block_records=BLOCK_RECORDS, version=5, sparse=True):
+    def __init__(self, path, *, level=None, resume=False, block_records=BLOCK_RECORDS, version=5, sparse=True,
+                 capture_mode=None):
+        if capture_mode is not None and capture_mode not in ('json', 'columns'):
+            raise ValueError('unsupported event capture mode')
         self.path = Path(path)
-        self.level, self.block_records = level, block_records
+        self.block_records = block_records
         self.compressor = None; self.in_block = 0
         self._pending = []; self._pending_size = 0; self._failure = None
         self.digest = '0' * 64; self.logical_count = 0
@@ -85,6 +89,8 @@ class CompactTraceWriter:
             with self.path.open('xb') as stream: stream.write({3:LEGACY_MAGIC,4:PACKED_MAGIC,5:MAGIC}[version])
             self.end_offset = len(MAGIC)
         self.stats['logical_records'] = self.logical_count
+        self.level = (1 if self.version == 5 else 6) if level is None else level
+        self.capture_mode = capture_mode if capture_mode is not None else ('json' if self.version == 5 else 'columns')
         self._stream = self.path.open('ab', buffering=1024 * 1024)
         self._published_file_size = self.path.stat().st_size; self._published_offset = self.end_offset
         with _OPEN_WRITERS_LOCK: _OPEN_WRITERS[str(self.path.resolve())] = self
@@ -172,6 +178,10 @@ class CompactTraceWriter:
                 return
             if isinstance(payload, dict):
                 if self.version == 3: return self.append(canonical(payload))
+                if (self.version == 5 and self.capture_mode == 'json'
+                        and not isinstance(payload.get('inputs'), SharedInputs)):
+                    self._append_encoded(payload)
+                    return
                 budget = [0]
                 try:
                     row = payload if isinstance(payload,CoverageGroup) else freeze(payload, budget)
@@ -201,9 +211,31 @@ class CompactTraceWriter:
             self.in_block += 1
             if self.in_block >= self.block_records: self._publish_stream()
 
+    def _append_encoded(self, payload):
+        row = EncodedEvent.capture(payload)
+        boundary = payload.get('kind') == 'turn_checkpoint' or payload.get('record_class') == 'metadata'
+        if boundary or self._pending_size + len(row.text) > PACK_BYTES:
+            self.flush_pending()
+        self._pending.append(row); self._pending_size += len(row.text)
+        self.accepted_count += 1
+        if boundary or len(self._pending) >= PACK_ROWS or self._pending_size >= PACK_BYTES:
+            self.flush_pending()
+
     def _batch(self, rows):
-        packet = pack(rows, sparse=self.sparse)
-        payload = canonical({'previous_digest': self.digest, 'count_before': self.logical_count, 'packet': packet})
+        encoded_rows = isinstance(rows[0], EncodedEvent)
+        split = next((i for i, row in enumerate(rows) if isinstance(row, EncodedEvent) != encoded_rows), None)
+        if split is not None:
+            self._batch(rows[:split]); self._batch(rows[split:]); return
+        if encoded_rows:
+            payload = encoded_payload(rows, self.digest, self.logical_count)
+            covered = 0
+            snapshots = sum(row.snapshot for row in rows)
+        else:
+            packet = pack(rows, sparse=self.sparse)
+            payload = canonical({'previous_digest': self.digest, 'count_before': self.logical_count, 'packet': packet})
+            covered = packet['covered_observations']
+            snapshots = sum(row.stored.get('@rule') == COVERAGE_RULE if isinstance(row, PreparedEvent)
+                            else row.get('kind') == 'metric_snapshot' for row in rows)
         encoded = (payload + '\n').encode()
         if len(encoded) > PACK_BYTES and len(rows) > 1:
             mid = len(rows) // 2; self._batch(rows[:mid]); self._batch(rows[mid:]); return
@@ -214,10 +246,8 @@ class CompactTraceWriter:
         self._write(HEADER.pack(b'S', 0, 0) + HEADER.pack(b'P', len(chunk), zlib.crc32(chunk)) + chunk)
         self.digest = hashlib.sha256(payload.encode()).hexdigest(); self.logical_count += len(rows)
         self.stats['logical_records'] += len(rows); self.stats['packed_frames'] += 1
-        covered = packet['covered_observations']; self.stats['covered_snapshots'] += covered
-        self.stats['explicit_snapshots'] += sum(
-            row.stored.get('@rule') == COVERAGE_RULE if isinstance(row, PreparedEvent)
-            else row.get('kind') == 'metric_snapshot' for row in rows) - covered
+        self.stats['covered_snapshots'] += covered
+        self.stats['explicit_snapshots'] += snapshots - covered
         self.compressor = None; self.in_block = 0
         self._publish_stream()
 
