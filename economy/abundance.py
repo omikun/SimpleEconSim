@@ -46,8 +46,10 @@ def enabled(region):
 
 def household(agent):
     return (getattr(agent, 'alive', True)
-            and not any(getattr(agent, field, False) for field in
-                        ('is_corporation', 'is_government', 'is_trader', 'military_unit_id')))
+            and not (getattr(agent, 'is_corporation', False)
+                     or getattr(agent, 'is_government', False)
+                     or getattr(agent, 'is_trader', False)
+                     or getattr(agent, 'military_unit_id', False)))
 
 
 def proficiency(agent, good):
@@ -201,13 +203,22 @@ def prepare_household_orders(region, turn):
                      'orders': {g.name: row for g, row in plan.items()}})
 
 
-def order(region, agent, good):
+@observed
+def _household_order_book(region, agent):
+    """Published baskets stay fixed throughout a market's quote assessment."""
     if (not enabled(region) or not household(agent)
             or not getattr(region, 'household_budget_active', False)
             or getattr(region, 'household_orders_turn', None) != getattr(region, '_last_turn', None)):
         return None
-    return getattr(region, 'household_orders', {}).get(agent.id, {}).get(
-        good, {'quantity': 0, 'limit': 0.0, 'uses': []})
+    return getattr(region, 'household_orders', {}).get(agent.id, {})
+
+
+def order(region, agent, good):
+    book = _household_order_book(region, agent)
+    if book is None:
+        return None
+    row = book.get(good)
+    return row if row is not None or good in book else {'quantity': 0, 'limit': 0.0, 'uses': []}
 
 
 def consume_uses(region, agent):

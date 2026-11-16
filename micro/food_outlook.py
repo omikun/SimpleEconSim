@@ -44,7 +44,8 @@ def snapshot(region):
     from agriculture import can_operate
     active = [f for f in farms.values() if f['operator_id'] in actors and
               (can_operate(region, f, actors[f['operator_id']]) or (f.get('crop') and not f['crop']['closed']))]
-    expected = sum(expected_harvest(region, f, turn) for f in active)
+    expected_by_farm = {id(f): expected_harvest(region, f, turn) for f in active}
+    expected = sum(expected_by_farm[id(f)] for f in active)
     commons = sum(potential(a, region) for a in civilians)
     incoming = [s for p in getattr(getattr(region, 'owner_nation', None), 'provinces', ())
                 for s in getattr(p, 'food_shipments', ()) if s.get('destination') == region.name]
@@ -64,7 +65,7 @@ def snapshot(region):
         # Keep this crop's receipts separate from a conditional future planting.
         # Each harvest window uses its feasible cumulative harvest work.
         labor = staff_capacity(region, farm, turn) * work_productivity(region, actors[farm['operator_id']], 'harvest')
-        remaining = expected_harvest(region, farm, turn)
+        remaining = expected_by_farm[id(farm)]
         area = crop['planted_area'] if committed else farm['area']
         done = crop['harvest_work'] if committed else 0
         harvested = crop['harvested'] if committed else 0
@@ -85,14 +86,17 @@ def snapshot(region):
                 row = schedules.setdefault(dt, {'committed': 0.0, 'planned': 0.0})
                 row['committed' if is_current else 'planned'] += receipt
     adverse = central
+    children = [a for a in people if getattr(a, 'is_native_child', False)]
+    adult_need = sum(basic_food_units(a) for a in people
+                     if not getattr(a, 'is_native_child', False))
     for dt in range(1, horizon + 1):
         future = turn + dt
         arrivals = sum(s['units'] for s in incoming if s['arrival_turn'] == future)
         receipts = schedules.get(dt, {})
         committed_receipt, planned_receipt = receipts.get('committed', 0), receipts.get('planned', 0)
         receipt = committed_receipt + planned_receipt
-        future_need = sum((2 if a.age(future) < 5 else 3 if a.age(future) < 14 else 4)
-                          if getattr(a, 'is_native_child', False) else basic_food_units(a) for a in people)
+        future_need = adult_need + sum(2 if (age := a.age(future)) < 5 else 3 if age < 14 else 4
+                                       for a in children)
         seed_use = sum(f['area'] * SEED_PER_AREA for f in active) if phase(region, future) == 0 else 0
         loss = max(0, central) * .001
         central += receipt + arrivals - future_need - seed_use - loss

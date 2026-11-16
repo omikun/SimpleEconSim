@@ -45,6 +45,25 @@ def fixture():
 
 
 class AbundanceTests(unittest.TestCase):
+    def test_published_order_books_refresh_between_quote_stages(self):
+        from abundance import order
+        from read_observations import physical_scope
+        r = fixture()
+        a = person(cash=20, food=0)
+        r.agents = [a]
+        prepare_household_orders(r, 10)
+        with physical_scope():
+            current = order(r, a, Goods.food)
+            self.assertIs(current, order(r, a, Goods.food))
+            missing = order(r, a, Goods.iron_ore)
+            missing['uses'].append('caller mutation')
+            self.assertEqual(order(r, a, Goods.iron_ore)['uses'], [])
+        r.household_orders = {a.id: {Goods.food: {'quantity': 1, 'limit': 2, 'uses': []}}}
+        with physical_scope():
+            self.assertEqual(order(r, a, Goods.food)['quantity'], 1)
+        r.household_budget_active = False
+        self.assertIsNone(order(r, a, Goods.food))
+
     def test_one_budget_covers_all_limits_and_meals_come_first(self):
         r = fixture()
         a = person(Goods.wood, cash=20, food=0)

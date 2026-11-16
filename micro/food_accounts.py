@@ -19,14 +19,15 @@ def balance(owner, good=Goods.food):
 
 
 def write(owner, amount, good=Goods.food):
-    if milli(amount) < 0:
+    quantity = milli(amount)
+    if quantity < 0:
         raise ValueError('Negative physical food balance')
     if hasattr(owner, 'food_balance'):
-        owner.food_balance = milli(amount) / SCALE
+        owner.food_balance = quantity / SCALE
     elif hasattr(owner, 'inv_set'):
-        owner.inv_set(good, milli(amount) / SCALE)
+        owner.inv_set(good, quantity / SCALE)
     else:
-        owner['food_milli' if good == Goods.food else 'prepared_milli'] = milli(amount)
+        owner['food_milli' if good == Goods.food else 'prepared_milli'] = quantity
 
 
 def identity(owner):

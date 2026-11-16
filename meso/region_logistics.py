@@ -111,6 +111,9 @@ def repoint_traders(region):
         return str(value)
 
     base_freight = transport_cost_per_unit(region) if region.neighbors else 0.0
+    # Route assignment changes no destination wallet, workforce or inventory.
+    # Every trader therefore sees the same funded input demand for a quote.
+    input_demand = {}
     for trader in region.trader_agents:
         if not getattr(trader, 'is_trader', False) or not getattr(trader, 'alive', True):
             continue
@@ -212,8 +215,11 @@ def repoint_traders(region):
                                   source_price_trace_event_id=source_price_id,
                                   destination_price_trace_event_id=destination_price_id)
                     continue
-                requested, demand_diagnostics, requesters = input_requests(
-                    other, good, dest_price, trace=trace_enabled)
+                quote_key = id(other), good, dest_price
+                if quote_key not in input_demand:
+                    input_demand[quote_key] = input_requests(
+                        other, good, dest_price, trace=trace_enabled)
+                requested, demand_diagnostics, requesters = input_demand[quote_key]
                 # Input demand selects among otherwise profitable routes and
                 # gives firms' missing materials a visible supply response.
                 demand_bonus = min(local_price * 0.20,

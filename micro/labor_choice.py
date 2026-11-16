@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from typing import Any
+from read_observations import observed
 
 
 @dataclass(frozen=True)
@@ -97,9 +98,6 @@ def evaluate_offer(worker: Any, firm: Any, region: Any, turn: int,
 
     last_switch = int(getattr(worker, 'last_career_switch', 0))
     turns_since_switch = int(turn) - last_switch
-    existing_employees = [e for e in getattr(firm, 'employees', []) if e is not worker]
-    required_payroll = len(existing_employees) * float(getattr(firm, 'wage', offer)) + offer
-
     reason = 'accepted'
     if (not getattr(worker, 'alive', True) or getattr(worker, 'is_trader', False)
             or getattr(worker, 'is_government', False) or getattr(worker, 'is_corporation', False)
@@ -123,6 +121,8 @@ def evaluate_offer(worker: Any, firm: Any, region: Any, turn: int,
     elif funded is False:
         reason = 'unfunded'
     elif funded is None:
+        existing_employees = [e for e in getattr(firm, 'employees', []) if e is not worker]
+        required_payroll = len(existing_employees) * float(getattr(firm, 'wage', offer)) + offer
         from economy.credit_policy import funding_quote
         if not funding_quote(region, firm, required_payroll + _input_funding_gap(firm, region), turn)['funded']:
             reason = 'unfunded'
@@ -182,6 +182,7 @@ def career_mobility_age_factor(worker: Any, turn: int) -> float:
     return 0.12
 
 
+@observed
 def career_switch_hurdle_and_cooldown(
     worker: Any, turn: int, *, is_emergency: bool = False
 ) -> tuple[float, int, float]:

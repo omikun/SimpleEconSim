@@ -100,8 +100,12 @@ def allocate(region, turn):
     from food_accounts import transfer
     rebuild(region, turn)
     transferred, causes = 0.0, []
+    families = {}
+    for person in region.agents:
+        if human(person):
+            families.setdefault(person.household_id, []).append(person)
     for row in region.households.values():
-        family = [a for a in region.agents if a.id in row['members'] and human(a)]
+        family = families[row['id']]
         for good in (Goods.prepared_food, Goods.food):
             held = {person.id: person.inv_get(good, 0) for person in family}
             total = sum(held.values())
