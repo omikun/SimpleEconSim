@@ -197,6 +197,7 @@ typedef struct {
     PyObject_HEAD
     vectorcallfunc vectorcall;
     PyObject *variable, *function, *dictionary, *cache_name;
+    unsigned long long calls, hits, evaluations;
 } ObservationReader;
 
 static PyObject *reader_call(PyObject *object, PyObject *const *arguments,
@@ -207,6 +208,7 @@ static PyObject *reader_call(PyObject *object, PyObject *const *arguments,
     if (self->variable == NULL || self->function == NULL || self->cache_name == NULL) {
         PyErr_SetString(PyExc_RuntimeError, "Observation reader has been cleared"); return NULL;
     }
+    self->calls++;
     if (PyContextVar_Get(self->variable, Py_None, &window) < 0) return NULL;
     if (window == Py_None) goto uncached;
     cache = PyObject_GetAttr(window, self->cache_name);
@@ -227,15 +229,17 @@ static PyObject *reader_call(PyObject *object, PyObject *const *arguments,
     key = PyTuple_Pack(3, self->function, args, fields);
     if (key == NULL) goto done;
     value = PyDict_GetItemWithError(cache, key);
-    if (value != NULL) { Py_INCREF(value); goto done; }
+    if (value != NULL) { self->hits++; Py_INCREF(value); goto done; }
     if (PyErr_Occurred()) {
         if (!PyErr_ExceptionMatches(PyExc_TypeError)) goto done;
         PyErr_Clear(); goto uncached;
     }
+    self->evaluations++;
     value = PyObject_Vectorcall(self->function, arguments, count_flags, keywords);
     if (value != NULL && PyDict_SetItem(cache, key, value) < 0) Py_CLEAR(value);
     goto done;
 uncached:
+    self->evaluations++;
     value = PyObject_Vectorcall(self->function, arguments, count_flags, keywords);
 done:
     Py_XDECREF(window); Py_XDECREF(cache); Py_XDECREF(args);
@@ -262,7 +266,12 @@ static PyObject *reader_bind(PyObject *self, PyObject *instance, PyObject *type)
 static PyObject *reader_reduce(PyObject *self, PyObject *unused) {
     return PyObject_GetAttrString(self, "__qualname__");
 }
+static PyObject *reader_stats(ObservationReader *self, PyObject *unused) {
+    return Py_BuildValue("{sK,sK,sK}", "calls", self->calls, "hits", self->hits,
+                         "evaluations", self->evaluations);
+}
 static PyMethodDef reader_methods[] = {
+    {"cache_stats", (PyCFunction)reader_stats, METH_NOARGS, "Report scoped cache calls, hits and evaluations."},
     {"__reduce__", reader_reduce, METH_NOARGS, "Resolve the public wrapped function when pickled."},
     {NULL, NULL, 0, NULL}
 };
@@ -292,6 +301,7 @@ static PyObject *observer(PyObject *module, PyObject *arguments) {
     ObservationReader *self = PyObject_GC_New(ObservationReader, &ReaderType);
     if (self == NULL) return NULL;
     self->vectorcall = reader_call;
+    self->calls = self->hits = self->evaluations = 0;
     self->variable = Py_NewRef(variable);
     self->function = Py_NewRef(function);
     self->cache_name = PyUnicode_InternFromString(financial ? "financial" : "physical");

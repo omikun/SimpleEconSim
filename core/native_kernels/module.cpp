@@ -5,8 +5,11 @@
 #include "account_columns.hpp"
 #include "trace_rows.hpp"
 #include "farm_work.hpp"
+#include "json_freeze.hpp"
 
 static PyMethodDef methods[] = {
+    {"make_json_freezer", make_json_freezer, METH_O,
+     "Bind an exact-builtin evidence copier and its Python reference."},
     {"index_farm_work", index_farm_work, METH_VARARGS,
      "Group sparse work into farm-major columns, preserving contributor order."},
     {"make_trace_row_builder", make_trace_row_builder, METH_VARARGS,

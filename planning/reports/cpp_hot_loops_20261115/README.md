@@ -10,6 +10,10 @@ table, and field-major sequential scans with the GIL released. Settlement,
 random draws, and each actor's floating-point addition order remain unchanged.
 The bank snapshot uses object identity because the original query did too.
 
+Later slices: [causal record construction](trace-construction.md),
+[sparse farm work](farm-work.md), and [evidence copying](evidence-copy.md).
+Their measurements and limitations are documented separately.
+
 Build with the existing interpreter:
 
 ```

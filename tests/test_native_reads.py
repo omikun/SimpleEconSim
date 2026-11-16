@@ -47,6 +47,14 @@ class NativeLoaderTests(unittest.TestCase):
 
 @unittest.skipUnless(importlib.util.find_spec('_native_reads'), 'Optional native helper is not built')
 class NativeReadTests(unittest.TestCase):
+    def test_cache_counters_distinguish_hits_from_evaluations(self):
+        cached = observed(lambda x: x)
+        with read_scope():
+            self.assertEqual(cached(7), 7)
+            self.assertEqual(cached(7), 7)
+        self.assertEqual(cached(7), 7)
+        self.assertEqual(cached.cache_stats(), dict(calls=3, hits=1, evaluations=2))
+
     def test_trace_dispatch_matches_positional_keyword_and_missing_recorders(self):
         import _native_reads
         class Recorder:
