@@ -1,0 +1,215 @@
+Full-recording final validation
+
+Environment: CPython 3.13.1, PYTHONPATH=., PYTHONHASHSEED=0, MPLCONFIGDIR=/private/tmp/engineering-mpl, SDL_VIDEODRIVER=dummy, SDL_AUDIODRIVER=dummy.
+Build: /Users/sli/Code/venv/bin/python setup_native.py build_ext --inplace --build-temp tmp/native-build
+
+Focused suite: /Users/sli/Code/venv/bin/python -m unittest tests.test_native_reads tests.test_read_observations tests.test_trace_compression tests.test_trace_json_capture tests.test_trace_codec tests.test_trace_packing tests.test_state_coverage tests.test_nutrition_relief tests.test_food_economy_v2 tests.test_career_transitions tests.test_operating_accounts tests.test_basket_allocation tests.test_credit_policy tests.test_credit_limit_shortcuts tests.test_abundance tests.test_economic_shock_analysis tests.test_market_actor_roles tests.test_market_routes tests.test_transport_market tests.test_provincial_relief_transfer_trace tests.test_granary_relief_trace tests.test_simulation_checkpoint
+
+.............................................................................................................................................................................................GPUMeshBRDFPipeline init warning: cannot choose pixel format
+...
+----------------------------------------------------------------------
+Ran 192 tests in 51.781s
+
+OK
+pygame 2.6.1 (SDL 2.28.4, Python 3.13.1)
+Hello from the pygame community. https://www.pygame.org/contribute.html
+
+Read-helper fallback suite: block _native_reads in sys.modules before importing tests; run tests.test_read_observations, tests.test_abundance, tests.test_basket_allocation, tests.test_food_economy_v2, tests.test_nutrition_relief, tests.test_trace_compression, tests.test_trace_json_capture, tests.test_trace_codec, tests.test_operating_accounts, tests.test_credit_policy.
+
+...................................................................................................
+----------------------------------------------------------------------
+Ran 99 tests in 1.165s
+
+OK
+
+Known baseline market-auction errors, reproduced after executing git show c97fc9b:micro/region_market.py into the live module and rebinding its four imported functions in tests.test_market_auction (all other relevant dependency implementations unchanged):
+
+...EE.
+======================================================================
+ERROR: test_excess_demand_raises_bid_and_trace_replays (tests.test_market_auction.MarketAuctionTests.test_excess_demand_raises_bid_and_trace_replays)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/private/tmp/coc-gameplay-clean/tests/test_market_auction.py", line 125, in test_excess_demand_raises_bid_and_trace_replays
+    balanced = calculate_bid_limit(self.region, household, Goods.wood, 5.0, 1.0, 2)
+  File "c97fc9b/micro/region_market.py", line 462, in calculate_bid_limit
+    freight_per_unit=0.0, source_currency=None,
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/coc-gameplay-clean/economy/elite_plan_orders.py", line 65, in cap_limit
+    plan = active_plan(region, actor)
+  File "/private/tmp/coc-gameplay-clean/economy/elite_plan_orders.py", line 9, in active_plan
+    plan = getattr(planner, '_active_plans', {}).get(actor.id)
+                                                     ^^^^^^^^
+AttributeError: 'types.SimpleNamespace' object has no attribute 'id'
+
+======================================================================
+ERROR: test_food_offer_respects_household_reserve (tests.test_market_auction.MarketAuctionTests.test_food_offer_respects_household_reserve)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/private/tmp/coc-gameplay-clean/tests/test_market_auction.py", line 115, in test_food_offer_respects_household_reserve
+    self.assertEqual(calculate_ask(self.region, farmer, Goods.food, 2.0, False),
+                     ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "c97fc9b/micro/region_market.py", line 329, in calculate_ask
+    if agent.output != good and agent.output != Goods.gov:
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/coc-gameplay-clean/micro/food_access.py", line 76, in food_surplus
+    - protected_food(actor, region, emergency=emergency)))
+      ~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/coc-gameplay-clean/micro/food_access.py", line 68, in protected_food
+    return max(0, demand['target'] + independent_food_inputs(actor, region) - other_food)
+                                     ~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^
+  File "/private/tmp/coc-gameplay-clean/micro/food_access.py", line 58, in independent_food_inputs
+    return seed_gap(region, person) + (2 * max(0, recipe.get('numInput', 0))
+           ~~~~~~~~^^^^^^^^^^^^^^^^
+  File "/private/tmp/coc-gameplay-clean/micro/agriculture.py", line 138, in seed_gap
+    gaps = _seed_requirements(region) if observing() else _seed_requirements(region, person)
+                                                          ~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^
+  File "/private/tmp/coc-gameplay-clean/micro/agriculture.py", line 144, in _seed_requirements
+    actors = living_actors(region)
+  File "/private/tmp/coc-gameplay-clean/micro/farm_observations.py", line 7, in living_actors
+    return {a.id: a for a in region.agents if a.alive}
+                             ^^^^^^^^^^^^^
+AttributeError: 'types.SimpleNamespace' object has no attribute 'agents'
+
+----------------------------------------------------------------------
+Ran 6 tests in 0.225s
+
+FAILED (errors=2)
+BASELINE_SUCCESS False
+
+Separate native-desktop checkpoint check (not included in passing web regression suite). The NativeSimulation adapter is byte-identical to c97fc9b and lacks gameplay_flags, as shown by git show c97fc9b:core/native_simulation_checkpoint.py:
+
+......GPUMeshBRDFPipeline init warning: cannot choose pixel format
+...E
+======================================================================
+ERROR: test_egypt_native_continues_full_economy_in_fresh_process (tests.test_native_simulation_checkpoint.NativeSimulationCheckpointTests.test_egypt_native_continues_full_economy_in_fresh_process)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/private/tmp/coc-gameplay-clean/tests/test_native_simulation_checkpoint.py", line 37, in test_egypt_native_continues_full_economy_in_fresh_process
+    manifest = save_world(world, directory)
+  File "/private/tmp/coc-gameplay-clean/core/native_simulation_checkpoint.py", line 70, in save_world
+    return save(simulation, directory)
+  File "/private/tmp/coc-gameplay-clean/core/simulation_checkpoint.py", line 252, in save
+    'gameplay_flags': server.gameplay_flags.as_dict(),
+                      ^^^^^^^^^^^^^^^^^^^^^
+AttributeError: 'NativeSimulation' object has no attribute 'gameplay_flags'
+
+----------------------------------------------------------------------
+Ran 10 tests in 59.169s
+
+FAILED (errors=1)
+pygame 2.6.1 (SDL 2.28.4, Python 3.13.1)
+Hello from the pygame community. https://www.pygame.org/contribute.html
+
+Whitespace check: git diff --check — PASS.
+Acceptance: two fresh sequential 32-turn processes, full recording, no profiling/sampling or concurrent benchmark/comparison/test workloads. Final full GC is included in the timed last turn. Mean 0.9756801055336837 and 0.9885212408553343 seconds.
+All 46 flags, active planning limits, all 32 censuses, metrics, both RNG streams, source/build signatures and event counts checked against reports. Source, recording source, native source and native binary unchanged during both runs.
+
+Additional trace/wilderness expectations reproduced in an old column-packet, level-6 capture control (not claimed passing or repaired):
+
+EFFFFFF
+======================================================================
+ERROR: test_collective_action_withheld_hours_link_to_zero_firm_output (tests.test_run_trace.RunTraceTests.test_collective_action_withheld_hours_link_to_zero_firm_output)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/private/tmp/coc-gameplay-clean/tests/test_run_trace.py", line 162, in test_collective_action_withheld_hours_link_to_zero_firm_output
+    produce_corporation(region, firm, region.recipes[Goods.cloth],
+    ~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                        Goods.cloth, {Goods.cloth: 1}, {})
+                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/coc-gameplay-clean/micro/region_production.py", line 144, in produce_corporation
+    effort_factors = [effort * main_work(region, person, turn, default=1)
+                               ~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/coc-gameplay-clean/micro/work_allocation.py", line 54, in main_work
+    return state['people'].get(person.id, {}).get('activities', {}).get('main', 0.0)
+           ~~~~~^^^^^^^^^^
+KeyError: 'people'
+
+======================================================================
+FAIL: test_commons_work_share_explains_failed_independent_production_roll (tests.test_run_trace.RunTraceTests.test_commons_work_share_explains_failed_independent_production_roll)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/private/tmp/coc-gameplay-clean/tests/test_run_trace.py", line 211, in test_commons_work_share_explains_failed_independent_production_roll
+    self.assertEqual(zero_output['kind'], 'independent_production_zero')
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 'productive_practice' != 'independent_production_zero'
+- productive_practice
++ independent_production_zero
+
+
+======================================================================
+FAIL: test_live_server_records_price_and_unrest (tests.test_run_trace.RunTraceTests.test_live_server_records_price_and_unrest)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/private/tmp/coc-gameplay-clean/tests/test_run_trace.py", line 1281, in test_live_server_records_price_and_unrest
+    self.assertTrue(any(
+    ~~~~~~~~~~~~~~~^^^^^
+        rows_by_id.get(production_id, {}).get('kind') == 'firm_production_zero'
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+        for summary in zero_order_summaries
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+        for production_id in summary['inputs'].get(
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+            'seller_production_event_ids', ())))
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: False is not true
+
+======================================================================
+FAIL: test_homesteader_forage_preserves_receipt_and_production_chain (tests.test_minimal_wilderness_trace.MinimalWildernessTests.test_homesteader_forage_preserves_receipt_and_production_chain)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/private/tmp/coc-gameplay-clean/tests/test_minimal_wilderness_trace.py", line 223, in test_homesteader_forage_preserves_receipt_and_production_chain
+    self.assertEqual(1,len(receipts));self.assertEqual(1,receipts[0]['value_after'])
+                                      ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 1 != 4.0
+
+======================================================================
+FAIL: test_migration_gate_links_consumed_neighbor_quote_but_preview_is_read_only (tests.test_minimal_wilderness_trace.MinimalWildernessTests.test_migration_gate_links_consumed_neighbor_quote_but_preview_is_read_only)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/private/tmp/coc-gameplay-clean/tests/test_minimal_wilderness_trace.py", line 117, in test_migration_gate_links_consumed_neighbor_quote_but_preview_is_read_only
+    self.assertEqual(1,len(quotes));self.assertEqual('food',quotes[0]['subject']['good'])
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^
+AssertionError: 1 != 0
+
+======================================================================
+FAIL: test_no_padded_economic_emissions_or_generic_snapshot_calls (tests.test_minimal_wilderness_trace.MinimalWildernessTests.test_no_padded_economic_emissions_or_generic_snapshot_calls)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/private/tmp/coc-gameplay-clean/tests/test_minimal_wilderness_trace.py", line 49, in test_no_padded_economic_emissions_or_generic_snapshot_calls
+    self.assertEqual(['wilderness_domain_coverage','turn_checkpoint'],[row['kind'] for row in rows])
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: Lists differ: ['wilderness_domain_coverage', 'turn_checkpoint'] != ['seasonal_water_allocation', 'wilderness_domain_coverage', 'turn_checkpoint']
+
+First differing element 0:
+'wilderness_domain_coverage'
+'seasonal_water_allocation'
+
+Second list contains 1 additional elements.
+First extra element 2:
+'turn_checkpoint'
+
+- ['wilderness_domain_coverage', 'turn_checkpoint']
++ ['seasonal_water_allocation', 'wilderness_domain_coverage', 'turn_checkpoint']
+?  +++++++++++++++++++++++++++++
+
+
+======================================================================
+FAIL: test_sparse_catalog_and_historical_state_preserve_native_population (tests.test_minimal_wilderness_trace.MinimalWildernessTests.test_sparse_catalog_and_historical_state_preserve_native_population)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/private/tmp/coc-gameplay-clean/tests/test_minimal_wilderness_trace.py", line 77, in test_sparse_catalog_and_historical_state_preserve_native_population
+    self.assertEqual(8,len(options))
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^
+AssertionError: 8 != 9
+
+----------------------------------------------------------------------
+Ran 7 tests in 0.663s
+
+FAILED (failures=6, errors=1)
+pygame 2.6.1 (SDL 2.28.4, Python 3.13.1)
+Hello from the pygame community. https://www.pygame.org/contribute.html
+
+Final production equivalence: both baseline-to-acceptance canonical comparisons PASS for 678,928 objects. All 32 censuses, economic metrics, Python/NumPy RNG streams, flags and planner settings match. Both source/build signatures match the current production files.
+Complete recording comparison PASS: 896,474 stored records, 939,227 logical events, 32 independently checked checkpoints per recording. Normalized logical-event SHA-256: d1eb329b64d13450d63b38ac111982df52a9e917e9ca3b7f1ecbd31456ccb720.
+Optimized verifier rerun: complete output byte-identical to the original final recording proof.
+Process cleanup: pgrep for the benchmark/comparison modules, unittest processes and fresh checkpoint child scripts returned no matches (exit 1). All owned sessions completed. No server, browser or simulator was started.

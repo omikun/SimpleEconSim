@@ -1,0 +1,1466 @@
+{
+  "accepted": true,
+  "workload": "32 fresh unprofiled turns; seed 4243; 81 hex tiles; 46 flags enabled; active elite planning; full causal recorder; final full GC inside turn 32",
+  "runs": {
+    "recording-baseline": {
+      "seed": 4243,
+      "prototype": "baseline",
+      "trace": true,
+      "revision": "ca27b8955e1fd74a6e4be5926f9bd2cafdd58375",
+      "source_signature": "df24ea2bc7c6b28b599e121ccaaaa51a20908ab6be37136ae4ab89fe5db5875c",
+      "source_unchanged": true,
+      "tiles": 81,
+      "construction_seconds": 0.08657050016336143,
+      "turns": [
+        {
+          "turn": 1,
+          "seconds": 1.440886874916032,
+          "profiled": false,
+          "people": 920,
+          "actors": 927,
+          "firms": 2
+        },
+        {
+          "turn": 2,
+          "seconds": 1.4795842918101698,
+          "profiled": false,
+          "people": 919,
+          "actors": 929,
+          "firms": 3
+        },
+        {
+          "turn": 3,
+          "seconds": 1.3457646251190454,
+          "profiled": false,
+          "people": 917,
+          "actors": 931,
+          "firms": 5
+        },
+        {
+          "turn": 4,
+          "seconds": 1.3652691671159118,
+          "profiled": false,
+          "people": 916,
+          "actors": 945,
+          "firms": 18
+        },
+        {
+          "turn": 5,
+          "seconds": 1.5342242498882115,
+          "profiled": false,
+          "people": 915,
+          "actors": 976,
+          "firms": 48
+        },
+        {
+          "turn": 6,
+          "seconds": 1.424300167011097,
+          "profiled": false,
+          "people": 914,
+          "actors": 991,
+          "firms": 62
+        },
+        {
+          "turn": 7,
+          "seconds": 1.4885420829523355,
+          "profiled": false,
+          "people": 914,
+          "actors": 1006,
+          "firms": 75
+        },
+        {
+          "turn": 8,
+          "seconds": 1.4804660407826304,
+          "profiled": false,
+          "people": 955,
+          "actors": 1061,
+          "firms": 89
+        },
+        {
+          "turn": 9,
+          "seconds": 1.4961276249960065,
+          "profiled": false,
+          "people": 989,
+          "actors": 1095,
+          "firms": 89
+        },
+        {
+          "turn": 10,
+          "seconds": 1.9002827908843756,
+          "profiled": false,
+          "people": 1018,
+          "actors": 1136,
+          "firms": 101
+        },
+        {
+          "turn": 11,
+          "seconds": 1.5580751670058817,
+          "profiled": false,
+          "people": 1054,
+          "actors": 1172,
+          "firms": 101
+        },
+        {
+          "turn": 12,
+          "seconds": 1.6581218331120908,
+          "profiled": false,
+          "people": 1082,
+          "actors": 1202,
+          "firms": 103
+        },
+        {
+          "turn": 13,
+          "seconds": 1.7530416250228882,
+          "profiled": false,
+          "people": 1123,
+          "actors": 1243,
+          "firms": 103
+        },
+        {
+          "turn": 14,
+          "seconds": 1.6887291248422116,
+          "profiled": false,
+          "people": 1145,
+          "actors": 1266,
+          "firms": 103
+        },
+        {
+          "turn": 15,
+          "seconds": 2.1013337089680135,
+          "profiled": false,
+          "people": 1162,
+          "actors": 1310,
+          "firms": 129
+        },
+        {
+          "turn": 16,
+          "seconds": 1.9935344581026584,
+          "profiled": false,
+          "people": 1183,
+          "actors": 1333,
+          "firms": 129
+        },
+        {
+          "turn": 17,
+          "seconds": 1.8045588750392199,
+          "profiled": false,
+          "people": 1206,
+          "actors": 1358,
+          "firms": 129
+        },
+        {
+          "turn": 18,
+          "seconds": 1.9645242081023753,
+          "profiled": false,
+          "people": 1235,
+          "actors": 1389,
+          "firms": 129
+        },
+        {
+          "turn": 19,
+          "seconds": 1.9572763750329614,
+          "profiled": false,
+          "people": 1264,
+          "actors": 1420,
+          "firms": 129
+        },
+        {
+          "turn": 20,
+          "seconds": 2.6227322078775615,
+          "profiled": false,
+          "people": 1274,
+          "actors": 1502,
+          "firms": 199
+        },
+        {
+          "turn": 21,
+          "seconds": 2.154784583952278,
+          "profiled": false,
+          "people": 1284,
+          "actors": 1516,
+          "firms": 201
+        },
+        {
+          "turn": 22,
+          "seconds": 2.2704910840839148,
+          "profiled": false,
+          "people": 1298,
+          "actors": 1532,
+          "firms": 201
+        },
+        {
+          "turn": 23,
+          "seconds": 2.4814387091901153,
+          "profiled": false,
+          "people": 1301,
+          "actors": 1537,
+          "firms": 201
+        },
+        {
+          "turn": 24,
+          "seconds": 2.53864754200913,
+          "profiled": false,
+          "people": 1314,
+          "actors": 1558,
+          "firms": 207
+        },
+        {
+          "turn": 25,
+          "seconds": 2.9022814580239356,
+          "profiled": false,
+          "people": 1318,
+          "actors": 1612,
+          "firms": 255
+        },
+        {
+          "turn": 26,
+          "seconds": 2.6842322919983417,
+          "profiled": false,
+          "people": 1319,
+          "actors": 1615,
+          "firms": 255
+        },
+        {
+          "turn": 27,
+          "seconds": 2.611471083946526,
+          "profiled": false,
+          "people": 1321,
+          "actors": 1619,
+          "firms": 255
+        },
+        {
+          "turn": 28,
+          "seconds": 2.735790666891262,
+          "profiled": false,
+          "people": 1328,
+          "actors": 1628,
+          "firms": 255
+        },
+        {
+          "turn": 29,
+          "seconds": 2.8440501671284437,
+          "profiled": false,
+          "people": 1346,
+          "actors": 1648,
+          "firms": 255
+        },
+        {
+          "turn": 30,
+          "seconds": 3.545365500031039,
+          "profiled": false,
+          "people": 1364,
+          "actors": 1710,
+          "firms": 297
+        },
+        {
+          "turn": 31,
+          "seconds": 2.8890977080445737,
+          "profiled": false,
+          "people": 1369,
+          "actors": 1718,
+          "firms": 298
+        },
+        {
+          "turn": 32,
+          "seconds": 3.034784249961376,
+          "profiled": false,
+          "people": 1378,
+          "actors": 1729,
+          "firms": 298
+        }
+      ],
+      "latency": {
+        "turns": 32,
+        "mean": 2.0859315794950817,
+        "median": 1.9609002915676683,
+        "p95": 3.034784249961376,
+        "maximum": 3.545365500031039,
+        "below_one_second": 0
+      },
+      "last_ten_latency": {
+        "turns": 10,
+        "mean": 2.8267159377224744,
+        "median": 2.789920417009853,
+        "p95": 3.545365500031039,
+        "maximum": 3.545365500031039,
+        "below_one_second": 0
+      },
+      "profiles": [],
+      "prototype_counts": {},
+      "flags": {
+        "nation_ai": true,
+        "construction_projects": true,
+        "private_technology_adoption": true,
+        "wage_quotes": true,
+        "trade_epidemic_spread": true,
+        "migration": true,
+        "frontier_claims": true,
+        "regime": true,
+        "military": true,
+        "wars": true,
+        "diplomacy": true,
+        "innovation": true,
+        "popular_resistance": true,
+        "imperialism": true,
+        "sovereign_bonds": true,
+        "scenario_progression": true,
+        "workhouse": true,
+        "elite_planning": true,
+        "career_mobility": true,
+        "workplace_resistance": true,
+        "foraging": true,
+        "wilderness": true,
+        "feudal_tribute": true,
+        "abundance": true,
+        "national_food_logistics": true,
+        "food_spoilage": true,
+        "food_relief": true,
+        "household_food": true,
+        "taxation": true,
+        "profits": true,
+        "household_lifecycle": true,
+        "local_market": true,
+        "labor_market": true,
+        "wages": true,
+        "production": true,
+        "independent_input_requests": true,
+        "forex": true,
+        "regional_trade": true,
+        "land_rent": true,
+        "crop_credit": true,
+        "crop_share_tenancy": true,
+        "alienation": true,
+        "pollution": true,
+        "disease": true,
+        "factions": true,
+        "unrest": true
+      },
+      "settings": {
+        "mode": "active",
+        "max_decisions": 3,
+        "horizon": 4,
+        "max_states": 200,
+        "world_max_states": 2000,
+        "replans": 2
+      },
+      "metrics_digest": "aac9f93388a96361514e5e74eedd7aa93215e977b858db7a095e3aaf9dcccd99",
+      "python_rng": "30dcc4d9d3463952f625ffd98a6db7c626b0b922281fcb0e7814edc7b6b84816",
+      "numpy_rng": "a9e64ea95edde1734abbb9c2b4e28caff70f5b879a606fbe5dbfcee82fba57f2",
+      "violations": [],
+      "recording_signature": "7623b2e6e797d8b9d393618f49a6bac14f69df7736f232a69c2a4d191cf48f35",
+      "recording_source_unchanged": true,
+      "notes": [
+        "Full 81-tile world; all gameplay flags retained, active planning.",
+        "No UI, HTTP server or economic-inspector recorder.",
+        "Construction, output collection and state diagnostics are outside measured steps.",
+        "cProfile distorts timing; profiled turns are excluded from latency summaries."
+      ],
+      "recording": {
+        "path": "/private/tmp/coc-gameplay-clean/tmp/traces/9ef3d3eb7bed4699a0ea2abf2b4159a1-1.ctr",
+        "bytes": 79530111,
+        "events": 896474,
+        "expanded_events": 939227,
+        "digest": "3033f44dfebd23360fbb71c2b72761060a83156a1621d16f17fefc226e62125e"
+      },
+      "state_signature": "9bc99fbb98b595b261ed9c8fd80d5f24d5e6b8f9a2f0564151971c9ce2ca7e58"
+    },
+    "recording-order-books": {
+      "seed": 4243,
+      "prototype": "baseline",
+      "trace": true,
+      "revision": "705029601e08fdc97bb5df34aebe43e1a11a4b40",
+      "source_signature": "847ca0f2ea19572e40f373f2e039f58b27bdef4fe4c3b4719fbc6975d5ed33b5",
+      "source_unchanged": true,
+      "tiles": 81,
+      "construction_seconds": 0.046664541121572256,
+      "turns": [
+        {
+          "turn": 1,
+          "seconds": 0.7092903330922127,
+          "profiled": false,
+          "people": 920,
+          "actors": 927,
+          "firms": 2,
+          "gc_seconds": [
+            0.0022892921697348356,
+            0.004169499967247248,
+            0.0
+          ]
+        },
+        {
+          "turn": 2,
+          "seconds": 0.7356468748766929,
+          "profiled": false,
+          "people": 919,
+          "actors": 929,
+          "firms": 3,
+          "gc_seconds": [
+            0.003709082957357168,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "turn": 3,
+          "seconds": 0.6684395419433713,
+          "profiled": false,
+          "people": 917,
+          "actors": 931,
+          "firms": 5,
+          "gc_seconds": [
+            0.004841165849938989,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "turn": 4,
+          "seconds": 0.6665005420800298,
+          "profiled": false,
+          "people": 916,
+          "actors": 945,
+          "firms": 18,
+          "gc_seconds": [
+            0.0055114158894866705,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "turn": 5,
+          "seconds": 0.7897262079641223,
+          "profiled": false,
+          "people": 915,
+          "actors": 976,
+          "firms": 48,
+          "gc_seconds": [
+            0.005671999882906675,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "turn": 6,
+          "seconds": 0.7105116250459105,
+          "profiled": false,
+          "people": 914,
+          "actors": 991,
+          "firms": 62,
+          "gc_seconds": [
+            0.0060950410552322865,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "turn": 7,
+          "seconds": 0.7157972499262542,
+          "profiled": false,
+          "people": 914,
+          "actors": 1006,
+          "firms": 75,
+          "gc_seconds": [
+            0.007097583031281829,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "turn": 8,
+          "seconds": 0.713512625079602,
+          "profiled": false,
+          "people": 955,
+          "actors": 1061,
+          "firms": 89,
+          "gc_seconds": [
+            0.009090041974559426,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "turn": 9,
+          "seconds": 0.7220751249697059,
+          "profiled": false,
+          "people": 989,
+          "actors": 1095,
+          "firms": 89,
+          "gc_seconds": [
+            0.009336750023066998,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "turn": 10,
+          "seconds": 0.9362296250183135,
+          "profiled": false,
+          "people": 1018,
+          "actors": 1136,
+          "firms": 101,
+          "gc_seconds": [
+            0.01059754192829132,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "turn": 11,
+          "seconds": 0.7262217497918755,
+          "profiled": false,
+          "people": 1054,
+          "actors": 1172,
+          "firms": 101,
+          "gc_seconds": [
+            0.01007258309982717,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "turn": 12,
+          "seconds": 0.7931407501455396,
+          "profiled": false,
+          "people": 1082,
+          "actors": 1202,
+          "firms": 103,
+          "gc_seconds": [
+            0.0,
+            0.061295291874557734,
+            0.0
+          ]
+        },
+        {
+          "turn": 13,
+          "seconds": 0.7873205419164151,
+          "profiled": false,
+          "people": 1123,
+          "actors": 1243,
+          "firms": 103,
+          "gc_seconds": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "turn": 14,
+          "seconds": 0.8205374160315841,
+          "profiled": false,
+          "people": 1145,
+          "actors": 1266,
+          "firms": 103,
+          "gc_seconds": [
+            0.019277249928563833,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "turn": 15,
+          "seconds": 0.9441595419775695,
+          "profiled": false,
+          "people": 1162,
+          "actors": 1310,
+          "firms": 129,
+          "gc_seconds": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "turn": 16,
+          "seconds": 0.8595333341509104,
+          "profiled": false,
+          "people": 1183,
+          "actors": 1333,
+          "firms": 129,
+          "gc_seconds": [
+            0.021822875132784247,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "turn": 17,
+          "seconds": 0.834031332982704,
+          "profiled": false,
+          "people": 1206,
+          "actors": 1358,
+          "firms": 129,
+          "gc_seconds": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "turn": 18,
+          "seconds": 0.8832453328650445,
+          "profiled": false,
+          "people": 1235,
+          "actors": 1389,
+          "firms": 129,
+          "gc_seconds": [
+            0.022204624954611063,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "turn": 19,
+          "seconds": 0.9021904999390244,
+          "profiled": false,
+          "people": 1264,
+          "actors": 1420,
+          "firms": 129,
+          "gc_seconds": [
+            0.01464150007814169,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "turn": 20,
+          "seconds": 1.232326874975115,
+          "profiled": false,
+          "people": 1274,
+          "actors": 1502,
+          "firms": 199,
+          "gc_seconds": [
+            0.016013375017791986,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "turn": 21,
+          "seconds": 1.020611667074263,
+          "profiled": false,
+          "people": 1284,
+          "actors": 1516,
+          "firms": 201,
+          "gc_seconds": [
+            0.016014166874811053,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "turn": 22,
+          "seconds": 1.0121317498851568,
+          "profiled": false,
+          "people": 1298,
+          "actors": 1532,
+          "firms": 201,
+          "gc_seconds": [
+            0.01604016707278788,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "turn": 23,
+          "seconds": 1.1107557921204716,
+          "profiled": false,
+          "people": 1301,
+          "actors": 1537,
+          "firms": 201,
+          "gc_seconds": [
+            0.01653112517669797,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "turn": 24,
+          "seconds": 1.1991801250260323,
+          "profiled": false,
+          "people": 1314,
+          "actors": 1558,
+          "firms": 207,
+          "gc_seconds": [
+            0.017503709066659212,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "turn": 25,
+          "seconds": 1.446421124972403,
+          "profiled": false,
+          "people": 1318,
+          "actors": 1612,
+          "firms": 255,
+          "gc_seconds": [
+            0.016589249949902296,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "turn": 26,
+          "seconds": 1.218115875031799,
+          "profiled": false,
+          "people": 1319,
+          "actors": 1615,
+          "firms": 255,
+          "gc_seconds": [
+            0.016164541942998767,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "turn": 27,
+          "seconds": 1.2712275839876384,
+          "profiled": false,
+          "people": 1321,
+          "actors": 1619,
+          "firms": 255,
+          "gc_seconds": [
+            0.0,
+            0.08758066617883742,
+            0.0
+          ]
+        },
+        {
+          "turn": 28,
+          "seconds": 1.2057961251121014,
+          "profiled": false,
+          "people": 1328,
+          "actors": 1628,
+          "firms": 255,
+          "gc_seconds": [
+            0.018158374819904566,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "turn": 29,
+          "seconds": 1.2436881670728326,
+          "profiled": false,
+          "people": 1346,
+          "actors": 1648,
+          "firms": 255,
+          "gc_seconds": [
+            0.019551875069737434,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "turn": 30,
+          "seconds": 1.6084257089532912,
+          "profiled": false,
+          "people": 1364,
+          "actors": 1710,
+          "firms": 297,
+          "gc_seconds": [
+            0.027030333876609802,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "turn": 31,
+          "seconds": 1.2763069171924144,
+          "profiled": false,
+          "people": 1369,
+          "actors": 1718,
+          "firms": 298,
+          "gc_seconds": [
+            0.024501541862264276,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "turn": 32,
+          "seconds": 1.4586654158774763,
+          "profiled": false,
+          "people": 1378,
+          "actors": 1729,
+          "firms": 298,
+          "gc_seconds": [
+            0.025147374952211976,
+            0.0,
+            0.18845304194837809
+          ]
+        }
+      ],
+      "latency": {
+        "turns": 32,
+        "mean": 0.9756801055336837,
+        "median": 0.8927179164020345,
+        "p95": 1.4586654158774763,
+        "maximum": 1.6084257089532912,
+        "below_one_second": 19
+      },
+      "last_ten_latency": {
+        "turns": 10,
+        "mean": 1.303858283534646,
+        "median": 1.2574578755302355,
+        "p95": 1.6084257089532912,
+        "maximum": 1.6084257089532912,
+        "below_one_second": 0
+      },
+      "profiles": [],
+      "prototype_counts": {},
+      "flags": {
+        "nation_ai": true,
+        "construction_projects": true,
+        "private_technology_adoption": true,
+        "wage_quotes": true,
+        "trade_epidemic_spread": true,
+        "migration": true,
+        "frontier_claims": true,
+        "regime": true,
+        "military": true,
+        "wars": true,
+        "diplomacy": true,
+        "innovation": true,
+        "popular_resistance": true,
+        "imperialism": true,
+        "sovereign_bonds": true,
+        "scenario_progression": true,
+        "workhouse": true,
+        "elite_planning": true,
+        "career_mobility": true,
+        "workplace_resistance": true,
+        "foraging": true,
+        "wilderness": true,
+        "feudal_tribute": true,
+        "abundance": true,
+        "national_food_logistics": true,
+        "food_spoilage": true,
+        "food_relief": true,
+        "household_food": true,
+        "taxation": true,
+        "profits": true,
+        "household_lifecycle": true,
+        "local_market": true,
+        "labor_market": true,
+        "wages": true,
+        "production": true,
+        "independent_input_requests": true,
+        "forex": true,
+        "regional_trade": true,
+        "land_rent": true,
+        "crop_credit": true,
+        "crop_share_tenancy": true,
+        "alienation": true,
+        "pollution": true,
+        "disease": true,
+        "factions": true,
+        "unrest": true
+      },
+      "sampling": null,
+      "gc_thresholds": [
+        56000,
+        10,
+        10
+      ],
+      "thread_switch_interval": 9.999999999999999e-05,
+      "allocator": "default",
+      "final_gc_charged": true,
+      "peak_rss_bytes": 521486336,
+      "settings": {
+        "mode": "active",
+        "max_decisions": 3,
+        "horizon": 4,
+        "max_states": 200,
+        "world_max_states": 2000,
+        "replans": 2
+      },
+      "metrics_digest": "aac9f93388a96361514e5e74eedd7aa93215e977b858db7a095e3aaf9dcccd99",
+      "python_rng": "30dcc4d9d3463952f625ffd98a6db7c626b0b922281fcb0e7814edc7b6b84816",
+      "numpy_rng": "a9e64ea95edde1734abbb9c2b4e28caff70f5b879a606fbe5dbfcee82fba57f2",
+      "violations": [],
+      "recording_signature": "24275c622c3b616c12945f2b67820bba4b43571f1702b6bcfc9d4a547e721992",
+      "native_source_signature": "55cdd3f0e36d40ed43540ff4f302bc4ce9b296635423b88170ec8268524944c6",
+      "native_binary_signature": "7e9273b43620db5909a37a77b14f84a966e6081eaf0052e1959e977abc8fdb97",
+      "native_source_unchanged": true,
+      "native_binary_unchanged": true,
+      "recording_source_unchanged": true,
+      "notes": [
+        "Full 81-tile world; all gameplay flags retained, active planning.",
+        "No UI, HTTP server or economic-inspector recorder.",
+        "Construction, output collection and state diagnostics are outside measured steps.",
+        "cProfile distorts timing; profiled turns are excluded from latency summaries."
+      ],
+      "recording": {
+        "encoder": "pyrjson",
+        "path": "/private/tmp/coc-gameplay-clean/tmp/traces/04329cf36c6e4eef8f5bb2dd57964dc4-1.ctr",
+        "bytes": 105098519,
+        "writer_stats": {
+          "packed_frames": 2693,
+          "raw_frames": 0,
+          "covered_snapshots": 0,
+          "explicit_snapshots": 32743,
+          "logical_records": 896474
+        },
+        "events": 896474,
+        "expanded_events": 939227,
+        "digest": "4c0c87ae6639966de6bd27d4cb83251a85b098254a13fb2ebc0d9d8333bb679e"
+      },
+      "state_signature": "1b6289bb961ad4eab87e13999ebab511aad657f51ef275a3ffbc82915af44ac8"
+    },
+    "recording-order-books-repeat": {
+      "seed": 4243,
+      "prototype": "baseline",
+      "trace": true,
+      "revision": "969871df9087fd222890551519b81df617d92a4c",
+      "source_signature": "847ca0f2ea19572e40f373f2e039f58b27bdef4fe4c3b4719fbc6975d5ed33b5",
+      "source_unchanged": true,
+      "tiles": 81,
+      "construction_seconds": 0.049056207993999124,
+      "turns": [
+        {
+          "turn": 1,
+          "seconds": 0.7355907917954028,
+          "profiled": false,
+          "people": 920,
+          "actors": 927,
+          "firms": 2,
+          "gc_seconds": [
+            0.0029353750869631767,
+            0.004199374932795763,
+            0.0
+          ]
+        },
+        {
+          "turn": 2,
+          "seconds": 0.7460275420453399,
+          "profiled": false,
+          "people": 919,
+          "actors": 929,
+          "firms": 3,
+          "gc_seconds": [
+            0.00367983290925622,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "turn": 3,
+          "seconds": 0.683060625102371,
+          "profiled": false,
+          "people": 917,
+          "actors": 931,
+          "firms": 5,
+          "gc_seconds": [
+            0.004915290977805853,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "turn": 4,
+          "seconds": 0.6711051249876618,
+          "profiled": false,
+          "people": 916,
+          "actors": 945,
+          "firms": 18,
+          "gc_seconds": [
+            0.00523220794275403,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "turn": 5,
+          "seconds": 0.7992989169433713,
+          "profiled": false,
+          "people": 915,
+          "actors": 976,
+          "firms": 48,
+          "gc_seconds": [
+            0.005698374938219786,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "turn": 6,
+          "seconds": 0.7192991250194609,
+          "profiled": false,
+          "people": 914,
+          "actors": 991,
+          "firms": 62,
+          "gc_seconds": [
+            0.0060006671119481325,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "turn": 7,
+          "seconds": 0.722687334055081,
+          "profiled": false,
+          "people": 914,
+          "actors": 1006,
+          "firms": 75,
+          "gc_seconds": [
+            0.007044082973152399,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "turn": 8,
+          "seconds": 0.7362047079950571,
+          "profiled": false,
+          "people": 955,
+          "actors": 1061,
+          "firms": 89,
+          "gc_seconds": [
+            0.009112790925428271,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "turn": 9,
+          "seconds": 0.7289555408060551,
+          "profiled": false,
+          "people": 989,
+          "actors": 1095,
+          "firms": 89,
+          "gc_seconds": [
+            0.009232250042259693,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "turn": 10,
+          "seconds": 0.9438588751945645,
+          "profiled": false,
+          "people": 1018,
+          "actors": 1136,
+          "firms": 101,
+          "gc_seconds": [
+            0.010368082905188203,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "turn": 11,
+          "seconds": 0.7506573328282684,
+          "profiled": false,
+          "people": 1054,
+          "actors": 1172,
+          "firms": 101,
+          "gc_seconds": [
+            0.009982667164877057,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "turn": 12,
+          "seconds": 0.7970861669164151,
+          "profiled": false,
+          "people": 1082,
+          "actors": 1202,
+          "firms": 103,
+          "gc_seconds": [
+            0.0,
+            0.06097916699945927,
+            0.0
+          ]
+        },
+        {
+          "turn": 13,
+          "seconds": 0.7866519999224693,
+          "profiled": false,
+          "people": 1123,
+          "actors": 1243,
+          "firms": 103,
+          "gc_seconds": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "turn": 14,
+          "seconds": 0.8297583749517798,
+          "profiled": false,
+          "people": 1145,
+          "actors": 1266,
+          "firms": 103,
+          "gc_seconds": [
+            0.0194861248601228,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "turn": 15,
+          "seconds": 0.9545248749200255,
+          "profiled": false,
+          "people": 1162,
+          "actors": 1310,
+          "firms": 129,
+          "gc_seconds": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "turn": 16,
+          "seconds": 0.868112042080611,
+          "profiled": false,
+          "people": 1183,
+          "actors": 1333,
+          "firms": 129,
+          "gc_seconds": [
+            0.020904375007376075,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "turn": 17,
+          "seconds": 0.842384124873206,
+          "profiled": false,
+          "people": 1206,
+          "actors": 1358,
+          "firms": 129,
+          "gc_seconds": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "turn": 18,
+          "seconds": 0.8900077079888433,
+          "profiled": false,
+          "people": 1235,
+          "actors": 1389,
+          "firms": 129,
+          "gc_seconds": [
+            0.022032916080206633,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "turn": 19,
+          "seconds": 0.9106957919429988,
+          "profiled": false,
+          "people": 1264,
+          "actors": 1420,
+          "firms": 129,
+          "gc_seconds": [
+            0.01505895797163248,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "turn": 20,
+          "seconds": 1.2691840829793364,
+          "profiled": false,
+          "people": 1274,
+          "actors": 1502,
+          "firms": 199,
+          "gc_seconds": [
+            0.022145125083625317,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "turn": 21,
+          "seconds": 1.0467814579606056,
+          "profiled": false,
+          "people": 1284,
+          "actors": 1516,
+          "firms": 201,
+          "gc_seconds": [
+            0.016144332941621542,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "turn": 22,
+          "seconds": 1.0275130830705166,
+          "profiled": false,
+          "people": 1298,
+          "actors": 1532,
+          "firms": 201,
+          "gc_seconds": [
+            0.015958665870130062,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "turn": 23,
+          "seconds": 1.1179123751353472,
+          "profiled": false,
+          "people": 1301,
+          "actors": 1537,
+          "firms": 201,
+          "gc_seconds": [
+            0.01676179189234972,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "turn": 24,
+          "seconds": 1.1687372080050409,
+          "profiled": false,
+          "people": 1314,
+          "actors": 1558,
+          "firms": 207,
+          "gc_seconds": [
+            0.017354457871988416,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "turn": 25,
+          "seconds": 1.4321267909836024,
+          "profiled": false,
+          "people": 1318,
+          "actors": 1612,
+          "firms": 255,
+          "gc_seconds": [
+            0.01669129217043519,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "turn": 26,
+          "seconds": 1.2244181660935283,
+          "profiled": false,
+          "people": 1319,
+          "actors": 1615,
+          "firms": 255,
+          "gc_seconds": [
+            0.01596970879472792,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "turn": 27,
+          "seconds": 1.3083851248957217,
+          "profiled": false,
+          "people": 1321,
+          "actors": 1619,
+          "firms": 255,
+          "gc_seconds": [
+            0.0,
+            0.09013541601598263,
+            0.0
+          ]
+        },
+        {
+          "turn": 28,
+          "seconds": 1.2319254998583347,
+          "profiled": false,
+          "people": 1328,
+          "actors": 1628,
+          "firms": 255,
+          "gc_seconds": [
+            0.01853808294981718,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "turn": 29,
+          "seconds": 1.2666130838915706,
+          "profiled": false,
+          "people": 1346,
+          "actors": 1648,
+          "firms": 255,
+          "gc_seconds": [
+            0.019250832963734865,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "turn": 30,
+          "seconds": 1.6227408749982715,
+          "profiled": false,
+          "people": 1364,
+          "actors": 1710,
+          "firms": 297,
+          "gc_seconds": [
+            0.027269083075225353,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "turn": 31,
+          "seconds": 1.3202859591692686,
+          "profiled": false,
+          "people": 1369,
+          "actors": 1718,
+          "firms": 298,
+          "gc_seconds": [
+            0.024487832793965936,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "turn": 32,
+          "seconds": 1.4800889999605715,
+          "profiled": false,
+          "people": 1378,
+          "actors": 1729,
+          "firms": 298,
+          "gc_seconds": [
+            0.025062208995223045,
+            0.0,
+            0.1878578329924494
+          ]
+        }
+      ],
+      "latency": {
+        "turns": 32,
+        "mean": 0.9885212408553343,
+        "median": 0.900351749965921,
+        "p95": 1.4800889999605715,
+        "maximum": 1.6227408749982715,
+        "below_one_second": 19
+      },
+      "last_ten_latency": {
+        "turns": 10,
+        "mean": 1.3173234082991256,
+        "median": 1.2874991043936461,
+        "p95": 1.6227408749982715,
+        "maximum": 1.6227408749982715,
+        "below_one_second": 0
+      },
+      "profiles": [],
+      "prototype_counts": {},
+      "flags": {
+        "nation_ai": true,
+        "construction_projects": true,
+        "private_technology_adoption": true,
+        "wage_quotes": true,
+        "trade_epidemic_spread": true,
+        "migration": true,
+        "frontier_claims": true,
+        "regime": true,
+        "military": true,
+        "wars": true,
+        "diplomacy": true,
+        "innovation": true,
+        "popular_resistance": true,
+        "imperialism": true,
+        "sovereign_bonds": true,
+        "scenario_progression": true,
+        "workhouse": true,
+        "elite_planning": true,
+        "career_mobility": true,
+        "workplace_resistance": true,
+        "foraging": true,
+        "wilderness": true,
+        "feudal_tribute": true,
+        "abundance": true,
+        "national_food_logistics": true,
+        "food_spoilage": true,
+        "food_relief": true,
+        "household_food": true,
+        "taxation": true,
+        "profits": true,
+        "household_lifecycle": true,
+        "local_market": true,
+        "labor_market": true,
+        "wages": true,
+        "production": true,
+        "independent_input_requests": true,
+        "forex": true,
+        "regional_trade": true,
+        "land_rent": true,
+        "crop_credit": true,
+        "crop_share_tenancy": true,
+        "alienation": true,
+        "pollution": true,
+        "disease": true,
+        "factions": true,
+        "unrest": true
+      },
+      "sampling": null,
+      "gc_thresholds": [
+        56000,
+        10,
+        10
+      ],
+      "thread_switch_interval": 9.999999999999999e-05,
+      "allocator": "default",
+      "final_gc_charged": true,
+      "peak_rss_bytes": 517963776,
+      "settings": {
+        "mode": "active",
+        "max_decisions": 3,
+        "horizon": 4,
+        "max_states": 200,
+        "world_max_states": 2000,
+        "replans": 2
+      },
+      "metrics_digest": "aac9f93388a96361514e5e74eedd7aa93215e977b858db7a095e3aaf9dcccd99",
+      "python_rng": "30dcc4d9d3463952f625ffd98a6db7c626b0b922281fcb0e7814edc7b6b84816",
+      "numpy_rng": "a9e64ea95edde1734abbb9c2b4e28caff70f5b879a606fbe5dbfcee82fba57f2",
+      "violations": [],
+      "recording_signature": "24275c622c3b616c12945f2b67820bba4b43571f1702b6bcfc9d4a547e721992",
+      "native_source_signature": "55cdd3f0e36d40ed43540ff4f302bc4ce9b296635423b88170ec8268524944c6",
+      "native_binary_signature": "7e9273b43620db5909a37a77b14f84a966e6081eaf0052e1959e977abc8fdb97",
+      "native_source_unchanged": true,
+      "native_binary_unchanged": true,
+      "recording_source_unchanged": true,
+      "notes": [
+        "Full 81-tile world; all gameplay flags retained, active planning.",
+        "No UI, HTTP server or economic-inspector recorder.",
+        "Construction, output collection and state diagnostics are outside measured steps.",
+        "cProfile distorts timing; profiled turns are excluded from latency summaries."
+      ],
+      "recording": {
+        "encoder": "pyrjson",
+        "path": "/private/tmp/coc-gameplay-clean/tmp/traces/443673ff31b341138d2b42f07b47eba4-1.ctr",
+        "bytes": 105101548,
+        "writer_stats": {
+          "packed_frames": 2693,
+          "raw_frames": 0,
+          "covered_snapshots": 0,
+          "explicit_snapshots": 32743,
+          "logical_records": 896474
+        },
+        "events": 896474,
+        "expanded_events": 939227,
+        "digest": "4b1cb3e9ab2df54ff9d264967e28ac73774b4ccfc417ede1093ba651ff1423f8"
+      },
+      "state_signature": "8b3eb9a811ce2351da58af53467540eea47f5647c59ebb4168f4105a406caf2a"
+    }
+  },
+  "baseline_speedups": [
+    2.137925707067795,
+    2.110153523550182
+  ],
+  "recording_size_change": 0.32149342781628953,
+  "proofs": [
+    "full-recording-verification.json",
+    "full-recording-repeat-verification.json",
+    "full-recording-events.json"
+  ]
+}
