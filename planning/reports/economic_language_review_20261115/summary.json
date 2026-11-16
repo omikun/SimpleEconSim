@@ -1,0 +1,2841 @@
+{
+  "metadata": {
+    "seed": 4243,
+    "nation": "United States",
+    "currency": "USD",
+    "revision": "3b049fc0fc351b3ba11540ca0b4518c4ca6495c8",
+    "source_signature": "847ca0f2ea19572e40f373f2e039f58b27bdef4fe4c3b4719fbc6975d5ed33b5",
+    "source_unchanged": true,
+    "native_source": "55cdd3f0e36d40ed43540ff4f302bc4ce9b296635423b88170ec8268524944c6",
+    "native_build": "55cdd3f0e36d40ed43540ff4f302bc4ce9b296635423b88170ec8268524944c6",
+    "encoder": "pyrjson",
+    "flags": {
+      "nation_ai": true,
+      "construction_projects": true,
+      "private_technology_adoption": true,
+      "wage_quotes": true,
+      "trade_epidemic_spread": true,
+      "migration": true,
+      "frontier_claims": true,
+      "regime": true,
+      "military": true,
+      "wars": true,
+      "diplomacy": true,
+      "innovation": true,
+      "popular_resistance": true,
+      "imperialism": true,
+      "sovereign_bonds": true,
+      "scenario_progression": true,
+      "workhouse": true,
+      "elite_planning": true,
+      "career_mobility": true,
+      "workplace_resistance": true,
+      "foraging": true,
+      "wilderness": true,
+      "feudal_tribute": true,
+      "abundance": true,
+      "national_food_logistics": true,
+      "food_spoilage": true,
+      "food_relief": true,
+      "household_food": true,
+      "taxation": true,
+      "profits": true,
+      "household_lifecycle": true,
+      "local_market": true,
+      "labor_market": true,
+      "wages": true,
+      "production": true,
+      "independent_input_requests": true,
+      "forex": true,
+      "regional_trade": true,
+      "land_rent": true,
+      "crop_credit": true,
+      "crop_share_tenancy": true,
+      "alienation": true,
+      "pollution": true,
+      "disease": true,
+      "factions": true,
+      "unrest": true
+    },
+    "settings": {
+      "mode": "active",
+      "max_decisions": 3,
+      "horizon": 4,
+      "max_states": 200,
+      "world_max_states": 2000,
+      "replans": 2
+    },
+    "note": "100 observed native steps with full causal recording. Observer costs are diagnostic; not a replacement for isolated acceptance timings."
+  },
+  "capture_sha256": "fa94460049c76cff0bd51a642f19cc0b88d1899baa5d41c4c2a1566ef80b93bc",
+  "definitions": {
+    "customer_money": "Domestic residents/institutions: USD cash plus USD FX wallets plus USD customer deposits, deduplicated. Bank backing cash, reserves, FX pools and loan assets are separate.",
+    "base": "World model audit_currency_total(USD), including cash/wallets, bank backing, FX pools and reserves once, excluding customer deposit claims.",
+    "production": "Gross physical output valued at opening national mean quotes. Food is harvest plus commons gathering. Intermediate output is included; not GDP.",
+    "production_growth": "Means of complete turns 1\u201310 versus 91\u2013100. Output per resident-turn divides each cycle total by its resident-turn count.",
+    "prices": "Mean local recipe/reference quotes; not transaction-weighted CPI.",
+    "debt": "Outstanding bank-loan principal for current national members; not all contractual liabilities.",
+    "rates": "Quoted bank rates per simulation turn; actual deposit payouts may be capped."
+  },
+  "growth": {
+    "population": {
+      "start": 283,
+      "end": 394,
+      "percent": 39.22261484098939
+    },
+    "customer_money": {
+      "start": 25003.118811881184,
+      "end": 30885.559956171757,
+      "percent": 23.526829546941585
+    },
+    "money_per_resident": {
+      "start": 88.35024315152361,
+      "end": 78.38974608165421,
+      "percent": -11.273876239125702
+    },
+    "output": {
+      "start": 2073.6303,
+      "end": 2472.3833,
+      "percent": 19.229705507293193
+    },
+    "output_per_resident": {
+      "start": 7.16279896373057,
+      "end": 6.328086255438955,
+      "percent": -11.653443193341761
+    },
+    "bank_principal": {
+      "start": 0,
+      "end": 6837.152735839383,
+      "percent": null
+    },
+    "bank_principal_t10_to_t100": {
+      "start": 1997.797743037887,
+      "end": 6837.152735839383,
+      "percent": 242.2344809261165
+    },
+    "prices": {
+      "food": {
+        "start": 1.0,
+        "end": 1.9901986991898832,
+        "percent": 99.01986991898832
+      },
+      "wood": {
+        "start": 1.0,
+        "end": 6.24403387655282,
+        "percent": 524.4033876552819
+      },
+      "furniture": {
+        "start": 25.0,
+        "end": 10.742448049367404,
+        "percent": -57.030207802530384
+      },
+      "prepared_food": {
+        "start": 1.75,
+        "end": 36.259489104145835,
+        "percent": 1971.9708059511906
+      }
+    }
+  },
+  "volume_changes": {
+    "food": {
+      "start": 1535.3303,
+      "end": 2118.0333,
+      "percent": 37.95294081019569
+    },
+    "wood": {
+      "start": 230.8,
+      "end": 293.1,
+      "percent": 26.993067590987874
+    },
+    "furniture": {
+      "start": 12.3,
+      "end": 1.2,
+      "percent": -90.2439024390244
+    },
+    "prepared_food": {
+      "start": 0,
+      "end": 11.0,
+      "percent": null
+    }
+  },
+  "model_base_max_error": 2.255546860396862e-10,
+  "borrowing_share_of_money": {
+    "start": 0.0,
+    "end": 0.22137052867235255,
+    "percent": null
+  },
+  "population_peak": {
+    "turn": 50,
+    "population": 581,
+    "customer_money_usd": 26908.005464631566,
+    "world_customer_usd": 26908.005464631566,
+    "model_base_usd": 32027.000000000015,
+    "home_cash_plus_deposits_usd": 26421.5911348884,
+    "bank_principal_usd": 3896.1083548100423,
+    "lending_rate": 0.001,
+    "deposit_rate": 0.0005,
+    "output_volume": 7570.639999999999,
+    "output_cycle_mean": 2113.7282,
+    "cycle_population_mean": 553.3,
+    "cycle_output_per_resident_turn": 3.820220856678113,
+    "food_units": 6976.889999999999,
+    "underfed": 119,
+    "prices": {
+      "food": 0.8875317458854884,
+      "wood": 1.6065931356452126,
+      "furniture": 6.91706553958628,
+      "transport": 0.5404643763950171,
+      "wool": 3.5,
+      "cloth": 35.68911854296874,
+      "nitrates": 6.0,
+      "cotton": 3.0,
+      "iron_ore": 4.0,
+      "iron": 16.0,
+      "coal": 3.5,
+      "tobacco": 13.872101375336996,
+      "sugar": 25.891256379633926,
+      "tea": 22.944758846742754,
+      "fine_textiles": 33.78206669853515,
+      "porcelain": 14.855581940042805,
+      "rum": 29.046347564646652,
+      "foreign_luxuries": 100.0,
+      "prepared_food": 41.546402083651515
+    },
+    "sectors": {
+      "government": 1373.4294567502393,
+      "charities": 395.1587305310783,
+      "agents": 24646.960291649033,
+      "corporations": 492.45698570122244
+    }
+  },
+  "interest_rates": [
+    {
+      "turn": 0,
+      "banks": [
+        {
+          "currency": "USD",
+          "lending_rate": 0.001,
+          "deposit_rate": 0.0005,
+          "base_deposit_rate": 0.0005,
+          "deposits": 0.0,
+          "loans": 0,
+          "capital": 2000.0,
+          "frozen": false
+        }
+      ]
+    },
+    {
+      "turn": 1,
+      "banks": [
+        {
+          "currency": "USD",
+          "lending_rate": 0.001,
+          "deposit_rate": 0.0005,
+          "base_deposit_rate": 0.0005,
+          "deposits": 367.6465199999999,
+          "loans": 337.5,
+          "capital": 1999.81617674,
+          "frozen": false
+        }
+      ]
+    },
+    {
+      "turn": 2,
+      "banks": [
+        {
+          "currency": "USD",
+          "lending_rate": 0.001,
+          "deposit_rate": 0.0005,
+          "base_deposit_rate": 0.0005,
+          "deposits": 322.20534326000006,
+          "loans": 334.125,
+          "capital": 1999.9925740683705,
+          "frozen": false
+        }
+      ]
+    },
+    {
+      "turn": 3,
+      "banks": [
+        {
+          "currency": "USD",
+          "lending_rate": 0.001,
+          "deposit_rate": 0.0005,
+          "base_deposit_rate": 0.0005,
+          "deposits": 279.9009771816301,
+          "loans": 330.75,
+          "capital": 2000.1867485797795,
+          "frozen": false
+        }
+      ]
+    },
+    {
+      "turn": 4,
+      "banks": [
+        {
+          "currency": "USD",
+          "lending_rate": 0.001,
+          "deposit_rate": 0.0005,
+          "base_deposit_rate": 0.0005,
+          "deposits": 240.20325249000757,
+          "loans": 327.375,
+          "capital": 2000.3973969535336,
+          "frozen": false
+        }
+      ]
+    },
+    {
+      "turn": 5,
+      "banks": [
+        {
+          "currency": "USD",
+          "lending_rate": 0.001,
+          "deposit_rate": 0.0005,
+          "base_deposit_rate": 0.0005,
+          "deposits": 206.997078703879,
+          "loans": 324.0,
+          "capital": 2000.6212734141816,
+          "frozen": false
+        }
+      ]
+    },
+    {
+      "turn": 6,
+      "banks": [
+        {
+          "currency": "USD",
+          "lending_rate": 0.001,
+          "deposit_rate": 0.0005,
+          "base_deposit_rate": 0.0005,
+          "deposits": 204.27279415699883,
+          "loans": 320.625,
+          "capital": 2000.8431370171036,
+          "frozen": false
+        }
+      ]
+    },
+    {
+      "turn": 7,
+      "banks": [
+        {
+          "currency": "USD",
+          "lending_rate": 0.001,
+          "deposit_rate": 0.0005,
+          "base_deposit_rate": 0.0005,
+          "deposits": 202.3390603185777,
+          "loans": 1983.7620787573287,
+          "capital": 2001.0625924869441,
+          "frozen": false
+        }
+      ]
+    },
+    {
+      "turn": 8,
+      "banks": [
+        {
+          "currency": "USD",
+          "lending_rate": 0.001,
+          "deposit_rate": 0.0005,
+          "base_deposit_rate": 0.0005,
+          "deposits": 235.8916851086291,
+          "loans": 1995.67065220584,
+          "capital": 2002.9284087231479,
+          "frozen": false
+        }
+      ]
+    },
+    {
+      "turn": 9,
+      "banks": [
+        {
+          "currency": "USD",
+          "lending_rate": 0.001,
+          "deposit_rate": 0.0005,
+          "base_deposit_rate": 0.0005,
+          "deposits": 234.09077350935237,
+          "loans": 2004.8726906377913,
+          "capital": 2004.8070339885992,
+          "frozen": false
+        }
+      ]
+    },
+    {
+      "turn": 10,
+      "banks": [
+        {
+          "currency": "USD",
+          "lending_rate": 0.001,
+          "deposit_rate": 0.0005,
+          "base_deposit_rate": 0.0005,
+          "deposits": 234.73254114089323,
+          "loans": 1997.797743037888,
+          "capital": 2006.6945404086675,
+          "frozen": false
+        }
+      ]
+    },
+    {
+      "turn": 11,
+      "banks": [
+        {
+          "currency": "USD",
+          "lending_rate": 0.001,
+          "deposit_rate": 0.0005,
+          "base_deposit_rate": 0.0005,
+          "deposits": 570.994829457622,
+          "loans": 2218.5492195859024,
+          "capital": 2008.406840736977,
+          "frozen": false
+        }
+      ]
+    },
+    {
+      "turn": 12,
+      "banks": [
+        {
+          "currency": "USD",
+          "lending_rate": 0.001,
+          "deposit_rate": 0.0005,
+          "base_deposit_rate": 0.0005,
+          "deposits": 783.3868769833342,
+          "loans": 2375.2013882374554,
+          "capital": 2010.3924635163744,
+          "frozen": false
+        }
+      ]
+    },
+    {
+      "turn": 13,
+      "banks": [
+        {
+          "currency": "USD",
+          "lending_rate": 0.001,
+          "deposit_rate": 0.0005,
+          "base_deposit_rate": 0.0005,
+          "deposits": 804.7402280817931,
+          "loans": 2537.814049750165,
+          "capital": 2012.3652947905723,
+          "frozen": false
+        }
+      ]
+    },
+    {
+      "turn": 14,
+      "banks": [
+        {
+          "currency": "USD",
+          "lending_rate": 0.001,
+          "deposit_rate": 0.0005,
+          "base_deposit_rate": 0.0005,
+          "deposits": 803.0822864049218,
+          "loans": 2526.486959195901,
+          "capital": 2014.5015676971186,
+          "frozen": false
+        }
+      ]
+    },
+    {
+      "turn": 15,
+      "banks": [
+        {
+          "currency": "USD",
+          "lending_rate": 0.001,
+          "deposit_rate": 0.0005,
+          "base_deposit_rate": 0.0005,
+          "deposits": 792.7502138291441,
+          "loans": 2536.0388965250236,
+          "capital": 2016.6316795494017,
+          "frozen": false
+        }
+      ]
+    },
+    {
+      "turn": 16,
+      "banks": [
+        {
+          "currency": "USD",
+          "lending_rate": 0.001,
+          "deposit_rate": 0.0005,
+          "base_deposit_rate": 0.0005,
+          "deposits": 792.7960929734962,
+          "loans": 2529.7666227816067,
+          "capital": 2018.77132039944,
+          "frozen": false
+        }
+      ]
+    },
+    {
+      "turn": 17,
+      "banks": [
+        {
+          "currency": "USD",
+          "lending_rate": 0.001,
+          "deposit_rate": 0.0005,
+          "base_deposit_rate": 0.0005,
+          "deposits": 789.8494692648441,
+          "loans": 2537.798582080177,
+          "capital": 2020.8969171631882,
+          "frozen": false
+        }
+      ]
+    },
+    {
+      "turn": 18,
+      "banks": [
+        {
+          "currency": "USD",
+          "lending_rate": 0.001,
+          "deposit_rate": 0.0005,
+          "base_deposit_rate": 0.0005,
+          "deposits": 795.090425323949,
+          "loans": 2540.973080411305,
+          "capital": 2022.9876022707992,
+          "frozen": false
+        }
+      ]
+    },
+    {
+      "turn": 19,
+      "banks": [
+        {
+          "currency": "USD",
+          "lending_rate": 0.001,
+          "deposit_rate": 0.0005,
+          "base_deposit_rate": 0.0005,
+          "deposits": 784.6079612484973,
+          "loans": 2528.9892176295107,
+          "capital": 2024.9877543592243,
+          "frozen": false
+        }
+      ]
+    },
+    {
+      "turn": 20,
+      "banks": [
+        {
+          "currency": "USD",
+          "lending_rate": 0.001,
+          "deposit_rate": 0.0005,
+          "base_deposit_rate": 0.0005,
+          "deposits": 774.9264367504229,
+          "loans": 2522.6170331738995,
+          "capital": 2027.0367941938937,
+          "frozen": false
+        }
+      ]
+    },
+    {
+      "turn": 21,
+      "banks": [
+        {
+          "currency": "USD",
+          "lending_rate": 0.001,
+          "deposit_rate": 0.0005,
+          "base_deposit_rate": 0.0005,
+          "deposits": 772.6617274656313,
+          "loans": 2504.9401610514296,
+          "capital": 2028.8765014709381,
+          "frozen": false
+        }
+      ]
+    },
+    {
+      "turn": 22,
+      "banks": [
+        {
+          "currency": "USD",
+          "lending_rate": 0.001,
+          "deposit_rate": 0.0005,
+          "base_deposit_rate": 0.0005,
+          "deposits": 781.2391721629779,
+          "loans": 2522.0769058685523,
+          "capital": 2030.8003930098553,
+          "frozen": false
+        }
+      ]
+    },
+    {
+      "turn": 23,
+      "banks": [
+        {
+          "currency": "USD",
+          "lending_rate": 0.001,
+          "deposit_rate": 0.0005,
+          "base_deposit_rate": 0.0005,
+          "deposits": 770.8401190324945,
+          "loans": 2507.124848073441,
+          "capital": 2032.6330578315115,
+          "frozen": false
+        }
+      ]
+    },
+    {
+      "turn": 24,
+      "banks": [
+        {
+          "currency": "USD",
+          "lending_rate": 0.001,
+          "deposit_rate": 0.0005,
+          "base_deposit_rate": 0.0005,
+          "deposits": 788.7804458638755,
+          "loans": 2538.222599470853,
+          "capital": 2034.451291764943,
+          "frozen": false
+        }
+      ]
+    },
+    {
+      "turn": 25,
+      "banks": [
+        {
+          "currency": "USD",
+          "lending_rate": 0.001,
+          "deposit_rate": 0.0005,
+          "base_deposit_rate": 0.0005,
+          "deposits": 785.4521971523077,
+          "loans": 2519.497341762996,
+          "capital": 2036.5377276752024,
+          "frozen": false
+        }
+      ]
+    },
+    {
+      "turn": 26,
+      "banks": [
+        {
+          "currency": "USD",
+          "lending_rate": 0.001,
+          "deposit_rate": 0.0005,
+          "base_deposit_rate": 0.0005,
+          "deposits": 788.477838618841,
+          "loans": 2539.4552799682115,
+          "capital": 2038.6179534000564,
+          "frozen": false
+        }
+      ]
+    },
+    {
+      "turn": 27,
+      "banks": [
+        {
+          "currency": "USD",
+          "lending_rate": 0.001,
+          "deposit_rate": 0.0005,
+          "base_deposit_rate": 0.0005,
+          "deposits": 788.5992684739592,
+          "loans": 2544.729904639627,
+          "capital": 2040.5763259070072,
+          "frozen": false
+        }
+      ]
+    },
+    {
+      "turn": 28,
+      "banks": [
+        {
+          "currency": "USD",
+          "lending_rate": 0.001,
+          "deposit_rate": 0.0005,
+          "base_deposit_rate": 0.0005,
+          "deposits": 798.5520023651248,
+          "loans": 2539.5453169572634,
+          "capital": 2042.7176277444773,
+          "frozen": false
+        }
+      ]
+    },
+    {
+      "turn": 29,
+      "banks": [
+        {
+          "currency": "USD",
+          "lending_rate": 0.001,
+          "deposit_rate": 0.0005,
+          "base_deposit_rate": 0.0005,
+          "deposits": 775.3164301772597,
+          "loans": 2529.761864209895,
+          "capital": 2044.724222795067,
+          "frozen": false
+        }
+      ]
+    },
+    {
+      "turn": 30,
+      "banks": [
+        {
+          "currency": "USD",
+          "lending_rate": 0.001,
+          "deposit_rate": 0.0005,
+          "base_deposit_rate": 0.0005,
+          "deposits": 766.874053083121,
+          "loans": 2514.380770057117,
+          "capital": 2046.8663123970593,
+          "frozen": false
+        }
+      ]
+    },
+    {
+      "turn": 31,
+      "banks": [
+        {
+          "currency": "USD",
+          "lending_rate": 0.001,
+          "deposit_rate": 0.0005,
+          "base_deposit_rate": 0.0005,
+          "deposits": 866.1731749008238,
+          "loans": 2598.5485432020687,
+          "capital": 2048.756474477124,
+          "frozen": false
+        }
+      ]
+    },
+    {
+      "turn": 32,
+      "banks": [
+        {
+          "currency": "USD",
+          "lending_rate": 0.001,
+          "deposit_rate": 0.0005,
+          "base_deposit_rate": 0.0005,
+          "deposits": 882.7490650615554,
+          "loans": 2628.2639641460814,
+          "capital": 2050.909429816794,
+          "frozen": false
+        }
+      ]
+    },
+    {
+      "turn": 33,
+      "banks": [
+        {
+          "currency": "USD",
+          "lending_rate": 0.001,
+          "deposit_rate": 0.0005,
+          "base_deposit_rate": 0.0005,
+          "deposits": 859.6758948917475,
+          "loans": 2620.8688660810953,
+          "capital": 2052.830299193068,
+          "frozen": false
+        }
+      ]
+    },
+    {
+      "turn": 34,
+      "banks": [
+        {
+          "currency": "USD",
+          "lending_rate": 0.001,
+          "deposit_rate": 0.0005,
+          "base_deposit_rate": 0.0005,
+          "deposits": 829.8170421821917,
+          "loans": 2603.5812587168953,
+          "capital": 2054.890341681954,
+          "frozen": false
+        }
+      ]
+    },
+    {
+      "turn": 35,
+      "banks": [
+        {
+          "currency": "USD",
+          "lending_rate": 0.001,
+          "deposit_rate": 0.0005,
+          "base_deposit_rate": 0.0005,
+          "deposits": 846.0488443338472,
+          "loans": 2616.275085225834,
+          "capital": 2056.9599539689384,
+          "frozen": false
+        }
+      ]
+    },
+    {
+      "turn": 36,
+      "banks": [
+        {
+          "currency": "USD",
+          "lending_rate": 0.001,
+          "deposit_rate": 0.0005,
+          "base_deposit_rate": 0.0005,
+          "deposits": 1083.1852615510984,
+          "loans": 2793.1633091893664,
+          "capital": 2059.154789545789,
+          "frozen": false
+        }
+      ]
+    },
+    {
+      "turn": 37,
+      "banks": [
+        {
+          "currency": "USD",
+          "lending_rate": 0.001,
+          "deposit_rate": 0.0005,
+          "base_deposit_rate": 0.0005,
+          "deposits": 1096.4122071226036,
+          "loans": 2841.619792592941,
+          "capital": 2061.088996936907,
+          "frozen": false
+        }
+      ]
+    },
+    {
+      "turn": 38,
+      "banks": [
+        {
+          "currency": "USD",
+          "lending_rate": 0.001,
+          "deposit_rate": 0.0005,
+          "base_deposit_rate": 0.0005,
+          "deposits": 1102.8877794648015,
+          "loans": 2840.578205228712,
+          "capital": 2057.6126958394234,
+          "frozen": false
+        }
+      ]
+    },
+    {
+      "turn": 39,
+      "banks": [
+        {
+          "currency": "USD",
+          "lending_rate": 0.001,
+          "deposit_rate": 0.0005,
+          "base_deposit_rate": 0.0005,
+          "deposits": 1120.0548293327483,
+          "loans": 2864.5137270504288,
+          "capital": 2059.0043753790724,
+          "frozen": false
+        }
+      ]
+    },
+    {
+      "turn": 40,
+      "banks": [
+        {
+          "currency": "USD",
+          "lending_rate": 0.001,
+          "deposit_rate": 0.0005,
+          "base_deposit_rate": 0.0005,
+          "deposits": 1150.9066763622627,
+          "loans": 2897.8486010453653,
+          "capital": 2061.01059011088,
+          "frozen": false
+        }
+      ]
+    },
+    {
+      "turn": 41,
+      "banks": [
+        {
+          "currency": "USD",
+          "lending_rate": 0.001,
+          "deposit_rate": 0.0005,
+          "base_deposit_rate": 0.0005,
+          "deposits": 1454.2503813604785,
+          "loans": 3166.9045386759467,
+          "capital": 2062.9125960036895,
+          "frozen": false
+        }
+      ]
+    },
+    {
+      "turn": 42,
+      "banks": [
+        {
+          "currency": "USD",
+          "lending_rate": 0.001,
+          "deposit_rate": 0.0005,
+          "base_deposit_rate": 0.0005,
+          "deposits": 1513.8143518337267,
+          "loans": 3223.3113838914373,
+          "capital": 2065.0908582682937,
+          "frozen": false
+        }
+      ]
+    },
+    {
+      "turn": 43,
+      "banks": [
+        {
+          "currency": "USD",
+          "lending_rate": 0.001,
+          "deposit_rate": 0.0005,
+          "base_deposit_rate": 0.0005,
+          "deposits": 1539.782348723224,
+          "loans": 3257.0226696902387,
+          "capital": 2066.5803013058626,
+          "frozen": false
+        }
+      ]
+    },
+    {
+      "turn": 44,
+      "banks": [
+        {
+          "currency": "USD",
+          "lending_rate": 0.001,
+          "deposit_rate": 0.0005,
+          "base_deposit_rate": 0.0005,
+          "deposits": 1540.282886310452,
+          "loans": 3247.4024579211164,
+          "capital": 2069.0214959244504,
+          "frozen": false
+        }
+      ]
+    },
+    {
+      "turn": 45,
+      "banks": [
+        {
+          "currency": "USD",
+          "lending_rate": 0.001,
+          "deposit_rate": 0.0005,
+          "base_deposit_rate": 0.0005,
+          "deposits": 1703.1848405764028,
+          "loans": 3308.9054702475414,
+          "capital": 2070.6212009198753,
+          "frozen": false
+        }
+      ]
+    },
+    {
+      "turn": 46,
+      "banks": [
+        {
+          "currency": "USD",
+          "lending_rate": 0.001,
+          "deposit_rate": 0.0005,
+          "base_deposit_rate": 0.0005,
+          "deposits": 1768.2196615471323,
+          "loans": 3442.8447207065,
+          "capital": 2073.0918523807286,
+          "frozen": false
+        }
+      ]
+    },
+    {
+      "turn": 47,
+      "banks": [
+        {
+          "currency": "USD",
+          "lending_rate": 0.001,
+          "deposit_rate": 0.0005,
+          "base_deposit_rate": 0.0005,
+          "deposits": 1870.375214756823,
+          "loans": 3539.480986556141,
+          "capital": 2075.5207979949128,
+          "frozen": false
+        }
+      ]
+    },
+    {
+      "turn": 48,
+      "banks": [
+        {
+          "currency": "USD",
+          "lending_rate": 0.001,
+          "deposit_rate": 0.0005,
+          "base_deposit_rate": 0.0005,
+          "deposits": 2255.9285878899377,
+          "loans": 3858.3702363322527,
+          "capital": 2078.07595984026,
+          "frozen": false
+        }
+      ]
+    },
+    {
+      "turn": 49,
+      "banks": [
+        {
+          "currency": "USD",
+          "lending_rate": 0.001,
+          "deposit_rate": 0.0005,
+          "base_deposit_rate": 0.0005,
+          "deposits": 2249.20487474963,
+          "loans": 3888.282365016944,
+          "capital": 2074.9409381231285,
+          "frozen": false
+        }
+      ]
+    },
+    {
+      "turn": 50,
+      "banks": [
+        {
+          "currency": "USD",
+          "lending_rate": 0.001,
+          "deposit_rate": 0.0005,
+          "base_deposit_rate": 0.0005,
+          "deposits": 2279.2891654604277,
+          "loans": 3896.1083548100423,
+          "capital": 2077.633553899266,
+          "frozen": false
+        }
+      ]
+    },
+    {
+      "turn": 51,
+      "banks": [
+        {
+          "currency": "USD",
+          "lending_rate": 0.001,
+          "deposit_rate": 0.0005,
+          "base_deposit_rate": 0.0005,
+          "deposits": 2665.147489104177,
+          "loans": 4281.778872422826,
+          "capital": 2079.9782166165496,
+          "frozen": false
+        }
+      ]
+    },
+    {
+      "turn": 52,
+      "banks": [
+        {
+          "currency": "USD",
+          "lending_rate": 0.001,
+          "deposit_rate": 0.0005,
+          "base_deposit_rate": 0.0005,
+          "deposits": 2711.3116590951054,
+          "loans": 4317.3598955558045,
+          "capital": 2082.621812033442,
+          "frozen": false
+        }
+      ]
+    },
+    {
+      "turn": 53,
+      "banks": [
+        {
+          "currency": "USD",
+          "lending_rate": 0.001,
+          "deposit_rate": 0.0005,
+          "base_deposit_rate": 0.0005,
+          "deposits": 2740.181658450748,
+          "loans": 4350.197072772172,
+          "capital": 2081.691967196874,
+          "frozen": false
+        }
+      ]
+    },
+    {
+      "turn": 54,
+      "banks": [
+        {
+          "currency": "USD",
+          "lending_rate": 0.001,
+          "deposit_rate": 0.0005,
+          "base_deposit_rate": 0.0005,
+          "deposits": 2633.3674995804067,
+          "loans": 4288.703396838431,
+          "capital": 2073.997372922726,
+          "frozen": false
+        }
+      ]
+    },
+    {
+      "turn": 55,
+      "banks": [
+        {
+          "currency": "USD",
+          "lending_rate": 0.001,
+          "deposit_rate": 0.0005,
+          "base_deposit_rate": 0.0005,
+          "deposits": 2784.65576902733,
+          "loans": 4363.89049071593,
+          "capital": 2067.526329604145,
+          "frozen": false
+        }
+      ]
+    },
+    {
+      "turn": 56,
+      "banks": [
+        {
+          "currency": "USD",
+          "lending_rate": 0.001,
+          "deposit_rate": 0.0005,
+          "base_deposit_rate": 0.0005,
+          "deposits": 2902.0598709321316,
+          "loans": 4469.90850714315,
+          "capital": 2053.616927174619,
+          "frozen": false
+        }
+      ]
+    },
+    {
+      "turn": 57,
+      "banks": [
+        {
+          "currency": "USD",
+          "lending_rate": 0.001,
+          "deposit_rate": 0.0005,
+          "base_deposit_rate": 0.0005,
+          "deposits": 3057.5329419187347,
+          "loans": 4585.203269807603,
+          "capital": 2056.2057611295663,
+          "frozen": false
+        }
+      ]
+    },
+    {
+      "turn": 58,
+      "banks": [
+        {
+          "currency": "USD",
+          "lending_rate": 0.001,
+          "deposit_rate": 0.0005,
+          "base_deposit_rate": 0.0005,
+          "deposits": 3326.423262236592,
+          "loans": 4694.8134651305545,
+          "capital": 2015.243406517316,
+          "frozen": false
+        }
+      ]
+    },
+    {
+      "turn": 59,
+      "banks": [
+        {
+          "currency": "USD",
+          "lending_rate": 0.001,
+          "deposit_rate": 0.0005,
+          "base_deposit_rate": 0.0005,
+          "deposits": 3426.8076894387273,
+          "loans": 4880.095907467958,
+          "capital": 1997.2402793982787,
+          "frozen": false
+        }
+      ]
+    },
+    {
+      "turn": 60,
+      "banks": [
+        {
+          "currency": "USD",
+          "lending_rate": 0.001,
+          "deposit_rate": 0.0005,
+          "base_deposit_rate": 0.0005,
+          "deposits": 3645.640815832997,
+          "loans": 5000.596016401119,
+          "capital": 1918.400701894424,
+          "frozen": false
+        }
+      ]
+    },
+    {
+      "turn": 61,
+      "banks": [
+        {
+          "currency": "USD",
+          "lending_rate": 0.001,
+          "deposit_rate": 0.0005,
+          "base_deposit_rate": 0.0005,
+          "deposits": 4147.80695182155,
+          "loans": 5382.46680620861,
+          "capital": 1911.5799433430504,
+          "frozen": false
+        }
+      ]
+    },
+    {
+      "turn": 62,
+      "banks": [
+        {
+          "currency": "USD",
+          "lending_rate": 0.001,
+          "deposit_rate": 0.0005,
+          "base_deposit_rate": 0.0005,
+          "deposits": 4237.78186307171,
+          "loans": 5549.429199682572,
+          "capital": 1898.4292717377723,
+          "frozen": false
+        }
+      ]
+    },
+    {
+      "turn": 63,
+      "banks": [
+        {
+          "currency": "USD",
+          "lending_rate": 0.001,
+          "deposit_rate": 0.0005,
+          "base_deposit_rate": 0.0005,
+          "deposits": 4685.2158130667585,
+          "loans": 5669.250934485385,
+          "capital": 1879.4811288570447,
+          "frozen": false
+        }
+      ]
+    },
+    {
+      "turn": 64,
+      "banks": [
+        {
+          "currency": "USD",
+          "lending_rate": 0.001,
+          "deposit_rate": 0.0005,
+          "base_deposit_rate": 0.0005,
+          "deposits": 4825.587102837657,
+          "loans": 5889.860464892119,
+          "capital": 1833.3731126346734,
+          "frozen": false
+        }
+      ]
+    },
+    {
+      "turn": 65,
+      "banks": [
+        {
+          "currency": "USD",
+          "lending_rate": 0.001,
+          "deposit_rate": 0.0005,
+          "base_deposit_rate": 0.0005,
+          "deposits": 5251.157315676218,
+          "loans": 5899.568341601145,
+          "capital": 1808.6026635989308,
+          "frozen": false
+        }
+      ]
+    },
+    {
+      "turn": 66,
+      "banks": [
+        {
+          "currency": "USD",
+          "lending_rate": 0.001,
+          "deposit_rate": 0.0005,
+          "base_deposit_rate": 0.0005,
+          "deposits": 5036.117027075891,
+          "loans": 6279.86288402629,
+          "capital": 1807.1349439153123,
+          "frozen": false
+        }
+      ]
+    },
+    {
+      "turn": 67,
+      "banks": [
+        {
+          "currency": "USD",
+          "lending_rate": 0.001,
+          "deposit_rate": 0.0005,
+          "base_deposit_rate": 0.0005,
+          "deposits": 5163.084452822184,
+          "loans": 6159.615416745443,
+          "capital": 1699.030519292919,
+          "frozen": false
+        }
+      ]
+    },
+    {
+      "turn": 68,
+      "banks": [
+        {
+          "currency": "USD",
+          "lending_rate": 0.001,
+          "deposit_rate": 0.0005,
+          "base_deposit_rate": 0.0005,
+          "deposits": 6458.680024854392,
+          "loans": 6157.858749451559,
+          "capital": 1636.1046498984945,
+          "frozen": false
+        }
+      ]
+    },
+    {
+      "turn": 69,
+      "banks": [
+        {
+          "currency": "USD",
+          "lending_rate": 0.001,
+          "deposit_rate": 0.0005,
+          "base_deposit_rate": 0.0005,
+          "deposits": 6301.868399054312,
+          "loans": 7123.096764855268,
+          "capital": 1538.0928886285521,
+          "frozen": false
+        }
+      ]
+    },
+    {
+      "turn": 70,
+      "banks": [
+        {
+          "currency": "USD",
+          "lending_rate": 0.001,
+          "deposit_rate": 0.0005,
+          "base_deposit_rate": 0.0005,
+          "deposits": 6439.829247007323,
+          "loans": 7118.821568357354,
+          "capital": 1435.6911179155045,
+          "frozen": false
+        }
+      ]
+    },
+    {
+      "turn": 71,
+      "banks": [
+        {
+          "currency": "USD",
+          "lending_rate": 0.001,
+          "deposit_rate": 0.0005,
+          "base_deposit_rate": 0.0005,
+          "deposits": 6691.877839819219,
+          "loans": 7095.036990197709,
+          "capital": 1233.6348065624074,
+          "frozen": false
+        }
+      ]
+    },
+    {
+      "turn": 72,
+      "banks": [
+        {
+          "currency": "USD",
+          "lending_rate": 0.001,
+          "deposit_rate": 0.0005,
+          "base_deposit_rate": 0.0005,
+          "deposits": 7328.779426866083,
+          "loans": 7557.314108767662,
+          "capital": 1109.5025390665512,
+          "frozen": false
+        }
+      ]
+    },
+    {
+      "turn": 73,
+      "banks": [
+        {
+          "currency": "USD",
+          "lending_rate": 0.001,
+          "deposit_rate": 0.0005,
+          "base_deposit_rate": 0.0005,
+          "deposits": 7308.298698325207,
+          "loans": 7374.228149802737,
+          "capital": 941.2984691580136,
+          "frozen": false
+        }
+      ]
+    },
+    {
+      "turn": 74,
+      "banks": [
+        {
+          "currency": "USD",
+          "lending_rate": 0.001,
+          "deposit_rate": 0.0005,
+          "base_deposit_rate": 0.0005,
+          "deposits": 7496.009097367747,
+          "loans": 7352.736871526981,
+          "capital": 819.4528774406325,
+          "frozen": false
+        }
+      ]
+    },
+    {
+      "turn": 75,
+      "banks": [
+        {
+          "currency": "USD",
+          "lending_rate": 0.001,
+          "deposit_rate": 0.0005,
+          "base_deposit_rate": 0.0005,
+          "deposits": 7505.724347090642,
+          "loans": 7234.474640134353,
+          "capital": 602.6160482573399,
+          "frozen": false
+        }
+      ]
+    },
+    {
+      "turn": 76,
+      "banks": [
+        {
+          "currency": "USD",
+          "lending_rate": 0.001,
+          "deposit_rate": 0.0005,
+          "base_deposit_rate": 0.0005,
+          "deposits": 7935.220701436846,
+          "loans": 7518.852131247386,
+          "capital": 555.8593176977674,
+          "frozen": false
+        }
+      ]
+    },
+    {
+      "turn": 77,
+      "banks": [
+        {
+          "currency": "USD",
+          "lending_rate": 0.001,
+          "deposit_rate": 0.0005,
+          "base_deposit_rate": 0.0005,
+          "deposits": 7598.101122975305,
+          "loans": 7205.935128323911,
+          "capital": 448.58965464958897,
+          "frozen": false
+        }
+      ]
+    },
+    {
+      "turn": 78,
+      "banks": [
+        {
+          "currency": "USD",
+          "lending_rate": 0.001,
+          "deposit_rate": 0.0005,
+          "base_deposit_rate": 0.0005,
+          "deposits": 8491.662477438593,
+          "loans": 7353.756347893414,
+          "capital": 386.20490560903386,
+          "frozen": false
+        }
+      ]
+    },
+    {
+      "turn": 79,
+      "banks": [
+        {
+          "currency": "USD",
+          "lending_rate": 0.001,
+          "deposit_rate": 0.0005,
+          "base_deposit_rate": 0.0005,
+          "deposits": 8424.705549506061,
+          "loans": 7855.60345884944,
+          "capital": 331.1164819401193,
+          "frozen": false
+        }
+      ]
+    },
+    {
+      "turn": 80,
+      "banks": [
+        {
+          "currency": "USD",
+          "lending_rate": 0.001,
+          "deposit_rate": 0.0005,
+          "base_deposit_rate": 0.0005,
+          "deposits": 8878.947071548566,
+          "loans": 8248.735313364776,
+          "capital": 291.6253600084501,
+          "frozen": false
+        }
+      ]
+    },
+    {
+      "turn": 81,
+      "banks": [
+        {
+          "currency": "USD",
+          "lending_rate": 0.001,
+          "deposit_rate": 0.0005,
+          "base_deposit_rate": 0.0005,
+          "deposits": 8878.61630431756,
+          "loans": 8280.13259703323,
+          "capital": 290.9160822617305,
+          "frozen": false
+        }
+      ]
+    },
+    {
+      "turn": 82,
+      "banks": [
+        {
+          "currency": "USD",
+          "lending_rate": 0.001,
+          "deposit_rate": 0.0005,
+          "base_deposit_rate": 0.0005,
+          "deposits": 8959.662705457917,
+          "loans": 8212.393347211442,
+          "capital": 147.38041133909095,
+          "frozen": false
+        }
+      ]
+    },
+    {
+      "turn": 83,
+      "banks": [
+        {
+          "currency": "USD",
+          "lending_rate": 0.001,
+          "deposit_rate": 0.0005,
+          "base_deposit_rate": 0.0005,
+          "deposits": 8836.247456831543,
+          "loans": 7983.580151991573,
+          "capital": 0.0,
+          "frozen": false
+        }
+      ]
+    },
+    {
+      "turn": 84,
+      "banks": [
+        {
+          "currency": "USD",
+          "lending_rate": 0.001,
+          "deposit_rate": 0.0005,
+          "base_deposit_rate": 0.0005,
+          "deposits": 8862.612201661832,
+          "loans": 7993.883119499106,
+          "capital": 0.0,
+          "frozen": false
+        }
+      ]
+    },
+    {
+      "turn": 85,
+      "banks": [
+        {
+          "currency": "USD",
+          "lending_rate": 0.001,
+          "deposit_rate": 0.0005,
+          "base_deposit_rate": 0.0005,
+          "deposits": 8916.044253264476,
+          "loans": 8057.94884476555,
+          "capital": 2.756735277140449,
+          "frozen": false
+        }
+      ]
+    },
+    {
+      "turn": 86,
+      "banks": [
+        {
+          "currency": "USD",
+          "lending_rate": 0.001,
+          "deposit_rate": 0.0005,
+          "base_deposit_rate": 0.0005,
+          "deposits": 8924.988617791842,
+          "loans": 8039.245926722446,
+          "capital": 0.0,
+          "frozen": false
+        }
+      ]
+    },
+    {
+      "turn": 87,
+      "banks": [
+        {
+          "currency": "USD",
+          "lending_rate": 0.001,
+          "deposit_rate": 0.0005,
+          "base_deposit_rate": 0.0005,
+          "deposits": 8910.279950943366,
+          "loans": 7997.526253352011,
+          "capital": 0.0,
+          "frozen": false
+        }
+      ]
+    },
+    {
+      "turn": 88,
+      "banks": [
+        {
+          "currency": "USD",
+          "lending_rate": 0.001,
+          "deposit_rate": 0.0005,
+          "base_deposit_rate": 0.0005,
+          "deposits": 8858.083671527029,
+          "loans": 7871.026472447464,
+          "capital": 0.0,
+          "frozen": false
+        }
+      ]
+    },
+    {
+      "turn": 89,
+      "banks": [
+        {
+          "currency": "USD",
+          "lending_rate": 0.001,
+          "deposit_rate": 0.0005,
+          "base_deposit_rate": 0.0005,
+          "deposits": 8766.268734491678,
+          "loans": 7858.709180655625,
+          "capital": 0.0,
+          "frozen": false
+        }
+      ]
+    },
+    {
+      "turn": 90,
+      "banks": [
+        {
+          "currency": "USD",
+          "lending_rate": 0.001,
+          "deposit_rate": 0.0005,
+          "base_deposit_rate": 0.0005,
+          "deposits": 8510.17211311231,
+          "loans": 7696.3792043211215,
+          "capital": 0.0,
+          "frozen": false
+        }
+      ]
+    },
+    {
+      "turn": 91,
+      "banks": [
+        {
+          "currency": "USD",
+          "lending_rate": 0.001,
+          "deposit_rate": 0.0005,
+          "base_deposit_rate": 0.0005,
+          "deposits": 8313.773030897277,
+          "loans": 7443.97141784908,
+          "capital": 0.0,
+          "frozen": false
+        }
+      ]
+    },
+    {
+      "turn": 92,
+      "banks": [
+        {
+          "currency": "USD",
+          "lending_rate": 0.001,
+          "deposit_rate": 0.0005,
+          "base_deposit_rate": 0.0005,
+          "deposits": 8055.782892665373,
+          "loans": 7290.09425036436,
+          "capital": -1.9081958235744878e-16,
+          "frozen": false
+        }
+      ]
+    },
+    {
+      "turn": 93,
+      "banks": [
+        {
+          "currency": "USD",
+          "lending_rate": 0.001,
+          "deposit_rate": 0.0005,
+          "base_deposit_rate": 0.0005,
+          "deposits": 7831.9582108959185,
+          "loans": 7112.820552151541,
+          "capital": 0.0,
+          "frozen": false
+        }
+      ]
+    },
+    {
+      "turn": 94,
+      "banks": [
+        {
+          "currency": "USD",
+          "lending_rate": 0.001,
+          "deposit_rate": 0.0005,
+          "base_deposit_rate": 0.0005,
+          "deposits": 7690.579131953931,
+          "loans": 7039.656813266213,
+          "capital": 0.437633670848079,
+          "frozen": false
+        }
+      ]
+    },
+    {
+      "turn": 95,
+      "banks": [
+        {
+          "currency": "USD",
+          "lending_rate": 0.001,
+          "deposit_rate": 0.0005,
+          "base_deposit_rate": 0.0005,
+          "deposits": 7959.580666036397,
+          "loans": 7162.871664391321,
+          "capital": 0.0,
+          "frozen": false
+        }
+      ]
+    },
+    {
+      "turn": 96,
+      "banks": [
+        {
+          "currency": "USD",
+          "lending_rate": 0.001,
+          "deposit_rate": 0.0005,
+          "base_deposit_rate": 0.0005,
+          "deposits": 8152.64205731191,
+          "loans": 7361.868836256838,
+          "capital": -2.220446049250313e-16,
+          "frozen": false
+        }
+      ]
+    },
+    {
+      "turn": 97,
+      "banks": [
+        {
+          "currency": "USD",
+          "lending_rate": 0.001,
+          "deposit_rate": 0.0005,
+          "base_deposit_rate": 0.0005,
+          "deposits": 7955.258273121396,
+          "loans": 7226.419286311427,
+          "capital": 7.355227538141662e-16,
+          "frozen": false
+        }
+      ]
+    },
+    {
+      "turn": 98,
+      "banks": [
+        {
+          "currency": "USD",
+          "lending_rate": 0.001,
+          "deposit_rate": 0.0005,
+          "base_deposit_rate": 0.0005,
+          "deposits": 7938.862172109753,
+          "loans": 7046.368995620126,
+          "capital": -2.7755575615628914e-16,
+          "frozen": false
+        }
+      ]
+    },
+    {
+      "turn": 99,
+      "banks": [
+        {
+          "currency": "USD",
+          "lending_rate": 0.001,
+          "deposit_rate": 0.0005,
+          "base_deposit_rate": 0.0005,
+          "deposits": 7826.274052925252,
+          "loans": 7063.259921490786,
+          "capital": 0.0,
+          "frozen": false
+        }
+      ]
+    },
+    {
+      "turn": 100,
+      "banks": [
+        {
+          "currency": "USD",
+          "lending_rate": 0.001,
+          "deposit_rate": 0.0005,
+          "base_deposit_rate": 0.0005,
+          "deposits": 7669.013902426415,
+          "loans": 6837.152735839624,
+          "capital": -8.326672684688674e-17,
+          "frozen": false
+        }
+      ]
+    }
+  ],
+  "native_pair": {
+    "native": {
+      "seed": 4243,
+      "prototype": "baseline",
+      "trace": true,
+      "revision": "3b049fc0fc351b3ba11540ca0b4518c4ca6495c8",
+      "source_signature": "847ca0f2ea19572e40f373f2e039f58b27bdef4fe4c3b4719fbc6975d5ed33b5",
+      "source_unchanged": true,
+      "tiles": 81,
+      "construction_seconds": 0.051702541997656226,
+      "turns": [
+        {
+          "turn": 1,
+          "seconds": 0.7465420409571379,
+          "profiled": false,
+          "people": 920,
+          "actors": 927,
+          "firms": 2,
+          "gc_seconds": [
+            0.0018190420232713223,
+            0.008209041086956859,
+            0.0
+          ]
+        },
+        {
+          "turn": 2,
+          "seconds": 0.7543204170651734,
+          "profiled": false,
+          "people": 919,
+          "actors": 929,
+          "firms": 3,
+          "gc_seconds": [
+            0.0038021248765289783,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "turn": 3,
+          "seconds": 0.6937188340816647,
+          "profiled": false,
+          "people": 917,
+          "actors": 931,
+          "firms": 5,
+          "gc_seconds": [
+            0.004854958038777113,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "turn": 4,
+          "seconds": 0.6833337501157075,
+          "profiled": false,
+          "people": 916,
+          "actors": 945,
+          "firms": 18,
+          "gc_seconds": [
+            0.005283791804686189,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "turn": 5,
+          "seconds": 0.8184245000593364,
+          "profiled": false,
+          "people": 915,
+          "actors": 976,
+          "firms": 48,
+          "gc_seconds": [
+            0.005703083006665111,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "turn": 6,
+          "seconds": 0.7385156250093132,
+          "profiled": false,
+          "people": 914,
+          "actors": 991,
+          "firms": 62,
+          "gc_seconds": [
+            0.006002374924719334,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "turn": 7,
+          "seconds": 0.7336339999455959,
+          "profiled": false,
+          "people": 914,
+          "actors": 1006,
+          "firms": 75,
+          "gc_seconds": [
+            0.007040707860141993,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "turn": 8,
+          "seconds": 0.7311110838782042,
+          "profiled": false,
+          "people": 955,
+          "actors": 1061,
+          "firms": 89,
+          "gc_seconds": [
+            0.009044665843248367,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "turn": 9,
+          "seconds": 0.7357373749837279,
+          "profiled": false,
+          "people": 989,
+          "actors": 1095,
+          "firms": 89,
+          "gc_seconds": [
+            0.00918929185718298,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "turn": 10,
+          "seconds": 0.9590414159465581,
+          "profiled": false,
+          "people": 1018,
+          "actors": 1136,
+          "firms": 101,
+          "gc_seconds": [
+            0.01060949987731874,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "turn": 11,
+          "seconds": 0.7468951670452952,
+          "profiled": false,
+          "people": 1054,
+          "actors": 1172,
+          "firms": 101,
+          "gc_seconds": [
+            0.010135958204045892,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "turn": 12,
+          "seconds": 0.7582777079660445,
+          "profiled": false,
+          "people": 1082,
+          "actors": 1202,
+          "firms": 103,
+          "gc_seconds": [
+            0.010524583980441093,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "turn": 13,
+          "seconds": 0.8050970828626305,
+          "profiled": false,
+          "people": 1123,
+          "actors": 1243,
+          "firms": 103,
+          "gc_seconds": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "turn": 14,
+          "seconds": 0.8869743340183049,
+          "profiled": false,
+          "people": 1145,
+          "actors": 1266,
+          "firms": 103,
+          "gc_seconds": [
+            0.0,
+            0.06606925022788346,
+            0.0
+          ]
+        },
+        {
+          "turn": 15,
+          "seconds": 0.9672292920295149,
+          "profiled": false,
+          "people": 1162,
+          "actors": 1310,
+          "firms": 129,
+          "gc_seconds": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "turn": 16,
+          "seconds": 0.8836863748729229,
+          "profiled": false,
+          "people": 1183,
+          "actors": 1333,
+          "firms": 129,
+          "gc_seconds": [
+            0.021672707982361317,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "turn": 17,
+          "seconds": 0.8544664578512311,
+          "profiled": false,
+          "people": 1206,
+          "actors": 1358,
+          "firms": 129,
+          "gc_seconds": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "turn": 18,
+          "seconds": 0.9098367500118911,
+          "profiled": false,
+          "people": 1235,
+          "actors": 1389,
+          "firms": 129,
+          "gc_seconds": [
+            0.022736791986972094,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "turn": 19,
+          "seconds": 0.9335601250641048,
+          "profiled": false,
+          "people": 1264,
+          "actors": 1420,
+          "firms": 129,
+          "gc_seconds": [
+            0.014954708982259035,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "turn": 20,
+          "seconds": 1.2679316669236869,
+          "profiled": false,
+          "people": 1274,
+          "actors": 1502,
+          "firms": 199,
+          "gc_seconds": [
+            0.015927458880469203,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "turn": 21,
+          "seconds": 1.0516871251165867,
+          "profiled": false,
+          "people": 1284,
+          "actors": 1516,
+          "firms": 201,
+          "gc_seconds": [
+            0.01590541680343449,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "turn": 22,
+          "seconds": 1.036900332896039,
+          "profiled": false,
+          "people": 1298,
+          "actors": 1532,
+          "firms": 201,
+          "gc_seconds": [
+            0.016087000025436282,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "turn": 23,
+          "seconds": 1.1837964579463005,
+          "profiled": false,
+          "people": 1301,
+          "actors": 1537,
+          "firms": 201,
+          "gc_seconds": [
+            0.02049504197202623,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "turn": 24,
+          "seconds": 1.1779688750393689,
+          "profiled": false,
+          "people": 1314,
+          "actors": 1558,
+          "firms": 207,
+          "gc_seconds": [
+            0.01734712510369718,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "turn": 25,
+          "seconds": 1.4631558749824762,
+          "profiled": false,
+          "people": 1318,
+          "actors": 1612,
+          "firms": 255,
+          "gc_seconds": [
+            0.01687741605564952,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "turn": 26,
+          "seconds": 1.2447615410201252,
+          "profiled": false,
+          "people": 1319,
+          "actors": 1615,
+          "firms": 255,
+          "gc_seconds": [
+            0.016171792056411505,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "turn": 27,
+          "seconds": 1.2338802500162274,
+          "profiled": false,
+          "people": 1321,
+          "actors": 1619,
+          "firms": 255,
+          "gc_seconds": [
+            0.017716041998937726,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "turn": 28,
+          "seconds": 1.318507625022903,
+          "profiled": false,
+          "people": 1328,
+          "actors": 1628,
+          "firms": 255,
+          "gc_seconds": [
+            0.0,
+            0.08987924992106855,
+            0.0
+          ]
+        },
+        {
+          "turn": 29,
+          "seconds": 1.2816198749933392,
+          "profiled": false,
+          "people": 1346,
+          "actors": 1648,
+          "firms": 255,
+          "gc_seconds": [
+            0.01926308311522007,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "turn": 30,
+          "seconds": 1.6483797910623252,
+          "profiled": false,
+          "people": 1364,
+          "actors": 1710,
+          "firms": 297,
+          "gc_seconds": [
+            0.026560416910797358,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "turn": 31,
+          "seconds": 1.3102919168304652,
+          "profiled": false,
+          "people": 1369,
+          "actors": 1718,
+          "firms": 298,
+          "gc_seconds": [
+            0.0241801671218127,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "turn": 32,
+          "seconds": 1.4933199998922646,
+          "profiled": false,
+          "people": 1378,
+          "actors": 1729,
+          "firms": 298,
+          "gc_seconds": [
+            0.025163458893075585,
+            0.0,
+            0.187724124873057
+          ]
+        }
+      ],
+      "latency": {
+        "turns": 32,
+        "mean": 1.001643864547077,
+        "median": 0.921698437537998,
+        "p95": 1.4933199998922646,
+        "maximum": 1.6483797910623252,
+        "below_one_second": 19
+      },
+      "last_ten_latency": {
+        "turns": 10,
+        "mean": 1.3355682206805795,
+        "median": 1.2959558959119022,
+        "p95": 1.6483797910623252,
+        "maximum": 1.6483797910623252,
+        "below_one_second": 0
+      },
+      "profiles": [],
+      "prototype_counts": {},
+      "flags": {
+        "nation_ai": true,
+        "construction_projects": true,
+        "private_technology_adoption": true,
+        "wage_quotes": true,
+        "trade_epidemic_spread": true,
+        "migration": true,
+        "frontier_claims": true,
+        "regime": true,
+        "military": true,
+        "wars": true,
+        "diplomacy": true,
+        "innovation": true,
+        "popular_resistance": true,
+        "imperialism": true,
+        "sovereign_bonds": true,
+        "scenario_progression": true,
+        "workhouse": true,
+        "elite_planning": true,
+        "career_mobility": true,
+        "workplace_resistance": true,
+        "foraging": true,
+        "wilderness": true,
+        "feudal_tribute": true,
+        "abundance": true,
+        "national_food_logistics": true,
+        "food_spoilage": true,
+        "food_relief": true,
+        "household_food": true,
+        "taxation": true,
+        "profits": true,
+        "household_lifecycle": true,
+        "local_market": true,
+        "labor_market": true,
+        "wages": true,
+        "production": true,
+        "independent_input_requests": true,
+        "forex": true,
+        "regional_trade": true,
+        "land_rent": true,
+        "crop_credit": true,
+        "crop_share_tenancy": true,
+        "alienation": true,
+        "pollution": true,
+        "disease": true,
+        "factions": true,
+        "unrest": true
+      },
+      "sampling": null,
+      "gc_thresholds": [
+        56000,
+        10,
+        10
+      ],
+      "thread_switch_interval": 9.999999999999999e-05,
+      "allocator": "default",
+      "final_gc_charged": true,
+      "peak_rss_bytes": 517275648,
+      "settings": {
+        "mode": "active",
+        "max_decisions": 3,
+        "horizon": 4,
+        "max_states": 200,
+        "world_max_states": 2000,
+        "replans": 2
+      },
+      "metrics_digest": "aac9f93388a96361514e5e74eedd7aa93215e977b858db7a095e3aaf9dcccd99",
+      "python_rng": "30dcc4d9d3463952f625ffd98a6db7c626b0b922281fcb0e7814edc7b6b84816",
+      "numpy_rng": "a9e64ea95edde1734abbb9c2b4e28caff70f5b879a606fbe5dbfcee82fba57f2",
+      "violations": [],
+      "recording_signature": "24275c622c3b616c12945f2b67820bba4b43571f1702b6bcfc9d4a547e721992",
+      "native_source_signature": "55cdd3f0e36d40ed43540ff4f302bc4ce9b296635423b88170ec8268524944c6",
+      "native_binary_signature": "7e9273b43620db5909a37a77b14f84a966e6081eaf0052e1959e977abc8fdb97",
+      "native_source_unchanged": true,
+      "native_binary_unchanged": true,
+      "recording_source_unchanged": true,
+      "notes": [
+        "Full 81-tile world; all gameplay flags retained, active planning.",
+        "No UI, HTTP server or economic-inspector recorder.",
+        "Construction, output collection and state diagnostics are outside measured steps.",
+        "cProfile distorts timing; profiled turns are excluded from latency summaries."
+      ],
+      "recording": {
+        "encoder": "pyrjson",
+        "path": "/private/tmp/coc-gameplay-clean/tmp/traces/da7cbbfe8da9430eb271c2ea72ddabbd-1.ctr",
+        "bytes": 105145233,
+        "writer_stats": {
+          "packed_frames": 2693,
+          "raw_frames": 0,
+          "covered_snapshots": 0,
+          "explicit_snapshots": 32743,
+          "logical_records": 896474
+        },
+        "events": 896474,
+        "expanded_events": 939227,
+        "digest": "e3e4e3f4108bfb7bf0d14c297fb61be64c260a0a504347d713a48eddddeeb6f0"
+      }
+    },
+    "python_reads": {
+      "seed": 4243,
+      "prototype": "baseline",
+      "trace": true,
+      "revision": "3b049fc0fc351b3ba11540ca0b4518c4ca6495c8",
+      "source_signature": "847ca0f2ea19572e40f373f2e039f58b27bdef4fe4c3b4719fbc6975d5ed33b5",
+      "source_unchanged": true,
+      "tiles": 81,
+      "construction_seconds": 0.052836084039881825,
+      "turns": [
+        {
+          "turn": 1,
+          "seconds": 0.7995396249461919,
+          "profiled": false,
+          "people": 920,
+          "actors": 927,
+          "firms": 2,
+          "gc_seconds": [
+            0.0029320830944925547,
+            0.004223792115226388,
+            0.0
+          ]
+        },
+        {
+          "turn": 2,
+          "seconds": 0.8289789999835193,
+          "profiled": false,
+          "people": 919,
+          "actors": 929,
+          "firms": 3,
+          "gc_seconds": [
+            0.003636999987065792,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "turn": 3,
+          "seconds": 0.7407025408465415,
+          "profiled": false,
+          "people": 917,
+          "actors": 931,
+          "firms": 5,
+          "gc_seconds": [
+            0.004922791151329875,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "turn": 4,
+          "seconds": 0.7396798748522997,
+          "profiled": false,
+          "people": 916,
+          "actors": 945,
+          "firms": 18,
+          "gc_seconds": [
+            0.005202500149607658,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "turn": 5,
+          "seconds": 0.8772975408937782,
+          "profiled": false,
+          "people": 915,
+          "actors": 976,
+          "firms": 48,
+          "gc_seconds": [
+            0.005515875061973929,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "turn": 6,
+          "seconds": 0.7885711251292378,
+          "profiled": false,
+          "people": 914,
+          "actors": 991,
+          "firms": 62,
+          "gc_seconds": [
+            0.005907041952013969,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "turn": 7,
+          "seconds": 0.7923192079178989,
+          "profiled": false,
+          "people": 914,
+          "actors": 1006,
+          "firms": 75,
+          "gc_seconds": [
+            0.00686204107478261,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "turn": 8,
+          "seconds": 0.7898049999494106,
+          "profiled": false,
+          "people": 955,
+          "actors": 1061,
+          "firms": 89,
+          "gc_seconds": [
+            0.010069374926388264,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "turn": 9,
+          "seconds": 0.7977762080263346,
+          "profiled": false,
+          "people": 989,
+          "actors": 1095,
+          "firms": 89,
+          "gc_seconds": [
+            0.009129750076681376,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "turn": 10,
+          "seconds": 1.041985624935478,
+          "profiled": false,
+          "people": 1018,
+          "actors": 1136,
+          "firms": 101,
+          "gc_seconds": [
+            0.010215999791398644,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "turn": 11,
+          "seconds": 0.812484750058502,
+          "profiled": false,
+          "people": 1054,
+          "actors": 1172,
+          "firms": 101,
+          "gc_seconds": [
+            0.009844833053648472,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "turn": 12,
+          "seconds": 0.8783452499192208,
+          "profiled": false,
+          "people": 1082,
+          "actors": 1202,
+          "firms": 103,
+          "gc_seconds": [
+            0.0,
+            0.06000129203312099,
+            0.0
+          ]
+        },
+        {
+          "turn": 13,
+          "seconds": 0.8619343750178814,
+          "profiled": false,
+          "people": 1123,
+          "actors": 1243,
+          "firms": 103,
+          "gc_seconds": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "turn": 14,
+          "seconds": 0.904624082846567,
+          "profiled": false,
+          "people": 1145,
+          "actors": 1266,
+          "firms": 103,
+          "gc_seconds": [
+            0.01879254193045199,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "turn": 15,
+          "seconds": 1.0531778330914676,
+          "profiled": false,
+          "people": 1162,
+          "actors": 1310,
+          "firms": 129,
+          "gc_seconds": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "turn": 16,
+          "seconds": 0.951094042044133,
+          "profiled": false,
+          "people": 1183,
+          "actors": 1333,
+          "firms": 129,
+          "gc_seconds": [
+            0.0207269589882344,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "turn": 17,
+          "seconds": 0.9207772498484701,
+          "profiled": false,
+          "people": 1206,
+          "actors": 1358,
+          "firms": 129,
+          "gc_seconds": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "turn": 18,
+          "seconds": 0.97710679192096,
+          "profiled": false,
+          "people": 1235,
+          "actors": 1389,
+          "firms": 129,
+          "gc_seconds": [
+            0.021824332885444164,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "turn": 19,
+          "seconds": 0.9934291250538081,
+          "profiled": false,
+          "people": 1264,
+          "actors": 1420,
+          "firms": 129,
+          "gc_seconds": [
+            0.014799165772274137,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "turn": 20,
+          "seconds": 1.3665217920206487,
+          "profiled": false,
+          "people": 1274,
+          "actors": 1502,
+          "firms": 199,
+          "gc_seconds": [
+            0.015403375029563904,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "turn": 21,
+          "seconds": 1.1300656660459936,
+          "profiled": false,
+          "people": 1284,
+          "actors": 1516,
+          "firms": 201,
+          "gc_seconds": [
+            0.015564166940748692,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "turn": 22,
+          "seconds": 1.1222875418607146,
+          "profiled": false,
+          "people": 1298,
+          "actors": 1532,
+          "firms": 201,
+          "gc_seconds": [
+            0.015432541957125068,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "turn": 23,
+          "seconds": 1.2161426250822842,
+          "profiled": false,
+          "people": 1301,
+          "actors": 1537,
+          "firms": 201,
+          "gc_seconds": [
+            0.016095791943371296,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "turn": 24,
+          "seconds": 1.2668866668827832,
+          "profiled": false,
+          "people": 1314,
+          "actors": 1558,
+          "firms": 207,
+          "gc_seconds": [
+            0.01697295904159546,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "turn": 25,
+          "seconds": 1.5702951250132173,
+          "profiled": false,
+          "people": 1318,
+          "actors": 1612,
+          "firms": 255,
+          "gc_seconds": [
+            0.016032957937568426,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "turn": 26,
+          "seconds": 1.338202458107844,
+          "profiled": false,
+          "people": 1319,
+          "actors": 1615,
+          "firms": 255,
+          "gc_seconds": [
+            0.016094208927825093,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "turn": 27,
+          "seconds": 1.4063332499936223,
+          "profiled": false,
+          "people": 1321,
+          "actors": 1619,
+          "firms": 255,
+          "gc_seconds": [
+            0.0,
+            0.09442637488245964,
+            0.0
+          ]
+        },
+        {
+          "turn": 28,
+          "seconds": 1.333335957955569,
+          "profiled": false,
+          "people": 1328,
+          "actors": 1628,
+          "firms": 255,
+          "gc_seconds": [
+            0.018035999964922667,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "turn": 29,
+          "seconds": 1.3882095001172274,
+          "profiled": false,
+          "people": 1346,
+          "actors": 1648,
+          "firms": 255,
+          "gc_seconds": [
+            0.020648415898904204,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "turn": 30,
+          "seconds": 1.7861367501318455,
+          "profiled": false,
+          "people": 1364,
+          "actors": 1710,
+          "firms": 297,
+          "gc_seconds": [
+            0.026001250138506293,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "turn": 31,
+          "seconds": 1.3925752080976963,
+          "profiled": false,
+          "people": 1369,
+          "actors": 1718,
+          "firms": 298,
+          "gc_seconds": [
+            0.023373249918222427,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "turn": 32,
+          "seconds": 1.5907621248625219,
+          "profiled": false,
+          "people": 1378,
+          "actors": 1729,
+          "firms": 298,
+          "gc_seconds": [
+            0.02456091600470245,
+            0.0,
+            0.18617699993774295
+          ]
+        }
+      ],
+      "latency": {
+        "turns": 32,
+        "mean": 1.0767932472954271,
+        "median": 0.985267958487384,
+        "p95": 1.5907621248625219,
+        "maximum": 1.7861367501318455,
+        "below_one_second": 17
+      },
+      "last_ten_latency": {
+        "turns": 10,
+        "mean": 1.4288879666244612,
+        "median": 1.3903923541074619,
+        "p95": 1.7861367501318455,
+        "maximum": 1.7861367501318455,
+        "below_one_second": 0
+      },
+      "profiles": [],
+      "prototype_counts": {},
+      "flags": {
+        "nation_ai": true,
+        "construction_projects": true,
+        "private_technology_adoption": true,
+        "wage_quotes": true,
+        "trade_epidemic_spread": true,
+        "migration": true,
+        "frontier_claims": true,
+        "regime": true,
+        "military": true,
+        "wars": true,
+        "diplomacy": true,
+        "innovation": true,
+        "popular_resistance": true,
+        "imperialism": true,
+        "sovereign_bonds": true,
+        "scenario_progression": true,
+        "workhouse": true,
+        "elite_planning": true,
+        "career_mobility": true,
+        "workplace_resistance": true,
+        "foraging": true,
+        "wilderness": true,
+        "feudal_tribute": true,
+        "abundance": true,
+        "national_food_logistics": true,
+        "food_spoilage": true,
+        "food_relief": true,
+        "household_food": true,
+        "taxation": true,
+        "profits": true,
+        "household_lifecycle": true,
+        "local_market": true,
+        "labor_market": true,
+        "wages": true,
+        "production": true,
+        "independent_input_requests": true,
+        "forex": true,
+        "regional_trade": true,
+        "land_rent": true,
+        "crop_credit": true,
+        "crop_share_tenancy": true,
+        "alienation": true,
+        "pollution": true,
+        "disease": true,
+        "factions": true,
+        "unrest": true
+      },
+      "sampling": null,
+      "gc_thresholds": [
+        56000,
+        10,
+        10
+      ],
+      "thread_switch_interval": 9.999999999999999e-05,
+      "allocator": "default",
+      "final_gc_charged": true,
+      "peak_rss_bytes": 517128192,
+      "settings": {
+        "mode": "active",
+        "max_decisions": 3,
+        "horizon": 4,
+        "max_states": 200,
+        "world_max_states": 2000,
+        "replans": 2
+      },
+      "metrics_digest": "aac9f93388a96361514e5e74eedd7aa93215e977b858db7a095e3aaf9dcccd99",
+      "python_rng": "30dcc4d9d3463952f625ffd98a6db7c626b0b922281fcb0e7814edc7b6b84816",
+      "numpy_rng": "a9e64ea95edde1734abbb9c2b4e28caff70f5b879a606fbe5dbfcee82fba57f2",
+      "violations": [],
+      "recording_signature": "24275c622c3b616c12945f2b67820bba4b43571f1702b6bcfc9d4a547e721992",
+      "native_source_signature": "55cdd3f0e36d40ed43540ff4f302bc4ce9b296635423b88170ec8268524944c6",
+      "native_binary_signature": null,
+      "native_source_unchanged": true,
+      "native_binary_unchanged": true,
+      "recording_source_unchanged": true,
+      "notes": [
+        "Full 81-tile world; all gameplay flags retained, active planning.",
+        "No UI, HTTP server or economic-inspector recorder.",
+        "Construction, output collection and state diagnostics are outside measured steps.",
+        "cProfile distorts timing; profiled turns are excluded from latency summaries."
+      ],
+      "recording": {
+        "encoder": "pyrjson",
+        "path": "/private/tmp/coc-gameplay-clean/tmp/traces/c616ea1b0d414854b8d64677d712a4c0-1.ctr",
+        "bytes": 105151725,
+        "writer_stats": {
+          "packed_frames": 2693,
+          "raw_frames": 0,
+          "covered_snapshots": 0,
+          "explicit_snapshots": 32743,
+          "logical_records": 896474
+        },
+        "events": 896474,
+        "expanded_events": 939227,
+        "digest": "bd1c2541093dbd288c91de9063648a082e23e61802bbccd1c97fec098b32b96f"
+      }
+    },
+    "reduction_percent": 6.978998330190325,
+    "mean_gc_seconds": 0.02271719925920479,
+    "caution": "One sequential native/Python-read pair, same code and full recording. Native JSON/compression stay enabled in both. This measures read helpers, not all Python overhead or a full native engine."
+  },
+  "profile": {
+    "total_calls": 14625540,
+    "total_profiled_seconds": 3.3634349539999975,
+    "python_file_self_fraction": 0.6956453328218584,
+    "python_file_calls": 5674841,
+    "observer_calls": [],
+    "caution": "cProfile perturbs runtime and charges native calls separately. Python-file time includes useful game rules, not just interpreter overhead. This is not a removable-overhead percentage."
+  },
+  "observed_100_timing": {
+    "mean": 2.055371515788138,
+    "observer_callbacks": 0.0448678860720247,
+    "note": "Full recorder plus inspector observers; not isolated gameplay timing."
+  },
+  "recording": {
+    "path": "/private/tmp/coc-gameplay-clean/tmp/traces/6b3774bd5b9148b8b068cae2c41a2e3e-1.ctr",
+    "bytes": 483359520,
+    "events": 3659968,
+    "expanded": 3792701,
+    "digest": "b26c9c5619aaf1f1f167b78b2ce03211969f0fa25d88094d3d503a9c9c08b12d"
+  },
+  "source_unchanged": true,
+  "decisions": "Research only: no production gameplay or language migration changed."
+}
