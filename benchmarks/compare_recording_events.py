@@ -67,6 +67,8 @@ class Identities:
         text = text.replace(escaped + ':', 'recorded-run:').replace(
             '"' + escaped + '"', '"recorded-run"')
         for identity, replacement in (self.treaties | self.operations).items():
+            if identity not in text:
+                continue
             # Rename only whole references to an identity declared in this run.
             text = re.sub(r'(?<![A-Za-z0-9_])' + re.escape(identity) +
                           r'(?![A-Za-z0-9_])',

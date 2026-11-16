@@ -118,6 +118,20 @@ Launch the interactive **Emergent Multi-Avenue Discovery, Refinement & Guild Lea
   - `POST /api/simulate` — Run headless multi-turn simulations via JSON payload (`{"tech_id": "steam_engines", "turns": 25, "subsidy_mode": "crash"}`).
 
 #### 3. Call of Capital Simulation Web Server (`sim_server` / `client/web/server.py`)
+
+For the accelerated full-recording simulation, install the optional encoder and
+build the read helpers with the same Python interpreter used to run the server:
+
+```bash
+python -m pip install -r requirements-performance.txt
+python setup_native.py build_ext --inplace
+```
+
+Rebuild after changing `core/_native_reads.c` or upgrading Python. Missing or
+outdated helpers use the Python implementation automatically. See the
+[32-turn performance measurements](planning/reports/simulation_performance_audit_20261115/implementation/README.md)
+for the workload, recording checks, memory/disk costs and timing limits.
+
 Run the simulation server with a browser/mobile front-end (automatically prints a terminal QR code for LAN mobile/tablet connection):
 
 ```bash
