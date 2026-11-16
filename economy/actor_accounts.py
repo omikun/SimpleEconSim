@@ -296,9 +296,11 @@ def record(region, kind, *, turn=None, payer_id=None, recipient_id=None,
     cutoff = len(history) - 2000
     active_turn = max(event['turn'], getattr(region, '_last_turn', event['turn']),
                       getattr(region, '_economic_opening_turn', event['turn']))
-    region.economic_events = ([e for e in history[:cutoff] if e['turn'] >= active_turn]
-                              + history[cutoff:]
-                              if cutoff > 0 else history)
+    if cutoff > 0:
+        retained = [e for e in history[:cutoff] if e['turn'] >= active_turn]
+        if len(retained) != cutoff:
+            history[:cutoff] = retained
+    region.economic_events = history
     if getattr(getattr(region, 'elite_planner', None), '_active_plans', None):
         from economy.elite_plan_receipts import observe_receipt
         observe_receipt(region, event)
@@ -361,8 +363,11 @@ def begin_turn(region, turn):
 def _index_events(events):
     result = {}
     for event in events:
-        for ident in {event['payer_id'], event['recipient_id']} - {None}:
-            result.setdefault(ident, []).append(event)
+        payer, recipient = event['payer_id'], event['recipient_id']
+        if payer is not None:
+            result.setdefault(payer, []).append(event)
+        if recipient is not None and recipient != payer:
+            result.setdefault(recipient, []).append(event)
     return result
 
 
@@ -388,10 +393,8 @@ def seal_turn(region, turn, event_regions=None):
     starts = getattr(region, '_economic_cash_event_starts', {})
     cash_events = [event for event in cash_events
                    if event['id'] >= starts.get(event['tile'], 1)]
-    wage_events = [event for event_region in unique_event_regions
-                   for event in getattr(event_region, 'economic_events', [])
-                   if event['turn'] == turn
-                   and (event['kind'].startswith('wage_arrears_')
+    wage_events = [event for event in operating_events
+                   if (event['kind'].startswith('wage_arrears_')
                         or (event['kind'] == 'wallet_transfer_in'
                             and event['detail'].get('payment_kind')
                             == 'wage_arrears_paid'))]

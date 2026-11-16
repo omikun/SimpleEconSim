@@ -130,28 +130,29 @@ def emergency_food_surplus(agent, region=None):
     return max(0, agent.inv_get(Goods.food, 0) - reserve)
 
 
+def _order_quantity(return_reason, quantity, reason):
+    if return_reason:
+        return quantity, reason if quantity <= 0 else 'positive_quantity'
+    return quantity
+
+
 def calculate_bid(region, agent, good, good_price, current_desired, agent_recipe,
                   is_employee, mult, *, return_reason=False):
-    def result(quantity, reason):
-        if return_reason:
-            return quantity, reason if quantity <= 0 else 'positive_quantity'
-        return quantity
-
     if getattr(agent, 'business_closed', False):
-        return result(0, 'business_closed')
+        return _order_quantity(return_reason, 0, 'business_closed')
 
     from economy.elite_plan_orders import input_bid
     planned_input = input_bid(region, agent, good)
     if planned_input is not None:
-        return result(planned_input, 'elite_production_plan')
+        return _order_quantity(return_reason, planned_input, 'elite_production_plan')
     from economy.elite_plan_orders import active_plan
     if agent.is_corporation and active_plan(region, agent):
-        return result(0, 'funds_committed_to_production_plan')
+        return _order_quantity(return_reason, 0, 'funds_committed_to_production_plan')
     if agent.is_government:
-        return result(0, 'public_purchases_require_program_order')
+        return _order_quantity(return_reason, 0, 'public_purchases_require_program_order')
 
     if good == Goods.transport and not agent.is_trader:
-        return result(0, 'transport_service_trader_only')
+        return _order_quantity(return_reason, 0, 'transport_service_trader_only')
     if good == Goods.food and not agent.is_corporation and not agent.is_government:
         from food_access import independent_food_inputs
         inputs = independent_food_inputs(agent, region)
@@ -160,15 +161,15 @@ def calculate_bid(region, agent, good, good_price, current_desired, agent_recipe
         missing = max(0, inputs - usable)
         spendable = max(0, agent.remainingCash - own_meal['meal_gap'] * good_price * 1.75)
         affordable = int(spendable // max(.001, good_price * 1.75))
-        return result(min(math.ceil(missing), affordable), 'production_seed_and_input' if missing else 'household_food_after_income')
+        return _order_quantity(return_reason, min(math.ceil(missing), affordable), 'production_seed_and_input' if missing else 'household_food_after_income')
     if agent.is_trader:
         if good == Goods.food:
             from food_access import household_bid
             quantity, demand, _ = household_bid(agent, region, good_price, max(0, agent.remainingCash))
-            return result(quantity, 'trader_food_need_satisfied' if demand['desired'] <= 0
+            return _order_quantity(return_reason, quantity, 'trader_food_need_satisfied' if demand['desired'] <= 0
                           else 'trader_food_unaffordable')
         if agent.trade_good is not None and good != agent.trade_good:
-            return result(0, 'not_selected_trade_good')
+            return _order_quantity(return_reason, 0, 'not_selected_trade_good')
         destination = agent.destination_region
         if destination is not None:
             dest_price = destination.recipes.get(good, {}).get('price', 0)
@@ -178,7 +179,7 @@ def calculate_bid(region, agent, good, good_price, current_desired, agent_recipe
             net_foreign = dest_price * home_per_dest
             t_cost = transport_cost_per_unit(region)
             if net_foreign <= (good_price + t_cost) * (1.0 + min_margin):
-                return result(0, 'destination_margin_not_profitable')
+                return _order_quantity(return_reason, 0, 'destination_margin_not_profitable')
         max_trader_inventory = region.recipes.get(good, {}).get(
             'maxinv', agent_recipe.get('maxinv', 10))
         total_holding = agent.inv_get(good, 0) + agent.inventory_export[good.value] + agent.inventory_foreign[good.value]
@@ -187,28 +188,28 @@ def calculate_bid(region, agent, good, good_price, current_desired, agent_recipe
         space = max(0, max_trader_inventory - total_holding)
         spendable = max(0, agent.remainingCash - region.cost_of_living * 5)
         if space <= 0:
-            return result(0, 'trader_inventory_capacity_full')
+            return _order_quantity(return_reason, 0, 'trader_inventory_capacity_full')
         if spendable < good_price:
-            return result(0, 'trader_cash_below_reserve')
+            return _order_quantity(return_reason, 0, 'trader_cash_below_reserve')
         affordable = spendable // good_price
         bid = min(space, affordable)
-        return result(max(0, bid), 'trader_cash_cannot_buy_unit')
+        return _order_quantity(return_reason, max(0, bid), 'trader_cash_cannot_buy_unit')
     from abundance import order as household_order
     planned = household_order(region, agent, good)
     if planned is not None:
-        return result(planned['quantity'], 'funded_household_basket')
+        return _order_quantity(return_reason, planned['quantity'], 'funded_household_basket')
     if agent.is_corporation and good == agent_recipe.get('setup_good'):
         missing = max(0, agent_recipe.get('setup_units', 1) - agent.inv_get(good, 0))
         payroll = max(0, getattr(agent, 'wage', 0)) * len(agent.employees)
         available = max(0, agent.remainingCash - payroll)
-        return result(min(missing, int(available // (good_price * 1.5))), 'workshop_equipment_unfunded')
+        return _order_quantity(return_reason, min(missing, int(available // (good_price * 1.5))), 'workshop_equipment_unfunded')
     if good == Goods.food and not agent.is_government:
         # Household food already returned above; only business input/store
         # demand can reach this branch.
         from food_access import business_food_target
         desired = max(0, business_food_target(agent, region) - agent.inv_get(good, 0))
         affordable = int(max(0, agent.remainingCash) // (good_price * 1.75)) if good_price > 0 else 0
-        return result(int(min(desired, affordable)), 'business_food_stock_sufficient' if desired <= 0
+        return _order_quantity(return_reason, int(min(desired, affordable)), 'business_food_stock_sufficient' if desired <= 0
                       else 'business_food_unaffordable')
     if not is_employee and input_good(region, agent) == good:
         num_employees = len(agent.employees) if agent.is_corporation else 0
@@ -219,9 +220,9 @@ def calculate_bid(region, agent, good, good_price, current_desired, agent_recipe
         reason = ('production_input_stock_sufficient' if desired <= 0 else
                   'production_input_unaffordable' if affordable <= 0 else
                   'positive_quantity')
-        return result(int(min(desired, affordable)), reason)
+        return _order_quantity(return_reason, int(min(desired, affordable)), reason)
     elif agent.is_corporation:
-        return result(0, 'business_has_no_productive_use')
+        return _order_quantity(return_reason, 0, 'business_has_no_productive_use')
     elif (is_employee or agent.output != good) and agent.remainingCash > good_price:
         if good == Goods.food:
             max_inventory_limit = agent_recipe['maxinv']
@@ -235,10 +236,10 @@ def calculate_bid(region, agent, good, good_price, current_desired, agent_recipe
             reason = ('household_inventory_capacity_full' if num_storable <= 0 else
                       'household_desire_zero' if base_desire <= 0 else
                       'scaled_need_below_one' if bid <= 0 else 'positive_quantity')
-            return result(max(0, min(bid, num_storable)), reason)
+            return _order_quantity(return_reason, max(0, min(bid, num_storable)), reason)
         spendable = max(0.0, agent.remainingCash - 2.0 * getattr(region, 'food_price', 1.0))
         if spendable < good_price:
-            return result(0, 'cash_reserved_for_food')
+            return _order_quantity(return_reason, 0, 'cash_reserved_for_food')
         if good == Goods.wood:
             max_inventory_limit = 3 if mult <= 1.5 else int(3 * min(mult, 2.5))
             eff_desired = min(current_desired, 2)
@@ -247,24 +248,24 @@ def calculate_bid(region, agent, good, good_price, current_desired, agent_recipe
             eff_desired = min(current_desired, 2)
         else:
             if mult <= 1.05 and not getattr(agent, 'is_lord', False):
-                return result(0, 'low_discretionary_consumption_multiplier')
+                return _order_quantity(return_reason, 0, 'low_discretionary_consumption_multiplier')
             max_inventory_limit = max(2, int(2 * min(mult, 3.0)))
             eff_desired = min(current_desired, 2)
         if agent.is_corporation:
             max_inventory_limit *= (1 + len(agent.employees))
         num_storable = max(0, max_inventory_limit - agent.inv_get(good, 0))
         if num_storable <= 0:
-            return result(0, 'household_inventory_capacity_full')
+            return _order_quantity(return_reason, 0, 'household_inventory_capacity_full')
         base_desire = min(eff_desired, int(spendable // good_price)) if good_price > 0 else eff_desired
         bid = min(int(max(base_desire, base_desire * mult)), num_storable)
         reason = ('household_desire_zero' if base_desire <= 0 else 'positive_quantity')
-        return result(max(0, min(bid, num_storable)), reason)
+        return _order_quantity(return_reason, max(0, min(bid, num_storable)), reason)
     if is_employee:
-        return result(0, 'employee_household_branch_not_eligible')
+        return _order_quantity(return_reason, 0, 'employee_household_branch_not_eligible')
     if (not is_employee and agent.output != good and good_price > 0
             and agent.remainingCash <= good_price):
-        return result(0, 'cash_at_or_below_unit_price')
-    return result(0, 'no_applicable_purchase_need')
+        return _order_quantity(return_reason, 0, 'cash_at_or_below_unit_price')
+    return _order_quantity(return_reason, 0, 'no_applicable_purchase_need')
 
 
 def excess_non_producer_saleable(region, agent, good):
@@ -299,11 +300,6 @@ def calculate_ask(region, agent, good, good_price, is_employee, *,
                   return_reason=False):
     from abundance import enabled
     abundance_sale = enabled(region)
-    def result(quantity, reason):
-        if return_reason:
-            return quantity, reason if quantity <= 0 else 'positive_quantity'
-        return quantity
-
     if (good == Goods.food and agent.id == getattr(region, 'scenario_grain_holder_id', None)
             and getattr(region, 'scenario_grain_policy', 'open') == 'hold'):
         stock = max(0, agent.inv_get(Goods.food, 0))
@@ -312,7 +308,7 @@ def calculate_ask(region, agent, good, good_price, is_employee, *,
                        max(0, int(getattr(region, 'scenario_grain_offer_units', 0))))
         reason = ('scenario_grain_policy_reserve' if quantity <= 0 else
                   'positive_quantity')
-        return result(quantity, reason)
+        return _order_quantity(return_reason, quantity, reason)
     if agent.is_trader:
         dest = getattr(agent, 'destination_region', None) or region.destination_region
         if dest is not None:
@@ -321,20 +317,20 @@ def calculate_ask(region, agent, good, good_price, is_employee, *,
             fee = dest.gov.get_trade_fee_multiplier() if dest.gov is not None else getattr(region, '_trade_fee_mult', 0.95)
             foreign_net = dest.recipes.get(good, {}).get('price', 0) * fee * fx_rate
             if good_price <= foreign_net:
-                return result(0, 'trader_inventory_reserved_for_route_sale')
+                return _order_quantity(return_reason, 0, 'trader_inventory_reserved_for_route_sale')
         quantity = max(0, agent.inventory_export[good.value])
-        return result(quantity, 'trader_has_no_export_inventory')
+        return _order_quantity(return_reason, quantity, 'trader_has_no_export_inventory')
     if good == Goods.food and not agent.is_government:
         from food_access import food_surplus
         quantity = food_surplus(agent, region)
-        return result(quantity, 'food_stock_protected_for_meals_or_business')
+        return _order_quantity(return_reason, quantity, 'food_stock_protected_for_meals_or_business')
     if is_employee:
-        return result(0, 'employees_do_not_offer_inventory')
+        return _order_quantity(return_reason, 0, 'employees_do_not_offer_inventory')
     if agent.output != good and agent.output != Goods.gov:
         quantity = excess_non_producer_saleable(region, agent, good)
         reason = ('nonproducer_stock_below_reserve' if agent.inv_get(good, 0) > 0
                   else 'nonproducer_has_no_inventory')
-        return result(quantity, reason)
+        return _order_quantity(return_reason, quantity, reason)
     if agent.output == good or (agent.output == Goods.gov and agent.inv_get(good, 0) > 0):
         cost_to_make = 0.0
         agent_recipe = region.recipes.get(good, {})
@@ -344,12 +340,12 @@ def calculate_ask(region, agent, good, good_price, is_employee, *,
             quantity = max(0, agent.inv_get(good, 0) - food_reserve_units(agent))
             reason = ('producer_food_kept_for_meals' if quantity <= 0
                       and agent.inv_get(good, 0) > 0 else 'producer_has_no_stock')
-            return result(quantity, reason)
+            return _order_quantity(return_reason, quantity, reason)
         elif good_price >= cost_to_make or abundance_sale:
             quantity = max(0, agent.inv_get(good, 0))
-            return result(quantity, 'producer_has_no_stock')
-        return result(0, 'price_below_producer_cost_basis')
-    return result(0, 'no_saleable_stock')
+            return _order_quantity(return_reason, quantity, 'producer_has_no_stock')
+        return _order_quantity(return_reason, 0, 'price_below_producer_cost_basis')
+    return _order_quantity(return_reason, 0, 'no_saleable_stock')
 
 
 def calculate_transport_bid(region, agent, transport_price):
@@ -674,7 +670,8 @@ def _group_zero_order_evidence(rows):
     groups = {}
     for row in rows:
         reason = row['reason']
-        evidence = {key: value for key, value in row.items() if key != 'reason'}
+        evidence = dict(row)
+        del evidence['reason']
         groups.setdefault(reason, []).append(evidence)
     return [{'reason': reason, 'count': len(evidence), 'orders': evidence}
             for reason, evidence in sorted(groups.items())]
@@ -1627,11 +1624,15 @@ def trade(region, t, *, defer_food_price=False):
                                    'zero_buyers': [], 'zero_sellers': []}
                                for g in goods_goods}
         zero_order_evidence = {g: {'buyers': [], 'sellers': []} for g in goods_goods}
+        quote_fields = [(g, g.name, g.value, f'bid_{g.name}', f'ask_{g.name}')
+                        for g in goods_goods]
+        demand_overrides = getattr(region, '_analysis_demand_target_overrides', {}) or {}
+        funding = getattr(region, 'household_budget_funding', {})
         for a in agents:
             if not getattr(a, 'alive', True):
-                for g in goods_goods:
-                    setattr(a, f'bid_{g.name}', 0)
-                    setattr(a, f'ask_{g.name}', 0)
+                for g, good_name, good_index, bid_field, ask_field in quote_fields:
+                    setattr(a, bid_field, 0)
+                    setattr(a, ask_field, 0)
                     zero_order_evidence[g]['buyers'].append(
                         {'agent_id': a.id, 'reason': 'dead_agent_not_evaluated',
                          'cash_affordable_units_at_bid': None,
@@ -1642,9 +1643,9 @@ def trade(region, t, *, defer_food_price=False):
                         {'agent_id': a.id, 'reason': 'dead_agent_not_evaluated'})
                 continue
             if getattr(a, 'military_unit_id', None):
-                for g in goods_goods:
-                    setattr(a, f'bid_{g.name}', 0)
-                    setattr(a, f'ask_{g.name}', 0)
+                for g, good_name, good_index, bid_field, ask_field in quote_fields:
+                    setattr(a, bid_field, 0)
+                    setattr(a, ask_field, 0)
                     zero_order_evidence[g]['buyers'].append(
                         {'agent_id': a.id,
                          'reason': 'military_service_not_market_eligible',
@@ -1665,14 +1666,16 @@ def trade(region, t, *, defer_food_price=False):
             is_corporation = bool(getattr(a, 'is_corporation', False))
             employee_count = len(getattr(a, 'employees', ()))
             trade_good_name = getattr(getattr(a, 'trade_good', None), 'name', None)
-            for g in goods_goods:
+            funding_sources = funding.get(a.id, ())
+            for g, good_name, good_index, bid_field, ask_field in quote_fields:
                 p = prices[g]
                 base_desired = desires[g]
-                d = _analysis_demand_target(region, g, a.id, base_desired)
+                d = (_analysis_demand_target(region, g, a.id, base_desired)
+                     if demand_overrides else int(base_desired))
                 cash_before_funding = float(getattr(a, 'cash', 0.0))
                 remaining_before_funding = float(getattr(a, 'remainingCash', 0.0))
                 inventory_before_order = float(a.inv_get(g, 0))
-                cash_funding_event_ids = list(getattr(region, 'household_budget_funding', {}).get(a.id, []))
+                cash_funding_event_ids = list(funding_sources)
                 if household_order(region, a, g) is None:
                     withdraw_if_needed(region, a, p, d, t=t,
                                        trace_event_ids=cash_funding_event_ids)
@@ -1701,12 +1704,12 @@ def trade(region, t, *, defer_food_price=False):
                         region, kind='market_buyer_order_submitted',
                         record_class='decision', phase='trade',
                         subject={'type': 'tile', 'id': region.name,
-                                 'good': g.name, 'buyer_id': a.id},
+                                 'good': good_name, 'buyer_id': a.id},
                         metric_id='goods.buyer_bid_quantity', unit='units',
                         after=bid_quantity, confidence='exact',
                         explanation_status='submitted_order_inputs_recorded',
                         cause_event_ids=cash_funding_event_ids or None,
-                        inputs={'buyer_id': a.id, 'good': g.name,
+                        inputs={'buyer_id': a.id, 'good': good_name,
                                 'quantity_calculated': bid,
                                 'submitted_quantity': bid_quantity,
                                 'order_rule': bid_rule,
@@ -1779,7 +1782,7 @@ def trade(region, t, *, defer_food_price=False):
                         'reason': ('trader_export_inventory_uses_route_pipeline'
                                    if is_trader else ask_reason),
                         'inventory': float(a.inv_get(g, 0)),
-                        'export_inventory': int(a.inventory_export[g.value])
+                        'export_inventory': int(a.inventory_export[good_index])
                         if is_trader else None,
                         'reference_price': p, 'calculated_ask': ask,
                         'output_good': output_name,
@@ -1817,19 +1820,19 @@ def trade(region, t, *, defer_food_price=False):
                             food_reserve = reserved
                     production_event_id = getattr(
                         getattr(region, '_run_trace', None), '_turn_production_events', {}).get(
-                            (str(a.id), g.name))
+                            (str(a.id), good_name))
                     source_ids = ([production_event_id]
                                   if production_event_id is not None else [])
                     seller_order_event_id = emit(
                         region, kind='market_seller_order_submitted',
                         record_class='decision', phase='trade',
                         subject={'type': 'tile', 'id': region.name,
-                                 'good': g.name, 'seller_id': a.id},
+                                 'good': good_name, 'seller_id': a.id},
                         metric_id='goods.seller_offer_quantity', unit='units',
                         after=int(local_ask), confidence='exact',
                         explanation_status='submitted_offer_inputs_recorded',
                         cause_event_ids=source_ids or None,
-                        inputs={'seller_id': a.id, 'good': g.name,
+                        inputs={'seller_id': a.id, 'good': good_name,
                                 'quantity': int(local_ask), 'offer_rule': offer_rule,
                                 'seller_output': output_name,
                                 'seller_role': ('government' if a.is_government else
@@ -1861,8 +1864,8 @@ def trade(region, t, *, defer_food_price=False):
                         'limit_price': seller_limit,
                         'quantity_event_id': seller_order_event_id,
                     })
-                setattr(a, f'bid_{g.name}', bid)
-                setattr(a, f'ask_{g.name}', ask)
+                setattr(a, bid_field, bid)
+                setattr(a, ask_field, ask)
 
     # Active state concessions alter which funded bids may legally execute.
     # Show the remaining eligible demand in the market totals and later fills.
@@ -1975,9 +1978,13 @@ def trade(region, t, *, defer_food_price=False):
         seller_total_causes = (order_source_events[good]['sellers']
                                + order_source_events[good]['zero_sellers'])
         imp_pool, imp_total = gather_import_pool(region, good)
-        emergency_surplus = (sum(emergency_food_surplus(a, region) for a in agents)
-                             if good == Goods.food and getattr(region.gov, 'emergency_food_policy', False)
-                             else 0)
+        # This assessment reads current stock; end its observations before fills
+        # change anybody's inventory, cash or orders for the next good.
+        from read_observations import read_scope
+        with read_scope():
+            emergency_surplus = (sum(emergency_food_surplus(a, region) for a in agents)
+                                 if good == Goods.food and getattr(region.gov, 'emergency_food_policy', False)
+                                 else 0)
         if good == Goods.food and defer_food_price:
             region._food_market_pending = {'turn': t, 'reference': prices[good],
                 'bids': tb, 'asks': ta, 'imported_asks': imp_total,
@@ -2210,7 +2217,8 @@ def trade(region, t, *, defer_food_price=False):
                 price, desires[good], region.bank, trace_region=region, t=t)
             if charity_bid > 0:
                 from food_access import food_surplus
-                food_askers = [a for a in askers if food_surplus(a, region) > 0]
+                with read_scope():
+                    food_askers = [a for a in askers if food_surplus(a, region) > 0]
                 for seller in food_askers:
                     if charity_bid <= 0 or region.charity.cash < price:
                         break

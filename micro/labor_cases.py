@@ -101,12 +101,13 @@ def _trace_vagrancy_gate(region, turn, *, law_active, workhouse_active):
 def process_default_cases(region, turn):
     cases = getattr(region, 'enforcement_cases', [])
     claims = getattr(region, 'cash_obligations', [])
+    pending_claims = {case.claim_id for case in cases if case.state == 'pending'}
     by_id = {a.id: a for a in getattr(region, 'agents', [])}
     for claim in claims:
         if (claim.status != 'active' or claim.due_turn > turn or claim.balance <= 0
                 or claim.origin not in ('rent', 'survey', 'advance', 'quit_penalty')):
             continue
-        if any(c.claim_id == claim.id and c.state == 'pending' for c in cases):
+        if claim.id in pending_claims:
             continue
         cid = int(getattr(region, '_next_case_id', 1))
         region._next_case_id = cid + 1
@@ -114,6 +115,7 @@ def process_default_cases(region, turn):
         case = EnforcementCase(cid, kind, claim.debtor_id,
                                claim.collateral_plot_id, claim.id, turn, turn + 1)
         cases.append(case)
+        pending_claims.add(claim.id)
         _trace_case(region, turn, case, 'overdue_claim_awaiting_hearing',
                     state_before='not_created',
                     inputs={'claim_origin': claim.origin,
@@ -129,11 +131,14 @@ def process_default_cases(region, turn):
                          (getattr(a, 'is_police', False) or a.social_class == 'constable')),
                         key=lambda a: a.id)
     resolved = []
+    claims_by_id = {}
+    for claim in claims:
+        claims_by_id.setdefault(claim.id, claim)
     for case in sorted(cases, key=lambda c: c.id):
         if case.kind not in ('foreclosure', 'quit_penalty') or case.state != 'pending' or case.earliest_turn > turn:
             continue
         state_before = case.state
-        claim = next((c for c in claims if c.id == case.claim_id), None)
+        claim = claims_by_id.get(case.claim_id)
         if claim is None or claim.status in ('paid', 'canceled'):
             case.state, case.outcome = 'closed', 'claim settled before hearing'
             _trace_case(region, turn, case, 'claim_settled_before_hearing',
@@ -250,6 +255,8 @@ def process_vagrancy_cases(region, turn):
     if not law_active or not workhouse_active:
         return []
     case_open_event_ids = {}
+    pending_people = {case.target_person_id for case in cases
+                      if case.kind == 'vagrancy' and case.state == 'pending'}
     for person in sorted(region.agents, key=lambda a: a.id):
         dispossessed = person.social_class == 'dispossessed'
         plotless_poor = (getattr(person, 'assigned_plot_id', None) is None
@@ -259,13 +266,13 @@ def process_vagrancy_cases(region, turn):
                 and not getattr(person, 'is_lord', False) and person.employer is None
                 and not getattr(person, 'in_workhouse', False)
                 and (dispossessed or plotless_poor)
-                and not any(c.kind == 'vagrancy' and c.target_person_id == person.id
-                            and c.state == 'pending' for c in cases)):
+                and person.id not in pending_people):
             cid = int(getattr(region, '_next_case_id', 1))
             region._next_case_id = cid + 1
             case = EnforcementCase(cid, 'vagrancy', person.id, None, None,
                                   turn, turn)
             cases.append(case)
+            pending_people.add(person.id)
             open_event_id = _trace_case(
                 region, turn, case, 'vagrancy_eligibility_met',
                 state_before='not_created',

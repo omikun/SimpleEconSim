@@ -270,15 +270,16 @@ def _collect_proposals(region, turn, counts, people, firms, independent):
                 continue
             decision = evaluate_offer(person, firm, region, turn, tightness=tightness,
                                       career_phase=True, funded=funded[firm.id])
+            better = decision.accepted and improves(decision.offered_wage - penalty, firm.output, firm)
             if not decision.accepted:
                 _record_labor_decision(region, decision)
-            elif not improves(decision.offered_wage - penalty, firm.output, firm):
+            elif not better:
                 from dataclasses import replace
                 _record_labor_decision(region, replace(decision, accepted=False, reason='lower_feasible_return'))
             assessed.append({'profession': firm.output.name, 'firm_id': firm.id,
                              'return': decision.offered_wage - penalty,
                              'feasibility': decision.reason})
-            if decision.accepted and improves(decision.offered_wage - penalty, firm.output, firm):
+            if better:
                 options.append((decision.offered_wage - penalty, firm.output, firm, decision, 'funded wage'))
         # Select a viable low-disruption route before comparing gains across
         # seekers. A familiar trade beats a distant speculative high return.

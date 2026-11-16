@@ -100,37 +100,14 @@ def independent_return(region: Any, worker: Any, good: Goods,
         if not incumbent and not funding_quote(region, worker, setup_cost + 2 * input_cost + 2 * meal_cost,
                                               cur_turn, activity=good)['funded']:
             return 0.0, 'workshop equipment or input capital unavailable'
-    recent_sales = list(getattr(region, 'sold_log', {}).get(good, []))[-6:]
-    if recent_sales:
-        weights = [idx + 1 for idx in range(len(recent_sales))]
-        smoothed_sales = sum(s * w for s, w in zip(recent_sales, weights)) / sum(weights)
-    else:
-        smoothed_sales = 0.0
-    if recipe.get('setup_good'):
-        # A new workshop may serve real, funded unfilled household orders even
-        # before the first sale. A posted quote by itself is still no market.
-        buyers = {a.id: a for a in region.agents if getattr(a, 'alive', True)}
-        funded_orders = 0.0
-        price = max(.001, float(recipe.get('price', 0.0)))
-        for ident, plan in getattr(region, 'household_orders', {}).items():
-            order = plan.get(good, {})
-            buyer = buyers.get(ident)
-            if buyer is not None and order.get('limit', 0) >= price:
-                funded_orders += min(order.get('quantity', 0), max(0, buyer.cash) / price)
-        stocked = sum(a.inv_get(good, 0) for a in region.agents if getattr(a, 'alive', True))
-        smoothed_sales = max(smoothed_sales, max(0.0, funded_orders - stocked))
+    from economy.livelihood_market import reachable_sales, input_supply
+    smoothed_sales = reachable_sales(region, good)
     is_incumbent = incumbent
     effective_producers = max(1, producer_count if is_incumbent else producer_count + 1)
     input_supply_factor = 1.0
     if input_qty > 0 and input_good is not None:
-        recent_in_prod = list(getattr(region, 'production_log', {}).get(input_good, []))[-4:]
-        recent_in_sold = list(getattr(region, 'sold_log', {}).get(input_good, []))[-4:]
-        in_hist = recent_in_prod or recent_in_sold
-        if in_hist:
-            avg_in_avail = max(
-                sum(recent_in_prod) / len(recent_in_prod) if recent_in_prod else 0.0,
-                sum(recent_in_sold) / len(recent_in_sold) if recent_in_sold else 0.0,
-            )
+        avg_in_avail = input_supply(region, input_good)
+        if avg_in_avail is not None:
             total_in_needed = max(1.0, effective_producers * input_qty)
             input_supply_factor = min(1.0, avg_in_avail / total_in_needed)
             if not is_incumbent and input_supply_factor < 0.75 and worker.inv_get(input_good, 0) < input_qty:

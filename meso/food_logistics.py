@@ -280,32 +280,35 @@ def dispatch_province_food(province, turn):
     tile_names = {tile.name for tile in network}
     destinations = []
     sources = []
-    for tile in network:
-        residents = _residents(tile)
-        if not residents:
-            continue
-        hungry_share = sum(a.calorie_deficit_kcal > 0 for a in residents) / len(residents)
-        meal_gap = sum(max(0, appetite_units(a) - a.inv_get(Goods.food, 0))
-                       for a in residents)
-        if hungry_share >= 0.1 and meal_gap:
-            destinations.append((tile, hungry_share, meal_gap))
-        if tile not in province.tiles:
-            continue
-        donors = []
-        available = 0
-        for person in tile.agents:
-            if (not person.alive or person.is_government
-                    or getattr(person, 'military_unit_id', None)):
+    # Assessment ends before dispatch changes stock, claims or hauler wages.
+    from read_observations import read_scope
+    with read_scope():
+        for tile in network:
+            residents = _residents(tile)
+            if not residents:
                 continue
-            from food_access import protected_food
-            reserve = (protected_food(person, tile, emergency=True) if person.is_corporation
-                       else max(2 * appetite_units(person), protected_food(person, tile, emergency=True)))
-            surplus = max(0, person.inv_get(Goods.food, 0) - reserve)
-            if surplus:
-                donors.append((person, surplus))
-                available += levy_capacity(person, reserve)
-        if available > 4 * len(residents) and hungry_share < 0.1:
-            sources.append((tile, available, donors))
+            hungry_share = sum(a.calorie_deficit_kcal > 0 for a in residents) / len(residents)
+            meal_gap = sum(max(0, appetite_units(a) - a.inv_get(Goods.food, 0))
+                           for a in residents)
+            if hungry_share >= 0.1 and meal_gap:
+                destinations.append((tile, hungry_share, meal_gap))
+            if tile not in province.tiles:
+                continue
+            donors = []
+            available = 0
+            for person in tile.agents:
+                if (not person.alive or person.is_government
+                        or getattr(person, 'military_unit_id', None)):
+                    continue
+                from food_access import protected_food
+                reserve = (protected_food(person, tile, emergency=True) if person.is_corporation
+                           else max(2 * appetite_units(person), protected_food(person, tile, emergency=True)))
+                surplus = max(0, person.inv_get(Goods.food, 0) - reserve)
+                if surplus:
+                    donors.append((person, surplus))
+                    available += levy_capacity(person, reserve)
+            if available > 4 * len(residents) and hungry_share < 0.1:
+                sources.append((tile, available, donors))
     emit(province.tiles[0], kind='food_relief_network_assessment',
          record_class='decision', phase='local',
          subject={'type': 'province', 'id': province.name},
