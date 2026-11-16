@@ -8,8 +8,10 @@ import cProfile
 import gc
 import hashlib
 import json
+import os
 from pathlib import Path
 import random
+import resource
 from statistics import mean, median
 import subprocess
 import sys
@@ -30,6 +32,9 @@ def latency(rows):
 
 
 def run(args):
+    if args.python_reads:
+        # Isolate the optional extension's benefit without moving build files.
+        sys.modules['_native_reads'] = None
     import numpy as np
     from sim_server.sim_server import SimServer
     from world_config import ElitePlanningConfig
@@ -37,14 +42,35 @@ def run(args):
     from benchmarks.profile_default_turns import summarize_profile
     from simulation_semantics import normalized_metrics
     from scripts.record_nation_economy import signature
+    from benchmarks.turn_sampler import TurnSampler
+    from native_acceleration import source_signature as native_signature
     random.seed(args.seed); np.random.seed(args.seed)
     source = signature()
+    def recording_signature():
+        digest = hashlib.sha256()
+        for path in sorted((ROOT / 'trace').glob('*.py')):
+            digest.update(path.name.encode()); digest.update(path.read_bytes())
+        return digest.hexdigest()
+    recording_source = recording_signature()
+    native_source = native_signature()
+    try:
+        import _native_reads
+    except ImportError:
+        native_binary = None
+    else:
+        if _native_reads.SOURCE_SHA256 != native_source:
+            raise RuntimeError('Native helper is stale; rebuild it before measurement')
+        native_binary = hashlib.sha256(Path(_native_reads.__file__).read_bytes()).hexdigest()
     started = time.perf_counter()
     server = SimServer(seed=args.seed, terrain_seed=args.seed, nation_seed=args.seed,
                        topology='hex', trace_enabled=args.trace,
                        elite_planning_config=ElitePlanningConfig(mode='active'))
     construction = time.perf_counter()-started
+    gc_thresholds = gc.get_threshold()
+    if args.gc_threshold0 is not None:
+        gc.set_threshold(args.gc_threshold0, *gc_thresholds[1:])
     rows, profiles = [], []
+    sampler = TurnSampler()
     gc_times, gc_started = [0.0, 0.0, 0.0], {}
     def gc_timing(phase, info):
         generation = info['generation']
@@ -63,13 +89,21 @@ def run(args):
                 if profiler:
                     profiler.enable()
                 try:
-                    server.step()
+                    if turn in args.sample_turns:
+                        with sampler.record():
+                            server.step()
+                    else:
+                        server.step()
+                    if (args.gc_threshold0 is not None or args.final_gc) and turn == args.turns:
+                        # Charge a complete final collection to the last step.
+                        # A longer interval must not hide deferred cleanup.
+                        gc.collect()
                 finally:
                     if profiler:
                         profiler.disable()
                 seconds = time.perf_counter()-started
                 actors = {a.id: a for tile in server.tiles for a in tile.agents}
-                row = dict(turn=turn, seconds=seconds, profiled=bool(profiler),
+                row = dict(turn=turn, seconds=seconds, profiled=bool(profiler) or turn in args.sample_turns,
                     people=sum(a.alive and not a.is_corporation and not a.is_government for a in actors.values()),
                     actors=len(actors), firms=sum(a.alive and a.is_corporation for a in actors.values()))
                 rows.append(row)
@@ -90,15 +124,36 @@ def run(args):
             tiles=len(server.tiles), construction_seconds=construction, turns=rows,
             latency=latency(rows), last_ten_latency=latency(rows[-10:]),
             profiles=profiles, prototype_counts=counts, flags=server.gameplay_flags.as_dict(),
+            sampling=sampler.report() if sampler.samples else None,
+            gc_thresholds=list(gc.get_threshold()),
+            thread_switch_interval=sys.getswitchinterval(),
+            allocator=os.environ.get('PYTHONMALLOC', 'default'),
+            final_gc_charged=args.gc_threshold0 is not None or args.final_gc,
+            peak_rss_bytes=resource.getrusage(resource.RUSAGE_SELF).ru_maxrss *
+                           (1 if sys.platform == 'darwin' else 1024),
             settings=server.elite_planning_config.as_dict(),
             metrics_digest=hashlib.sha256(json.dumps(sorted(metrics.items()), sort_keys=True).encode()).hexdigest(),
             python_rng=hashlib.sha256(repr(random.getstate()).encode()).hexdigest(),
             numpy_rng=hashlib.sha256(repr(np.random.get_state()).encode()).hexdigest(),
             violations=server.violations,
+            recording_signature=recording_source,
+            native_source_signature=native_source, native_binary_signature=native_binary,
+            native_source_unchanged=native_source == native_signature(),
+            native_binary_unchanged=native_binary is None or native_binary == hashlib.sha256(
+                Path(_native_reads.__file__).read_bytes()).hexdigest(),
+            recording_source_unchanged=recording_source == recording_signature(),
             notes=['Full 81-tile world; all gameplay flags retained, active planning.',
                    'No UI, HTTP server or economic-inspector recorder.',
                    'Construction, output collection and state diagnostics are outside measured steps.',
                    'cProfile distorts timing; profiled turns are excluded from latency summaries.'])
+        if server.run_trace is not None:
+            from trace_json_capture import JSON_ENCODER_NAME
+            trace = server.run_trace
+            trace.publish()
+            report['recording'] = dict(encoder=JSON_ENCODER_NAME, path=str(trace.path), bytes=trace.path.stat().st_size,
+                                      writer_stats=dict(trace._compact_writer.stats),
+                                      events=trace.event_count, expanded_events=trace.count,
+                                      digest=trace.digest)
         if args.state:
             from simulation_semantics import canonical_state, state_digest
             state = canonical_state(server.tiles, server.nations, extra={'turn':server.turn})
@@ -106,8 +161,9 @@ def run(args):
             with (args.output/'state.json').open('w') as stream:
                 json.dump(state, stream)
         (args.output/'report.json').write_text(json.dumps(report,indent=2)+'\n')
-        if not report['source_unchanged']:
-            raise RuntimeError('Gameplay source changed during measurement')
+        if not all(report[field] for field in ('source_unchanged', 'recording_source_unchanged',
+                                               'native_source_unchanged', 'native_binary_unchanged')):
+            raise RuntimeError('Simulation source or native binary changed during measurement')
         print('Completed',args.output/'report.json',flush=True)
         if args.profile_after:
             # Preserve all 32 native timings and the exact comparison boundary.
@@ -119,6 +175,7 @@ def run(args):
                 turn=server.turn, report=summarize_profile(path, ROOT)), indent=2)+'\n')
             print('Completed extra profile at turn', server.turn, flush=True)
     finally:
+        gc.set_threshold(*gc_thresholds)
         if args.gc_stats:
             gc.callbacks.remove(gc_timing)
         if server.run_trace is not None:
@@ -130,16 +187,25 @@ def main():
     p.add_argument('--seed',type=int,default=4243)
     p.add_argument('--turns',type=int,default=32)
     p.add_argument('--profile-turns',type=int,nargs='*',default=[])
+    p.add_argument('--sample-turns',type=int,nargs='*',default=[], help='Wall-stack sampling instead of native timing on selected turns')
     p.add_argument('--trace',action='store_true')
+    p.add_argument('--python-reads', action='store_true',
+                   help='Measure the Python fallback without loading the optional read extension')
     p.add_argument('--gc-stats',action='store_true', help='Measure collector pauses within each step')
+    p.add_argument('--gc-threshold0',type=int,
+                   help='Experiment with collection frequency; a final full collection is included in timing')
+    p.add_argument('--final-gc', action='store_true',
+                   help='Charge a final complete collection to the last turn, with production thresholds')
     p.add_argument('--prototype',choices=['baseline','migration','read-scans'],default='baseline')
     p.add_argument('--state',action='store_true')
     p.add_argument('--profile-after',action='store_true',
                    help='Profile one extra turn after capturing the native run and comparison state')
     p.add_argument('--output',type=Path,required=True)
     args = p.parse_args()
-    if args.turns < 1 or any(t<1 or t>args.turns for t in args.profile_turns):
+    if args.turns < 1 or any(t<1 or t>args.turns for t in args.profile_turns+args.sample_turns):
         p.error('Invalid turn coverage')
+    if args.gc_threshold0 is not None and args.gc_threshold0 < 1:
+        p.error('GC threshold must be positive')
     args.output.mkdir(parents=True,exist_ok=True)
     if (args.output/'report.json').exists():
         p.error('Report exists; choose another output directory')
