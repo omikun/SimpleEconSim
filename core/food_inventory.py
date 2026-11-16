@@ -10,8 +10,8 @@ SCALE = 1000
 EDIBLE = frozenset((int(Goods.food), int(Goods.prepared_food)))
 
 
-def milli(value):
-    return int((Decimal(str(value)) * SCALE).quantize(Decimal('1'), rounding=ROUND_HALF_EVEN))
+def milli(value, _quantum=Decimal('1')):
+    return int((Decimal(str(value)) * SCALE).quantize(_quantum, rounding=ROUND_HALF_EVEN))
 
 
 def _encode(index, value):
@@ -28,11 +28,15 @@ class FoodInventory(list):
         super().__init__(_encode(i, v) for i, v in enumerate(values))
 
     def __getitem__(self, index):
-        if isinstance(index, slice):
-            return list(self)[index]
         value = list.__getitem__(self, index)
-        i = index if index >= 0 else len(self) + index
-        return value / SCALE if i in EDIBLE else value
+        try:
+            edible = index in EDIBLE or (index < 0 and len(self) + index in EDIBLE)
+        except TypeError:
+            if isinstance(index, slice):
+                return list(self)[index]
+            i = index if index >= 0 else len(self) + index
+            edible = i in EDIBLE
+        return value / SCALE if edible else value
 
     def __setitem__(self, index, value):
         if isinstance(index, slice):
@@ -69,3 +73,13 @@ class FoodInventory(list):
 
     def __reduce_ex__(self, protocol):
         return type(self), (list(self),)
+
+
+def _install_native_reader():
+    from native_acceleration import backend
+    native = backend()
+    if native is not None:
+        native.install_inventory(FoodInventory, EDIBLE, SCALE)
+
+
+_install_native_reader()

@@ -8,11 +8,14 @@ Context-local storage keeps these caches outside saved game objects.
 from contextlib import contextmanager
 from contextvars import ContextVar
 from functools import wraps
+from native_acceleration import backend
 
 _current = ContextVar('economic_read_observations', default=None)
 
 
 class _Window:
+    __slots__ = ('physical', 'financial')
+
     def __init__(self, physical, financial):
         self.physical = physical
         self.financial = financial
@@ -83,6 +86,9 @@ def _observed(function, *, financial):
     Unhashable test/compatibility objects fall back to uncached evaluation.
     Callers must treat the query's returned collections as read-only.
     """
+    native = backend()
+    if native is not None:
+        return wraps(function)(native.observer(_current, function, financial))
     @wraps(function)
     def read(*args, **kwargs):
         window = _current.get()
