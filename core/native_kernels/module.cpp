@@ -6,8 +6,13 @@
 #include "trace_rows.hpp"
 #include "farm_work.hpp"
 #include "json_freeze.hpp"
+#include "career_columns.hpp"
 
 static PyMethodDef methods[] = {
+    {"career_proposal_stats", career_proposal_stats, METH_NOARGS,
+     "Report native frame usage outside saved economic state."},
+    {"career_proposals", career_proposals, METH_VARARGS,
+     "Compare a regional career frame through native columns and stable candidate ranking."},
     {"make_json_freezer", make_json_freezer, METH_O,
      "Bind an exact-builtin evidence copier and its Python reference."},
     {"index_farm_work", index_farm_work, METH_VARARGS,

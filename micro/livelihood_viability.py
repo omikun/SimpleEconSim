@@ -24,7 +24,7 @@ def secured_meals(region, person, good, expected_return, employer=None, market=N
     return min(required, family['available'] / 10 + potential(person, region) + retained + purchase)
 
 
-def assess(region, person, turn, expected_return):
+def assess(region, person, turn, expected_return, *, persist=True):
     from households import demand
     from career_transitions import profession
     family = demand(person, region, reserve_turns=0)
@@ -70,5 +70,6 @@ def assess(region, person, turn, expected_return):
            'wood_buffer_value': wood_buffer, 'uncovered_resource_cost': gap,
            'cash_runway': runway, 'liquid_funds': liquid,
            'employer_id': employer.id if employer else None, 'field_access': field}
-    person.livelihood_viability = row
+    if persist:
+        person.livelihood_viability = row
     return row

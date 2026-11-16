@@ -43,6 +43,16 @@ def potential_commons_food(worker: Any, region: Any) -> int:
     return min(4, max(0, int(BASE_FORAGE_YIELD * access * fertility)))
 
 
+def independent_recipe_gate(recipe, good):
+    """Region-wide feasibility shared by candidate forecasts within a phase."""
+    if recipe.get('import_only') or recipe.get('production', 0) <= 0:
+        return 'not locally producible'
+    if good not in (Goods.food, Goods.wood, Goods.wool, Goods.cotton,
+                    Goods.furniture, Goods.cloth, Goods.prepared_food):
+        return 'no independent local market'
+    return None
+
+
 def independent_return(region: Any, worker: Any, good: Goods,
                        producer_count: int, turn: int | None = None) -> tuple[float, str]:
     """Expected *reachable* cash sales plus food kept for the worker's meal.
@@ -54,11 +64,9 @@ def independent_return(region: Any, worker: Any, good: Goods,
     from economy.credit_policy import funding_quote
     cur_turn = int(turn if turn is not None else (getattr(region, '_last_turn', 0) or 0))
     recipe = getattr(region, 'recipes', {}).get(good, {})
-    if recipe.get('import_only') or recipe.get('production', 0) <= 0:
-        return 0.0, 'not locally producible'
-    if good not in (Goods.food, Goods.wood, Goods.wool, Goods.cotton,
-                    Goods.furniture, Goods.cloth, Goods.prepared_food):
-        return 0.0, 'no independent local market'
+    recipe_gate = independent_recipe_gate(recipe, good)
+    if recipe_gate is not None:
+        return 0.0, recipe_gate
     from livelihood_access import effective_access, due_cash_for
     if good in (Goods.food, Goods.cotton) and effective_access(worker, region, 'field') <= 0:
         return 0.0, 'no usable field right'
