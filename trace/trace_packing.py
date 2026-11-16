@@ -7,6 +7,7 @@ Each batch is self-contained, so seeking needs no unbounded history replay.
 import json
 import math
 from collections import deque
+from native_acceleration import kernels
 
 CONTEXT = ('schema_version', 'run_id', 'branch_id', 'turn', 'epoch', 'phase',
            'kind', 'record_class', 'confidence', 'explanation_status')
@@ -150,7 +151,7 @@ def canonical(value):
     return _CANONICAL_ENCODER.encode(value)
 
 
-def freeze(value, budget):
+def python_freeze(value, budget):
     """Capture mutable inputs now, while validating JSON without serializing it.
 
     The budget is a conservative buffer estimate, not an on-disk byte count.
@@ -174,7 +175,7 @@ def freeze(value, budget):
         estimated = 4 * len(value) + 2
         for key, item in value.items():
             if type(key) is not str:
-                return freeze(json.loads(canonical(value)), budget)
+                return python_freeze(json.loads(canonical(value)), budget)
             estimated += (6 if key.isascii() else 12) * len(key)
             item_type = type(item)
             if item_type is str:
@@ -186,16 +187,24 @@ def freeze(value, budget):
                 if not math.isfinite(item): raise ValueError('Out of range float values are not JSON compliant')
                 estimated += 32; result[key] = item
             else:
-                result[key] = freeze(item, budget)
+                result[key] = python_freeze(item, budget)
         budget[0] += estimated
         return result
     if isinstance(value, (list, tuple)):
         budget[0] += 2 * len(value) + 2
-        return [freeze(item, budget) for item in value]
+        return [python_freeze(item, budget) for item in value]
     # Match JSON's supported scalar subclasses; unsupported native objects fail.
     if isinstance(value, (str, int)):
-        return freeze(str(value) if isinstance(value, str) else int(value), budget)
+        return python_freeze(str(value) if isinstance(value, str) else int(value), budget)
     raise TypeError(f'Object of type {kind.__name__} is not JSON serializable')
+
+
+def _freezer():
+    native = kernels()
+    return native.make_json_freezer(python_freeze) if native is not None else python_freeze
+
+
+freeze = _freezer()
 
 
 def _coverage(row):

@@ -1,0 +1,45 @@
+{
+  "observer-legacy": {
+    "latency": {
+      "turns": 32,
+      "mean": 1.331348496132705,
+      "median": 1.1978477709926665,
+      "p95": 2.1559989580418915,
+      "maximum": 2.200979124987498,
+      "below_one_second": 10
+    },
+    "metrics_digest": "aac9f93388a96361514e5e74eedd7aa93215e977b858db7a095e3aaf9dcccd99",
+    "python_rng": "30dcc4d9d3463952f625ffd98a6db7c626b0b922281fcb0e7814edc7b6b84816",
+    "numpy_rng": "a9e64ea95edde1734abbb9c2b4e28caff70f5b879a606fbe5dbfcee82fba57f2",
+    "source_signature": "ff51376f72346cbf21b833c4f7a2b6013c078666f9bbec6c58668ac9f6c13775",
+    "kernel_source_signature": "1bb98f66566977e662b5ac3c2a4467bd9725bd361eac83b57d280bd3f333b896",
+    "cache_totals": {
+      "calls": 6715927,
+      "fast_hits": 0,
+      "legacy_hits": 3126776,
+      "evaluations": 3589151
+    }
+  },
+  "observer-cpp": {
+    "latency": {
+      "turns": 32,
+      "mean": 1.3291425483475905,
+      "median": 1.2095233955187723,
+      "p95": 2.1621447089128196,
+      "maximum": 2.234157457947731,
+      "below_one_second": 10
+    },
+    "metrics_digest": "aac9f93388a96361514e5e74eedd7aa93215e977b858db7a095e3aaf9dcccd99",
+    "python_rng": "30dcc4d9d3463952f625ffd98a6db7c626b0b922281fcb0e7814edc7b6b84816",
+    "numpy_rng": "a9e64ea95edde1734abbb9c2b4e28caff70f5b879a606fbe5dbfcee82fba57f2",
+    "source_signature": "ff51376f72346cbf21b833c4f7a2b6013c078666f9bbec6c58668ac9f6c13775",
+    "kernel_source_signature": "1bb98f66566977e662b5ac3c2a4467bd9725bd361eac83b57d280bd3f333b896",
+    "cache_totals": {
+      "calls": 6715927,
+      "fast_hits": 2518057,
+      "legacy_hits": 608719,
+      "evaluations": 3589151
+    }
+  },
+  "decision": "Discarded: negligible wall-time difference (0.17%), main-thread CPU increased; no production activation."
+}

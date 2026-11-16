@@ -1,0 +1,32 @@
+{
+  "household-python": {
+    "latency": {
+      "turns": 32,
+      "mean": 1.31576099612721,
+      "median": 1.1934350209776312,
+      "p95": 2.0211634589359164,
+      "maximum": 2.1795570000540465,
+      "below_one_second": 7
+    },
+    "source_signature": "70f52c37a3d9abc63fd6bbd6d9c52f0395febf10acdae99a846eb7db203b7bff",
+    "kernel_source_signature": "85986102143b3375b2105dc2b76d76c667484743149a9b8bf7e5ee91ff488cdd",
+    "metrics_digest": "aac9f93388a96361514e5e74eedd7aa93215e977b858db7a095e3aaf9dcccd99",
+    "python_rng": "30dcc4d9d3463952f625ffd98a6db7c626b0b922281fcb0e7814edc7b6b84816",
+    "numpy_rng": "a9e64ea95edde1734abbb9c2b4e28caff70f5b879a606fbe5dbfcee82fba57f2"
+  },
+  "household-cpp": {
+    "latency": {
+      "turns": 32,
+      "mean": 1.3345059713465162,
+      "median": 1.259154666098766,
+      "p95": 2.0004954158794135,
+      "maximum": 2.0748191671445966,
+      "below_one_second": 8
+    },
+    "source_signature": "70f52c37a3d9abc63fd6bbd6d9c52f0395febf10acdae99a846eb7db203b7bff",
+    "kernel_source_signature": "85986102143b3375b2105dc2b76d76c667484743149a9b8bf7e5ee91ff488cdd",
+    "metrics_digest": "aac9f93388a96361514e5e74eedd7aa93215e977b858db7a095e3aaf9dcccd99",
+    "python_rng": "30dcc4d9d3463952f625ffd98a6db7c626b0b922281fcb0e7814edc7b6b84816",
+    "numpy_rng": "a9e64ea95edde1734abbb9c2b4e28caff70f5b879a606fbe5dbfcee82fba57f2"
+  }
+}

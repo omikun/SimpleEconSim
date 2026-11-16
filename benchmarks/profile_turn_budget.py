@@ -46,6 +46,9 @@ def run(args):
     if args.python_farm_work:
         import farm_work
         farm_work.index_work = lambda *a, **kw: None
+    if args.python_freeze:
+        import trace_packing
+        trace_packing.freeze = trace_packing.python_freeze
     import numpy as np
     from sim_server.sim_server import SimServer
     from world_config import ElitePlanningConfig
@@ -157,6 +160,7 @@ def run(args):
             python_hash_seed=os.environ.get('PYTHONHASHSEED'),
             python_trace_rows=args.python_trace_rows,
             python_farm_work=args.python_farm_work,
+            python_freeze=args.python_freeze,
             final_gc_charged=args.gc_threshold0 is not None or args.final_gc,
             peak_rss_bytes=resource.getrusage(resource.RUSAGE_SELF).ru_maxrss *
                            (1 if sys.platform == 'darwin' else 1024),
@@ -179,6 +183,14 @@ def run(args):
                    'No UI, HTTP server or economic-inspector recorder.',
                    'Construction, output collection and state diagnostics are outside measured steps.',
                    'cProfile distorts timing; profiled turns are excluded from latency summaries.'])
+        readers = {}
+        for module in tuple(sys.modules.values()):
+            for value in tuple(getattr(module, '__dict__', {}).values()):
+                cls = type(value)
+                if cls.__name__ == 'ObservationReader' and cls.__module__ == '_native_reads':
+                    readers[id(value)] = value
+        report['observation_caches'] = [dict(name=getattr(reader, '__qualname__', ''),
+            **type(reader).cache_stats(reader)) for reader in readers.values()]
         if server.run_trace is not None:
             from trace_json_capture import JSON_ENCODER_NAME
             trace = server.run_trace
@@ -231,6 +243,8 @@ def main():
                    help='Keep C++ accounts but use the reference causal-row builder')
     p.add_argument('--python-farm-work', action='store_true',
                    help='Keep other C++ kernels but use the original dense farm work scans')
+    p.add_argument('--python-freeze', action='store_true',
+                   help='Keep other C++ kernels but copy recording evidence in Python')
     p.add_argument('--gc-stats',action='store_true', help='Measure collector pauses within each step')
     p.add_argument('--gc-threshold0',type=int,
                    help='Experiment with collection frequency; a final full collection is included in timing')

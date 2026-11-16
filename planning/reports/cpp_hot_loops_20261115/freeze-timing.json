@@ -1,0 +1,569 @@
+{
+  "freeze-final-python": {
+    "latency": {
+      "turns": 32,
+      "mean": 1.2794205273894477,
+      "median": 1.2059908960945904,
+      "p95": 1.9514810838736594,
+      "maximum": 2.0938017501030117,
+      "below_one_second": 10
+    },
+    "last_ten_latency": {
+      "turns": 10,
+      "mean": 1.7079033626941964,
+      "median": 1.670351333450526,
+      "p95": 2.0938017501030117,
+      "maximum": 2.0938017501030117,
+      "below_one_second": 0
+    },
+    "source_signature": "a10ed8f82be22d1d9b468e02c81c93c43f17185efde58fe9bed6b8b269acd8f1",
+    "recording_signature": "1ac197dd383328b8d7093c4fff6a7ba39b960c6b92a1cdbd208d1c34279eab22",
+    "native_source_signature": "a7d77c5ce3888db25bc837fa04b7f7e80373248c7b7fb66ca8c735da3c5d3352",
+    "native_binary_signature": "ec37afd19fa2360e791ca3ff7fa9dcef1b00b965bdbcc23e886b19778a356c21",
+    "kernel_source_signature": "e660813c5b15f7a852d78cf0bfa21957a7a286f5dd094623325f34f6d92d7de4",
+    "kernel_binary_signature": "73d4bb84b4cc0d1dbc0949306bc1367d97ae0476387cf5a4464bcc542900e609",
+    "metrics_digest": "aac9f93388a96361514e5e74eedd7aa93215e977b858db7a095e3aaf9dcccd99",
+    "python_rng": "30dcc4d9d3463952f625ffd98a6db7c626b0b922281fcb0e7814edc7b6b84816",
+    "numpy_rng": "a9e64ea95edde1734abbb9c2b4e28caff70f5b879a606fbe5dbfcee82fba57f2",
+    "python_hash_seed": "0",
+    "flags": {
+      "nation_ai": true,
+      "construction_projects": true,
+      "private_technology_adoption": true,
+      "wage_quotes": true,
+      "trade_epidemic_spread": true,
+      "migration": true,
+      "frontier_claims": true,
+      "regime": true,
+      "military": true,
+      "wars": true,
+      "diplomacy": true,
+      "innovation": true,
+      "popular_resistance": true,
+      "imperialism": true,
+      "sovereign_bonds": true,
+      "scenario_progression": true,
+      "workhouse": true,
+      "elite_planning": true,
+      "career_mobility": true,
+      "workplace_resistance": true,
+      "foraging": true,
+      "wilderness": true,
+      "feudal_tribute": true,
+      "abundance": true,
+      "national_food_logistics": true,
+      "food_spoilage": true,
+      "food_relief": true,
+      "household_food": true,
+      "taxation": true,
+      "profits": true,
+      "household_lifecycle": true,
+      "local_market": true,
+      "labor_market": true,
+      "wages": true,
+      "production": true,
+      "independent_input_requests": true,
+      "forex": true,
+      "regional_trade": true,
+      "land_rent": true,
+      "crop_credit": true,
+      "crop_share_tenancy": true,
+      "alienation": true,
+      "pollution": true,
+      "disease": true,
+      "factions": true,
+      "unrest": true
+    },
+    "settings": {
+      "mode": "active",
+      "max_decisions": 3,
+      "horizon": 4,
+      "max_states": 200,
+      "world_max_states": 2000,
+      "replans": 2
+    },
+    "final_gc_charged": true,
+    "peak_rss_bytes": 522715136,
+    "main_thread_cpu_mean": 1.267070639375,
+    "process_cpu_mean": 1.3494690312499997,
+    "observation_caches": [
+      {
+        "name": "career_switch_hurdle_and_cooldown",
+        "calls": 70494,
+        "hits": 60342,
+        "evaluations": 10152
+      },
+      {
+        "name": "business_food_target",
+        "calls": 37896,
+        "hits": 2347,
+        "evaluations": 35549
+      },
+      {
+        "name": "independent_food_inputs",
+        "calls": 358744,
+        "hits": 77632,
+        "evaluations": 281112
+      },
+      {
+        "name": "protected_food",
+        "calls": 326567,
+        "hits": 0,
+        "evaluations": 326567
+      },
+      {
+        "name": "food_surplus",
+        "calls": 287294,
+        "hits": 0,
+        "evaluations": 287294
+      },
+      {
+        "name": "commons_access",
+        "calls": 159515,
+        "hits": 127853,
+        "evaluations": 31662
+      },
+      {
+        "name": "capacity",
+        "calls": 70520,
+        "hits": 67838,
+        "evaluations": 2682
+      },
+      {
+        "name": "_eligible_users",
+        "calls": 47936,
+        "hits": 47067,
+        "evaluations": 869
+      },
+      {
+        "name": "potential",
+        "calls": 374925,
+        "hits": 269422,
+        "evaluations": 105503
+      },
+      {
+        "name": "effective_access",
+        "calls": 420789,
+        "hits": 165474,
+        "evaluations": 255315
+      },
+      {
+        "name": "_due_cash_totals",
+        "calls": 87451,
+        "hits": 86844,
+        "evaluations": 607
+      },
+      {
+        "name": "operating_outlook",
+        "calls": 1534,
+        "hits": 0,
+        "evaluations": 1534
+      },
+      {
+        "name": "_budgeted_rows",
+        "calls": 75559,
+        "hits": 0,
+        "evaluations": 75559
+      },
+      {
+        "name": "household_plan_view",
+        "calls": 213547,
+        "hits": 137988,
+        "evaluations": 75559
+      },
+      {
+        "name": "_household_order_book",
+        "calls": 955314,
+        "hits": 835917,
+        "evaluations": 119397
+      },
+      {
+        "name": "living_actors",
+        "calls": 129881,
+        "hits": 106152,
+        "evaluations": 23729
+      },
+      {
+        "name": "_by_operator",
+        "calls": 328158,
+        "hits": 325261,
+        "evaluations": 2897
+      },
+      {
+        "name": "planting_demand",
+        "calls": 18795,
+        "hits": 17910,
+        "evaluations": 885
+      },
+      {
+        "name": "seed_gap",
+        "calls": 316661,
+        "hits": 0,
+        "evaluations": 316661
+      },
+      {
+        "name": "_seed_requirements",
+        "calls": 139748,
+        "hits": 118391,
+        "evaluations": 21357
+      },
+      {
+        "name": "farm_return",
+        "calls": 22815,
+        "hits": 521,
+        "evaluations": 22294
+      },
+      {
+        "name": "demand",
+        "calls": 797698,
+        "hits": 361051,
+        "evaluations": 436647
+      },
+      {
+        "name": "working_adult",
+        "calls": 423026,
+        "hits": 2011,
+        "evaluations": 421015
+      },
+      {
+        "name": "profession",
+        "calls": 962598,
+        "hits": 242219,
+        "evaluations": 720379
+      },
+      {
+        "name": "household_baskets",
+        "calls": 2318,
+        "hits": 204,
+        "evaluations": 2114
+      },
+      {
+        "name": "_recent_sales",
+        "calls": 11822,
+        "hits": 11014,
+        "evaluations": 808
+      },
+      {
+        "name": "_buyers",
+        "calls": 11822,
+        "hits": 11014,
+        "evaluations": 808
+      },
+      {
+        "name": "reachable_sales",
+        "calls": 17487,
+        "hits": 15286,
+        "evaluations": 2201
+      },
+      {
+        "name": "input_supply",
+        "calls": 10122,
+        "hits": 8715,
+        "evaluations": 1407
+      },
+      {
+        "name": "current_signature",
+        "calls": 0,
+        "hits": 0,
+        "evaluations": 0
+      },
+      {
+        "name": "operating_outlook",
+        "calls": 6508,
+        "hits": 243,
+        "evaluations": 6265
+      },
+      {
+        "name": "_locations",
+        "calls": 28383,
+        "hits": 28060,
+        "evaluations": 323
+      }
+    ],
+    "sources_and_binaries_unchanged": true
+  },
+  "freeze-final-cpp": {
+    "latency": {
+      "turns": 32,
+      "mean": 1.2925245000515133,
+      "median": 1.246798437437974,
+      "p95": 1.9989941250532866,
+      "maximum": 2.124563541961834,
+      "below_one_second": 9
+    },
+    "last_ten_latency": {
+      "turns": 10,
+      "mean": 1.6803925917251035,
+      "median": 1.6354308334412053,
+      "p95": 2.124563541961834,
+      "maximum": 2.124563541961834,
+      "below_one_second": 0
+    },
+    "source_signature": "a10ed8f82be22d1d9b468e02c81c93c43f17185efde58fe9bed6b8b269acd8f1",
+    "recording_signature": "1ac197dd383328b8d7093c4fff6a7ba39b960c6b92a1cdbd208d1c34279eab22",
+    "native_source_signature": "a7d77c5ce3888db25bc837fa04b7f7e80373248c7b7fb66ca8c735da3c5d3352",
+    "native_binary_signature": "ec37afd19fa2360e791ca3ff7fa9dcef1b00b965bdbcc23e886b19778a356c21",
+    "kernel_source_signature": "e660813c5b15f7a852d78cf0bfa21957a7a286f5dd094623325f34f6d92d7de4",
+    "kernel_binary_signature": "73d4bb84b4cc0d1dbc0949306bc1367d97ae0476387cf5a4464bcc542900e609",
+    "metrics_digest": "aac9f93388a96361514e5e74eedd7aa93215e977b858db7a095e3aaf9dcccd99",
+    "python_rng": "30dcc4d9d3463952f625ffd98a6db7c626b0b922281fcb0e7814edc7b6b84816",
+    "numpy_rng": "a9e64ea95edde1734abbb9c2b4e28caff70f5b879a606fbe5dbfcee82fba57f2",
+    "python_hash_seed": "0",
+    "flags": {
+      "nation_ai": true,
+      "construction_projects": true,
+      "private_technology_adoption": true,
+      "wage_quotes": true,
+      "trade_epidemic_spread": true,
+      "migration": true,
+      "frontier_claims": true,
+      "regime": true,
+      "military": true,
+      "wars": true,
+      "diplomacy": true,
+      "innovation": true,
+      "popular_resistance": true,
+      "imperialism": true,
+      "sovereign_bonds": true,
+      "scenario_progression": true,
+      "workhouse": true,
+      "elite_planning": true,
+      "career_mobility": true,
+      "workplace_resistance": true,
+      "foraging": true,
+      "wilderness": true,
+      "feudal_tribute": true,
+      "abundance": true,
+      "national_food_logistics": true,
+      "food_spoilage": true,
+      "food_relief": true,
+      "household_food": true,
+      "taxation": true,
+      "profits": true,
+      "household_lifecycle": true,
+      "local_market": true,
+      "labor_market": true,
+      "wages": true,
+      "production": true,
+      "independent_input_requests": true,
+      "forex": true,
+      "regional_trade": true,
+      "land_rent": true,
+      "crop_credit": true,
+      "crop_share_tenancy": true,
+      "alienation": true,
+      "pollution": true,
+      "disease": true,
+      "factions": true,
+      "unrest": true
+    },
+    "settings": {
+      "mode": "active",
+      "max_decisions": 3,
+      "horizon": 4,
+      "max_states": 200,
+      "world_max_states": 2000,
+      "replans": 2
+    },
+    "final_gc_charged": true,
+    "peak_rss_bytes": 495943680,
+    "main_thread_cpu_mean": 1.2613585714687496,
+    "process_cpu_mean": 1.34373025,
+    "observation_caches": [
+      {
+        "name": "career_switch_hurdle_and_cooldown",
+        "calls": 70494,
+        "hits": 60342,
+        "evaluations": 10152
+      },
+      {
+        "name": "business_food_target",
+        "calls": 37896,
+        "hits": 2347,
+        "evaluations": 35549
+      },
+      {
+        "name": "independent_food_inputs",
+        "calls": 358744,
+        "hits": 77632,
+        "evaluations": 281112
+      },
+      {
+        "name": "protected_food",
+        "calls": 326567,
+        "hits": 0,
+        "evaluations": 326567
+      },
+      {
+        "name": "food_surplus",
+        "calls": 287294,
+        "hits": 0,
+        "evaluations": 287294
+      },
+      {
+        "name": "commons_access",
+        "calls": 159515,
+        "hits": 127853,
+        "evaluations": 31662
+      },
+      {
+        "name": "capacity",
+        "calls": 70520,
+        "hits": 67838,
+        "evaluations": 2682
+      },
+      {
+        "name": "_eligible_users",
+        "calls": 47936,
+        "hits": 47067,
+        "evaluations": 869
+      },
+      {
+        "name": "potential",
+        "calls": 374925,
+        "hits": 269422,
+        "evaluations": 105503
+      },
+      {
+        "name": "effective_access",
+        "calls": 420789,
+        "hits": 165474,
+        "evaluations": 255315
+      },
+      {
+        "name": "_due_cash_totals",
+        "calls": 87451,
+        "hits": 86844,
+        "evaluations": 607
+      },
+      {
+        "name": "operating_outlook",
+        "calls": 1534,
+        "hits": 0,
+        "evaluations": 1534
+      },
+      {
+        "name": "_budgeted_rows",
+        "calls": 75559,
+        "hits": 0,
+        "evaluations": 75559
+      },
+      {
+        "name": "household_plan_view",
+        "calls": 213547,
+        "hits": 137988,
+        "evaluations": 75559
+      },
+      {
+        "name": "_household_order_book",
+        "calls": 955314,
+        "hits": 835917,
+        "evaluations": 119397
+      },
+      {
+        "name": "living_actors",
+        "calls": 129881,
+        "hits": 106152,
+        "evaluations": 23729
+      },
+      {
+        "name": "_by_operator",
+        "calls": 328158,
+        "hits": 325261,
+        "evaluations": 2897
+      },
+      {
+        "name": "planting_demand",
+        "calls": 18795,
+        "hits": 17910,
+        "evaluations": 885
+      },
+      {
+        "name": "seed_gap",
+        "calls": 316661,
+        "hits": 0,
+        "evaluations": 316661
+      },
+      {
+        "name": "_seed_requirements",
+        "calls": 139748,
+        "hits": 118391,
+        "evaluations": 21357
+      },
+      {
+        "name": "farm_return",
+        "calls": 22815,
+        "hits": 521,
+        "evaluations": 22294
+      },
+      {
+        "name": "demand",
+        "calls": 797698,
+        "hits": 361051,
+        "evaluations": 436647
+      },
+      {
+        "name": "working_adult",
+        "calls": 423026,
+        "hits": 2011,
+        "evaluations": 421015
+      },
+      {
+        "name": "profession",
+        "calls": 962598,
+        "hits": 242219,
+        "evaluations": 720379
+      },
+      {
+        "name": "household_baskets",
+        "calls": 2318,
+        "hits": 204,
+        "evaluations": 2114
+      },
+      {
+        "name": "_recent_sales",
+        "calls": 11822,
+        "hits": 11014,
+        "evaluations": 808
+      },
+      {
+        "name": "_buyers",
+        "calls": 11822,
+        "hits": 11014,
+        "evaluations": 808
+      },
+      {
+        "name": "reachable_sales",
+        "calls": 17487,
+        "hits": 15286,
+        "evaluations": 2201
+      },
+      {
+        "name": "input_supply",
+        "calls": 10122,
+        "hits": 8715,
+        "evaluations": 1407
+      },
+      {
+        "name": "current_signature",
+        "calls": 0,
+        "hits": 0,
+        "evaluations": 0
+      },
+      {
+        "name": "operating_outlook",
+        "calls": 6508,
+        "hits": 243,
+        "evaluations": 6265
+      },
+      {
+        "name": "_locations",
+        "calls": 28383,
+        "hits": 28060,
+        "evaluations": 323
+      }
+    ],
+    "sources_and_binaries_unchanged": true
+  },
+  "interpretation": "The whole-turn wall-time difference is inconclusive. Main-thread CPU decreased slightly; isolated evidence-copy speedups are not full-engine speedups. The 0.1-second target remains unmet."
+}
