@@ -14,6 +14,7 @@ from trace_codec import (CompactTraceWriter, iter_payloads, iter_records, iter_s
 from trace_packing import (PreparedEvent, RecentEvents, COVERAGE_RULE, BASELINE_RULE, PRICE_IDLE_RULE,
                            GINI_ZERO_RULE, GINI_RETAIN_RULE, DISEASE_EMPTY_RULE,
                            TAX_EMPTY_RULE, freeze, _same)
+from trace_json_capture import subject_json
 
 
 SCHEMA_VERSION = 1
@@ -48,7 +49,7 @@ def _subject_key(subject):
         # These two immutable shapes dominate snapshots; arbitrary subjects keep
         # the general JSON path, including nested objects and typed scalars.
         return _good_subject_key(subject['type'], subject['id'], subject['good'])
-    return json.dumps(subject, sort_keys=True)
+    return subject_json(subject)
 
 
 class RunTrace:
@@ -305,11 +306,16 @@ class RunTrace:
             row['value_after'] = after
         if isinstance(before, (int, float)) and isinstance(after, (int, float)):
             row['delta'] = after - before
-        for key, value in (('unit', unit), ('inputs', inputs),
-                           ('formula_id', formula_id), ('constraints', constraints),
-                           ('cause_event_ids', cause_event_ids)):
-            if value is not None:
-                row[key] = value
+        if unit is not None:
+            row['unit'] = unit
+        if inputs is not None:
+            row['inputs'] = inputs
+        if formula_id is not None:
+            row['formula_id'] = formula_id
+        if constraints is not None:
+            row['constraints'] = constraints
+        if cause_event_ids is not None:
+            row['cause_event_ids'] = cause_event_ids
         row.update(extra)
         shipment_id = ((row.get('subject') or {}).get('id')
                        if (row.get('subject') or {}).get('type') == 'shipment'
@@ -736,3 +742,17 @@ def emit(region, **kwargs):
     if clock is not None and recorder is not None:
         return recorder.emit(clock, **kwargs)
     return None
+
+
+def _install_native_dispatch():
+    from native_acceleration import backend
+    native = backend()
+    if native is not None:
+        from functools import partial, update_wrapper
+        # Preserve the public keyword-region fallback without allocating a
+        # second keyword dictionary on the ordinary positional-region path.
+        return update_wrapper(partial(native.dispatch, emit), emit)
+    return emit
+
+
+emit = _install_native_dispatch()

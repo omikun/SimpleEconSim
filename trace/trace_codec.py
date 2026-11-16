@@ -14,7 +14,8 @@ import threading
 import weakref
 import zlib
 from trace_packing import canonical, freeze, pack, unpack, PreparedEvent, SharedInputs, COVERAGE_RULE, BASELINE_RULE
-from trace_json_capture import EncodedEvent, encoded_payload
+from trace_json_capture import EncodedEvent, encoded_payload, JSON_ROWS, capture_json
+from trace_compression import FrameCompression, compress
 from trace_state_coverage import (CoverageBuffer, CoverageGroup, CoverageSample, capture_cell,
                             validate_group, context_of, expand_cell, expanded_count)
 from wilderness_trace import validate_record as validate_wilderness_record
@@ -61,7 +62,7 @@ class TraceRecord:
 
 class CompactTraceWriter:
     def __init__(self, path, *, level=None, resume=False, block_records=BLOCK_RECORDS, version=5, sparse=True,
-                 capture_mode=None):
+                 capture_mode=None, parallel_compression=True):
         if capture_mode is not None and capture_mode not in ('json', 'columns'):
             raise ValueError('unsupported event capture mode')
         self.path = Path(path)
@@ -74,6 +75,7 @@ class CompactTraceWriter:
         self.stats = {'packed_frames': 0, 'raw_frames': 0, 'covered_snapshots': 0,
                       'explicit_snapshots': 0, 'logical_records': 0}
         self._lock = threading.RLock()
+        self._compression = None
         if resume:
             with self.path.open('rb') as stream: magic = stream.read(len(MAGIC))
             self.version = {LEGACY_MAGIC:3, PACKED_MAGIC:4, MAGIC:5}.get(magic,0)
@@ -93,6 +95,8 @@ class CompactTraceWriter:
         self.capture_mode = capture_mode if capture_mode is not None else ('json' if self.version == 5 else 'columns')
         self._stream = self.path.open('ab', buffering=1024 * 1024)
         self._published_file_size = self.path.stat().st_size; self._published_offset = self.end_offset
+        if self.version == 5 and parallel_compression:
+            self._compression = FrameCompression()
         with _OPEN_WRITERS_LOCK: _OPEN_WRITERS[str(self.path.resolve())] = self
 
     @property
@@ -140,7 +144,11 @@ class CompactTraceWriter:
                 try:
                     if not self._failure: self.flush_pending()
                 finally:
-                    stream.flush(); stream.close()
+                    try:
+                        if self._compression is not None:
+                            self._compression.close()
+                    finally:
+                        stream.flush(); stream.close()
         with _OPEN_WRITERS_LOCK:
             if _OPEN_WRITERS.get(str(self.path.resolve())) is self: _OPEN_WRITERS.pop(str(self.path.resolve()), None)
 
@@ -171,10 +179,10 @@ class CompactTraceWriter:
             if isinstance(payload, PreparedEvent):
                 if self.version < 4:
                     return self.append(canonical(payload.expand()))
-                if self._pending_size + payload.size > PACK_BYTES: self.flush_pending()
+                if self._pending_size + payload.size > PACK_BYTES: self.flush_pending(wait=False)
                 self._pending.append(payload); self._pending_size += payload.size
                 self.accepted_count += 1
-                if len(self._pending) >= PACK_ROWS or self._pending_size >= PACK_BYTES: self.flush_pending()
+                if len(self._pending) >= PACK_ROWS or self._pending_size >= PACK_BYTES: self.flush_pending(wait=False)
                 return
             if isinstance(payload, dict):
                 if self.version == 3: return self.append(canonical(payload))
@@ -188,10 +196,10 @@ class CompactTraceWriter:
                     if isinstance(payload,CoverageGroup): budget[0] = payload.size
                 except RecursionError as error: raise ValueError('Circular or excessively nested JSON data') from error
                 boundary = row.get('kind') == 'turn_checkpoint' or row.get('record_class') == 'metadata'
-                if boundary or self._pending_size + budget[0] > PACK_BYTES: self.flush_pending()
+                if boundary or self._pending_size + budget[0] > PACK_BYTES: self.flush_pending(wait=False)
                 self._pending.append(row); self._pending_size += budget[0]
                 self.accepted_count += 1
-                if boundary or len(self._pending) >= PACK_ROWS or self._pending_size >= PACK_BYTES: self.flush_pending()
+                if boundary or len(self._pending) >= PACK_ROWS or self._pending_size >= PACK_BYTES: self.flush_pending(wait=boundary)
                 return
             if not isinstance(payload, str) or '\n' in payload: raise ValueError('trace payload must be one canonical JSON line')
             self.flush_pending()
@@ -214,12 +222,15 @@ class CompactTraceWriter:
     def _append_encoded(self, payload):
         row = EncodedEvent.capture(payload)
         boundary = payload.get('kind') == 'turn_checkpoint' or payload.get('record_class') == 'metadata'
-        if boundary or self._pending_size + len(row.text) > PACK_BYTES:
-            self.flush_pending()
-        self._pending.append(row); self._pending_size += len(row.text)
+        size = len(row.text) + 1
+        # Include row separators and leave room for the digest/count envelope,
+        # avoiding a second split of an otherwise full byte-bounded packet.
+        if boundary or self._pending_size + size > PACK_BYTES - 512:
+            self.flush_pending(wait=False)
+        self._pending.append(row); self._pending_size += size
         self.accepted_count += 1
-        if boundary or len(self._pending) >= PACK_ROWS or self._pending_size >= PACK_BYTES:
-            self.flush_pending()
+        if boundary or len(self._pending) >= JSON_ROWS or self._pending_size >= PACK_BYTES - 512:
+            self.flush_pending(wait=boundary)
 
     def _batch(self, rows):
         encoded_rows = isinstance(rows[0], EncodedEvent)
@@ -232,7 +243,7 @@ class CompactTraceWriter:
             snapshots = sum(row.snapshot for row in rows)
         else:
             packet = pack(rows, sparse=self.sparse)
-            payload = canonical({'previous_digest': self.digest, 'count_before': self.logical_count, 'packet': packet})
+            payload = capture_json({'previous_digest': self.digest, 'count_before': self.logical_count, 'packet': packet})
             covered = packet['covered_observations']
             snapshots = sum(row.stored.get('@rule') == COVERAGE_RULE if isinstance(row, PreparedEvent)
                             else row.get('kind') == 'metric_snapshot' for row in rows)
@@ -240,26 +251,32 @@ class CompactTraceWriter:
         if len(encoded) > PACK_BYTES and len(rows) > 1:
             mid = len(rows) // 2; self._batch(rows[:mid]); self._batch(rows[mid:]); return
         if len(encoded) > MAX_FRAME: raise ValueError('decoded packed trace exceeds configured size limit')
-        compressor = zlib.compressobj(self.level, zlib.DEFLATED, -15)
-        chunk = compressor.compress(encoded) + compressor.flush(zlib.Z_SYNC_FLUSH)
-        if len(chunk) > MAX_FRAME: raise ValueError('packed trace frame exceeds configured size limit')
-        self._write(HEADER.pack(b'S', 0, 0) + HEADER.pack(b'P', len(chunk), zlib.crc32(chunk)) + chunk)
+        chunk = (self._compression.submit(encoded, self.level, self) if self._compression is not None
+                 else compress(encoded, self.level))
+        if chunk is not None: self._packed_frame(chunk)
         self.digest = hashlib.sha256(payload.encode()).hexdigest(); self.logical_count += len(rows)
         self.stats['logical_records'] += len(rows); self.stats['packed_frames'] += 1
         self.stats['covered_snapshots'] += covered
         self.stats['explicit_snapshots'] += snapshots - covered
         self.compressor = None; self.in_block = 0
+
+    def _packed_frame(self, chunk):
+        if len(chunk) > MAX_FRAME: raise ValueError('packed trace frame exceeds configured size limit')
+        self._write(HEADER.pack(b'S', 0, 0) + HEADER.pack(b'P', len(chunk), zlib.crc32(chunk)) + chunk)
         self._publish_stream()
 
-    def flush_pending(self):
+    def flush_pending(self, *, wait=True):
         with self._lock:
             self._check_open()
             self.flush_coverage()
-            if not self._pending: return
-            try: self._batch(self._pending)
+            try:
+                if self._pending:
+                    self._batch(self._pending)
+                    self._pending = []; self._pending_size = 0
+                if wait and self._compression is not None:
+                    for chunk in self._compression.drain(): self._packed_frame(chunk)
             except (OSError, ValueError, TypeError) as error:
                 self._failure = str(error); raise
-            self._pending = []; self._pending_size = 0
 
 def _frames(path, *, start_offset=None, end_offset=None):
     path = Path(path)

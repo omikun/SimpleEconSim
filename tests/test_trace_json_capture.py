@@ -11,6 +11,14 @@ from trace_packing import canonical, SharedEvidence, SharedInputs
 
 
 class JsonCaptureTests(unittest.TestCase):
+    def test_subject_keys_keep_stdlib_spacing_escaping_and_float_format(self):
+        from trace_json_capture import subject_json
+        for subject in ({'type': 'tile', 'id': 'مصر\x7f', 'buyer_id': 1, 'good': 'food'},
+                        {'active': True, 'empty': None, 'number': 10**40},
+                        {'x': 1e-7, 'y': -0.0}, {'nested': {'x': 1}},
+                        {'surrogate': '\ud800'}, {1: 'integer key'}):
+            self.assertEqual(subject_json(subject), json.dumps(subject, sort_keys=True))
+
     def test_native_and_fallback_preserve_finite_float_bits_and_reject_objects(self):
         import math
         import random
@@ -85,7 +93,7 @@ class JsonCaptureTests(unittest.TestCase):
 
     def test_malformed_or_unbounded_packets_are_rejected(self):
         for packet in ({'version': 3, 'rows': [], 'covered_observations': 0},
-                       {'version': 3, 'rows': [{}]*129, 'covered_observations': 0},
+                       {'version': 3, 'rows': [{}]*1025, 'covered_observations': 0},
                        {'version': 3, 'rows': [1], 'covered_observations': 0},
                        {'version': 3, 'rows': [{}], 'covered_observations': True}):
             with self.subTest(packet=packet):
