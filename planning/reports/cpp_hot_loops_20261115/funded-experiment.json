@@ -1,0 +1,23 @@
+{
+  "latency": {
+    "turns": 32,
+    "mean": 0.9974817187467124,
+    "median": 0.9205620205029845,
+    "p95": 1.4771202090196311,
+    "maximum": 1.631512208841741,
+    "below_one_second": 19
+  },
+  "last_ten_latency": {
+    "turns": 10,
+    "mean": 1.3159113792935386,
+    "median": 1.2771972914924845,
+    "p95": 1.631512208841741,
+    "maximum": 1.631512208841741,
+    "below_one_second": 0
+  },
+  "source_signature": "1d024b09ab3b2adeb1b5b9f2dd1089d4467f8475c13b64515e84bff061adf83b",
+  "kernel_source_signature": "e2f15f07b00b0195226559794308a919dbb8fcfc0f57819abd93a1737355d04f",
+  "metrics_digest": "aac9f93388a96361514e5e74eedd7aa93215e977b858db7a095e3aaf9dcccd99",
+  "python_rng": "30dcc4d9d3463952f625ffd98a6db7c626b0b922281fcb0e7814edc7b6b84816",
+  "numpy_rng": "a9e64ea95edde1734abbb9c2b4e28caff70f5b879a606fbe5dbfcee82fba57f2"
+}
