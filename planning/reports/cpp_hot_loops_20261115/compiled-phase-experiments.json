@@ -1,0 +1,186 @@
+{
+  "compiled-agri": {
+    "latency": {
+      "turns": 32,
+      "mean": 1.4247969635835034,
+      "median": 1.3398984376108274,
+      "p95": 2.218717166921124,
+      "maximum": 2.3951967088505626,
+      "below_one_second": 5
+    },
+    "source_signature": "a10ed8f82be22d1d9b468e02c81c93c43f17185efde58fe9bed6b8b269acd8f1",
+    "recording_signature": "c6bd2e9079b5e36286c31f29980f01d6a03bc445a1806dbfeea009ca488ccb66",
+    "kernel_source_signature": "ab9151e56e23a96ff4efa6eeee9d51ce74d1ea0ebb5f9da118893a7e45ef3d37",
+    "kernel_binary_signature": "3a55313f87e7adca488b9092a2da213349b7b44d7aacc3424d70eb277f2307a9",
+    "metrics_digest": "aac9f93388a96361514e5e74eedd7aa93215e977b858db7a095e3aaf9dcccd99",
+    "python_rng": "30dcc4d9d3463952f625ffd98a6db7c626b0b922281fcb0e7814edc7b6b84816",
+    "numpy_rng": "a9e64ea95edde1734abbb9c2b4e28caff70f5b879a606fbe5dbfcee82fba57f2",
+    "compiled_probe": {
+      "module": "agriculture",
+      "source": "/private/tmp/coc-gameplay-clean/micro/agriculture.py",
+      "source_sha256": "352177535b1e6ec898533ebaaef0c9a85909632dda40a2b53bb11ec8434a9f6a",
+      "binary": "/private/tmp/coc-gameplay-clean/tmp/compiled-probe/agriculture/agriculture.cpython-313-darwin.so",
+      "binary_sha256": "eb0faf9e8cfbe295cad3f2c72879a6a9b583f062f8ab7ee6127d8be864c453b1",
+      "cython": "3.2.9",
+      "directives": {
+        "language_level": 3,
+        "infer_types": false,
+        "annotation_typing": false,
+        "binding": true,
+        "nonecheck": true,
+        "boundscheck": true,
+        "wraparound": true
+      },
+      "compiler_flags": [
+        "-std=c++17",
+        "-fno-fast-math",
+        "-ffp-contract=off"
+      ],
+      "note": "Experimental whole-phase C++ generation; no production activation."
+    },
+    "compiled_probe_unchanged": true,
+    "compiled_modules_loaded": null
+  },
+  "compiled-five": {
+    "latency": {
+      "turns": 32,
+      "mean": 1.374289061212039,
+      "median": 1.2667598334373906,
+      "p95": 2.2301459580194205,
+      "maximum": 2.275975750060752,
+      "below_one_second": 6
+    },
+    "source_signature": "a10ed8f82be22d1d9b468e02c81c93c43f17185efde58fe9bed6b8b269acd8f1",
+    "recording_signature": "c6bd2e9079b5e36286c31f29980f01d6a03bc445a1806dbfeea009ca488ccb66",
+    "kernel_source_signature": "ab9151e56e23a96ff4efa6eeee9d51ce74d1ea0ebb5f9da118893a7e45ef3d37",
+    "kernel_binary_signature": "3a55313f87e7adca488b9092a2da213349b7b44d7aacc3424d70eb277f2307a9",
+    "metrics_digest": "aac9f93388a96361514e5e74eedd7aa93215e977b858db7a095e3aaf9dcccd99",
+    "python_rng": "30dcc4d9d3463952f625ffd98a6db7c626b0b922281fcb0e7814edc7b6b84816",
+    "numpy_rng": "a9e64ea95edde1734abbb9c2b4e28caff70f5b879a606fbe5dbfcee82fba57f2",
+    "compiled_probe": [
+      {
+        "module": "agriculture",
+        "source": "/private/tmp/coc-gameplay-clean/micro/agriculture.py",
+        "source_sha256": "352177535b1e6ec898533ebaaef0c9a85909632dda40a2b53bb11ec8434a9f6a",
+        "binary": "/private/tmp/coc-gameplay-clean/tmp/compiled-probe/agriculture/agriculture.cpython-313-darwin.so",
+        "binary_sha256": "eb0faf9e8cfbe295cad3f2c72879a6a9b583f062f8ab7ee6127d8be864c453b1",
+        "cython": "3.2.9",
+        "directives": {
+          "language_level": 3,
+          "infer_types": false,
+          "annotation_typing": false,
+          "binding": true,
+          "nonecheck": true,
+          "boundscheck": true,
+          "wraparound": true
+        },
+        "compiler_flags": [
+          "-std=c++17",
+          "-fno-fast-math",
+          "-ffp-contract=off"
+        ],
+        "note": "Experimental whole-phase C++ generation; no production activation."
+      },
+      {
+        "module": "region_market",
+        "source": "/private/tmp/coc-gameplay-clean/micro/region_market.py",
+        "source_sha256": "22a03d284067fce3fe92d783a90e56d9d163f84b0749a7992d5d41ff23844b4a",
+        "binary": "/private/tmp/coc-gameplay-clean/tmp/compiled-probe/region_market/region_market.cpython-313-darwin.so",
+        "binary_sha256": "04ecef69b3d8560138010bf38134c9c4f66cc4047ec5a75eee2a0f770ec86bf7",
+        "cython": "3.2.9",
+        "directives": {
+          "language_level": 3,
+          "infer_types": false,
+          "annotation_typing": false,
+          "binding": true,
+          "nonecheck": true,
+          "boundscheck": true,
+          "wraparound": true
+        },
+        "compiler_flags": [
+          "-std=c++17",
+          "-fno-fast-math",
+          "-ffp-contract=off"
+        ],
+        "note": "Experimental whole-phase C++ generation; no production activation."
+      },
+      {
+        "module": "run_trace",
+        "source": "/private/tmp/coc-gameplay-clean/trace/run_trace.py",
+        "source_sha256": "86eb825d522e8f496fbb53312546925183fc411644ac3499c9c333e9501d01eb",
+        "binary": "/private/tmp/coc-gameplay-clean/tmp/compiled-probe/run_trace/run_trace.cpython-313-darwin.so",
+        "binary_sha256": "75a940fdf7e799a34211c5c16416ea31bf73e7d769a9bed501ee944e0528b49e",
+        "cython": "3.2.9",
+        "directives": {
+          "language_level": 3,
+          "infer_types": false,
+          "annotation_typing": false,
+          "binding": true,
+          "nonecheck": true,
+          "boundscheck": true,
+          "wraparound": true
+        },
+        "compiler_flags": [
+          "-std=c++17",
+          "-fno-fast-math",
+          "-ffp-contract=off"
+        ],
+        "note": "Experimental whole-phase C++ generation; no production activation."
+      },
+      {
+        "module": "labor_choice",
+        "source": "/private/tmp/coc-gameplay-clean/micro/labor_choice.py",
+        "source_sha256": "c43b047b49fe3c8a8cd636bcc26d33c7ab23441099e8e7f6b3af126fc5f91996",
+        "binary": "/private/tmp/coc-gameplay-clean/tmp/compiled-probe/labor_choice/labor_choice.cpython-313-darwin.so",
+        "binary_sha256": "1e6eeeabd8fa330d93ea676d67850e9765d22902044d33efa52bb2842a8d71ca",
+        "cython": "3.2.9",
+        "directives": {
+          "language_level": 3,
+          "infer_types": false,
+          "annotation_typing": false,
+          "binding": true,
+          "nonecheck": true,
+          "boundscheck": true,
+          "wraparound": true
+        },
+        "compiler_flags": [
+          "-std=c++17",
+          "-fno-fast-math",
+          "-ffp-contract=off"
+        ],
+        "note": "Experimental whole-phase C++ generation; no production activation."
+      },
+      {
+        "module": "career_transitions",
+        "source": "/private/tmp/coc-gameplay-clean/micro/career_transitions.py",
+        "source_sha256": "a7dcf91942bf9ef26e71e91a5469a0dcdede7f026e0a811b8785a34a37f2b1b7",
+        "binary": "/private/tmp/coc-gameplay-clean/tmp/compiled-probe/career_transitions/career_transitions.cpython-313-darwin.so",
+        "binary_sha256": "5d076c419c912909891c751c2585fd62e668c07029ff6d5b45544663b79eab23",
+        "cython": "3.2.9",
+        "directives": {
+          "language_level": 3,
+          "infer_types": false,
+          "annotation_typing": false,
+          "binding": true,
+          "nonecheck": true,
+          "boundscheck": true,
+          "wraparound": true
+        },
+        "compiler_flags": [
+          "-std=c++17",
+          "-fno-fast-math",
+          "-ffp-contract=off"
+        ],
+        "note": "Experimental whole-phase C++ generation; no production activation."
+      }
+    ],
+    "compiled_probe_unchanged": true,
+    "compiled_modules_loaded": [
+      "agriculture",
+      "career_transitions",
+      "labor_choice",
+      "region_market",
+      "run_trace"
+    ]
+  }
+}

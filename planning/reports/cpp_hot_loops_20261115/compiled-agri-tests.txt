@@ -1,0 +1,9 @@
+.GPUMeshBRDFPipeline init warning: cannot choose pixel format
+...........................................................................................
+----------------------------------------------------------------------
+Ran 92 tests in 63.556s
+
+OK
+pygame 2.6.1 (SDL 2.28.4, Python 3.13.1)
+Hello from the pygame community. https://www.pygame.org/contribute.html
+COMPILED_PHASES ['agriculture']
