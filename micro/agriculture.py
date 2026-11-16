@@ -483,13 +483,20 @@ def produce(region, turn, totals, receipts):
     p = phase(region, turn)
     people = {a.id: a for a in region.agents if a.alive}
     work_rows = getattr(region, 'work_allocations', {}).get('people', {})
-    for key, farm in region.farms.items():
+    from farm_work import index_work
+    from abundance import enabled, proficiency
+    work_index = index_work(region, people, work_rows, needs_practice=label == 'tend' and enabled(region))
+    for farm_row, (key, farm) in enumerate(region.farms.items()):
         crop = farm.get('crop')
         if not crop or crop['closed'] or crop.get('last_turn') == turn:
             continue
         crop['last_turn'] = turn
         operator = people.get(farm['operator_id'])
-        supplied = sum(row.get('activities', {}).get(key, 0) for row in work_rows.values())
+        if work_index is None:
+            supplied = sum(row.get('activities', {}).get(key, 0) for row in work_rows.values())
+            workers = None
+        else:
+            supplied, workers = work_index[farm_row]
         farm['work_history'][str(turn)] = supplied
         farm['work_history'] = dict(list(farm['work_history'].items())[-30:])
         if label in WORK_PER_AREA:
@@ -505,9 +512,9 @@ def produce(region, turn, totals, receipts):
                     region.scenario_repair_yield_factor = 1 + (.8 if turn <= 12 else .15) * repair
             # The seasonal curve affects growth once, not harvested grain again.
             seasonal = max(.45, 1 + .45 * math.sin(2 * math.pi * (p - 2) / 10))
-            from abundance import enabled, proficiency
-            workers = [(people[pid], row.get('activities', {}).get(key, 0))
-                       for pid, row in work_rows.items() if pid in people]
+            if workers is None:
+                workers = [(people[pid], row.get('activities', {}).get(key, 0))
+                           for pid, row in work_rows.items() if pid in people]
             practice = (sum(proficiency(person, Goods.food) * work for person, work in workers)
                         / supplied if supplied > 0 and enabled(region) else 1.0)
             crop['growth_sum'] += yield_factor(region, operator, turn, farm=farm) * seasonal * practice
@@ -555,10 +562,15 @@ def produce(region, turn, totals, receipts):
             from engineering import record_operation
             record_operation(region, operating_producer(operator), Goods.food, supplied, farm['area'], turn)
             from abundance import learn
-            for pid, row in work_rows.items():
-                work = row.get('activities', {}).get(key, 0)
-                if work > 0 and pid in people:
-                    learn(region, people[pid], Goods.food, work, turn)
+            if work_index is not None:
+                for person, work in workers:
+                    if work > 0:
+                        learn(region, person, Goods.food, work, turn)
+            else:
+                for pid, row in work_rows.items():
+                    work = row.get('activities', {}).get(key, 0)
+                    if work > 0 and pid in people:
+                        learn(region, people[pid], Goods.food, work, turn)
 
 
 @observed

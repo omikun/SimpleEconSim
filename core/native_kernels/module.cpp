@@ -4,8 +4,11 @@
 #include "account_locations.hpp"
 #include "account_columns.hpp"
 #include "trace_rows.hpp"
+#include "farm_work.hpp"
 
 static PyMethodDef methods[] = {
+    {"index_farm_work", index_farm_work, METH_VARARGS,
+     "Group sparse work into farm-major columns, preserving contributor order."},
     {"make_trace_row_builder", make_trace_row_builder, METH_VARARGS,
      "Bind immutable record keys and the Python reference once at import."},
     {"build_trace_row", reinterpret_cast<PyCFunction>(build_trace_row), METH_FASTCALL,

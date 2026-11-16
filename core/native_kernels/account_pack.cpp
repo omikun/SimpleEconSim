@@ -1,22 +1,7 @@
 #include "account_columns.hpp"
-#include <cmath>
+#include "numeric_input.hpp"
 
 namespace {
-bool number(PyObject *value, double &result, uint8_t &floating) {
-    if (value && PyFloat_CheckExact(value)) {
-        result = PyFloat_AS_DOUBLE(value); floating = 1;
-        return std::isfinite(result);
-    }
-    if (value && PyLong_CheckExact(value)) {
-        int overflow = 0;
-        long n = PyLong_AsLongAndOverflow(value, &overflow);
-        // Bound integer terms so both double conversion and all partial integer
-        // sums remain exact. Unusual or huge values retain Python's reference.
-        if (overflow || n < -(1L << 26) || n > (1L << 26)) return false;
-        result = static_cast<double>(n); floating = 0; return true;
-    }
-    return false;
-}
 int actor_row(PyObject *value, const std::vector<int> &rows) {
     if (value == Py_None) return -1;
     if (!value || !PyLong_CheckExact(value)) return -2;
@@ -27,12 +12,12 @@ int actor_row(PyObject *value, const std::vector<int> &rows) {
 }
 bool value_column(PyObject *event, unsigned column, double &out, uint8_t &floating) {
     PyObject *amount = PyDict_GetItemString(event, "amount");
-    if (column == 0) return number(amount, out, floating);
-    if (column == 4) return number(PyDict_GetItemString(event, "quantity"), out, floating);
+    if (column == 0) return bounded_number(amount, out, floating);
+    if (column == 4) return bounded_number(PyDict_GetItemString(event, "quantity"), out, floating);
     if (column == 2) {
         double debt; uint8_t debt_float;
-        if (!number(amount, out, floating) ||
-            !number(PyDict_GetItemString(event, "debt_credit"), debt, debt_float)) return false;
+        if (!bounded_number(amount, out, floating) ||
+            !bounded_number(PyDict_GetItemString(event, "debt_credit"), debt, debt_float)) return false;
         out += debt; floating |= debt_float; return true;
     }
     PyObject *detail = PyDict_GetItemString(event, "detail");
@@ -42,13 +27,13 @@ bool value_column(PyObject *event, unsigned column, double &out, uint8_t &floati
         if (PyUnicode_CompareWithASCIIString(kind, "spot_sale") == 0) {
             PyObject *receipt = PyDict_GetItemString(detail, "cash_receipt");
             if (!receipt) receipt = PyDict_GetItemString(detail, "seller_receipt");
-            return number(receipt ? receipt : amount, out, floating);
+            return bounded_number(receipt ? receipt : amount, out, floating);
         }
-        return number(amount, out, floating);
+        return bounded_number(amount, out, floating);
     }
     PyObject *interest = PyDict_GetItemString(detail, "interest_paid");
     if (!interest) { out = 0; floating = 1; return true; }
-    if (!number(interest, out, floating)) return false;
+    if (!bounded_number(interest, out, floating)) return false;
     out = out > 0 ? out : 0.0; floating = 1; return true;
 }
 } // namespace

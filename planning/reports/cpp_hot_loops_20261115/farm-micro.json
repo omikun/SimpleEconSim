@@ -1,0 +1,102 @@
+{
+  "kernel_source": "ab9151e56e23a96ff4efa6eeee9d51ce74d1ea0ebb5f9da118893a7e45ef3d37",
+  "batches": [
+    {
+      "farms": 20,
+      "people": 128,
+      "pairs": [
+        {
+          "python": 0.0010826669999999955,
+          "cpp_sparse": 0.00011595799999999934
+        },
+        {
+          "cpp_sparse": 0.0001098340000000031,
+          "python": 0.0010977089999999884
+        },
+        {
+          "python": 0.001081458999999993,
+          "cpp_sparse": 0.0001131249999999917
+        },
+        {
+          "cpp_sparse": 0.00010825000000000418,
+          "python": 0.0010886670000000015
+        },
+        {
+          "python": 0.0010780420000000013,
+          "cpp_sparse": 0.00011129199999999895
+        },
+        {
+          "cpp_sparse": 0.00010841699999999954,
+          "python": 0.0010822920000000125
+        }
+      ],
+      "median_ratio": 0.10170441529053557,
+      "result_sha256": "a5e43a4c66fe395b27f0932b9e010406611bfce67001d280cb87c1ad4ad359ac"
+    },
+    {
+      "farms": 100,
+      "people": 512,
+      "pairs": [
+        {
+          "python": 0.021372832999999994,
+          "cpp_sparse": 0.0005099999999999827
+        },
+        {
+          "cpp_sparse": 0.0004658749999999767,
+          "python": 0.021267000000000008
+        },
+        {
+          "python": 0.02117150000000001,
+          "cpp_sparse": 0.000472749999999994
+        },
+        {
+          "cpp_sparse": 0.00045070800000002187,
+          "python": 0.02076033399999999
+        },
+        {
+          "python": 0.020958707999999993,
+          "cpp_sparse": 0.00045404099999998837
+        },
+        {
+          "cpp_sparse": 0.0004437919999999984,
+          "python": 0.020671666999999977
+        }
+      ],
+      "median_ratio": 0.021808029973632473,
+      "result_sha256": "c42270f2d53f972dba7854ebc0e6058b5a70edd7779f435b540212a04683c8a7"
+    },
+    {
+      "farms": 400,
+      "people": 2048,
+      "pairs": [
+        {
+          "python": 0.32171712499999994,
+          "cpp_sparse": 0.0019796250000000404
+        },
+        {
+          "cpp_sparse": 0.0019670410000000027,
+          "python": 0.32377470799999997
+        },
+        {
+          "python": 0.3235527920000001,
+          "cpp_sparse": 0.0021736669999998792
+        },
+        {
+          "cpp_sparse": 0.001993584000000048,
+          "python": 0.32243379100000014
+        },
+        {
+          "python": 0.32603129200000014,
+          "cpp_sparse": 0.0021506659999999123
+        },
+        {
+          "cpp_sparse": 0.0019822500000001853,
+          "python": 0.32171116700000013
+        }
+      ],
+      "median_ratio": 0.006172253992486902,
+      "result_sha256": "f52612c041f82e81585a414f76129c748e0e0c435f04aa62261147b4145796eb"
+    }
+  ],
+  "note": "Measure sparse work indexing plus the actual farm proficiency reductions.\n\nIncludes native packing and Python eligibility checks. Reference loops match\nthe original production scans; neither path commits production or learning.\nFull-turn and multi-farm learning tests cover those separate responsibilities.\n"
+}
