@@ -208,6 +208,14 @@ def step_careers(region, turn, *, independent=True):
 
 @read_only
 def _collect_proposals(region, turn, counts, people, firms, independent):
+    from career_proposal_batch import collect
+    result = collect(region, turn, counts, people, firms, independent)
+    if result is NotImplemented:
+        return _collect_proposals_python(region, turn, counts, people, firms, independent)
+    return result
+
+
+def _collect_proposals_python(region, turn, counts, people, firms, independent):
     """Compare choices against one fixed economic observation window."""
     from goods import Goods
     from labor_choice import evaluate_offer
@@ -304,3 +312,7 @@ def _collect_proposals(region, turn, counts, people, firms, independent):
              subject={'type': 'agent', 'id': person.id, 'tile': region.name},
              metric_id='labor.career_options', unit='return', inputs=record)
     return proposals, gains, food_market
+
+
+# Identity guards let patched/custom policies retain the original call sequence.
+_REFERENCE_RETURNS = _returns

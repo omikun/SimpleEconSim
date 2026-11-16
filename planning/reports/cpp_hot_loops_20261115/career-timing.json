@@ -1,0 +1,659 @@
+{
+  "seed": 4243,
+  "topology": "81 hexes",
+  "recording": "full causal recording",
+  "gameplay_flags": "all 46 enabled",
+  "planning": {
+    "mode": "active",
+    "max_decisions": 3,
+    "horizon": 4,
+    "max_states": 200,
+    "world_max_states": 2000,
+    "replans": 2
+  },
+  "runs": [
+    {
+      "name": "career-final-python",
+      "legacy_careers": true,
+      "reference_revision": "4d14ceb",
+      "turns": 32,
+      "mean_wall_seconds": 1.2840559894757462,
+      "mean_thread_seconds": 1.26021443753125,
+      "mean_process_seconds": 1.3426511874999993,
+      "metrics_digest": "aac9f93388a96361514e5e74eedd7aa93215e977b858db7a095e3aaf9dcccd99",
+      "python_rng": "30dcc4d9d3463952f625ffd98a6db7c626b0b922281fcb0e7814edc7b6b84816",
+      "numpy_rng": "a9e64ea95edde1734abbb9c2b4e28caff70f5b879a606fbe5dbfcee82fba57f2",
+      "flags": {
+        "nation_ai": true,
+        "construction_projects": true,
+        "private_technology_adoption": true,
+        "wage_quotes": true,
+        "trade_epidemic_spread": true,
+        "migration": true,
+        "frontier_claims": true,
+        "regime": true,
+        "military": true,
+        "wars": true,
+        "diplomacy": true,
+        "innovation": true,
+        "popular_resistance": true,
+        "imperialism": true,
+        "sovereign_bonds": true,
+        "scenario_progression": true,
+        "workhouse": true,
+        "elite_planning": true,
+        "career_mobility": true,
+        "workplace_resistance": true,
+        "foraging": true,
+        "wilderness": true,
+        "feudal_tribute": true,
+        "abundance": true,
+        "national_food_logistics": true,
+        "food_spoilage": true,
+        "food_relief": true,
+        "household_food": true,
+        "taxation": true,
+        "profits": true,
+        "household_lifecycle": true,
+        "local_market": true,
+        "labor_market": true,
+        "wages": true,
+        "production": true,
+        "independent_input_requests": true,
+        "forex": true,
+        "regional_trade": true,
+        "land_rent": true,
+        "crop_credit": true,
+        "crop_share_tenancy": true,
+        "alienation": true,
+        "pollution": true,
+        "disease": true,
+        "factions": true,
+        "unrest": true
+      },
+      "settings": {
+        "mode": "active",
+        "max_decisions": 3,
+        "horizon": 4,
+        "max_states": 200,
+        "world_max_states": 2000,
+        "replans": 2
+      },
+      "career_kernel": {
+        "frames": 0,
+        "people": 0,
+        "candidate_capacity": 0
+      },
+      "source_signature": "0f8f043e286d7f5445152a003cce5523088f8149ec9e46aacaad2bbd1d5ec101",
+      "native_source_signature": "a7d77c5ce3888db25bc837fa04b7f7e80373248c7b7fb66ca8c735da3c5d3352",
+      "native_binary_signature": "ec37afd19fa2360e791ca3ff7fa9dcef1b00b965bdbcc23e886b19778a356c21"
+    },
+    {
+      "name": "career-final-cpp",
+      "legacy_careers": false,
+      "reference_revision": null,
+      "turns": 32,
+      "mean_wall_seconds": 1.2537437396022142,
+      "mean_thread_seconds": 1.2335153803124996,
+      "mean_process_seconds": 1.3155380312500005,
+      "metrics_digest": "aac9f93388a96361514e5e74eedd7aa93215e977b858db7a095e3aaf9dcccd99",
+      "python_rng": "30dcc4d9d3463952f625ffd98a6db7c626b0b922281fcb0e7814edc7b6b84816",
+      "numpy_rng": "a9e64ea95edde1734abbb9c2b4e28caff70f5b879a606fbe5dbfcee82fba57f2",
+      "flags": {
+        "nation_ai": true,
+        "construction_projects": true,
+        "private_technology_adoption": true,
+        "wage_quotes": true,
+        "trade_epidemic_spread": true,
+        "migration": true,
+        "frontier_claims": true,
+        "regime": true,
+        "military": true,
+        "wars": true,
+        "diplomacy": true,
+        "innovation": true,
+        "popular_resistance": true,
+        "imperialism": true,
+        "sovereign_bonds": true,
+        "scenario_progression": true,
+        "workhouse": true,
+        "elite_planning": true,
+        "career_mobility": true,
+        "workplace_resistance": true,
+        "foraging": true,
+        "wilderness": true,
+        "feudal_tribute": true,
+        "abundance": true,
+        "national_food_logistics": true,
+        "food_spoilage": true,
+        "food_relief": true,
+        "household_food": true,
+        "taxation": true,
+        "profits": true,
+        "household_lifecycle": true,
+        "local_market": true,
+        "labor_market": true,
+        "wages": true,
+        "production": true,
+        "independent_input_requests": true,
+        "forex": true,
+        "regional_trade": true,
+        "land_rent": true,
+        "crop_credit": true,
+        "crop_share_tenancy": true,
+        "alienation": true,
+        "pollution": true,
+        "disease": true,
+        "factions": true,
+        "unrest": true
+      },
+      "settings": {
+        "mode": "active",
+        "max_decisions": 3,
+        "horizon": 4,
+        "max_states": 200,
+        "world_max_states": 2000,
+        "replans": 2
+      },
+      "career_kernel": {
+        "frames": 384,
+        "people": 28197,
+        "candidate_capacity": 726289
+      },
+      "source_signature": "0f8f043e286d7f5445152a003cce5523088f8149ec9e46aacaad2bbd1d5ec101",
+      "native_source_signature": "a7d77c5ce3888db25bc837fa04b7f7e80373248c7b7fb66ca8c735da3c5d3352",
+      "native_binary_signature": "ec37afd19fa2360e791ca3ff7fa9dcef1b00b965bdbcc23e886b19778a356c21"
+    },
+    {
+      "name": "career-repeat-cpp",
+      "legacy_careers": false,
+      "reference_revision": null,
+      "turns": 32,
+      "mean_wall_seconds": 1.2771477420683368,
+      "mean_thread_seconds": 1.2468351756875,
+      "mean_process_seconds": 1.32919259375,
+      "metrics_digest": "aac9f93388a96361514e5e74eedd7aa93215e977b858db7a095e3aaf9dcccd99",
+      "python_rng": "30dcc4d9d3463952f625ffd98a6db7c626b0b922281fcb0e7814edc7b6b84816",
+      "numpy_rng": "a9e64ea95edde1734abbb9c2b4e28caff70f5b879a606fbe5dbfcee82fba57f2",
+      "flags": {
+        "nation_ai": true,
+        "construction_projects": true,
+        "private_technology_adoption": true,
+        "wage_quotes": true,
+        "trade_epidemic_spread": true,
+        "migration": true,
+        "frontier_claims": true,
+        "regime": true,
+        "military": true,
+        "wars": true,
+        "diplomacy": true,
+        "innovation": true,
+        "popular_resistance": true,
+        "imperialism": true,
+        "sovereign_bonds": true,
+        "scenario_progression": true,
+        "workhouse": true,
+        "elite_planning": true,
+        "career_mobility": true,
+        "workplace_resistance": true,
+        "foraging": true,
+        "wilderness": true,
+        "feudal_tribute": true,
+        "abundance": true,
+        "national_food_logistics": true,
+        "food_spoilage": true,
+        "food_relief": true,
+        "household_food": true,
+        "taxation": true,
+        "profits": true,
+        "household_lifecycle": true,
+        "local_market": true,
+        "labor_market": true,
+        "wages": true,
+        "production": true,
+        "independent_input_requests": true,
+        "forex": true,
+        "regional_trade": true,
+        "land_rent": true,
+        "crop_credit": true,
+        "crop_share_tenancy": true,
+        "alienation": true,
+        "pollution": true,
+        "disease": true,
+        "factions": true,
+        "unrest": true
+      },
+      "settings": {
+        "mode": "active",
+        "max_decisions": 3,
+        "horizon": 4,
+        "max_states": 200,
+        "world_max_states": 2000,
+        "replans": 2
+      },
+      "career_kernel": {
+        "frames": 384,
+        "people": 28197,
+        "candidate_capacity": 726289
+      },
+      "source_signature": "0f8f043e286d7f5445152a003cce5523088f8149ec9e46aacaad2bbd1d5ec101",
+      "native_source_signature": "a7d77c5ce3888db25bc837fa04b7f7e80373248c7b7fb66ca8c735da3c5d3352",
+      "native_binary_signature": "ec37afd19fa2360e791ca3ff7fa9dcef1b00b965bdbcc23e886b19778a356c21"
+    },
+    {
+      "name": "career-repeat-python",
+      "legacy_careers": true,
+      "reference_revision": "4d14ceb",
+      "turns": 32,
+      "mean_wall_seconds": 1.318328203051351,
+      "mean_thread_seconds": 1.274503654875,
+      "mean_process_seconds": 1.3574117187499999,
+      "metrics_digest": "aac9f93388a96361514e5e74eedd7aa93215e977b858db7a095e3aaf9dcccd99",
+      "python_rng": "30dcc4d9d3463952f625ffd98a6db7c626b0b922281fcb0e7814edc7b6b84816",
+      "numpy_rng": "a9e64ea95edde1734abbb9c2b4e28caff70f5b879a606fbe5dbfcee82fba57f2",
+      "flags": {
+        "nation_ai": true,
+        "construction_projects": true,
+        "private_technology_adoption": true,
+        "wage_quotes": true,
+        "trade_epidemic_spread": true,
+        "migration": true,
+        "frontier_claims": true,
+        "regime": true,
+        "military": true,
+        "wars": true,
+        "diplomacy": true,
+        "innovation": true,
+        "popular_resistance": true,
+        "imperialism": true,
+        "sovereign_bonds": true,
+        "scenario_progression": true,
+        "workhouse": true,
+        "elite_planning": true,
+        "career_mobility": true,
+        "workplace_resistance": true,
+        "foraging": true,
+        "wilderness": true,
+        "feudal_tribute": true,
+        "abundance": true,
+        "national_food_logistics": true,
+        "food_spoilage": true,
+        "food_relief": true,
+        "household_food": true,
+        "taxation": true,
+        "profits": true,
+        "household_lifecycle": true,
+        "local_market": true,
+        "labor_market": true,
+        "wages": true,
+        "production": true,
+        "independent_input_requests": true,
+        "forex": true,
+        "regional_trade": true,
+        "land_rent": true,
+        "crop_credit": true,
+        "crop_share_tenancy": true,
+        "alienation": true,
+        "pollution": true,
+        "disease": true,
+        "factions": true,
+        "unrest": true
+      },
+      "settings": {
+        "mode": "active",
+        "max_decisions": 3,
+        "horizon": 4,
+        "max_states": 200,
+        "world_max_states": 2000,
+        "replans": 2
+      },
+      "career_kernel": {
+        "frames": 0,
+        "people": 0,
+        "candidate_capacity": 0
+      },
+      "source_signature": "0f8f043e286d7f5445152a003cce5523088f8149ec9e46aacaad2bbd1d5ec101",
+      "native_source_signature": "a7d77c5ce3888db25bc837fa04b7f7e80373248c7b7fb66ca8c735da3c5d3352",
+      "native_binary_signature": "ec37afd19fa2360e791ca3ff7fa9dcef1b00b965bdbcc23e886b19778a356c21"
+    },
+    {
+      "name": "career-accepted-cpp",
+      "legacy_careers": false,
+      "reference_revision": null,
+      "turns": 32,
+      "mean_wall_seconds": 1.3164687069875072,
+      "mean_thread_seconds": 1.2607939296874997,
+      "mean_process_seconds": 1.3441713124999997,
+      "metrics_digest": "aac9f93388a96361514e5e74eedd7aa93215e977b858db7a095e3aaf9dcccd99",
+      "python_rng": "30dcc4d9d3463952f625ffd98a6db7c626b0b922281fcb0e7814edc7b6b84816",
+      "numpy_rng": "a9e64ea95edde1734abbb9c2b4e28caff70f5b879a606fbe5dbfcee82fba57f2",
+      "flags": {
+        "nation_ai": true,
+        "construction_projects": true,
+        "private_technology_adoption": true,
+        "wage_quotes": true,
+        "trade_epidemic_spread": true,
+        "migration": true,
+        "frontier_claims": true,
+        "regime": true,
+        "military": true,
+        "wars": true,
+        "diplomacy": true,
+        "innovation": true,
+        "popular_resistance": true,
+        "imperialism": true,
+        "sovereign_bonds": true,
+        "scenario_progression": true,
+        "workhouse": true,
+        "elite_planning": true,
+        "career_mobility": true,
+        "workplace_resistance": true,
+        "foraging": true,
+        "wilderness": true,
+        "feudal_tribute": true,
+        "abundance": true,
+        "national_food_logistics": true,
+        "food_spoilage": true,
+        "food_relief": true,
+        "household_food": true,
+        "taxation": true,
+        "profits": true,
+        "household_lifecycle": true,
+        "local_market": true,
+        "labor_market": true,
+        "wages": true,
+        "production": true,
+        "independent_input_requests": true,
+        "forex": true,
+        "regional_trade": true,
+        "land_rent": true,
+        "crop_credit": true,
+        "crop_share_tenancy": true,
+        "alienation": true,
+        "pollution": true,
+        "disease": true,
+        "factions": true,
+        "unrest": true
+      },
+      "settings": {
+        "mode": "active",
+        "max_decisions": 3,
+        "horizon": 4,
+        "max_states": 200,
+        "world_max_states": 2000,
+        "replans": 2
+      },
+      "career_kernel": {
+        "frames": 384,
+        "people": 28197,
+        "candidate_capacity": 726289
+      },
+      "source_signature": "f2b6ceedcf43a0bb9a4aae2941a5ff2c2afb9a16733fdffdac0763d124f14b53",
+      "native_source_signature": "a7d77c5ce3888db25bc837fa04b7f7e80373248c7b7fb66ca8c735da3c5d3352",
+      "native_binary_signature": "ec37afd19fa2360e791ca3ff7fa9dcef1b00b965bdbcc23e886b19778a356c21"
+    }
+  ],
+  "proposal_phase_microbenchmark": {
+    "kernel_source": "05ef20c186a0c0893f1c35aaf8607efc58b5245eb7356c88f22bcbbddfdf71fe",
+    "reference": "4d14ceb",
+    "rows": [
+      {
+        "people": 32,
+        "firms": 4,
+        "pairs": [
+          {
+            "python": 0.01034729099999998,
+            "cpp": 0.003354583000000022
+          },
+          {
+            "cpp": 0.003009916999999973,
+            "python": 0.004359624999999978
+          },
+          {
+            "python": 0.004244833000000003,
+            "cpp": 0.002910749999999962
+          },
+          {
+            "cpp": 0.0028119580000000033,
+            "python": 0.005277666999999986
+          },
+          {
+            "python": 0.004814125000000002,
+            "cpp": 0.0029250839999999667
+          },
+          {
+            "cpp": 0.003611540999999996,
+            "python": 0.004628000000000021
+          }
+        ],
+        "median_ratio": 0.6466602597310371
+      },
+      {
+        "people": 128,
+        "firms": 16,
+        "pairs": [
+          {
+            "python": 0.03581862499999994,
+            "cpp": 0.019116833
+          },
+          {
+            "cpp": 0.019583792000000044,
+            "python": 0.03657304100000003
+          },
+          {
+            "python": 0.037191834000000035,
+            "cpp": 0.020805875000000085
+          },
+          {
+            "cpp": 0.022494832999999992,
+            "python": 0.04802487499999997
+          },
+          {
+            "python": 0.037036791999999985,
+            "cpp": 0.021883332999999894
+          },
+          {
+            "cpp": 0.022127833000000097,
+            "python": 0.039592709000000004
+          }
+        ],
+        "median_ratio": 0.5471786326725097
+      },
+      {
+        "people": 512,
+        "firms": 64,
+        "pairs": [
+          {
+            "python": 0.45598666599999993,
+            "cpp": 0.19945854100000004
+          },
+          {
+            "cpp": 0.2139127919999999,
+            "python": 0.40896008299999975
+          },
+          {
+            "python": 0.4430916669999996,
+            "cpp": 0.2294595410000002
+          },
+          {
+            "cpp": 0.20517554100000002,
+            "python": 0.41051554199999973
+          },
+          {
+            "python": 0.42842962500000015,
+            "cpp": 0.23072925
+          },
+          {
+            "cpp": 0.2059108329999999,
+            "python": 0.4774122089999997
+          }
+        ],
+        "median_ratio": 0.5088299473770306
+      }
+    ],
+    "note": "Includes forecasts, funding quotes, array packing, native solve, result conversion and decision-log construction. Disk recording excluded; full-turn runs include it."
+  },
+  "proofs": {
+    "state_baseline": {
+      "gameplay_equal": true,
+      "census_metrics_rng_equal": true,
+      "state": {
+        "objects": 678928,
+        "raw_differing_objects": 2,
+        "normalized_treaty_identities": 1,
+        "normalized_object_stream_sha256": "f85e9b71348a6f8b49a3d69ecb5a180144357d07b3a0451c4cc73d23ba75f208",
+        "equal": true,
+        "identity_maps": [
+          {
+            "tr_trad_Chi_Jap_5b296f": "treaty:[\"China\",\"Japan\",\"trade_pact\",23]"
+          },
+          {
+            "tr_trad_Chi_Jap_90fc8d": "treaty:[\"China\",\"Japan\",\"trade_pact\",23]"
+          }
+        ],
+        "rule": "Only Treaty.treaty_id and exact references to its declared identity are renamed; every other byte in the canonical object stream remains compared"
+      }
+    },
+    "state_python_pair": {
+      "gameplay_equal": true,
+      "census_metrics_rng_equal": true,
+      "state": {
+        "objects": 678928,
+        "raw_differing_objects": 2,
+        "normalized_treaty_identities": 1,
+        "normalized_object_stream_sha256": "f85e9b71348a6f8b49a3d69ecb5a180144357d07b3a0451c4cc73d23ba75f208",
+        "equal": true,
+        "identity_maps": [
+          {
+            "tr_trad_Chi_Jap_35101b": "treaty:[\"China\",\"Japan\",\"trade_pact\",23]"
+          },
+          {
+            "tr_trad_Chi_Jap_90fc8d": "treaty:[\"China\",\"Japan\",\"trade_pact\",23]"
+          }
+        ],
+        "rule": "Only Treaty.treaty_id and exact references to its declared identity are renamed; every other byte in the canonical object stream remains compared"
+      }
+    },
+    "events": {
+      "equal": true,
+      "logical_events": 939227,
+      "sha256": "d1eb329b64d13450d63b38ac111982df52a9e917e9ca3b7f1ecbd31456ccb720",
+      "verified": [
+        {
+          "rows": 939227,
+          "checkpoints": 32,
+          "sha256": "799b09063163660ccbd090eea7076e2f4156e1e4a6628d8c9a87a26825c4bb1e",
+          "event_records": 896474,
+          "coverage_groups": 18664,
+          "virtual_samples": 61417
+        },
+        {
+          "rows": 939227,
+          "checkpoints": 32,
+          "sha256": "2ce20afdb6d9ebdda5cd5ced2472a17be1dfdf3cae974758d552a8da4d1ab50a",
+          "event_records": 896474,
+          "coverage_groups": 18664,
+          "virtual_samples": 61417
+        }
+      ],
+      "declared_treaties": [
+        {
+          "tr_trad_Chi_Jap_5b296f": "treaty:[[\"China\",\"Japan\"],\"trade_pact\",23]"
+        },
+        {
+          "tr_trad_Chi_Jap_90fc8d": "treaty:[[\"China\",\"Japan\"],\"trade_pact\",23]"
+        }
+      ],
+      "declared_operations": [
+        {
+          "f7d51120": "construction:3049",
+          "proj_f7d51120": "project:3049",
+          "2835d45e": "construction:3059",
+          "proj_2835d45e": "project:3059",
+          "cb82f666": "construction:22917",
+          "proj_cb82f666": "project:22917",
+          "157c73b9": "construction:44463",
+          "proj_157c73b9": "project:44463",
+          "99c5f721": "intent:44520",
+          "502c1234": "construction:44522",
+          "proj_502c1234": "project:44522",
+          "b9b84afe": "intent:44584",
+          "97f8a0f7": "construction:67374",
+          "proj_97f8a0f7": "project:67374",
+          "29035b97": "intent:67441",
+          "685ab5d1": "construction:67444",
+          "proj_685ab5d1": "project:67444",
+          "ecf6decd": "intent:67505",
+          "013b0668": "construction:89481",
+          "proj_013b0668": "project:89481",
+          "e2c896bb": "intent:89547",
+          "ec31e66f": "construction:89551",
+          "proj_ec31e66f": "project:89551",
+          "656d2652": "intent:89611",
+          "b7a240d0": "construction:114165",
+          "proj_b7a240d0": "project:114165",
+          "6cebbd84": "intent:114239",
+          "025bbb44": "construction:114244",
+          "proj_025bbb44": "project:114244",
+          "0ed677c9": "intent:114304",
+          "9ed1c35d": "construction:138594",
+          "proj_9ed1c35d": "project:138594",
+          "5d92feff": "construction:138622",
+          "proj_5d92feff": "project:138622",
+          "139f5570": "intent:138683",
+          "b81e2f3a": "construction:187403",
+          "proj_b81e2f3a": "project:187403",
+          "5209f513": "construction:539735",
+          "proj_5209f513": "project:539735",
+          "437f6097": "intent:570866",
+          "3cd2be5d": "intent:570874"
+        },
+        {
+          "59ba62b0": "construction:3049",
+          "proj_59ba62b0": "project:3049",
+          "7409159b": "construction:3059",
+          "proj_7409159b": "project:3059",
+          "9d085f0e": "construction:22917",
+          "proj_9d085f0e": "project:22917",
+          "3a826997": "construction:44463",
+          "proj_3a826997": "project:44463",
+          "017e9ae3": "intent:44520",
+          "87f82ff4": "construction:44522",
+          "proj_87f82ff4": "project:44522",
+          "98b08147": "intent:44584",
+          "7a4a26ff": "construction:67374",
+          "proj_7a4a26ff": "project:67374",
+          "0b34f50f": "intent:67441",
+          "48576508": "construction:67444",
+          "proj_48576508": "project:67444",
+          "2d4ea595": "intent:67505",
+          "9571fe18": "construction:89481",
+          "proj_9571fe18": "project:89481",
+          "6b5ff9e2": "intent:89547",
+          "4580d8ea": "construction:89551",
+          "proj_4580d8ea": "project:89551",
+          "aed3d710": "intent:89611",
+          "3bf13bf8": "construction:114165",
+          "proj_3bf13bf8": "project:114165",
+          "c7bfe0c1": "intent:114239",
+          "28bec842": "construction:114244",
+          "proj_28bec842": "project:114244",
+          "11701471": "intent:114304",
+          "849c8bc1": "construction:138594",
+          "proj_849c8bc1": "project:138594",
+          "0f0d7b18": "construction:138622",
+          "proj_0f0d7b18": "project:138622",
+          "1f9667f4": "intent:138683",
+          "f9223313": "construction:187403",
+          "proj_f9223313": "project:187403",
+          "98a0f682": "construction:539735",
+          "proj_98a0f682": "project:539735",
+          "ef3b54b6": "intent:570866",
+          "e06ce33d": "intent:570874"
+        }
+      ],
+      "rule": "Compare every logical event in two fixed benchmark recording prefixes.\n\nDigest chains and checkpoints are verified independently before comparing the\ndecoded events. Only declared recording, treaty, construction and intent\nidentities and checkpoint hashes are normalized. Causal sequence suffixes and\nall decision evidence stay exact.\n"
+    }
+  },
+  "conclusion": "Proposal phase is about 1.5\u20132x faster. Full-turn results are noisy and do not establish an end-to-end speedup; final guarded build measured slower than the original Python reference. Do not count the 1-second target as achieved."
+}

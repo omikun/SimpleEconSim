@@ -5,6 +5,7 @@ from native step times. Run each arm in a fresh process, sequentially.
 """
 import argparse
 import cProfile
+from contextlib import nullcontext
 import gc
 import hashlib
 import json
@@ -35,6 +36,9 @@ def latency(rows):
 
 
 def run(args):
+    if args.legacy_careers:
+        import career_proposal_batch
+        career_proposal_batch.collect = lambda *a, **kw: NotImplemented
     if args.python_reads:
         # Isolate the optional extension's benefit without moving build files.
         sys.modules['_native_reads'] = None
@@ -105,7 +109,8 @@ def run(args):
     if args.gc_stats:
         gc.callbacks.append(gc_timing)
     try:
-        with prototype(args.prototype) as counts:
+        from benchmarks.career_reference import scalar_policies, REVISION as career_reference
+        with prototype(args.prototype) as counts, (scalar_policies() if args.legacy_careers else nullcontext()):
             for turn in range(1, args.turns+1):
                 profiler = cProfile.Profile() if turn in args.profile_turns else None
                 started = time.perf_counter()
@@ -161,6 +166,8 @@ def run(args):
             python_trace_rows=args.python_trace_rows,
             python_farm_work=args.python_farm_work,
             python_freeze=args.python_freeze,
+            legacy_careers=args.legacy_careers,
+            career_reference=career_reference if args.legacy_careers else None,
             final_gc_charged=args.gc_threshold0 is not None or args.final_gc,
             peak_rss_bytes=resource.getrusage(resource.RUSAGE_SELF).ru_maxrss *
                            (1 if sys.platform == 'darwin' else 1024),
@@ -191,6 +198,8 @@ def run(args):
                     readers[id(value)] = value
         report['observation_caches'] = [dict(name=getattr(reader, '__qualname__', ''),
             **type(reader).cache_stats(reader)) for reader in readers.values()]
+        if kernel_binary is not None:
+            report['career_kernel'] = _native_kernels.career_proposal_stats()
         if server.run_trace is not None:
             from trace_json_capture import JSON_ENCODER_NAME
             trace = server.run_trace
@@ -214,7 +223,8 @@ def run(args):
         if args.profile_after:
             # Preserve all 32 native timings and the exact comparison boundary.
             profiler = cProfile.Profile()
-            profiler.runcall(server.step)
+            with scalar_policies() if args.legacy_careers else nullcontext():
+                profiler.runcall(server.step)
             path = args.output / 'after-turn.prof'
             profiler.dump_stats(str(path))
             (args.output / 'after-profile.json').write_text(json.dumps(dict(
@@ -245,6 +255,8 @@ def main():
                    help='Keep other C++ kernels but use the original dense farm work scans')
     p.add_argument('--python-freeze', action='store_true',
                    help='Keep other C++ kernels but copy recording evidence in Python')
+    p.add_argument('--legacy-careers', action='store_true',
+                   help='Keep other C++ kernels but evaluate career proposals through the original scalar phase')
     p.add_argument('--gc-stats',action='store_true', help='Measure collector pauses within each step')
     p.add_argument('--gc-threshold0',type=int,
                    help='Experiment with collection frequency; a final full collection is included in timing')

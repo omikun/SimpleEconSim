@@ -78,3 +78,9 @@ also excludes `double`, so translating money calculations to float32 would
 violate the exact arithmetic contract. Guarded decisions are not indiscriminately
 converted to arithmetic: both paths may otherwise perform invalid work, and the
 measured integer probe was slower with predication.
+
+The regional career-proposal batch is documented in
+[career-proposals.md](career-proposals.md), with exact state/event proofs,
+focused tests, phase measurements and full-turn timing in the adjacent
+`career-*` artifacts. The native proposal phase is faster, but whole-turn
+measurements remain noisy and do not establish an end-to-end gain.

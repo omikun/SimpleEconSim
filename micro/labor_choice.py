@@ -54,14 +54,10 @@ def resize_workforce(firm, region, turn, workers, *, reason):
     return [w.id for w in released]
 
 
-def evaluate_offer(worker: Any, firm: Any, region: Any, turn: int,
-                   wage: float | None = None, tightness: float | None = None,
-                   career_phase: bool = False, funded: bool | None = None) -> LaborDecision:
-    """Return whether a worker accepts an offer without mutating simulation state."""
+def reservation_inputs(worker, region, turn, tightness=None):
+    """Worker-side offer facts shared by all firms in a fixed read phase."""
     from goods import Goods
     from region_labor import calculate_labor_market_tightness, evaluate_worker_reservation_wage
-
-    offer = max(0.0, float(getattr(firm, 'wage', 0.0) if wage is None else wage))
     food_price = float(getattr(region, 'recipes', {}).get(Goods.food, {}).get('price', 1.0))
     outside_access = _outside_access(worker, region)
     from foraging import BASE_FORAGE_YIELD
@@ -80,6 +76,18 @@ def evaluate_offer(worker: Any, firm: Any, region: Any, turn: int,
         outside_food * food_price
         - min(0.25 * outside_food * food_price, 0.05 * max(0.0, due_cash)),
     )
+
+    return reservation, outside_food, due_cash
+
+
+def evaluate_offer(worker: Any, firm: Any, region: Any, turn: int,
+                   wage: float | None = None, tightness: float | None = None,
+                   career_phase: bool = False, funded: bool | None = None) -> LaborDecision:
+    """Return whether a worker accepts an offer without mutating simulation state."""
+    from goods import Goods
+
+    offer = max(0.0, float(getattr(firm, 'wage', 0.0) if wage is None else wage))
+    reservation, outside_food, due_cash = reservation_inputs(worker, region, turn, tightness)
 
     is_occupation_change = (
         getattr(firm, 'output', None) not in (None, Goods.none)
