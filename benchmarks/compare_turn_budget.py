@@ -19,6 +19,8 @@ def compare(left, right, *, changed_source=False):
     for key in keys:
         if reports[0][key] != reports[1][key]:
             raise ValueError('Paired runs differ: ' + key)
+    if reports[0].get('python_hash_seed') != reports[1].get('python_hash_seed'):
+        raise ValueError('Paired runs use different Python hash seeds')
     if not all(r['source_unchanged'] for r in reports):
         raise ValueError('Gameplay source changed during a run')
     if not all(r.get('recording_source_unchanged', True) for r in reports):
@@ -27,12 +29,14 @@ def compare(left, right, *, changed_source=False):
         raise ValueError('Native helper source changed during a run')
     if not all(r.get('native_binary_unchanged', True) for r in reports):
         raise ValueError('Native helper binary changed during a run')
+    if not all(r.get('kernel_source_unchanged', True) and r.get('kernel_binary_unchanged', True) for r in reports):
+        raise ValueError('C++ source or binary changed during a run')
     rows = [r['turns'] for r in reports]
     if len(rows[0]) != len(rows[1]):
         raise ValueError('Turn coverage differs')
     for a, b in zip(*rows):
-        if {k: v for k, v in a.items() if k not in ('seconds', 'profiled', 'gc_seconds')} != {
-                k: v for k, v in b.items() if k not in ('seconds', 'profiled', 'gc_seconds')}:
+        if {k: v for k, v in a.items() if k not in ('seconds', 'profiled', 'gc_seconds', 'process_seconds', 'thread_seconds')} != {
+                k: v for k, v in b.items() if k not in ('seconds', 'profiled', 'gc_seconds', 'process_seconds', 'thread_seconds')}:
             raise ValueError('Turn census or profiling schedule differs')
     with tempfile.TemporaryDirectory(prefix='turn-budget-objects-') as temporary:
         streams = [Path(temporary) / name for name in ('left.jsonl', 'right.jsonl')]

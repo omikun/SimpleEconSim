@@ -164,6 +164,11 @@ print('FULL_STATE_DIGEST='+state_digest(full))
             with self.assertRaisesRegex(ValueError, 'native reads'):
                 restore(wrong_native, Path(directory)/'wrong-native')
             wrong_native.unlink()
+            wrong_kernel=Path(directory)/'wrong-kernel.checkpoint.json'
+            wrong_kernel.write_text(json.dumps({**saved, 'native_kernel_source': 'outdated'}))
+            with self.assertRaisesRegex(ValueError, 'native kernels'):
+                restore(wrong_kernel, Path(directory)/'wrong-kernel')
+            wrong_kernel.unlink()
             wrong_count=Path(directory)/'wrong-count.checkpoint.json'
             wrong_count.write_text(json.dumps({**saved,'trace_event_records':saved['trace_event_records']+1}))
             with self.assertRaisesRegex(CorruptTrace,'digest/count'):

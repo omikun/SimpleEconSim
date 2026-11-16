@@ -243,10 +243,11 @@ def save(server, directory):
                 or checked['event_records'] != trace.event_count):
             raise CorruptTrace('checkpoint trace does not match live recorder state')
         _publish(state_path, payload)
-        from native_acceleration import source_signature
+        from native_acceleration import source_signature, kernel_source_signature
         manifest = {'version': VERSION, 'python': platform.python_version(),
                     'numpy': np.__version__, 'sources': sources,
                     'native_read_source': source_signature(),
+                    'native_kernel_source': kernel_source_signature(),
                     'gameplay_profile': getattr(server, 'gameplay_profile', 'custom'),
                     'gameplay_flags_version': GAMEPLAY_FLAGS_VERSION,
                     'gameplay_flags': server.gameplay_flags.as_dict(),
@@ -275,6 +276,9 @@ def restore(manifest_path, branch_directory):
     from native_acceleration import source_signature
     if manifest.get('native_read_source', source_signature()) != source_signature():
         raise ValueError('checkpoint rule/source mismatch: native reads')
+    from native_acceleration import kernel_source_signature
+    if manifest.get('native_kernel_source', kernel_source_signature()) != kernel_source_signature():
+        raise ValueError('checkpoint rule/source mismatch: native kernels')
     for name, digest in manifest['sources'].items():
         module = importlib.import_module(name)
         if hashlib.sha256(Path(module.__file__).read_bytes()).hexdigest() != digest:

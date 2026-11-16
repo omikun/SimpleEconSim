@@ -16,6 +16,20 @@ class Actor:
 
 
 class NativeLoaderTests(unittest.TestCase):
+    def test_missing_or_stale_cpp_binary_uses_python(self):
+        from native_acceleration import kernels, kernel_source_signature
+        try:
+            for module in (None, SimpleNamespace(SOURCE_SHA256='outdated')):
+                kernels.cache_clear()
+                with patch.dict(sys.modules, {'_native_kernels': module}):
+                    self.assertIsNone(kernels())
+            kernels.cache_clear()
+            current = SimpleNamespace(SOURCE_SHA256=kernel_source_signature())
+            with patch.dict(sys.modules, {'_native_kernels': current}):
+                self.assertIs(kernels(), current)
+        finally:
+            kernels.cache_clear()
+
     def test_missing_or_stale_binary_uses_python(self):
         from native_acceleration import backend, source_signature
         try:
