@@ -281,7 +281,7 @@ class Agent:
         try:
             object.__setattr__(self, name, value)
         except AttributeError:
-            if name.startswith('bid_') or name.startswith('ask_'):
+            if name.startswith(('bid_', 'ask_')):
                 try:
                     cb = object.__getattribute__(self, '_custom_bids')
                 except AttributeError:
@@ -318,7 +318,7 @@ class Agent:
                 wallet.extend([0] * (_NUM_GOODS - len(wallet)))
 
     def __getattr__(self, name):
-        if name.startswith('bid_') or name.startswith('ask_'):
+        if name.startswith(('bid_', 'ask_')):
             try:
                 cb = object.__getattribute__(self, '_custom_bids')
             except AttributeError:
@@ -624,3 +624,13 @@ def seed_traits(agent, parent=None, groups=()):
         if group not in agent.bigotry:
             agent.bigotry[group] = 0.0
     return agent
+
+
+def _install_native_access():
+    from native_acceleration import backend
+    native = backend()
+    if native is not None:
+        native.install_agent(Agent, Goods)
+
+
+_install_native_access()

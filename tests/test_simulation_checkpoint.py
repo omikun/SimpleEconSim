@@ -159,6 +159,11 @@ print('FULL_STATE_DIGEST='+state_digest(full))
             manifest=save(server,directory)
             source=server.run_trace.path
             saved=json.loads(manifest.read_text())
+            wrong_native=Path(directory)/'wrong-native.checkpoint.json'
+            wrong_native.write_text(json.dumps({**saved, 'native_read_source': 'outdated'}))
+            with self.assertRaisesRegex(ValueError, 'native reads'):
+                restore(wrong_native, Path(directory)/'wrong-native')
+            wrong_native.unlink()
             wrong_count=Path(directory)/'wrong-count.checkpoint.json'
             wrong_count.write_text(json.dumps({**saved,'trace_event_records':saved['trace_event_records']+1}))
             with self.assertRaisesRegex(CorruptTrace,'digest/count'):

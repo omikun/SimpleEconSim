@@ -89,6 +89,8 @@ class SimServer:
                  gameplay_flags: GameplayFlags | None = None,
                  gameplay_profile: str | None = None,
                  elite_planning_config: ElitePlanningConfig | None = None):
+        from world_config import configure_simulation_runtime
+        configure_simulation_runtime()
         if gameplay_flags is None:
             self.gameplay_flags = resolve_gameplay_flags(
                 profile='full', scenario_id=scenario_id)

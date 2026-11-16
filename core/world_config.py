@@ -59,7 +59,21 @@ def elite_planning_config_from_args(args):
 
 
 def elite_planning_for(region):
-    return getattr(region, '_elite_planning_config', ElitePlanningConfig())
+    try:
+        return region._elite_planning_config
+    except AttributeError:
+        return ElitePlanningConfig()
+
+
+def configure_simulation_runtime(*, allocation_threshold=56000, thread_switch_interval=.0001):
+    """Batch collection and let compression resume promptly during event bursts."""
+    import gc
+    import sys
+    if allocation_threshold < 1 or thread_switch_interval <= 0:
+        raise ValueError('Runtime collection and thread intervals must be positive')
+    _, generation_one, generation_two = gc.get_threshold()
+    gc.set_threshold(allocation_threshold, generation_one, generation_two)
+    sys.setswitchinterval(thread_switch_interval)
 
 
 @dataclass(frozen=True, slots=True)
