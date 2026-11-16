@@ -1,0 +1,42 @@
+........F......................................................................EE.................
+======================================================================
+ERROR: test_bank_draw_causes_a_positive_market_order (tests.test_market_affordability_trace.MarketAffordabilityTraceTests.test_bank_draw_causes_a_positive_market_order)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/private/tmp/coc-gameplay-clean/tests/test_market_affordability_trace.py", line 80, in test_bank_draw_causes_a_positive_market_order
+    event_id for event_id in order['cause_event_ids']
+                             ~~~~~^^^^^^^^^^^^^^^^^^^
+KeyError: 'cause_event_ids'
+
+======================================================================
+ERROR: test_shared_budget_funds_meal_order_from_household_savings (tests.test_market_affordability_trace.MarketAffordabilityTraceTests.test_shared_budget_funds_meal_order_from_household_savings)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/private/tmp/coc-gameplay-clean/tests/test_market_affordability_trace.py", line 35, in test_shared_budget_funds_meal_order_from_household_savings
+    withdrawal = next(row for row in rows
+                      if row.get('kind') == 'bank_withdrawal_posted'
+                      and row['inputs'].get('reason') == 'fund_market_bid')
+StopIteration
+
+======================================================================
+FAIL: test_next_financial_window_sees_new_cash_and_pruned_history (tests.test_market_forecast_observations.MarketForecastObservationTests.test_next_financial_window_sees_new_cash_and_pruned_history)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/private/tmp/coc-gameplay-clean/tests/test_market_forecast_observations.py", line 34, in test_next_financial_window_sees_new_cash_and_pruned_history
+    self.assertEqual(funded_sales(region, firm, Goods.wood, 2, 2, baskets={}), (0, 0))
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: Tuples differ: (2.0, 4) != (0, 0)
+
+First differing element 0:
+2.0
+0
+
+- (2.0, 4)
++ (0, 0)
+
+----------------------------------------------------------------------
+Ran 98 tests in 1.101s
+
+FAILED (failures=1, errors=2)
+pygame 2.6.1 (SDL 2.28.4, Python 3.13.1)
+Hello from the pygame community. https://www.pygame.org/contribute.html

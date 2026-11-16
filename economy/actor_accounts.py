@@ -426,22 +426,19 @@ def seal_turn(region, turn, event_regions=None):
     water_by_holder = {}
     for r in getattr(region, 'water_rights', ()):
         water_by_holder[r.holder_id] = water_by_holder.get(r.holder_id, 0.0) + float(r.units)
+    from economy.account_rollups import Field, batch_totals, python_totals
+    actors = getattr(region, 'agents', [])
+    reductions = batch_totals(actors, events, cash_events)
     accounts = []
-    for actor in getattr(region, 'agents', []):
+    for actor_row, actor in enumerate(actors):
         own = by_actor.get(actor.id, [])
         wage_own = wage_by_actor.get(actor.id, own)
         cash_own = cash_by_actor.get(actor.id, ())
-        receipts = sum((e['detail'].get(
-                            'cash_receipt', e['detail'].get('seller_receipt', e['amount']))
-                        if e['kind'] == 'spot_sale' else e['amount'])
-                       for e in own if e['recipient_id'] == actor.id
-                       and e['kind'] in ('spot_sale', 'contract_delivery',
-                                         'market_sale_cash_receipt'))
-        crop_value = sum(e['amount'] + e['debt_credit'] for e in own
-                         if e['recipient_id'] == actor.id
-                         and e['kind'] in ('spot_sale', 'contract_delivery'))
-        purchases = sum(e['amount'] for e in own if e['payer_id'] == actor.id
-                        and e['kind'] in ('spot_sale', 'contract_delivery'))
+        totals = (reductions[actor_row] if reductions is not None
+                  else python_totals(actor.id, own, cash_own))
+        receipts = totals[Field.receipts]
+        crop_value = totals[Field.crop_value]
+        purchases = totals[Field.purchases]
         recipe_input = getattr(region, 'recipes', {}).get(getattr(actor, 'output', None), {}).get('input')
         delivered_imports = [e for e in own if e['payer_id'] == actor.id
                              and e['kind'] == 'spot_sale'
@@ -449,29 +446,16 @@ def seal_turn(region, turn, event_regions=None):
                              and e['detail'].get('imported', False)]
         delivered_input_spend = sum(e['amount'] for e in delivered_imports)
         delivered_input_units = sum(e['quantity'] for e in delivered_imports)
-        wages = sum(e['amount'] for e in own if e['payer_id'] == actor.id
-                    and e['kind'] == 'wage')
-        wages_accrued = wages + sum(e['amount'] for e in own if e['payer_id'] == actor.id
-                         and e['kind'] in ('scrip_wage', 'wage_arrears_accrued'))
-        wage_income = sum(e['amount'] for e in cash_own
-                          if e['recipient_id'] == actor.id
-                          and e['kind'] == 'wage')
-        other_costs = sum(e['amount'] for e in own if e['payer_id'] == actor.id
-                          and e['kind'] in ('freight', 'petition_fee', 'rent', 'tax', 'cash_tax'))
+        wages = totals[Field.wages]
+        wages_accrued = wages + totals[Field.wage_extras]
+        wage_income = totals[Field.wage_income]
+        other_costs = totals[Field.other_costs]
         # Purchases are working inventory. Cost of goods sold needs the later
         # production-consumption posting; never expense purchases twice.
-        input_used = sum(e['amount'] for e in own if e['payer_id'] == actor.id
-                         and e['kind'] == 'input_consumed')
-        bank_interest_paid = sum(
-            max(0.0, float(e['detail'].get('interest_paid', 0.0)))
-            for e in own if e['payer_id'] == actor.id
-            and e['kind'] == 'bank_loan_repayment')
-        crop_share_rent_paid = sum(
-            e['amount'] for e in own
-            if e['payer_id'] == actor.id and e['kind'] == 'crop_share_rent')
-        crop_share_rent_received = sum(
-            e['amount'] for e in own
-            if e['recipient_id'] == actor.id and e['kind'] == 'crop_share_rent')
+        input_used = totals[Field.input_used]
+        bank_interest_paid = totals[Field.bank_interest_paid]
+        crop_share_rent_paid = totals[Field.crop_share_rent_paid]
+        crop_share_rent_received = totals[Field.crop_share_rent_received]
         from economy.operating_accounts import operating_result as operating_result_from_events
         operating_result = operating_result_from_events(operating_by_actor.get(actor.id, ()), actor)
         prior = opening.get(actor.id, {
@@ -509,18 +493,11 @@ def seal_turn(region, turn, event_regions=None):
         cash_out = sum(e['amount'] for e in cash_own if e['payer_id'] == actor.id
                        and e['kind'] not in _NONCASH_EVENTS)
         observed_cash_change = float(actor.cash) - prior['cash']
-        financing = sum(e['amount'] for e in cash_own if e['recipient_id'] == actor.id
-                        and e['kind'] == 'owner_financing')
-        fx_received = sum(e['amount'] for e in cash_own if e['recipient_id'] == actor.id
-                          and e['kind'] == 'fx_conversion')
-        fx_paid = sum(e['amount'] for e in cash_own if e['payer_id'] == actor.id
-                      and e['kind'] in ('fx_conversion', 'bank_fx_deposit_conversion'))
-        bank_deposit_fx_converted_out = sum(
-            e['amount'] for e in cash_own
-            if e['payer_id'] == actor.id
-            and e['kind'] == 'bank_fx_deposit_conversion')
-        bank_loan_repayment = sum(e['amount'] for e in cash_own if e['payer_id'] == actor.id
-                                  and e['kind'] == 'bank_loan_repayment')
+        financing = totals[Field.financing]
+        fx_received = totals[Field.fx_received]
+        fx_paid = totals[Field.fx_paid]
+        bank_deposit_fx_converted_out = totals[Field.bank_deposit_fx_converted_out]
+        bank_loan_repayment = totals[Field.bank_loan_repayment]
         bank_debt_inherited = {}
         for event in own:
             if (event['recipient_id'] == actor.id
@@ -535,42 +512,18 @@ def seal_turn(region, turn, event_regions=None):
                 currency = event.get('currency') or 'unknown'
                 bank_debt_written_off[currency] = (
                     bank_debt_written_off.get(currency, 0.0) + event['amount'])
-        company_debt_written_off = sum(
-            e['amount'] for e in own
-            if e['payer_id'] == actor.id and e['kind'] == 'company_debt_writeoff')
-        company_receivable_written_off = sum(
-            e['amount'] for e in own
-            if e['recipient_id'] == actor.id and e['kind'] == 'company_debt_writeoff')
-        tax_arrears_written_off = sum(
-            e['amount'] for e in own
-            if e['payer_id'] == actor.id and e['kind'] == 'tax_arrears_writeoff')
-        tax_receivable_written_off = sum(
-            e['amount'] for e in own
-            if e['recipient_id'] == actor.id and e['kind'] == 'tax_arrears_writeoff')
-        cash_obligation_written_off = sum(
-            e['amount'] for e in own
-            if e['payer_id'] == actor.id and e['kind'] == 'cash_obligation_writeoff')
-        obligation_receivable_written_off = sum(
-            e['amount'] for e in own
-            if e['recipient_id'] == actor.id and e['kind'] == 'cash_obligation_writeoff')
-        crop_lien_debt_settled = sum(
-            e['amount'] for e in own
-            if e['payer_id'] == actor.id and e['kind'] == 'crop_lien_settlement')
-        crop_lien_receivable_settled = sum(
-            e['amount'] for e in own
-            if e['recipient_id'] == actor.id and e['kind'] == 'crop_lien_settlement')
-        crop_lien_goods_paid = sum(
-            e['quantity'] for e in own
-            if e['payer_id'] == actor.id and e['kind'] == 'crop_lien_settlement')
-        crop_lien_goods_received = sum(
-            e['quantity'] for e in own
-            if e['recipient_id'] == actor.id and e['kind'] == 'crop_lien_settlement')
-        crop_share_goods_paid = sum(
-            e['quantity'] for e in own
-            if e['payer_id'] == actor.id and e['kind'] == 'crop_share_rent')
-        crop_share_goods_received = sum(
-            e['quantity'] for e in own
-            if e['recipient_id'] == actor.id and e['kind'] == 'crop_share_rent')
+        company_debt_written_off = totals[Field.company_debt_written_off]
+        company_receivable_written_off = totals[Field.company_receivable_written_off]
+        tax_arrears_written_off = totals[Field.tax_arrears_written_off]
+        tax_receivable_written_off = totals[Field.tax_receivable_written_off]
+        cash_obligation_written_off = totals[Field.cash_obligation_written_off]
+        obligation_receivable_written_off = totals[Field.obligation_receivable_written_off]
+        crop_lien_debt_settled = totals[Field.crop_lien_debt_settled]
+        crop_lien_receivable_settled = totals[Field.crop_lien_receivable_settled]
+        crop_lien_goods_paid = totals[Field.crop_lien_goods_paid]
+        crop_lien_goods_received = totals[Field.crop_lien_goods_received]
+        crop_share_goods_paid = totals[Field.crop_share_goods_paid]
+        crop_share_goods_received = totals[Field.crop_share_goods_received]
         wage_arrears_accrued = sum(
             e['amount'] for e in wage_own
             if e['payer_id'] == actor.id and e['kind'] == 'wage_arrears_accrued')
@@ -617,14 +570,9 @@ def seal_turn(region, turn, event_regions=None):
                 currency = event.get('currency') or 'unknown'
                 foreign_wallet_escheated[currency] = (
                     foreign_wallet_escheated.get(currency, 0.0) + event['amount'])
-        bank_deposit_loss = sum(e['amount'] for e in own if e['payer_id'] == actor.id
-                                and e['kind'] == 'bank_deposit_haircut')
-        bank_cash_deposited = sum(e['amount'] for e in cash_own
-                                  if e['payer_id'] == actor.id
-                                  and e['kind'] == 'bank_deposit')
-        bank_cash_withdrawn = sum(e['amount'] for e in cash_own
-                                  if e['recipient_id'] == actor.id
-                                  and e['kind'] == 'bank_withdrawal')
+        bank_deposit_loss = totals[Field.bank_deposit_loss]
+        bank_cash_deposited = totals[Field.bank_cash_deposited]
+        bank_cash_withdrawn = totals[Field.bank_cash_withdrawn]
         wallet_transfer_in_by_currency = {}
         for event in cash_own:
             if (event['recipient_id'] == actor.id
@@ -642,9 +590,7 @@ def seal_turn(region, turn, event_regions=None):
                 wallet_transfer_out_by_currency[currency] = (
                     wallet_transfer_out_by_currency.get(currency, 0.0)
                     + event['amount'])
-        owner_loan_repaid = sum(
-            e['amount'] for e in own
-            if e['payer_id'] == actor.id and e['kind'] == 'owner_loan_repayment')
+        owner_loan_repaid = totals[Field.owner_loan_repaid]
         owner_loan_repayment_received = sum(
             e['amount'] for e in own
             if (e['recipient_id'] == actor.id

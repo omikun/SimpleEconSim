@@ -113,8 +113,8 @@ class Bank():
         self.cumulative_writedowns = 0.0             # cumulative bond write-downs absorbed
 
     def _region_for_account(self, agent):
-        return next((r for r in getattr(self, '_attached_regions', [])
-                     if any(a is agent for a in getattr(r, 'agents', []))), None)
+        from account_locations import region_for_account
+        return region_for_account(self, agent)
 
     def available_credit(self, t, agent, trace_region=None):
         """Return bank capacity after applying the shared repayment-viability rule."""

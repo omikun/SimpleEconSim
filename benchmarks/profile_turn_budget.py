@@ -12,6 +12,7 @@ import os
 from pathlib import Path
 import random
 import resource
+import runpy
 from statistics import mean, median
 import subprocess
 import sys
@@ -19,7 +20,9 @@ import time
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-import sitecustomize
+# A shared interpreter may have loaded a different checkout's sitecustomize
+# through its .pth file at startup. Always configure this checkout explicitly.
+runpy.run_path(str(ROOT / 'sitecustomize.py'))
 
 
 def latency(rows):
@@ -35,6 +38,8 @@ def run(args):
     if args.python_reads:
         # Isolate the optional extension's benefit without moving build files.
         sys.modules['_native_reads'] = None
+    if args.python_kernels:
+        sys.modules['_native_kernels'] = None
     import numpy as np
     from sim_server.sim_server import SimServer
     from world_config import ElitePlanningConfig
@@ -44,6 +49,7 @@ def run(args):
     from scripts.record_nation_economy import signature
     from benchmarks.turn_sampler import TurnSampler
     from native_acceleration import source_signature as native_signature
+    from native_acceleration import kernel_source_signature
     random.seed(args.seed); np.random.seed(args.seed)
     source = signature()
     def recording_signature():
@@ -53,6 +59,15 @@ def run(args):
         return digest.hexdigest()
     recording_source = recording_signature()
     native_source = native_signature()
+    kernel_source = kernel_source_signature()
+    try:
+        import _native_kernels
+    except ImportError:
+        kernel_binary = None
+    else:
+        if _native_kernels.SOURCE_SHA256 != kernel_source:
+            raise RuntimeError('C++ kernels are stale; rebuild before measurement')
+        kernel_binary = hashlib.sha256(Path(_native_kernels.__file__).read_bytes()).hexdigest()
     try:
         import _native_reads
     except ImportError:
@@ -85,6 +100,8 @@ def run(args):
             for turn in range(1, args.turns+1):
                 profiler = cProfile.Profile() if turn in args.profile_turns else None
                 started = time.perf_counter()
+                process_started = time.process_time()
+                thread_started = time.thread_time()
                 before_gc = list(gc_times)
                 if profiler:
                     profiler.enable()
@@ -102,8 +119,11 @@ def run(args):
                     if profiler:
                         profiler.disable()
                 seconds = time.perf_counter()-started
+                process_seconds = time.process_time() - process_started
+                thread_seconds = time.thread_time() - thread_started
                 actors = {a.id: a for tile in server.tiles for a in tile.agents}
-                row = dict(turn=turn, seconds=seconds, profiled=bool(profiler) or turn in args.sample_turns,
+                row = dict(turn=turn, seconds=seconds, process_seconds=process_seconds,
+                    thread_seconds=thread_seconds, profiled=bool(profiler) or turn in args.sample_turns,
                     people=sum(a.alive and not a.is_corporation and not a.is_government for a in actors.values()),
                     actors=len(actors), firms=sum(a.alive and a.is_corporation for a in actors.values()))
                 rows.append(row)
@@ -128,6 +148,7 @@ def run(args):
             gc_thresholds=list(gc.get_threshold()),
             thread_switch_interval=sys.getswitchinterval(),
             allocator=os.environ.get('PYTHONMALLOC', 'default'),
+            python_hash_seed=os.environ.get('PYTHONHASHSEED'),
             final_gc_charged=args.gc_threshold0 is not None or args.final_gc,
             peak_rss_bytes=resource.getrusage(resource.RUSAGE_SELF).ru_maxrss *
                            (1 if sys.platform == 'darwin' else 1024),
@@ -139,6 +160,10 @@ def run(args):
             recording_signature=recording_source,
             native_source_signature=native_source, native_binary_signature=native_binary,
             native_source_unchanged=native_source == native_signature(),
+            kernel_source_signature=kernel_source, kernel_binary_signature=kernel_binary,
+            kernel_source_unchanged=kernel_source == kernel_source_signature(),
+            kernel_binary_unchanged=kernel_binary is None or kernel_binary == hashlib.sha256(
+                Path(_native_kernels.__file__).read_bytes()).hexdigest(),
             native_binary_unchanged=native_binary is None or native_binary == hashlib.sha256(
                 Path(_native_reads.__file__).read_bytes()).hexdigest(),
             recording_source_unchanged=recording_source == recording_signature(),
@@ -162,7 +187,8 @@ def run(args):
                 json.dump(state, stream)
         (args.output/'report.json').write_text(json.dumps(report,indent=2)+'\n')
         if not all(report[field] for field in ('source_unchanged', 'recording_source_unchanged',
-                                               'native_source_unchanged', 'native_binary_unchanged')):
+                                               'native_source_unchanged', 'native_binary_unchanged',
+                                               'kernel_source_unchanged', 'kernel_binary_unchanged')):
             raise RuntimeError('Simulation source or native binary changed during measurement')
         print('Completed',args.output/'report.json',flush=True)
         if args.profile_after:
@@ -191,6 +217,8 @@ def main():
     p.add_argument('--trace',action='store_true')
     p.add_argument('--python-reads', action='store_true',
                    help='Measure the Python fallback without loading the optional read extension')
+    p.add_argument('--python-kernels', action='store_true',
+                   help='Keep native reads but disable optional C++ batch kernels')
     p.add_argument('--gc-stats',action='store_true', help='Measure collector pauses within each step')
     p.add_argument('--gc-threshold0',type=int,
                    help='Experiment with collection frequency; a final full collection is included in timing')
@@ -213,4 +241,9 @@ def main():
 
 
 if __name__ == '__main__':
+    if os.environ.get('PYTHONHASHSEED') != '0':
+        # Hash-randomized set iteration changes audit event ordering even when
+        # the economy is equal. Use a fresh interpreter, not an in-process seed.
+        os.execve(sys.executable, [sys.executable, str(Path(__file__).resolve()), *sys.argv[1:]],
+                  {**os.environ, 'PYTHONHASHSEED': '0'})
     main()

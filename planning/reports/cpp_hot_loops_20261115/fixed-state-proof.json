@@ -1,0 +1,78 @@
+{
+  "left": "tmp/cpp-kernels/fixed-python",
+  "right": "tmp/cpp-kernels/fixed-cpp",
+  "gameplay_equal": true,
+  "changed_source": false,
+  "source_signatures": [
+    "0a1602fcff25dc686b8885a6f5cb232450b76e061b0fbcfe312090abbbf809e9",
+    "0a1602fcff25dc686b8885a6f5cb232450b76e061b0fbcfe312090abbbf809e9"
+  ],
+  "revisions": [
+    "bd0cf4eecc51f8e343a5729147b0b834f86d6ae4",
+    "bd0cf4eecc51f8e343a5729147b0b834f86d6ae4"
+  ],
+  "census_metrics_rng_equal": true,
+  "state": {
+    "objects": 678928,
+    "raw_differing_objects": 2,
+    "normalized_treaty_identities": 1,
+    "normalized_object_stream_sha256": "f85e9b71348a6f8b49a3d69ecb5a180144357d07b3a0451c4cc73d23ba75f208",
+    "equal": true,
+    "identity_maps": [
+      {
+        "tr_trad_Chi_Jap_ad3922": "treaty:[\"China\",\"Japan\",\"trade_pact\",23]"
+      },
+      {
+        "tr_trad_Chi_Jap_2ccf62": "treaty:[\"China\",\"Japan\",\"trade_pact\",23]"
+      }
+    ],
+    "rule": "Only Treaty.treaty_id and exact references to its declared identity are renamed; every other byte in the canonical object stream remains compared"
+  },
+  "recording_identities": [
+    {
+      "run_id": "d59c1f3872d745b89c7a087038affe14-1",
+      "objects_with_identity_references": 14
+    },
+    {
+      "run_id": "b319a30785dd40d89f8877bd57b1d782-1",
+      "objects_with_identity_references": 14
+    }
+  ],
+  "latency": [
+    {
+      "turns": 32,
+      "mean": 1.0500235520812566,
+      "median": 0.9492865414358675,
+      "p95": 1.6099381248932332,
+      "maximum": 1.7060770839452744,
+      "below_one_second": 17
+    },
+    {
+      "turns": 32,
+      "mean": 1.0228858372429386,
+      "median": 0.9364728749496862,
+      "p95": 1.5480007911100984,
+      "maximum": 1.7040742910467088,
+      "below_one_second": 19
+    }
+  ],
+  "last_ten_latency": [
+    {
+      "turns": 10,
+      "mean": 1.4029624331975357,
+      "median": 1.3482443954562768,
+      "p95": 1.7060770839452744,
+      "maximum": 1.7060770839452744,
+      "below_one_second": 0
+    },
+    {
+      "turns": 10,
+      "mean": 1.3662208376452327,
+      "median": 1.3362816454609856,
+      "p95": 1.7040742910467088,
+      "maximum": 1.7040742910467088,
+      "below_one_second": 0
+    }
+  ],
+  "note": "Only declared treaty identities and recorded run identity prefixes are normalized. All other canonical state is compared exactly. Profiled turns are excluded from latency summaries."
+}
