@@ -15,6 +15,7 @@ from trace_packing import (PreparedEvent, RecentEvents, COVERAGE_RULE, BASELINE_
                            GINI_ZERO_RULE, GINI_RETAIN_RULE, DISEASE_EMPTY_RULE,
                            TAX_EMPTY_RULE, freeze, _same)
 from trace_json_capture import subject_json
+from trace_rows import build_row
 
 
 SCHEMA_VERSION = 1
@@ -288,35 +289,9 @@ class RunTrace:
                     if formula_id == 'gini.retain_previous_value.v1' and inputs == expected_retain else None)
             if rule:
                 return self._append_certificate(clock, sequence, rule, subject, metric_id, unit, after, cause_event_ids)
-        row = {'schema_version': SCHEMA_VERSION, 'run_id': self.run_id,
-               'branch_id': self.branch_id, 'event_id': (f'{self.run_id}:{sequence}' if self.branch_id == 'main'
-                            else f'{self.run_id}:{self.branch_id}:{sequence}'),
-               'sequence': sequence, 'turn': clock.get('turn', 0), 'epoch':clock.get('epoch',0),
-               'phase': phase or clock.get('phase', 'unknown'),
-               'kind': kind, 'record_class': record_class,
-               'confidence': 'exact' if record_class in ('calculation', 'transfer', 'outcome')
-               else 'unknown'}
-        if subject is not None:
-            row['subject'] = subject
-        if metric_id is not None:
-            row['metric_id'] = metric_id
-        if before is not None:
-            row['value_before'] = before
-        if after is not None:
-            row['value_after'] = after
-        if isinstance(before, (int, float)) and isinstance(after, (int, float)):
-            row['delta'] = after - before
-        if unit is not None:
-            row['unit'] = unit
-        if inputs is not None:
-            row['inputs'] = inputs
-        if formula_id is not None:
-            row['formula_id'] = formula_id
-        if constraints is not None:
-            row['constraints'] = constraints
-        if cause_event_ids is not None:
-            row['cause_event_ids'] = cause_event_ids
-        row.update(extra)
+        row = build_row(SCHEMA_VERSION, self.run_id, self.branch_id, sequence, clock,
+            phase, kind, record_class, subject, metric_id, before, after, unit, inputs,
+            formula_id, constraints, cause_event_ids, extra)
         shipment_id = ((row.get('subject') or {}).get('id')
                        if (row.get('subject') or {}).get('type') == 'shipment'
                        else None)

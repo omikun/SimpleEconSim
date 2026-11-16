@@ -40,6 +40,9 @@ def run(args):
         sys.modules['_native_reads'] = None
     if args.python_kernels:
         sys.modules['_native_kernels'] = None
+    if args.python_trace_rows:
+        import trace_rows
+        trace_rows.build_row = trace_rows.python_row
     import numpy as np
     from sim_server.sim_server import SimServer
     from world_config import ElitePlanningConfig
@@ -149,6 +152,7 @@ def run(args):
             thread_switch_interval=sys.getswitchinterval(),
             allocator=os.environ.get('PYTHONMALLOC', 'default'),
             python_hash_seed=os.environ.get('PYTHONHASHSEED'),
+            python_trace_rows=args.python_trace_rows,
             final_gc_charged=args.gc_threshold0 is not None or args.final_gc,
             peak_rss_bytes=resource.getrusage(resource.RUSAGE_SELF).ru_maxrss *
                            (1 if sys.platform == 'darwin' else 1024),
@@ -219,6 +223,8 @@ def main():
                    help='Measure the Python fallback without loading the optional read extension')
     p.add_argument('--python-kernels', action='store_true',
                    help='Keep native reads but disable optional C++ batch kernels')
+    p.add_argument('--python-trace-rows', action='store_true',
+                   help='Keep C++ accounts but use the reference causal-row builder')
     p.add_argument('--gc-stats',action='store_true', help='Measure collector pauses within each step')
     p.add_argument('--gc-threshold0',type=int,
                    help='Experiment with collection frequency; a final full collection is included in timing')

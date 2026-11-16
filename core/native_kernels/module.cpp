@@ -3,8 +3,13 @@
 #include <Python.h>
 #include "account_locations.hpp"
 #include "account_columns.hpp"
+#include "trace_rows.hpp"
 
 static PyMethodDef methods[] = {
+    {"make_trace_row_builder", make_trace_row_builder, METH_VARARGS,
+     "Bind immutable record keys and the Python reference once at import."},
+    {"build_trace_row", reinterpret_cast<PyCFunction>(build_trace_row), METH_FASTCALL,
+     "Construct a complete causal record without changing inputs or indexes."},
     {"compile_account_rules", compile_account_rules, METH_O, "Compile shared reduction policy into integer masks."},
     {"account_totals", account_totals, METH_VARARGS, "Reduce account streams through native structure-of-arrays columns."},
     {"account_locations", build_account_locations, METH_O,
