@@ -46,6 +46,25 @@ Row recipe_for(const World& world, Row region, std::string_view good) {
     }
     return missing;
 }
+Row recipe_for_tile(const World& world, Row tile, std::string_view good) {
+    Row recipes = world.source.field(world.resolve(world.field(tile, "recipes")), "items");
+    for (uint32_t i = 0; i < world.source.nodes[recipes].count; ++i) {
+        Row pair = world.source.child(recipes, i);
+        if (name_of(world, world.source.child(pair, 0)) == good) return world.source.child(pair, 1);
+    }
+    return missing;
+}
+double wallet_good(const World& world, Row actor, std::string_view wallet, uint32_t good) {
+    Row field = world.field(world.actors.objects[actor], wallet);
+    if (field == missing || world.source.is_null(field)) return 0;
+    Row values = world.source.field(world.resolve(field), "items");
+    return good < world.source.nodes[values].count ? world.source.numeric(world.source.child(values, good)) : 0;
+}
+Row trader_destination(const World& world, Row object, Row tile) {
+    Row destination = world.attribute(object, "destination_region");
+    if (destination == missing || world.source.is_null(destination)) destination = world.attribute(tile, "destination_region");
+    return destination == missing || world.source.is_null(destination) ? missing : world.resolve(destination);
+}
 double dict_number(const World& world, Row object, std::string_view key, double fallback = 0) {
     Row value = world.dictionary_find(object, key);
     return value == missing || world.source.is_null(value) ? fallback : world.source.numeric(value);
@@ -110,7 +129,7 @@ void clear_local_goods(World& world, BankSettlement& banks, const Consumption& c
         for (Row actor = world.regions.actor_offsets[region]; actor < world.regions.actor_offsets[region + 1]; ++actor) {
             Row object = world.actors.objects[actor];
             if (!world.actors.alive[actor] || world.flag(object, "military_unit_id") ||
-                world.flag(object, "is_trader") || world.flag(object, "business_closed")) continue;
+                world.flag(object, "business_closed")) continue;
             double cash_left = number(world, object, "remainingCash", world.actors.cash[actor]);
             double deposit = banks.deposit_balance(bank, object);
             if (deposit > 0 && cash_left < reference * desired) {
@@ -118,9 +137,44 @@ void clear_local_goods(World& world, BankSettlement& banks, const Consumption& c
                 banks.withdraw(world, bank, object, withdrawal);
                 cash_left += withdrawal;
             }
-            auto inputs = rules.inputs(world, consumption, actor, good, reference, food_price,
+            bool trader = world.flag(object, "is_trader");
+            GoodsOrderInputs inputs{};
+            int64_t bid = 0, offer = 0;
+            double trader_limit = std::numeric_limits<double>::infinity();
+            Row destination = missing;
+            double foreign_net = 0, freight = 0;
+            if (trader) {
+                Row chosen = world.attribute(object, "trade_good");
+                if (chosen != missing && !world.source.is_null(chosen) && name_of(world, chosen) != good) continue;
+                destination = trader_destination(world, object, tile);
+                if (destination != missing) {
+                    Row remote_recipe = recipe_for_tile(world, destination, good);
+                    foreign_net = remote_recipe == missing ? 0 : dict_number(world, remote_recipe, "price") * .95;
+                    Row transport = recipe_for(world, region, "transport");
+                    freight = transport == missing ? 0 : dict_number(world, transport, "price") /
+                        std::max(1.0, dict_number(world, transport, "capacity", 10));
+                }
+                double max_inventory = dict_number(world, current_recipe, "maxinv", 10);
+                uint32_t id = commodity_id(world, good);
+                double holding = world.actors.inventory[world.actors.inventory_offsets[actor] + id] +
+                                 wallet_good(world, actor, "inventory_export", id) +
+                                 wallet_good(world, actor, "inventory_foreign", id);
+                double space = std::max(0.0, max_inventory - holding);
+                double spendable = std::max(0.0, cash_left - number(world, tile, "cost_of_living") * 5);
+                double margin = number(world, tile, "IMPORT_MARGIN_MIN", .05);
+                if (space > 0 && spendable >= reference &&
+                    (destination == missing || foreign_net > (reference + freight) * (1 + margin))) {
+                    bid = integer_quantity(std::min(space, std::floor(spendable / reference)));
+                    if (bid > 0 && destination != missing) trader_limit = std::max(0.0, foreign_net - freight);
+                }
+                offer = integer_quantity(wallet_good(world, actor, "inventory_export", id));
+                if (destination != missing && reference <= foreign_net) offer = 0;
+            } else {
+                inputs = rules.inputs(world, consumption, actor, good, reference, food_price,
                                       cash_left, desired);
-            int64_t bid = integer_quantity(goods_bid(inputs));
+                bid = integer_quantity(goods_bid(inputs));
+                offer = integer_quantity(goods_offer(inputs));
+            }
             if (bid > 0) {
                 Row remaining = world.attribute(object, "remainingCash");
                 double reserved = std::max(0.0, cash_left - bid * reference);
@@ -128,12 +182,11 @@ void clear_local_goods(World& world, BankSettlement& banks, const Consumption& c
                 else world.source.set_number(remaining, reserved);
                 total_bids += bid;
                 buyers.push_back({actor, world.actors.ids[actor], bid,
-                                  market_base_bid_limit(reference, 2, 0, false), cash_left});
+                                  std::min(trader_limit, market_base_bid_limit(reference, 2, 0, false)), cash_left});
             }
-            int64_t offer = integer_quantity(goods_offer(inputs));
             if (offer > 0) {
                 double ask = reference;
-                if (inputs.output_good)
+                if (!trader && inputs.output_good)
                     ask = market_ask_terms(reference, inputs.stock,
                         dict_number(world, current_recipe, "maxinv", 10),
                         nutrition.hunger(actor), lower, upper).price;
