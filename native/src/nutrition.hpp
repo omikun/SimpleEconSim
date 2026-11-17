@@ -23,6 +23,7 @@ public:
     double appetite(Row actor) const;
     double basic(Row actor) const;
     double food_units(const World& world, Row actor) const { return world.actors.inventory[world.actors.inventory_offsets[actor] + food]; }
+    double prepared_units(const World& world, Row actor) const { return world.actors.inventory[world.actors.inventory_offsets[actor] + prepared]; }
     double calories_eaten(Row actor) const { return eaten_units[actor] * 500.0; }
     void set_need(Row actor, double value) { columns[BaselineNeed][actor] = value; }
     void begin_records() { records.clear(); std::fill(eaten_units.begin(), eaten_units.end(), 0.0); }

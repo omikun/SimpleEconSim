@@ -1,7 +1,12 @@
 #pragma once
 #include "ordering.hpp"
+#include "nutrition.hpp"
 
 namespace coc {
+struct HouseholdDemand {
+    double meal_gap, target, reserve_turns, desired, ordinary, available;
+    bool dependent_order;
+};
 // Persistent guardian relationships and compact household member rows. Cash
 // remains individually owned; the core profile does not allocate shared meals.
 class Households {
@@ -10,6 +15,8 @@ public:
     void rebuild(const World& world, Row region, uint64_t turn);
     void prepare(const World& world, uint64_t turn);
     void save(World& world, const ActorOrder& order) const;
+    HouseholdDemand demand(const World& world, const Nutrition& nutrition,
+                           Row person, double reserve_turns) const;
 private:
     struct Family { Row leader; uint64_t created; std::vector<Row> members; };
     std::vector<std::vector<Family>> families;
