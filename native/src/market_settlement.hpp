@@ -13,13 +13,14 @@ void settle_local_fill(MarketInventory& inventory, const MarketFill& fill);
 // inventory and cost cells, including actors that do not consume meals.
 class WorldMarketSettlement {
 public:
-    WorldMarketSettlement(World& world, uint32_t good, bool is_food);
+    WorldMarketSettlement(World& world, uint32_t good, bool is_food, bool consumption = false);
     void settle(const MarketFill& fill);
     void save();
 private:
     World& world;
     uint32_t good;
     bool is_food;
+    bool consumption;
     std::vector<Row> stock_cells, cost_cells;
     std::vector<double> costs, food_purchased;
     std::vector<uint8_t> changed, changed_food;

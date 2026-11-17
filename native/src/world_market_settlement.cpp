@@ -5,8 +5,8 @@
 
 namespace coc {
 
-WorldMarketSettlement::WorldMarketSettlement(World& state, uint32_t commodity, bool food)
-    : world(state), good(commodity), is_food(food) {
+WorldMarketSettlement::WorldMarketSettlement(World& state, uint32_t commodity, bool food, bool is_consumption)
+    : world(state), good(commodity), is_food(food), consumption(is_consumption) {
     for (Row actor = 0; actor < world.actors.ids.size(); ++actor) {
         Row object = world.actors.objects[actor];
         Row stock = world.source.field(world.resolve(world.field(object, "inventory")), "items");
@@ -26,7 +26,7 @@ void WorldMarketSettlement::settle(const MarketFill& fill) {
         world.actors.ids[fill.buyer] != fill.buyer_id || world.actors.ids[fill.seller] != fill.seller_id ||
         world.actors.regions[fill.buyer] != world.actors.regions[fill.seller])
         throw std::runtime_error("Invalid local market actor identity");
-    if (world.flag(world.actors.objects[fill.buyer], "is_trader") ||
+    if ((!consumption && world.flag(world.actors.objects[fill.buyer], "is_trader")) ||
         world.flag(world.actors.objects[fill.seller], "is_trader"))
         throw std::runtime_error("Trader wallets require their own settlement path");
     auto buyer_cell = world.actors.inventory_offsets[fill.buyer] + good;
