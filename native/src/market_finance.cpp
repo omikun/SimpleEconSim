@@ -34,7 +34,8 @@ double price(const World& world, const std::unordered_map<std::string, Row>& all
 void prepare_market_finance(World& world, BankSettlement& banks, const ActorOrder& order,
                             const Households& households, const Nutrition& nutrition,
                             const Consumption& consumption, Row region, uint64_t turn,
-                            double cost_of_living, RecordWriter* evidence, MarketResults* results) {
+                            double cost_of_living, RecordWriter* evidence, MarketResults* results,
+                            const MarketSales* sales) {
     Row tile = world.regions.objects.at(region), bank = world.regions.banks.at(region);
     if (bank == missing) throw std::runtime_error("Market financing requires a bank");
     auto all = recipes(world, tile);
@@ -48,15 +49,17 @@ void prepare_market_finance(World& world, BankSettlement& banks, const ActorOrde
         MarketOutlook outlook{false, false, 0};
         if (!world.flag(object, "is_government") && used >= int(max_unprofitable_borrow_turns) &&
             !(recent.first && recent.second > 1e-9))
-            outlook = household_credit_outlook(world, banks, households, nutrition, actor, turn, food);
+            outlook = household_credit_outlook(world, banks, households, nutrition, actor, turn, food, sales);
         MarketCreditInputs assessment{banks.lending_capacity(bank), recent.second, outlook.value,
             world.source.numeric(world.field(world.bank_objects[bank], "interest_rate")), used,
             int(max_unprofitable_borrow_turns), world.actors.alive[actor] != 0,
             world.flag(object, "business_closed"), world.flag(object, "is_government"), recent.first,
             outlook.available, outlook.known};
         auto limit = market_credit_limit(assessment);
-        if (!limit.available)
-            throw std::runtime_error("Market credit beyond the loss window requires native profitability assessment");
+        // Python represents unsupported/uncertain forecasts as None. Once the
+        // consecutive-loss grace period is exhausted, None does not qualify
+        // for more credit, but it does not abort the market turn.
+        if (!limit.available) limit = {true, 0};
         double amount = banks.issue_loan(world, bank, object, requested, limit.amount, turn);
         if (amount > 0 && evidence) *evidence << "{\"turn\":" << turn << ",\"kind\":\"bank_loan\",\"actor_id\":"
                                               << world.actors.ids[actor] << ",\"amount\":" << amount << "}\n";
