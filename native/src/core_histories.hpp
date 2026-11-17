@@ -17,6 +17,7 @@ public:
     void sample(World& world, Nutrition& nutrition, BankSettlement& banks,
                 const ActorOrder& order, const Opening& opening, SocialStatus& social, Row region, uint64_t turn);
     void close_world(World& world);
+    void set_food_purchased(World& world, Row region, int64_t units);
 private:
     struct Constant { Row items; double value; bool floating; };
     struct Good {

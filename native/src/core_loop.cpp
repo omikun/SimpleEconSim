@@ -6,10 +6,20 @@
 #include <unordered_map>
 
 namespace coc {
-CoreLoop::CoreLoop(World& state) : world(state), random(world), cache(world, random),
+CoreLoop::CoreLoop(World& state, bool market_preview) : world(state), random(world), cache(world, random),
     opening(world), nutrition(world), consumption(world), order(world), schedule(world),
     funds(world), banks(world, funds), institutions(world, funds), water(world), farms(world), households(world), wealth(world), charity(world, schedule), occupation(world),
-    social(world), histories(world, schedule), closeout(world, schedule), work(world), actor_trace(world) {
+    social(world), histories(world, schedule), closeout(world, schedule), work(world), actor_trace(world),
+    meal_market_preview(market_preview) {
+    if (meal_market_preview) {
+        Row goods = world.source.field(world.source.root, "goods");
+        for (uint32_t i = 0; i < world.source.nodes[goods].count; ++i) {
+            Row item = world.source.child(goods, i);
+            if (world.source.string(world.source.field(item, "name")) == "food")
+                food_good = world.source.integer(world.source.field(item, "value"));
+        }
+        if (food_good == UINT32_MAX) throw std::runtime_error("Missing market food commodity");
+    }
     turn = world.source.integer(world.source.field(world.source.root, "turn"));
     if (turn > uint64_t(INT64_MAX)) throw std::runtime_error("Native turn exceeds supported signed clock");
     Row previous = world.source.find(world.source.root, "native_execution");
@@ -44,6 +54,15 @@ void CoreLoop::step(RecordWriter& evidence) {
     water.allocate(turn);
     households.prepare(world, turn);
     farms.initialize(world, turn, water);
+    std::unique_ptr<FarmMarketView> market_farms;
+    std::unique_ptr<WorldMarketSettlement> market_settlement;
+    if (meal_market_preview) {
+        farms.save(world);
+        market_farms = std::make_unique<FarmMarketView>(world, farms, turn);
+        for (Row actor : world.actors.objects)
+            world.set_attribute(actor, "food_purchased", world.source.add_integer(0));
+        market_settlement = std::make_unique<WorldMarketSettlement>(world, food_good, true, true);
+    }
     opening.advance(turn);
     actor_trace.begin(world, banks, nutrition, turn);
     for (const auto& need : opening.dependent_needs)
@@ -63,9 +82,20 @@ void CoreLoop::step(RecordWriter& evidence) {
                 continue;
             }
             cache.reset();
+            int64_t local_food_bought = 0;
             wealth.clear_region(world, region);
             histories.begin_region(world, banks, order, region);
             institutions.release_granary(world, nutrition, region, turn);
+            if (meal_market_preview) {
+                WorldMarketPrice price(world, region, "food");
+                auto orders = generate_meal_orders(world, order, households, nutrition, *market_farms,
+                                                   banks, region, price.displayed());
+                auto sale = clear_meal_orders(world, std::move(orders), *market_settlement, &evidence, turn);
+                local_food_bought = sale.units;
+                price.record(turn, sale.units, sale.paid);
+                price.save();
+                market_settlement->save();
+            }
             histories.capture_deltas(world, banks, region);
             work.prepare(world, nutrition, occupation, order, region, turn);
             if (turn % 10 == 0) {
@@ -98,6 +128,7 @@ void CoreLoop::step(RecordWriter& evidence) {
             emit_flows(evidence);
             households.rebuild(world, region, turn);
             histories.sample(world, nutrition, banks, order, opening, social, region, turn);
+            if (meal_market_preview) histories.set_food_purchased(world, region, local_food_bought);
         }
         // Province captures its membership before tiles shuffle and settles
         // interest before advancing the next province. Independent tiles only
@@ -123,7 +154,7 @@ void CoreLoop::emit_flows(RecordWriter& evidence) {
     institutions.flows.clear();
 }
 void CoreLoop::save() {
-    opening.save(world, &settled);
+    opening.save(world, &settled, meal_market_preview);
     institutions.save(world);
     water.save(world);
     farms.save(world);
@@ -164,7 +195,7 @@ void CoreLoop::save() {
     world.source.set_integer(world.source.field(world.source.root, "turn"), turn);
     Row extra = world.dictionary(world.graph_root(), "extra");
     world.dictionary_put(extra, "turn", progress);
-    world.source.put(state, "status", world.source.add_text("incomplete core integration"));
+    world.source.put(state, "status", world.source.add_text(meal_market_preview ? "incomplete meal-market preview" : "incomplete core integration"));
     world.source.put(world.source.root, "native_core_preview", state);
 }
 }

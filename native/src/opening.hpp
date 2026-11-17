@@ -6,7 +6,8 @@ class Opening {
 public:
     explicit Opening(World& world);
     void advance(uint64_t turn);
-    void save(World& world, const std::vector<uint8_t>* active_regions = nullptr) const;
+    void save(World& world, const std::vector<uint8_t>* active_regions = nullptr,
+              bool preserve_food_purchased = false) const;
     std::vector<double> costs;
     std::vector<std::pair<Row, double>> dependent_needs;
 private:

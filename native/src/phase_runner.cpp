@@ -16,15 +16,17 @@
 namespace coc {
 PhaseResult run_phase(World& world, std::string_view name, uint32_t iterations,
                       const std::string& records_path, uint32_t save_interval) {
-    if (name != "meals" && name != "rng" && name != "nonfood" && name != "civilian-consumption" && name != "bank-interest" && name != "opening" && name != "core-preview") throw std::runtime_error("Unknown native phase");
+    if (name != "meals" && name != "rng" && name != "nonfood" && name != "civilian-consumption" && name != "bank-interest" && name != "opening" && name != "core-preview" && name != "meal-market-preview") throw std::runtime_error("Unknown native phase");
     RecordWriter output(records_path, name);
     if (!output) throw std::runtime_error("Cannot open native phase evidence");
     PhaseResult result;
     result.iterations = iterations;
-    if (name == "core-preview") {
-        if (world.local_market_enabled)
+    if (name == "core-preview" || name == "meal-market-preview") {
+        if (name == "core-preview" && world.local_market_enabled)
             throw std::runtime_error("The local-market profile is import-only until native market settlement is integrated");
-        CoreLoop engine(world);
+        if (name == "meal-market-preview" && !world.local_market_enabled)
+            throw std::runtime_error("Meal market preview requires the local-market profile");
+        CoreLoop engine(world, name == "meal-market-preview");
         auto start = std::chrono::steady_clock::now();
         for (uint32_t i = 0; i < iterations; ++i) {
             engine.step(output);

@@ -9,13 +9,13 @@
 
 int main(int argc, char** argv) {
     try {
-        if (argc < 4) throw std::runtime_error("Usage: coc-native MODE INPUT OUTPUT [ITERATIONS [SAVE_INTERVAL]]; modes: roundtrip, core-preview, opening, rng, meals, nonfood, civilian-consumption, bank-interest");
+        if (argc < 4) throw std::runtime_error("Usage: coc-native MODE INPUT OUTPUT [ITERATIONS [SAVE_INTERVAL]]; modes: roundtrip, core-preview, meal-market-preview, opening, rng, meals, nonfood, civilian-consumption, bank-interest");
         std::string mode = argv[1];
         uint32_t iterations = 0, save_interval = 0;
         if (mode == "roundtrip") {
             if (argc != 4) throw std::runtime_error("Roundtrip takes exactly two paths");
         } else {
-            if (argc != 5 && !(mode == "core-preview" && argc == 6)) throw std::runtime_error("Phase requires an iteration count; core-preview optionally takes a save interval");
+            if (argc != 5 && !((mode == "core-preview" || mode == "meal-market-preview") && argc == 6)) throw std::runtime_error("Phase requires an iteration count; integrated previews optionally take a save interval");
             std::string count = argv[4];
             auto parsed = std::from_chars(count.data(), count.data() + count.size(), iterations);
             if (parsed.ec != std::errc() || parsed.ptr != count.data() + count.size()

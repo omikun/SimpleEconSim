@@ -2,8 +2,14 @@
 #include "ordered_arithmetic.hpp"
 #include "exact_mean.hpp"
 #include <algorithm>
+#include <stdexcept>
 
 namespace coc {
+void CoreHistories::set_food_purchased(World& world, Row row, int64_t units) {
+    Row history = regions.at(row).source_counters[1];
+    if (!world.source.nodes[history].count) throw std::runtime_error("Missing food purchased history sample");
+    world.source.set_integer(world.source.child(history, world.source.nodes[history].count - 1), units);
+}
 void CoreHistories::begin_region(World& world, const BankSettlement& banks, const ActorOrder& order, Row row) {
     auto& region = regions[row];
     region.opened = true;
