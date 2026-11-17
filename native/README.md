@@ -54,6 +54,9 @@ schema versions, enabled/unknown/missing flags, invalid object IDs, dangling
 references, duplicate keys and actor identities, and lossy integer conversion
 into double columns. The flag schema header is generated from the existing
 central config at build time.
+The importer also recognizes `isolate:local_market`, with that gate as the only
+enabled flag. It is import/round-trip only until market orders and settlement
+are integrated; native turn execution rejects that profile explicitly.
 
 The cold graph uses contiguous node, edge and text arenas. Mutable simulation
 columns start with region-ordered actor IDs, cash, alive state, employer rows,

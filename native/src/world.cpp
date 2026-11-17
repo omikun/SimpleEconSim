@@ -40,15 +40,22 @@ void World::validate() {
     require(source.integer(source.field(source.root, "schema_version")) == 1, "Unsupported world schema");
     require(source.integer(source.field(source.root, "gameplay_flags_version")) == gameplay_version,
             "Unsupported gameplay flags version");
-    require(source.string(source.field(source.root, "profile")) == "core", "Only core imports are supported");
+    auto profile = source.string(source.field(source.root, "profile"));
+    require(profile == "core" || profile == "isolate:local_market", "Unsupported native gameplay profile");
     source.integer(source.field(source.root, "turn"));
     Row flags = source.field(source.root, "flags");
     require(source.nodes[flags].count == gameplay_names.size() * 2, "Gameplay flag count mismatch");
     std::unordered_set<std::string_view> names;
     for (uint32_t i = 0; i < source.nodes[flags].count; i += 2)
         require(names.insert(source.string(source.child(flags, i))).second, "Duplicate gameplay flag");
-    for (auto name : gameplay_names)
-        require(source.nodes[source.field(flags, name)].tag == 'f', "Core requires every gameplay flag disabled");
+    for (auto name : gameplay_names) {
+        char tag = source.nodes[source.field(flags, name)].tag;
+        require(tag == 't' || tag == 'f', "Invalid gameplay flag value");
+        bool active = tag == 't';
+        require(active == (profile == "isolate:local_market" && name == "local_market"),
+                "Gameplay flags do not match native profile");
+    }
+    local_market_enabled = profile == "isolate:local_market";
     Row graph = source.field(source.field(source.root, "state"), "graph");
     Row list = source.field(graph, "objects");
     require(source.nodes[list].tag == 'l', "Expected object table");

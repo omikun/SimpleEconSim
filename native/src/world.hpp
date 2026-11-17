@@ -24,6 +24,7 @@ class World {
 public:
     explicit World(Snapshot snapshot);
     Snapshot source;
+    bool local_market_enabled = false;
     Actors actors;
     Regions regions;
     std::vector<Row> bank_objects;

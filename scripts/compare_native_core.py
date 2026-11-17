@@ -18,6 +18,7 @@ def main():
     parser.add_argument('--institutions', action='store_true', help='Exercise resident loans, interest and stocked charities.')
     parser.add_argument('--empty-settlement', action='store_true', help='Leave a settled province seat empty while retaining its external treasury.')
     parser.add_argument('--observations', action='store_true', help='Seed nonzero frozen health, work, faction and history state.')
+    parser.add_argument('--local-market', action='store_true', help='Run with only the local_market gameplay gate enabled.')
     parser.add_argument('--executable', type=Path, default=Path('tmp/native-game/coc-native'))
     parser.add_argument('--output', type=Path, required=True)
     args = parser.parse_args()
@@ -26,8 +27,9 @@ def main():
     from world_config import GAMEPLAY_FLAGS_VERSION
     from goods import Goods
     from check_native_trace import check
+    profile = 'isolate:local_market' if args.local_market else 'core'
     server = SimServer(seed=args.seed, terrain_seed=args.seed, nation_seed=args.seed,
-                       topology='hex', gameplay_profile='core', trace_enabled=False)
+                       topology='hex', gameplay_profile=profile, trace_enabled=False)
     if args.empty_settlement:
         empty = next(tile for tile in server.tiles if not tile.wilderness)
         empty.agents = []
@@ -73,7 +75,7 @@ def main():
             for person in reversed(people[:4]):
                 tile.bank.Deposit(person, min(person.cash, 20.0))
     snapshot = dict(schema_version=1, gameplay_flags_version=GAMEPLAY_FLAGS_VERSION,
-                    seed=args.seed, turn=0, profile='core', flags=server.gameplay_flags.as_dict(),
+                    seed=args.seed, turn=0, profile=profile, flags=server.gameplay_flags.as_dict(),
                     native_execution=execution_state(server.tiles),
                     goods=[dict(name=g.name, value=g.value) for g in Goods],
                     state=canonical_state(server.tiles, server.nations, extra={'turn': 0}))
