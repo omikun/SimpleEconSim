@@ -107,4 +107,26 @@ MealOrders generate_meal_orders(World& world, const ActorOrder& order,
     }
     return result;
 }
+MarketClearResult clear_meal_orders(World& world, MealOrders orders,
+                                   WorldMarketSettlement& settlement,
+                                   RecordWriter* evidence, uint64_t turn) {
+    int64_t total_bids = 0;
+    for (const auto& order : orders.buyers) {
+        if (order.quantity > INT64_MAX - total_bids) throw std::runtime_error("Food market bid total overflow");
+        total_bids += order.quantity;
+    }
+    return clear_local_live(std::move(orders.sellers), std::move(orders.buyers), total_bids,
+        [&](Row actor) { return std::max(0.0, world.actors.cash.at(actor)); },
+        [&](const MarketFill& fill) {
+            double buyer_before = world.actors.cash[fill.buyer];
+            double seller_before = world.actors.cash[fill.seller];
+            settlement.settle(fill);
+            if (evidence) *evidence << "{\"turn\":" << turn << ",\"kind\":\"market_sale\",\"region\":"
+                << world.actors.regions[fill.buyer] << ",\"good\":\"food\",\"purpose\":\"consumption\",\"buyer_id\":"
+                << fill.buyer_id << ",\"seller_id\":" << fill.seller_id << ",\"quantity\":" << fill.quantity
+                << ",\"unit_price\":" << fill.unit_price << ",\"paid\":" << fill.quantity * fill.unit_price
+                << ",\"buyer_cash_before\":" << buyer_before << ",\"buyer_cash_after\":" << world.actors.cash[fill.buyer]
+                << ",\"seller_cash_before\":" << seller_before << ",\"seller_cash_after\":" << world.actors.cash[fill.seller] << "}\n";
+        });
+}
 }
