@@ -124,9 +124,10 @@ window; independent producer and corporate outlooks still require their full
 production forecasts. Domestic nonfood trader orders, the local transport
 service auction, charity/government food purchases, and already-delivered
 same-currency cargo sales are included.
-Cross-currency imports, tariff settlement, route settlement, trader food
-orders, and complete Python order provenance remain unported, so this does not
-establish Python market parity. The
+Trader route quotes use bilateral FX desk rates and destination fees.
+Cross-currency import settlement, tariff transfers, route execution, trader
+food orders, and complete Python order provenance remain unported, so this
+does not establish Python market parity. The
 `isolate:local_market` snapshot profile is required.
 
 ```sh

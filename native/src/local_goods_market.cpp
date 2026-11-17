@@ -76,6 +76,41 @@ Row trader_destination(const World& world, Row object, Row tile) {
     if (destination == missing || world.source.is_null(destination)) destination = world.attribute(tile, "destination_region");
     return destination == missing || world.source.is_null(destination) ? missing : world.resolve(destination);
 }
+double destination_fx_rate(const World& world, Row source, Row destination) {
+    auto home_currency = name_of(world, world.attribute(source, "home_currency"));
+    auto foreign_currency = name_of(world, world.attribute(destination, "home_currency"));
+    if (home_currency.empty() || foreign_currency.empty() || home_currency == foreign_currency) return 1;
+    Row desks = world.attribute(source, "forex_desks");
+    auto destination_name = name_of(world, world.field(destination, "name"));
+    Row desk = desks == missing || world.source.is_null(desks)
+        ? missing : world.dictionary_find(desks, destination_name);
+    if (desk == missing) return number(world, source, "exchange_rate", 1);
+    double mid = number(world, desk, "mid", number(world, source, "exchange_rate", 1));
+    double spread = number(world, desk, "spread", 0);
+    return std::max(0.0, mid * (1 - spread / 2));
+}
+double destination_trade_fee(const World& world, Row destination, Row seller) {
+    Row configured = world.attribute(destination, "_trade_fee_mult");
+    if (configured != missing && !world.source.is_null(configured))
+        return std::max(0.0, world.source.numeric(configured));
+    double fee = number(world, destination, "_trade_fee_mult", .95);
+    Row institutions = world.field(destination, "_institutions");
+    Row government = world.attribute(institutions, "gov");
+    if (government != missing && !world.source.is_null(government)) {
+        government = world.resolve(government);
+        if (world.flag(government, "trader_recycling_enabled"))
+            fee *= 1 - std::clamp(number(world, government, "trader_recycling_rate"), 0.0, 1.0);
+        auto seller_currency = name_of(world, world.attribute(seller, "home_currency"));
+        auto destination_currency = name_of(world, world.attribute(destination, "home_currency"));
+        if (!seller_currency.empty() && seller_currency != destination_currency &&
+            world.flag(government, "import_tariff_enabled")) {
+            double tariff = std::max(0.0, number(world, government, "import_tariff_rate"));
+            double drawback = std::clamp(number(world, government, "import_drawback_rate"), 0.0, 1.0);
+            fee *= 1 - tariff * (1 - drawback);
+        }
+    }
+    return std::max(0.0, fee);
+}
 double dict_number(const World& world, Row object, std::string_view key, double fallback = 0) {
     Row value = world.dictionary_find(object, key);
     return value == missing || world.source.is_null(value) ? fallback : world.source.numeric(value);
@@ -249,10 +284,14 @@ void clear_local_goods(World& world, BankSettlement& banks, const Consumption& c
                 destination = trader_destination(world, object, tile);
                 if (destination != missing) {
                     Row remote_recipe = recipe_for_tile(world, destination, good);
-                    foreign_net = remote_recipe == missing ? 0 : dict_number(world, remote_recipe, "price") * .95;
+                    double fx = destination_fx_rate(world, tile, destination);
+                    foreign_net = remote_recipe == missing ? 0 : dict_number(world, remote_recipe, "price") * fx;
+                    trader_limit = remote_recipe == missing ? 0 : foreign_net *
+                        destination_trade_fee(world, destination, object);
                     Row transport = recipe_for(world, region, "transport");
                     freight = transport == missing ? 0 : dict_number(world, transport, "price") /
                         std::max(1.0, dict_number(world, transport, "capacity", 10));
+                    trader_limit = std::max(0.0, trader_limit - freight);
                 }
                 double max_inventory = dict_number(world, current_recipe, "maxinv", 10);
                 uint32_t id = commodity_id(world, good);
@@ -265,10 +304,9 @@ void clear_local_goods(World& world, BankSettlement& banks, const Consumption& c
                 if (space > 0 && spendable >= reference &&
                     (destination == missing || foreign_net > (reference + freight) * (1 + margin))) {
                     bid = integer_quantity(std::min(space, std::floor(spendable / reference)));
-                    if (bid > 0 && destination != missing) trader_limit = std::max(0.0, foreign_net - freight);
                 }
                 offer = integer_quantity(wallet_good(world, actor, "inventory_export", id));
-                if (destination != missing && reference <= foreign_net) offer = 0;
+                if (destination != missing && reference <= foreign_net * destination_trade_fee(world, destination, object)) offer = 0;
             } else {
                 inputs = rules.inputs(world, consumption, actor, good, reference, food_price,
                                       cash_left, desired);
