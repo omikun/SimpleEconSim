@@ -68,9 +68,11 @@ void ActorTurnTrace::save(World& world, const BankSettlement& banks,
         world.set_attribute(world.regions.objects[region],"actor_turn_summaries",outputs[region]);
         evidence << "{\"turn\":" << turn << ",\"kind\":\"actor_turn_summary\",\"actor_id\":" << world.actors.ids[actor]
             << ",\"type\":\"" << (world.flag(object,"is_corporation") ? "corporation" : world.flag(object,"is_government") ? "government" : "agent")
-            << "\",\"cash_delta\":" << world.actors.cash[actor]-start.cash
+            << "\",\"cash_open\":" << start.cash << ",\"cash_close\":" << world.actors.cash[actor]
+            << ",\"cash_delta\":" << world.actors.cash[actor]-start.cash
             << ",\"deposit_open\":" << start.deposit << ",\"deposit_close\":" << deposit
             << ",\"food_open\":" << start.food << ",\"food_close\":" << food
+            << ",\"food_delta\":" << food-start.food
             << ",\"food_eaten\":" << nutrition.calories_eaten(actor)/500.0
             << ",\"hunger_before\":" << start.hunger << ",\"hunger_after\":" << nutrition.hunger(actor)
             << ",\"energy_before\":" << start.reserve << ",\"energy_after\":" << nutrition.reserve(actor)
