@@ -94,6 +94,95 @@ void ensure_reference(World& world, Row region, std::string_view good, double pr
     }
     world.dictionary_put(references, good, world.source.add_number(std::max(.1, price)));
 }
+Row enum_cell(World& world, Row dictionary, std::string_view name) {
+    if (dictionary == missing || world.source.is_null(dictionary)) return missing;
+    Row items = world.source.field(world.resolve(dictionary), "items");
+    for (uint32_t i = 0; i < world.source.nodes[items].count; ++i) {
+        Row pair = world.source.child(items, i);
+        if (name_of(world, world.source.child(pair, 0)) == name) return world.source.child(pair, 1);
+    }
+    return missing;
+}
+void clear_transport(World& world, MarketResults& results, MarketSales& sales,
+                     Row region, uint64_t turn, RecordWriter* evidence) {
+    Row tile = world.regions.objects[region], recipe = recipe_for(world, region, "transport");
+    if (recipe == missing) return;
+    uint32_t transport = commodity_id(world, "transport");
+    double price = dict_number(world, recipe, "price", 1);
+    double capacity = std::max(1.0, dict_number(world, recipe, "capacity", 1));
+    double max_inventory = dict_number(world, recipe, "maxinv", 1);
+    int64_t bids_total = 0, asks_total = 0;
+    std::vector<MarketBuyOrder> buyers;
+    std::vector<MarketSellOrder> sellers;
+    for (Row actor = world.regions.actor_offsets[region]; actor < world.regions.actor_offsets[region + 1]; ++actor) {
+        Row object = world.actors.objects[actor];
+        if (!world.actors.alive[actor]) continue;
+        if (world.flag(object, "is_trader")) {
+            double cargo = 0;
+            Row goods = world.source.field(world.source.root, "goods");
+            for (uint32_t i = 0; i < world.source.nodes[goods].count; ++i) {
+                Row entry = world.source.child(goods, i);
+                auto good = world.source.string(world.source.field(entry, "name"));
+                if (good == "none" || good == "gov" || good == "transport") continue;
+                cargo += wallet_good(world, actor, "inventory_export",
+                    world.source.integer(world.source.field(entry, "value")));
+            }
+            double needed = cargo > 0 ? std::max(1.0, std::ceil(cargo / capacity)) : 0;
+            double remaining = number(world, object, "remainingCash", world.actors.cash[actor]);
+            double spendable = std::max(0.0, remaining - number(world, tile, "cost_of_living") * 5);
+            int64_t bid = int64_t(std::max(0.0, std::min({needed, max_inventory,
+                std::floor(spendable / std::max(.001, price))})));
+            if (bid > 0) {
+                bids_total += bid;
+                buyers.push_back({actor, world.actors.ids[actor], bid, price, world.actors.cash[actor]});
+                Row cash = world.attribute(object, "remainingCash");
+                double reserved = std::max(0.0, remaining - bid * price);
+                if (cash == missing) world.set_attribute(object, "remainingCash", world.source.add_number(reserved));
+                else world.source.set_number(cash, reserved);
+            }
+        } else if (name_of(world, world.field(object, "output")) == "transport") {
+            int64_t offer = integer_quantity(world.actors.inventory[world.actors.inventory_offsets[actor] + transport]);
+            if (offer > 0) { asks_total += offer; sellers.push_back({actor, world.actors.ids[actor], offer, price}); }
+        }
+    }
+    double ratio = asks_total > 0 ? double(bids_total) / asks_total : bids_total > 0 ? 5.0 : 1.0;
+    Row food_recipe = recipe_for(world, region, "food");
+    double food_price = food_recipe == missing ? 1 : dict_number(world, food_recipe, "price", 1);
+    double input_units = dict_number(world, recipe, "numInput");
+    double output_units = std::max(1.0, dict_number(world, recipe, "production", 1));
+    double fundamental = input_units > 0
+        ? input_units * (name_of(world, world.dictionary_find(recipe, "input")) == "food" ? food_price : 1) / output_units : 1;
+    double floor = input_units > 0 ? fundamental * 1.10 : std::max(4 * food_price / output_units, .10);
+    double before = price;
+    if (bids_total == 0 && asks_total == 0) price = std::max(floor, price > fundamental * 1.05 ? price * .95 : price);
+    else if (ratio >= 1) price *= 1.01 + .19 * std::min(1.0, (ratio - 1) / 5);
+    else if (ratio < .2) price *= .90 + .05 * ratio / .2;
+    else if (ratio < .5) price *= .95 + .05 * (ratio - .2) / .3;
+    price = std::max({floor, price, .1});
+    world.source.set_number(world.dictionary(recipe, "price"), price);
+    Row reference = enum_cell(world, world.attribute(tile, "_price_ref"), "transport");
+    if (reference != missing) world.source.set_number(reference, price);
+    for (auto& order : buyers) order.limit = price;
+    for (auto& order : sellers) order.limit = price;
+    WorldMarketSettlement settlement(world, transport, false, false);
+    auto cleared = clear_local_live(std::move(sellers), std::move(buyers), bids_total,
+        [&](Row actor) { return std::max(0.0, world.actors.cash[actor]); },
+        [&](const MarketFill& fill) {
+            double before_cash = world.actors.cash[fill.seller];
+            settlement.settle(fill);
+            sales.record(region, turn, "transport", fill.buyer_id, fill.quantity);
+            results.sale(world, fill.buyer, fill.seller, fill.quantity * fill.unit_price,
+                         world.actors.cash[fill.seller] - before_cash, true);
+            if (evidence) *evidence << "{\"turn\":" << turn << ",\"kind\":\"market_sale\",\"region\":"
+                << region << ",\"good\":\"transport\",\"purpose\":\"transport\",\"buyer_id\":"
+                << fill.buyer_id << ",\"seller_id\":" << fill.seller_id << ",\"quantity\":" << fill.quantity
+                << ",\"unit_price\":" << fill.unit_price << ",\"paid\":" << fill.quantity * fill.unit_price << "}\n";
+        });
+    settlement.save();
+    record_market_metrics(world, region, "transport", turn, bids_total, asks_total,
+                          cleared.units, cleared.units ? cleared.paid : price);
+    (void)before;
+}
 }
 
 void clear_local_goods(World& world, BankSettlement& banks, const Consumption& consumption,
@@ -271,5 +360,6 @@ void clear_local_goods(World& world, BankSettlement& banks, const Consumption& c
         else price.update(turn, ratio);
         price.save();
     }
+    clear_transport(world, results, sales, region, turn, evidence);
 }
 }
