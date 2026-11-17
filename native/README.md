@@ -1,0 +1,72 @@
+# Standalone C++ world importer
+
+The first migration increment loads a turn-zero `core` world into a C++17
+library and executable. Build artifacts go in `tmp/native-game`. The executable
+links the C++ standard library and `libcoc-world.a`. Python prepares the starting
+snapshot and checks the result.
+
+From the repository root, using the project's interpreter:
+
+```sh
+venv/bin/python native/build.py
+PYTHONPATH=. venv/bin/python scripts/export_native_world.py --seed 4243 --output tmp/native-game/world.coc
+PYTHONPATH=. venv/bin/python scripts/check_native_world.py tmp/native-game/world.coc --output tmp/native-game/import-proof.json
+```
+
+In the temporary feature checkout, use `/Users/sli/Code/venv/bin/python` for the
+interpreter and set `PYTHONPATH` to that checkout's absolute path. Set
+`MPLCONFIGDIR` to a writable directory if needed by world initialization.
+
+The executable can be called directly:
+
+```sh
+tmp/native-game/coc-native roundtrip tmp/native-game/world.coc tmp/native-game/restored.coc
+```
+
+This writes the reconstructed snapshot and a `.index.json` containing the
+materialized columns. The checker compares every column against an independent
+traversal of the exported world, compares the entire decoded snapshot, and
+requires identical wire bytes. It also records the executable hash.
+
+## Representation
+
+The exporter uses `simulation_semantics.canonical_state`, the same economic
+object graph used by existing continuation comparisons. It includes world
+relationships, recipes, institutions, inventories, claims, gameplay globals and
+Python/NumPy RNG state. The envelope adds the seed, turn, resolved flags, flag
+schema version and commodity IDs. Graph references retain cycles and aliases.
+Existing canonical normalization and omitted cache/observation fields are
+reported in the snapshot and verification report. Byte-valued objects and
+function code retain the canonical representation (hashes and symbols). This
+is a semantic import format. An executable checkpoint format and restoration
+of callbacks belong to the subsequent save/resume work.
+
+The binary format begins with `COCWORLD` and little-endian version 1. Tagged
+values contain null, bool, decimal arbitrary-width integer, IEEE double,
+UTF-8 text, list or string-keyed object. Lengths are uint32. Explicit limits
+bound file-driven allocations and nesting. The native loader rejects unknown
+schema versions, enabled/unknown/missing flags, invalid object IDs, dangling
+references, duplicate keys and actor identities, and lossy integer conversion
+into double columns. The flag schema header is generated from the existing
+central config at build time.
+
+The cold graph uses contiguous node, edge and text arenas. Mutable simulation
+columns start with region-ordered actor IDs, cash, alive state, employer rows,
+region rows and flattened inventories with offsets. Region ranges are offsets
+into the actor rows. Shared bank references map to one bank row. Import-only
+hash maps are released after indexing. Unconverted fields remain in the cold
+graph for later phase migrations. Numeric scalar types remain intact there.
+
+`roundtrip` reconstructs the interchange from decoded native nodes and writes
+materialized columns for verification. Turn stepping is the next increment.
+Import latency measures parsing, validation and indexing, and is independent
+of the future per-turn performance measurements.
+
+## Verification
+
+`tests/test_native_world_import.py` builds an independent executable and covers
+shared banks, cycles, RNG data, Unicode, large integers, hot-column precision,
+unsupported flags/schema versions, duplicated actors, malformed lengths,
+truncation and trailing bytes. Real-world proofs for seeds 4243 and 4246 are in
+`planning/reports/minimal_cpp_core/import-*.json`. Generated snapshots and
+executables remain in `tmp`.

@@ -56,3 +56,12 @@ Before switching the default, run cumulative feature profiles and the full game 
 Use the same initial snapshot, actions, feature mask, reference order and full recording for each comparison. Alternate at least three sequential Python/C++ pairs over 32 turns. Measure wall time from the first step through final recorder drain divided by 32. Also report median, p95, max, startup/load, trace bytes/event count, peak RSS, new allocations and actor/region counts. Attribute time to simulation, recording/encoding, I/O waits and synchronization. Collect instrumented profiles separately from acceptance timing. Where host counters are available, sample cache misses and memory bandwidth. Scale population within regions separately from number of regions to identify which access pattern breaks down first.
 
 Aim for **under 500 ms mean per turn with full recording** as features accumulate. Treat p95 and the slowest turns as diagnostics for stalls. If the target is missed, preserve the result, identify the phase responsible, change the layout/algorithm, and repeat the same workload. A passing core run establishes core throughput only. Production and full-game timings need their own measurements.
+
+## First increment delivered
+
+The turn-zero importer, native arena representation, region-ordered actor columns,
+shared bank indexes and independent round-trip comparator are implemented in
+`native/`. Build and usage instructions are in `native/README.md`. Real-world
+proofs cover seeds 4243 and 4246. The format uses the existing canonical semantic
+graph and reports its normalization. Native turn stepping and executable
+checkpoint restoration are subsequent increments.

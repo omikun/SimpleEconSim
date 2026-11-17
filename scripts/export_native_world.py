@@ -1,0 +1,36 @@
+"""Export a real turn-zero core world for the standalone native loader."""
+import argparse
+import json
+from pathlib import Path
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--seed', type=int, default=4243)
+    parser.add_argument('--output', type=Path, required=True)
+    args = parser.parse_args()
+    from sim_server.sim_server import SimServer
+    from simulation_semantics import canonical_state
+    from world_config import GAMEPLAY_FLAGS_VERSION
+    from native_snapshot import write_snapshot
+    from goods import Goods
+    server = SimServer(seed=args.seed, terrain_seed=args.seed, nation_seed=args.seed,
+                       topology='hex', gameplay_profile='core', trace_enabled=False)
+    state = canonical_state(server.tiles, server.nations, extra={
+        'turn': server.turn, 'currencies': server.currencies,
+        'pair_orders': server.pair_orders,
+        'nation_history': server._nation_history})
+    envelope = dict(schema_version=1, gameplay_flags_version=GAMEPLAY_FLAGS_VERSION,
+                    seed=args.seed, turn=server.turn, profile='core',
+                    flags=server.gameplay_flags.as_dict(),
+                    goods=[dict(name=good.name, value=good.value) for good in Goods],
+                    state=state)
+    args.output.parent.mkdir(parents=True, exist_ok=True)
+    write_snapshot(args.output, envelope)
+    print(json.dumps(dict(path=str(args.output), bytes=args.output.stat().st_size,
+                         objects=len(state['graph']['objects']),
+                         normalization=state['normalization']), indent=2))
+
+
+if __name__ == '__main__':
+    main()

@@ -1,0 +1,24 @@
+{
+  "native": {
+    "regions": 81,
+    "actors": 927,
+    "banks": 5,
+    "shared_bank_regions": 7,
+    "load_seconds": 0.157307
+  },
+  "bytes": 25043226,
+  "sha256": "5f85bf5990a6a9436eab17bd0f8c0a7eb5fbbb26e7364d5e45137a93d3eab96b",
+  "binary_sha256": "ee705ee67891956ba5810751d19237cc6cdef1a676fc433042ea2e08c8f332fa",
+  "objects": 100614,
+  "semantic_graph_equal": true,
+  "materialized_columns_equal": true,
+  "wire_bytes_equal": true,
+  "normalization": {
+    "domain_uuid_count": 0,
+    "journal_sequences_ranked": 0,
+    "omitted_observation_fields": {
+      "_pending_trader_float_traces": 11,
+      "_cached_wealth": 935
+    }
+  }
+}

@@ -1,0 +1,128 @@
+#include "world.hpp"
+#include "gameplay_schema.hpp"
+#include <stdexcept>
+#include <unordered_map>
+#include <unordered_set>
+
+namespace coc {
+namespace {
+void require(bool valid, const char* reason) {
+    if (!valid) throw std::runtime_error(reason);
+}
+}
+World::World(Snapshot snapshot) : source(std::move(snapshot)) {
+    validate();
+    index();
+}
+Row World::resolve(Row row) const {
+    if (source.nodes.at(row).tag != 'o') return row;
+    if (source.nodes[row].count == 2 && source.string(source.child(row, 0)) == "ref") {
+        auto object = source.integer(source.child(row, 1));
+        require(object < objects.size(), "Dangling object reference");
+        return objects[object];
+    }
+    return row;
+}
+Row World::field(Row object, std::string_view name) const {
+    return source.field(source.field(resolve(object), "fields"), name);
+}
+Row World::dictionary(Row object, std::string_view key) const {
+    Row entries = source.field(resolve(object), "items");
+    for (uint32_t i = 0; i < source.nodes[entries].count; ++i) {
+        Row entry = source.child(entries, i);
+        Row name = source.child(entry, 0);
+        if (source.nodes[name].tag == 's' && source.string(name) == key)
+            return source.child(entry, 1);
+    }
+    throw std::runtime_error("Missing graph dictionary key: " + std::string(key));
+}
+void World::validate() {
+    require(source.integer(source.field(source.root, "schema_version")) == 1, "Unsupported world schema");
+    require(source.integer(source.field(source.root, "gameplay_flags_version")) == gameplay_version,
+            "Unsupported gameplay flags version");
+    require(source.string(source.field(source.root, "profile")) == "core", "Only core imports are supported");
+    require(source.integer(source.field(source.root, "turn")) == 0, "Expected turn-zero world");
+    Row flags = source.field(source.root, "flags");
+    require(source.nodes[flags].count == gameplay_names.size() * 2, "Gameplay flag count mismatch");
+    std::unordered_set<std::string_view> names;
+    for (uint32_t i = 0; i < source.nodes[flags].count; i += 2)
+        require(names.insert(source.string(source.child(flags, i))).second, "Duplicate gameplay flag");
+    for (auto name : gameplay_names)
+        require(source.nodes[source.field(flags, name)].tag == 'f', "Core requires every gameplay flag disabled");
+    Row graph = source.field(source.field(source.root, "state"), "graph");
+    Row list = source.field(graph, "objects");
+    require(source.nodes[list].tag == 'l', "Expected object table");
+    objects.reserve(source.nodes[list].count);
+    for (uint32_t i = 0; i < source.nodes[list].count; ++i) {
+        Row object = source.child(list, i);
+        require(source.integer(source.field(object, "id")) == i, "Invalid object table identity");
+        source.string(source.field(object, "type"));
+        objects.push_back(object);
+    }
+    // References can be forward or cyclic. Validate only after the table exists.
+    for (Row row = 0; row < source.nodes.size(); ++row) {
+        const auto& node = source.nodes[row];
+        if (node.tag == 'o') {
+            std::unordered_set<std::string_view> keys;
+            for (uint32_t i = 0; i < node.count; i += 2)
+                require(keys.insert(source.string(source.child(row, i))).second, "Duplicate object key");
+        }
+        resolve(row);
+    }
+    Row root = source.field(graph, "root");
+    dictionary(root, "python_rng");
+    dictionary(root, "numpy_rng");
+}
+void World::index() {
+    Row graph = source.field(source.field(source.root, "state"), "graph");
+    Row root = source.field(graph, "root");
+    Row tiles = resolve(dictionary(root, "tiles"));
+    Row items = source.field(tiles, "items");
+    std::unordered_map<Row, Row> bank_rows;
+    std::unordered_map<Row, Row> actor_rows;
+    std::unordered_set<uint64_t> actor_ids;
+    for (uint32_t region = 0; region < source.nodes[items].count; ++region) {
+        Row tile = resolve(source.child(items, region));
+        regions.objects.push_back(tile);
+        Row bank = field(field(tile, "_institutions"), "bank");
+        if (source.is_null(bank)) {
+            regions.banks.push_back(missing);
+        } else {
+            Row bank_object = resolve(bank);
+            auto inserted = bank_rows.emplace(bank_object, bank_objects.size());
+            if (inserted.second) bank_objects.push_back(bank_object);
+            else ++shared_bank_regions;
+            regions.banks.push_back(inserted.first->second);
+        }
+        Row members = source.field(resolve(field(tile, "agents")), "items");
+        for (uint32_t j = 0; j < source.nodes[members].count; ++j) {
+            Row person = resolve(source.child(members, j));
+            Row actor = actors.ids.size();
+            require(actor_rows.emplace(person, actor).second, "Actor belongs to multiple regions");
+            auto id = source.integer(field(person, "id"));
+            require(actor_ids.insert(id).second, "Duplicate actor ID");
+            actors.ids.push_back(id);
+            actors.objects.push_back(person);
+            actors.regions.push_back(region);
+            actors.cash.push_back(source.numeric(field(person, "cash")));
+            Row alive = field(person, "alive");
+            require(source.nodes[alive].tag == 't' || source.nodes[alive].tag == 'f', "Invalid alive flag");
+            actors.alive.push_back(source.nodes[alive].tag == 't');
+            Row stock = source.field(resolve(field(person, "inventory")), "items");
+            for (uint32_t k = 0; k < source.nodes[stock].count; ++k)
+                actors.inventory.push_back(source.numeric(source.child(stock, k)));
+            actors.inventory_offsets.push_back(actors.inventory.size());
+        }
+        regions.actor_offsets.push_back(actors.ids.size());
+    }
+    for (Row person : actors.objects) {
+        Row employer = field(person, "employer");
+        if (source.is_null(employer)) actors.employers.push_back(missing);
+        else {
+            auto found = actor_rows.find(resolve(employer));
+            require(found != actor_rows.end(), "Employer outside world actor table");
+            actors.employers.push_back(found->second);
+        }
+    }
+}
+}
