@@ -93,7 +93,7 @@ class SimServer:
         configure_simulation_runtime()
         if gameplay_flags is None:
             self.gameplay_flags = resolve_gameplay_flags(
-                profile='full', scenario_id=scenario_id)
+                profile=gameplay_profile or 'full', scenario_id=scenario_id)
         else:
             self.gameplay_flags = gameplay_flags
         if not isinstance(self.gameplay_flags, GameplayFlags):
