@@ -81,6 +81,7 @@ double Nutrition::appetite(Row actor) const {
     return rounded_appetite(std::max(1.0, std::ceil(columns[BaselineNeed][actor] / 500.0))
            * (1 + 0.25 * std::max(0.0, 1 - reserve / 40000.0)));
 }
+double Nutrition::basic(Row actor) const { return std::max(1.0, std::ceil(columns[BaselineNeed][actor] / 500)); }
 const std::vector<Meal>& Nutrition::consume(World& world, uint64_t turn) {
     begin_records();
     for (Row actor = 0; actor < world.actors.ids.size(); ++actor) consume_person(world, actor, turn);

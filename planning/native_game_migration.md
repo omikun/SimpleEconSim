@@ -90,3 +90,14 @@ fiscal debt and pending-state paths, complete game event parity, world closeout
 and broader domain fixtures remain. Native phase recording is storage-compatible
 but not equivalent to full game recording, so preview times are not performance
 acceptance. See `native/README.md` for commands and the precise coverage boundary.
+
+The next increment ports production-off work allocations, social-class
+classification and the regional population/hunger/cash/inventory/price/Gini
+histories, together with neutral disabled-system samples, actor opening/delta
+balances, shared government income sealing and inactive FX samples. Numerical
+means preserve Python's exact-rational accumulation rather than rounding a
+floating sum first. Reference checks cover 32 turns on both seeds, nonzero
+work/health/faction inputs, an empty province seat and fresh-process/repeated-save
+continuation. These are additional checked domains; actor journals, food
+accounts/audits, remaining fiscal and pending-state paths, remaining histories,
+national closeout and complete causal recording still prevent full M1 acceptance.

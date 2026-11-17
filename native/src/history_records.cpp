@@ -1,0 +1,52 @@
+#include "core_histories.hpp"
+#include <algorithm>
+
+namespace coc {
+void CoreHistories::neutral_records(World& world, const ActorOrder& order, Region& region, Row row, uint64_t turn) {
+    Row unrest = world.new_dictionary();
+    world.dictionary_put(unrest, "stage", world.source.add_text("calm"));
+    world.dictionary_put(unrest, "looted", world.source.add_number(0));
+    if (region.active) world.dictionary_put(unrest, "takeover", world.source.add_boolean(false));
+    else world.dictionary_put(unrest, "t", world.source.add_integer(turn));
+    world.source.append_child(region.unrest, unrest);
+    Row tax = world.new_dictionary();
+    for (auto name : {"total", "municipal", "provincial", "national"}) world.dictionary_put(tax, name, world.source.add_number(0));
+    world.source.append_child(region.tax, tax);
+    Row disease = world.new_dictionary();
+    if (!region.active) for (auto name : {"malnutrition", "waterborne", "respiratory", "chemical", "total"})
+        world.dictionary_put(disease, name, world.source.add_integer(0));
+    else {
+        std::vector<std::pair<std::string, uint64_t>> counts;
+        for (auto i = world.regions.actor_offsets[row]; i < world.regions.actor_offsets[row + 1]; ++i) {
+            Row actor = order.rows[i];
+            if (!world.actors.alive[actor]) continue;
+            for (const auto& name : diseases[actor]) {
+                auto found = std::find_if(counts.begin(), counts.end(), [&](const auto& entry) { return entry.first == name; });
+                if (found == counts.end()) counts.emplace_back(name, 1);
+                else ++found->second;
+            }
+        }
+        uint64_t pestilence = 0;
+        for (const auto& entry : counts) {
+            world.dictionary_put(disease, entry.first, world.source.add_integer(entry.second));
+            if (entry.first == "pestilence") pestilence = entry.second;
+        }
+        world.set_attribute(region.object, "active_pestilence_count", world.source.add_integer(pestilence));
+        for (auto pair : {std::make_pair(region.faction_support, &region.supports), {region.faction_grievance, &region.grievances}}) {
+            Row values = world.new_dictionary();
+            for (const auto& entry : *pair.second) world.dictionary_put(values, entry.first, world.source.add_number(entry.second));
+            world.source.append_child(pair.first, values);
+        }
+    }
+    world.source.append_child(region.disease, disease);
+    // Disabled wilderness writes its own quiet census and forage sample.
+    if (!region.active) {
+        Row tuple = world.source.add_collection('o', {});
+        world.source.put(tuple, "tuple", world.source.add_collection('l', {world.source.add_integer(turn), world.source.add_integer(0),
+            world.source.add_integer(world.regions.actor_offsets[row + 1] - world.regions.actor_offsets[row])}));
+        world.source.append_child(region.forage, tuple);
+        world.source.append_child(region.faction_support, world.new_dictionary());
+        world.source.append_child(region.faction_grievance, world.new_dictionary());
+    }
+}
+}

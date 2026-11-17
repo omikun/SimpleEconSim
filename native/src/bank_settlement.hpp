@@ -15,6 +15,7 @@ public:
     void change_cash(World& world, Row bank, Row object, double delta);
     double withdraw(World& world, Row bank, Row object, double amount);
     void deposit(World& world, Row bank, Row object, double amount);
+    double equity(Row bank) const;
 private:
     struct Deposit { Row account, object; uint64_t actor_id; double balance; };
     struct Bank {
@@ -23,7 +24,7 @@ private:
         double withdrawal_cap;
         std::vector<Row> members;
         std::vector<Deposit> deposits;
-        double capital, total_deposits, base_rate, rate, earned_interest, loan_interest;
+        double capital, total_deposits, base_rate, rate, earned_interest, loan_interest, liabilities;
     };
     Funds& funds;
     std::vector<Bank> banks;

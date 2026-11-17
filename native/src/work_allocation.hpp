@@ -1,0 +1,24 @@
+#pragma once
+#include "nutrition.hpp"
+#include "occupation.hpp"
+#include "ordering.hpp"
+
+namespace coc {
+// One physical work budget per eligible person. The production-off path
+// reserves engineering and main-work shares, with zero farm assignments.
+class WorkAllocation {
+public:
+    explicit WorkAllocation(const World& world);
+    void prepare(const World& world, const Nutrition& nutrition, const OccupationEntry& occupation,
+                 const ActorOrder& order, Row region, uint64_t turn);
+    void save(World& world) const;
+private:
+    std::vector<double> birth, founding_age, health, engineering_share, travel, workday;
+    std::vector<uint64_t> engineering_turn, arrival_turn;
+    std::vector<uint8_t> human, child, excluded, withheld, has_primary, food_profession;
+    std::vector<double> available, engineering, main_work, used;
+    std::vector<uint8_t> assign_main;
+    std::vector<std::vector<Row>> rows;
+    std::vector<uint64_t> prepared_turns;
+};
+}
