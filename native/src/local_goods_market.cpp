@@ -1,6 +1,7 @@
 #include "local_goods_market.hpp"
 #include "market_clearing.hpp"
 #include "market_goods_orders.hpp"
+#include "market_metrics.hpp"
 #include "market_quotes.hpp"
 #include "market_settlement.hpp"
 #include "world_goods_orders.hpp"
@@ -175,6 +176,8 @@ void clear_local_goods(World& world, BankSettlement& banks, const Consumption& c
             });
         settlement.save();
         price.record(turn, cleared.units, cleared.paid);
+        record_market_metrics(world, region, good, turn, total_bids, total_asks,
+                              cleared.units, cleared.units ? cleared.paid : reference);
         if (total_bids == 0 && total_asks == 0) price.decay();
         else price.update(turn, ratio);
         price.save();

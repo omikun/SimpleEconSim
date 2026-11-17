@@ -1,6 +1,7 @@
 #include "core_loop.hpp"
 #include "market_finance.hpp"
 #include "local_goods_market.hpp"
+#include "market_metrics.hpp"
 #include <cmath>
 #include <algorithm>
 #include <stdexcept>
@@ -61,6 +62,8 @@ void CoreLoop::step(RecordWriter& evidence) {
     std::unique_ptr<WorldMarketSettlement> market_settlement;
     std::unique_ptr<WorldMarketPrice> market_price;
     int64_t food_market_bids = 0, food_market_asks = 0;
+    double food_market_paid = 0;
+    double food_market_reference = 0;
     if (meal_market_preview) {
         farms.save(world);
         market_farms = std::make_unique<FarmMarketView>(world, farms, turn);
@@ -98,12 +101,14 @@ void CoreLoop::step(RecordWriter& evidence) {
                 clear_local_goods(world, banks, consumption, nutrition, market_results,
                                   market_sales, region, turn, &evidence);
                 market_price = std::make_unique<WorldMarketPrice>(world, region, "food");
+                food_market_reference = market_price->displayed();
                 auto orders = generate_meal_orders(world, order, households, nutrition, *market_farms,
                                                    banks, region, market_price->displayed());
                 for (const auto& row : orders.buyers) food_market_bids += row.quantity;
                 for (const auto& row : orders.sellers) food_market_asks += row.quantity;
                 auto sale = clear_meal_orders(world, std::move(orders), *market_settlement, &evidence, turn, &market_results, &market_sales);
                 local_food_bought = sale.units;
+                food_market_paid = sale.paid;
                 market_price->record(turn, sale.units, sale.paid);
                 market_settlement->save();
             }
@@ -150,12 +155,16 @@ void CoreLoop::step(RecordWriter& evidence) {
                 auto sale = clear_meal_orders(world, std::move(orders), *market_settlement, &evidence,
                                               turn, &market_results, &market_sales);
                 local_food_bought += sale.units;
+                food_market_paid += sale.paid;
                 market_price->record(turn, sale.units, sale.paid);
                 double ratio = food_market_asks > 0 ? double(food_market_bids) / food_market_asks
                                                     : food_market_bids > 0 ? 5.0 : 1.0;
                 market_price->update(turn, ratio);
                 market_price->save();
                 market_settlement->save();
+                record_market_metrics(world, region, "food", turn, food_market_bids,
+                                      food_market_asks, local_food_bought,
+                                      local_food_bought ? food_market_paid : food_market_reference);
             }
             histories.sample(world, nutrition, banks, order, opening, social, region, turn);
             if (meal_market_preview) histories.set_food_purchased(world, region, local_food_bought);
