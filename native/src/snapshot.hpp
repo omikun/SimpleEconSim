@@ -39,6 +39,7 @@ public:
     Row add_collection(char tag, const std::vector<Row>& children);
     void replace_children(Row collection, const std::vector<Row>& children);
     void append_child(Row collection, Row value);
+    void drop_first_child(Row collection);
     Row child(Row node, size_t index) const;
     std::string_view string(Row node) const;
     uint64_t integer(Row node) const;

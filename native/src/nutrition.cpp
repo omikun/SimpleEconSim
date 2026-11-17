@@ -39,6 +39,7 @@ Nutrition::Nutrition(World& world) : food(good_id(world, "food")), prepared(good
     }
     records.reserve(count);
     last_turn.resize(count, UINT64_MAX);
+    eaten_units.resize(count);
     hunger_memory.resize(count);
     memory_sizes.resize(count);
     memory_cursors.resize(count);
@@ -113,6 +114,7 @@ const Meal* Nutrition::consume_person(World& world, Row actor, uint64_t turn) {
         export_food[actor] = rounded_appetite(export_food[actor] - exported);
         eaten += exported;
     }
+    eaten_units[actor] = eaten;
     double balance = std::max(0.0, eaten) * 500.0 - need;
     double before_deficit = columns[Deficit][actor];
     columns[CaloriesEaten][actor] = std::max(0.0, eaten) * 500.0;

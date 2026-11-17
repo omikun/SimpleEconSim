@@ -1,0 +1,34 @@
+{
+  "seed": 4243,
+  "turns": 32,
+  "native": {
+    "regions": 81,
+    "actors": 927,
+    "banks": 5,
+    "shared_bank_regions": 7,
+    "load_seconds": 0.164503,
+    "phase_seconds": 0.686497,
+    "phase_iterations": 32,
+    "phase_records": 60256,
+    "random_words": 451453
+  },
+  "python_seconds": 2.6197564168833196,
+  "compared_domain_fields_equal": true,
+  "domain_comparisons": 20975,
+  "executable_sha256": "248752dbfb97f45b327fffa506bd49bd7a1d1d3b44e69f51ddd217fc9b651c9c",
+  "python_rng_equal": true,
+  "mismatch_counts": {},
+  "trace": {
+    "rows": 60289,
+    "checkpoints": 32,
+    "sha256": "7ae0be01dea5d30e74f47412d80c8c60dc731767a3a11bed2af868d7ba49ba7d",
+    "event_records": 60289,
+    "coverage_groups": 0,
+    "virtual_samples": 0
+  },
+  "coverage": "Integration preview. Complete state and game-event parity pending.",
+  "complete_state": {
+    "equal": false,
+    "differences": 10595
+  }
+}

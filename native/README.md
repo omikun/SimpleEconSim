@@ -86,8 +86,7 @@ existing Python implementations, including fractional inventories, prepared
 meals, trader wallets, calorie adaptation and hunger memory. Output includes
 all native meal records in `.records.jsonl` and a final state projection.
 These phase measurements exclude unported whole-turn work and the final
-snapshot export. The complete core pipeline and causal recording integration
-remain migration work.
+snapshot export.
 
 Additional migrated phases are `opening`, `nonfood`, `civilian-consumption`
 and `bank-interest`. The civilian phase follows the original province/tile
@@ -158,10 +157,19 @@ CLI argument is a state-materialization interval for that check; for example
 retain superseded cold objects until process exit; checkpoint compaction is
 pending.
 
-Remaining work includes actor journals and account sealing, government fiscal
-debt/legacy policy branches, pending obligations and petition maintenance,
-remaining histories, food ledgers/audits,
-world and nation closeout, farm changes after initialization and the complete
+Each completed turn emits a compact `actor_turn_summary` for every resident
+actor with 18 decision-facing measures: opening/closing cash and deposits,
+local food and intake, hunger and energy, company debt, and
+available/engineering/main-work hours, plus actor identity, type and output.
+The same bounded 600-row-per-tile
+history is stored in `actor_turn_summaries` in the world snapshot. These are
+outcome summaries, not the Python 140-field audit account. Food aid and meal
+flows retain their own phase evidence.
+
+Remaining work includes detailed economic journals and account sealing,
+government fiscal debt/legacy policy branches, pending obligations and
+petition maintenance, remaining histories, physical food ledgers/audits,
+world and nation closeout, farm changes after initialization and complete
 causal event schemas. Emergency food levy policy is rejected explicitly until
 its settlement is implemented. Existing installations and scenario-specific
 opening yield modifiers need additional coverage. `core-preview` is kept

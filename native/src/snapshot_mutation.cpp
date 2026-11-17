@@ -78,6 +78,14 @@ void Snapshot::append_child(Row row, Row value) {
         replace_children(row, children);
     } else edges[nodes[row].start + nodes[row].count++] = value;
 }
+void Snapshot::drop_first_child(Row row) {
+    require(nodes.at(row).tag == 'l', "Expected sequence");
+    auto& node = nodes[row];
+    if (!node.count) return;
+    std::move(edges.begin() + node.start + 1, edges.begin() + node.start + node.count,
+              edges.begin() + node.start);
+    --node.count;
+}
 void Snapshot::put(Row row, std::string_view key, Row value) {
     require(nodes.at(row).tag == 'o', "Expected object");
     for (uint32_t i = 0; i < nodes[row].count; i += 2) {
