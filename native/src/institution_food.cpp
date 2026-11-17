@@ -60,7 +60,10 @@ InstitutionFood::InstitutionFood(World& world, Funds& accounts) : funds(accounts
         Region region{};
         region.government = missing;
         region.treasury = missing;
+        region.treasury_object = missing;
         region.charity = missing;
+        region.charity_account = missing;
+        region.charity_object = missing;
         region.name = source.string(world.field(object, "name"));
         Row institutions = world.field(object, "_institutions");
         Row government = world.field(institutions, "gov");
@@ -69,6 +72,7 @@ InstitutionFood::InstitutionFood(World& world, Funds& accounts) : funds(accounts
             bind_site(world, government, region.name);
             Row treasury = world.resolve(world.field(government, "agent"));
             region.treasury = funds.bind(treasury);
+            region.treasury_object = treasury;
             region.food = located(world, government, region.name);
             region.food_site_present = site_present(world, government, region.name);
             region.reserve_target = source.numeric(world.field(government, "target_food_reserve"));
@@ -81,6 +85,11 @@ InstitutionFood::InstitutionFood(World& world, Funds& accounts) : funds(accounts
         Row charity = world.field(institutions, "charity");
         if (!source.is_null(charity)) {
             region.charity = world.resolve(charity);
+            region.charity_object = region.charity;
+            region.charity_object = world.resolve(world.field(charity, "agent"));
+            region.charity_account = funds.bind(region.charity_object);
+            Row target = world.attribute(charity, "_food_target");
+            region.charity_target = target == missing || source.is_null(target) ? 50 : source.numeric(target);
             bind_site(world, charity, region.name);
             region.charitable_food = located(world, charity, region.name);
             region.charity_site_present = site_present(world, charity, region.name);
@@ -118,6 +127,81 @@ InstitutionFood::InstitutionFood(World& world, Funds& accounts) : funds(accounts
     selected.reserve(world.actors.ids.size());
     young.reserve(world.actors.ids.size());
     flows.reserve(world.actors.ids.size() * 2);
+}
+std::vector<PublicFoodOrder> InstitutionFood::food_market_orders(World& world, BankSettlement& banks,
+                                                                  Row row, int64_t desired,
+                                                                  double price, uint64_t turn) {
+    auto& region = regions.at(row);
+    std::vector<PublicFoodOrder> orders;
+    Row bank = world.regions.banks[row];
+    if (bank == missing || price <= 0) return orders;
+    auto order_for = [&](Row account, Row object, double stock, double target,
+                         double maximum, bool charity) {
+        if (account == missing || object == missing) return;
+        double space = maximum - stock;
+        double cash = funds.cash(account), deposit = banks.deposit_balance(bank, object);
+        double wealth = cash + deposit;
+        if (space <= 0 || wealth < price) return;
+        double affordable = std::floor(wealth / price);
+        double needed = std::max(0.0, target - stock);
+        int64_t quantity = int64_t(std::max(0.0, std::min({space, affordable,
+            double(desired), needed})));
+        if (quantity <= 0) return;
+        double shortfall = quantity * price - cash;
+        if (shortfall > 0) banks.withdraw(world, bank, object, std::min(deposit, shortfall));
+        uint64_t buyer_id = world.source.integer(world.field(object, "id"));
+        orders.push_back({account, object, buyer_id, quantity, charity});
+    };
+    order_for(region.charity_account, region.charity_object, region.charitable_food,
+              region.charity_target, 50, true);
+    double emergency_target = 0;
+    if (region.emergency) {
+        Row target = world.attribute(region.government, "emergency_meal_target");
+        if (target != missing && !world.source.is_null(target)) emergency_target = std::max(0.0, world.source.numeric(target));
+    }
+    order_for(region.treasury, region.treasury_object, region.food,
+              std::max(region.reserve_target, emergency_target),
+              std::max(region.reserve_target * 2, emergency_target), false);
+    (void)turn;
+    return orders;
+}
+void InstitutionFood::settle_food_purchase(World& world, size_t row, const PublicFoodOrder& order,
+                                           Row seller, int64_t quantity, double price) {
+    if (quantity <= 0 || seller >= world.actors.ids.size() ||
+        world.actors.regions[seller] != row || world.flag(world.actors.objects[seller], "is_trader"))
+        throw std::runtime_error("Invalid public food purchase");
+    auto& region = regions.at(row);
+    double amount = quantity * price;
+    if (funds.cash(order.account) + 1e-9 < amount ||
+        world.actors.inventory[world.actors.inventory_offsets[seller] + food_good] < quantity)
+        throw std::runtime_error("Public food purchase exceeds available cash or stock");
+    funds.change(order.account, -amount);
+    world.actors.cash[seller] += amount;
+    world.actors.cash_floating[seller] = 1;
+    world.actors.inventory[world.actors.inventory_offsets[seller] + food_good] -= quantity;
+    Row cash = world.field(world.actors.objects[seller], "cash");
+    Row inventory = world.source.field(world.resolve(world.field(world.actors.objects[seller], "inventory")), "items");
+    world.source.set_number(cash, world.actors.cash[seller]);
+    world.source.set_number(world.source.child(inventory, food_good),
+        world.actors.inventory[world.actors.inventory_offsets[seller] + food_good]);
+    if (order.charity) {
+        region.charitable_food += quantity;
+        region.charity_site_present = true;
+        region.charity_purchased += quantity;
+    } else {
+        region.food += quantity;
+        region.food_site_present = true;
+    }
+}
+void InstitutionFood::deposit_market_cash(World& world, BankSettlement& banks, Row row) {
+    auto& region = regions.at(row);
+    Row bank = world.regions.banks[row];
+    if (bank == missing) return;
+    for (Row object : {region.charity_object, region.treasury_object}) {
+        if (object == missing) continue;
+        double cash = banks.liquid_cash(world, bank, object);
+        if (cash > 0) banks.deposit(world, bank, object, cash);
+    }
 }
 double& InstitutionFood::stock(World& world, Row actor) const {
     return world.actors.inventory[world.actors.inventory_offsets[actor] + food_good];
@@ -214,15 +298,22 @@ void InstitutionFood::distribute_welfare(World& world, Nutrition& nutrition, con
     }
     funds.change(region.treasury, -total);
 }
-void InstitutionFood::save(World& world) const {
+void InstitutionFood::save(World& world) {
     std::unordered_map<Row, uint64_t> distributed;
     for (Row row = 0; row < regions.size(); ++row) {
-        const auto& region = regions[row];
+        auto& region = regions[row];
         if (region.government == missing) continue;
         if (region.food_site_present) save_stock(world, region.government, region.name, region.food);
         if (region.charity != missing) {
             if (region.charity_site_present) save_stock(world, region.charity, region.name, region.charitable_food);
             distributed[region.charity] += region.charity_distributed;
+            Row log = world.field(region.charity, "log");
+            Row purchased = world.dictionary(log, "food_purchased");
+            if (purchased != missing) {
+                world.source.set_integer(purchased,
+                    world.source.integer(purchased) + region.charity_purchased);
+                region.charity_purchased = 0;
+            }
         }
         Row value = world.source.add_number(region.granary);
         world.set_attribute(world.regions.objects[row], "granary_stock", value);

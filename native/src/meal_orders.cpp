@@ -16,6 +16,10 @@ double number(const World& world, Row object, std::string_view name, double fall
     Row value = world.attribute(object, name);
     return value == missing || world.source.is_null(value) ? fallback : world.source.numeric(value);
 }
+double recipe_number(const World& world, Row recipe, std::string_view key, double fallback = 0) {
+    Row value = world.dictionary_find(recipe, key);
+    return value == missing || world.source.is_null(value) ? fallback : world.source.numeric(value);
+}
 }
 MealOrders generate_meal_orders(World& world, const ActorOrder& order,
                                 const Households& households, const Nutrition& nutrition,
@@ -106,6 +110,62 @@ MealOrders generate_meal_orders(World& world, const ActorOrder& order,
         }
     }
     return result;
+}
+double public_food_surplus(const World& world, const Households& households,
+                           const Nutrition& nutrition, const FarmMarketView& farms, Row actor) {
+    Row object = world.actors.objects.at(actor), region = world.actors.regions[actor];
+    if (!world.actors.alive[actor] || world.flag(object, "is_government") ||
+        world.flag(object, "is_trader")) return 0;
+    double stock = nutrition.food_units(world, actor);
+    double protected_food = 0;
+    if (world.flag(object, "is_corporation")) {
+        Row recipe = world.field(world.regions.objects[region], "recipes");
+        std::string output(good_name(world, world.field(object, "output")));
+        Row output_recipe = missing;
+        Row recipes = world.source.field(world.resolve(recipe), "items");
+        for (uint32_t i = 0; i < world.source.nodes[recipes].count; ++i) {
+            Row pair = world.source.child(recipes, i);
+            if (good_name(world, world.source.child(pair, 0)) == output) { output_recipe = world.source.child(pair, 1); break; }
+        }
+        double inputs = 0;
+        if (output_recipe != missing && good_name(world, world.dictionary_find(output_recipe, "input")) == "food")
+            inputs = 2 * recipe_number(world, output_recipe, "numInput");
+        Row employees = world.source.field(world.resolve(world.field(object, "employees")), "items");
+        inputs *= 1 + world.source.nodes[employees].count;
+        double meals = 0;
+        Row mode = world.attribute(object, "pay_mode");
+        bool store = world.flag(object, "company_store_enabled") ||
+            (mode != missing && !world.source.is_null(mode) && world.source.string(mode) == "scrip");
+        if (store) for (uint32_t i = 0; i < world.source.nodes[employees].count; ++i) {
+            Row employee = world.resolve(world.source.child(employees, i));
+            auto found = std::find(world.actors.objects.begin(), world.actors.objects.end(), employee);
+            if (found == world.actors.objects.end()) continue;
+            Row worker = Row(found - world.actors.objects.begin());
+            if (world.actors.alive[worker] && world.actors.employers[worker] == actor) meals += nutrition.appetite(worker);
+        }
+        protected_food = std::ceil(inputs + meals +
+            std::max(0.0, number(world, object, "contracted_food_units")) * world.source.nodes[employees].count +
+            farms.seed_gap(actor));
+    } else {
+        double reserve = farms.reserve_turns(actor);
+        auto demand = households.demand(world, nutrition, actor, reserve);
+        double independent = farms.seed_gap(actor);
+        Row recipe = world.field(world.regions.objects[region], "recipes");
+        std::string output(good_name(world, world.field(object, "output")));
+        Row output_recipe = missing;
+        Row recipes = world.source.field(world.resolve(recipe), "items");
+        for (uint32_t i = 0; i < world.source.nodes[recipes].count; ++i) {
+            Row pair = world.source.child(recipes, i);
+            if (good_name(world, world.source.child(pair, 0)) == output) { output_recipe = world.source.child(pair, 1); break; }
+        }
+        Row employer = world.field(object, "employer");
+        if ((employer == missing || world.source.is_null(employer)) && output_recipe != missing &&
+            good_name(world, world.dictionary_find(output_recipe, "input")) == "food")
+            independent += 2 * recipe_number(world, output_recipe, "numInput");
+        double other_food = demand.available - std::max(0.0, stock);
+        protected_food = std::max(0.0, demand.target + independent - other_food);
+    }
+    return std::max(0.0, std::floor(stock - protected_food));
 }
 MarketClearResult clear_meal_orders(World& world, MealOrders orders,
                                    WorldMarketSettlement& settlement,
