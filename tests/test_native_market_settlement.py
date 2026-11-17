@@ -14,7 +14,8 @@ class NativeMarketSettlementTests(unittest.TestCase):
             subprocess.run(['clang++', '-std=c++17', '-O2', '-Wall', '-Wextra', '-Werror',
                             '-I', str(ROOT / 'native/src'),
                             str(ROOT / 'tests/native_market_settlement_fixture.cpp'),
-                            str(ROOT / 'native/src/market_settlement.cpp'), '-o', str(executable)], check=True)
+                            str(ROOT / 'native/src/market_settlement.cpp'),
+                            str(ROOT / 'native/src/market_clearing.cpp'), '-o', str(executable)], check=True)
             subprocess.run([str(executable)], check=True)
 
     def test_funding_withdrawal_credit_and_freeze(self):

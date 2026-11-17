@@ -14,4 +14,12 @@ int main() {
     } catch (const std::runtime_error&) {}
     if (state.cash != before.cash || state.stock != before.stock ||
         state.cost_basis != before.cost_basis) return 3;
+    // Actor 1 sells first and uses the proceeds to buy from actor 3.
+    coc::MarketInventory market{{0, 0, 10, 0}, {0, 2, 0, 2}, {0, 0, 0, 0}};
+    auto cleared = coc::clear_local_live({{1, 1, 1, 2}, {3, 3, 1, 2}},
+        {{2, 2, 1, 3, 10}, {1, 1, 1, 2, 0}}, 2,
+        [&](coc::Row actor) { return market.cash[actor]; },
+        [&](const coc::MarketFill& fill) { coc::settle_local_fill(market, fill); });
+    if (cleared.units != 2 || cleared.paid != 4.5 || market.cash[1] != .5 ||
+        market.cash[2] != 7.5 || market.cash[3] != 2 || market.stock[1] != 2) return 4;
 }
