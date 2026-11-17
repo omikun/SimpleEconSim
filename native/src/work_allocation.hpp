@@ -12,6 +12,9 @@ public:
     void prepare(const World& world, const Nutrition& nutrition, const OccupationEntry& occupation,
                  const ActorOrder& order, Row region, uint64_t turn);
     void save(World& world) const;
+    double available_hours(Row actor) const { return available[actor]; }
+    double engineering_hours(Row actor) const { return engineering[actor]; }
+    double main_hours(Row actor) const { return main_work[actor]; }
 private:
     std::vector<double> birth, founding_age, health, engineering_share, travel, workday;
     std::vector<uint64_t> engineering_turn, arrival_turn;

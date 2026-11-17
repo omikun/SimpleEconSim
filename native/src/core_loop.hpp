@@ -13,6 +13,7 @@
 #include "core_histories.hpp"
 #include "core_closeout.hpp"
 #include "work_allocation.hpp"
+#include "actor_turn_trace.hpp"
 
 namespace coc {
 // Integration loop under validation. Core bookkeeping and event parity are
@@ -46,6 +47,7 @@ private:
     CoreHistories histories;
     CoreCloseout closeout;
     WorkAllocation work;
+    ActorTurnTrace actor_trace;
     std::vector<uint8_t> settled, update_multiplier;
     std::vector<Row> group_members;
     void emit_flows(RecordWriter& evidence);

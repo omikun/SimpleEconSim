@@ -9,7 +9,7 @@ namespace coc {
 CoreLoop::CoreLoop(World& state) : world(state), random(world), cache(world, random),
     opening(world), nutrition(world), consumption(world), order(world), schedule(world),
     funds(world), banks(world, funds), institutions(world, funds), water(world), farms(world), households(world), wealth(world), charity(world, schedule), occupation(world),
-    social(world), histories(world, schedule), closeout(world, schedule), work(world) {
+    social(world), histories(world, schedule), closeout(world, schedule), work(world), actor_trace(world) {
     turn = world.source.integer(world.source.field(world.source.root, "turn"));
     if (turn > uint64_t(INT64_MAX)) throw std::runtime_error("Native turn exceeds supported signed clock");
     Row previous = world.source.find(world.source.root, "native_execution");
@@ -45,6 +45,7 @@ void CoreLoop::step(RecordWriter& evidence) {
     households.prepare(world, turn);
     farms.initialize(world, turn, water);
     opening.advance(turn);
+    actor_trace.begin(world, banks, nutrition, turn);
     for (const auto& need : opening.dependent_needs)
         if (settled[world.actors.regions[need.first]]) nutrition.set_need(need.first, need.second);
     nutrition.begin_records();
@@ -109,6 +110,7 @@ void CoreLoop::step(RecordWriter& evidence) {
     }
     histories.close_world(world);
     closeout.advance_world(world, turn);
+    actor_trace.save(world, banks, nutrition, work, turn, evidence);
     evidence << "{\"turn\":" << turn << ",\"kind\":\"native_turn_completed\"}\n";
 }
 void CoreLoop::emit_flows(RecordWriter& evidence) {

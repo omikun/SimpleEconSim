@@ -1,0 +1,9 @@
+{
+  "native_state_equal": true,
+  "repeated_save_state_equal": true,
+  "reachable_objects": 136273,
+  "full_32_turn_phase_seconds": 0.660098,
+  "half_16_turn_phase_seconds": 0.366877,
+  "resumed_16_turn_phase_seconds": 0.335375,
+  "save_every_turn_32_turn_phase_seconds": 1.45027
+}
