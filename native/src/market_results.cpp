@@ -1,13 +1,49 @@
 #include "market_results.hpp"
+#include "gameplay_schema.hpp"
+#include "ordered_arithmetic.hpp"
 #include <algorithm>
 #include <cstdio>
 #include <cstdlib>
 #include <stdexcept>
+#include <map>
+#include <unordered_map>
 
 namespace coc {
 MarketResults::MarketResults(const World& world) {
     income.resize(world.actors.ids.size()); costs.resize(world.actors.ids.size());
+    history.resize(world.actors.ids.size());
     for (Row object : world.actors.objects) company.push_back(world.flag(object, "is_corporation"));
+    std::unordered_map<uint64_t, Row> actors;
+    for (Row actor = 0; actor < world.actors.ids.size(); ++actor) actors.emplace(world.actors.ids[actor], actor);
+    std::vector<std::map<uint64_t, double>> loaded(history.size());
+    for (Row region : world.regions.objects) for (auto field : {"actor_account_history", "actor_turn_accounts"}) {
+        Row list = world.attribute(region, field);
+        if (list == missing || world.source.is_null(list)) continue;
+        Row items = world.source.field(world.resolve(list), "items");
+        for (uint32_t i = 0; i < world.source.nodes[items].count; ++i) {
+            Row row = world.source.child(items, i);
+            Row id = world.dictionary_find(row, "actor_id"), at = world.dictionary_find(row, "turn");
+            if (id == missing || at == missing || world.source.numeric(at) < 0) continue;
+            auto found = actors.find(world.source.integer(id));
+            if (found == actors.end()) continue;
+            Row value = world.dictionary_find(row, "credit_operating_result");
+            loaded[found->second][world.source.integer(at)] = value == missing ? 0 : world.source.numeric(value);
+        }
+    }
+    for (Row actor = 0; actor < history.size(); ++actor) {
+        Row native = world.attribute(world.actors.objects[actor], "native_credit_history");
+        if (native != missing && !world.source.is_null(native)) {
+            loaded[actor].clear();
+            Row items = world.source.field(world.resolve(native), "items");
+            for (uint32_t i = 0; i < world.source.nodes[items].count; ++i) {
+                Row pair = world.source.field(world.resolve(world.source.child(items, i)), "items");
+                loaded[actor][world.source.integer(world.source.child(pair, 0))] = world.source.numeric(world.source.child(pair, 1));
+            }
+        }
+        for (const auto& entry : loaded[actor]) history[actor].push_back(entry);
+        if (history[actor].size() > profitability_lookback_turns)
+            history[actor].erase(history[actor].begin(), history[actor].end() - profitability_lookback_turns);
+    }
 }
 void MarketResults::begin() {
     std::fill(income.begin(), income.end(), 0);
@@ -21,6 +57,13 @@ void MarketResults::sale(const World& world, Row buyer, Row seller, double paid,
     if (!company[buyer]) costs[buyer] += paid;
 }
 void MarketResults::interest(Row actor, double amount) { costs.at(actor) += std::max(0.0, amount); }
+std::pair<bool, double> MarketResults::recent(Row actor) const {
+    const auto& values = history.at(actor);
+    if (values.empty()) return {false, 0};
+    OrderedArithmetic total;
+    for (const auto& item : values) total.add(item.second, true);
+    return {true, total.value() / values.size()};
+}
 void MarketResults::seal(World& world, Row region, uint64_t turn, RecordWriter* evidence) {
     for (Row actor = world.regions.actor_offsets[region]; actor < world.regions.actor_offsets[region + 1]; ++actor) {
         Row object = world.actors.objects[actor];
@@ -37,6 +80,13 @@ void MarketResults::seal(World& world, Row region, uint64_t turn, RecordWriter* 
         world.set_attribute(object, "credit_unprofitable_borrow_turns", world.source.add_integer(losses));
         world.set_attribute(object, "credit_result_turn", world.source.add_integer(turn));
         world.set_attribute(object, "credit_loss_clock_version", world.source.add_integer(2));
+        auto& recent_values = history[actor];
+        recent_values.push_back({turn, result});
+        if (recent_values.size() > profitability_lookback_turns) recent_values.erase(recent_values.begin());
+        std::vector<Row> saved;
+        for (const auto& entry : recent_values)
+            saved.push_back(world.new_list({world.source.add_integer(entry.first), world.source.add_number(entry.second)}));
+        world.set_attribute(object, "native_credit_history", world.new_list(saved));
         if (evidence) *evidence << "{\"turn\":" << turn << ",\"kind\":\"credit_operating_result\",\"actor_id\":"
                                 << world.actors.ids[actor] << ",\"operating_result\":" << result
                                 << ",\"loss_turns\":" << losses << "}\n";

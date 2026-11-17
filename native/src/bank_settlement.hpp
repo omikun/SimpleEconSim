@@ -20,6 +20,7 @@ public:
     double issue_loan(World& world, Row bank, Row borrower, double requested,
                       double policy_limit, uint64_t turn);
     double loan_due(World& world, Row borrower) const;
+    double loan_interest_due(World& world, Row borrower) const;
     double repay_loans(World& world, Row bank, Row borrower, double* interest_paid = nullptr);
 private:
     struct Deposit { Row account, object; uint64_t actor_id; double balance; };
