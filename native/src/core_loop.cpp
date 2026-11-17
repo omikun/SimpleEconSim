@@ -10,7 +10,7 @@ namespace coc {
 CoreLoop::CoreLoop(World& state, bool market_preview) : world(state), random(world), cache(world, random),
     opening(world), nutrition(world), consumption(world), order(world), schedule(world),
     funds(world), banks(world, funds), institutions(world, funds), water(world), farms(world), households(world), wealth(world), charity(world, schedule), occupation(world),
-    social(world), histories(world, schedule), closeout(world, schedule), work(world), actor_trace(world), market_results(world),
+    social(world), histories(world, schedule), closeout(world, schedule), work(world), actor_trace(world), market_results(world), market_sales(world),
     meal_market_preview(market_preview) {
     if (meal_market_preview) {
         Row goods = world.source.field(world.source.root, "goods");
@@ -95,7 +95,7 @@ void CoreLoop::step(RecordWriter& evidence) {
                 WorldMarketPrice price(world, region, "food");
                 auto orders = generate_meal_orders(world, order, households, nutrition, *market_farms,
                                                    banks, region, price.displayed());
-                auto sale = clear_meal_orders(world, std::move(orders), *market_settlement, &evidence, turn, &market_results);
+                auto sale = clear_meal_orders(world, std::move(orders), *market_settlement, &evidence, turn, &market_results, &market_sales);
                 local_food_bought = sale.units;
                 price.record(turn, sale.units, sale.paid);
                 price.save();
@@ -148,6 +148,7 @@ void CoreLoop::step(RecordWriter& evidence) {
     }
     histories.close_world(world);
     closeout.advance_world(world, turn);
+    if (meal_market_preview) market_sales.save(world, turn);
     actor_trace.save(world, banks, nutrition, work, turn, evidence);
     evidence << "{\"turn\":" << turn << ",\"kind\":\"native_turn_completed\"}\n";
     // Financing can add per-actor attributes at any turn. Materialize each
