@@ -1,4 +1,6 @@
 #include "market_finance.hpp"
+#include "market_credit.hpp"
+#include "market_outlook.hpp"
 #include "gameplay_schema.hpp"
 #include <algorithm>
 #include <cmath>
@@ -41,10 +43,21 @@ void prepare_market_finance(World& world, BankSettlement& banks, const ActorOrde
         if (requested <= 0 || banks.lending_capacity(bank) <= 0) return 0.0;
         Row object = world.actors.objects[actor];
         if (!world.actors.alive[actor] || world.flag(object, "business_closed")) return 0.0;
-        double used = attr(world, object, "credit_loss_turns", attr(world, object, "credit_unprofitable_borrow_turns"));
-        if (!world.flag(object, "is_government") && used >= max_unprofitable_borrow_turns)
+        int used = std::max(0, int(attr(world, object, "credit_loss_turns", attr(world, object, "credit_unprofitable_borrow_turns"))));
+        auto recent = results ? results->recent(actor) : std::pair<bool, double>{false, 0};
+        MarketOutlook outlook{false, false, 0};
+        if (!world.flag(object, "is_government") && used >= int(max_unprofitable_borrow_turns) &&
+            !(recent.first && recent.second > 1e-9))
+            outlook = household_credit_outlook(world, banks, households, nutrition, actor, turn, food);
+        MarketCreditInputs assessment{banks.lending_capacity(bank), recent.second, outlook.value,
+            world.source.numeric(world.field(world.bank_objects[bank], "interest_rate")), used,
+            int(max_unprofitable_borrow_turns), world.actors.alive[actor] != 0,
+            world.flag(object, "business_closed"), world.flag(object, "is_government"), recent.first,
+            outlook.available, outlook.known};
+        auto limit = market_credit_limit(assessment);
+        if (!limit.available)
             throw std::runtime_error("Market credit beyond the loss window requires native profitability assessment");
-        double amount = banks.issue_loan(world, bank, object, requested, banks.lending_capacity(bank), turn);
+        double amount = banks.issue_loan(world, bank, object, requested, limit.amount, turn);
         if (amount > 0 && evidence) *evidence << "{\"turn\":" << turn << ",\"kind\":\"bank_loan\",\"actor_id\":"
                                               << world.actors.ids[actor] << ",\"amount\":" << amount << "}\n";
         return amount;

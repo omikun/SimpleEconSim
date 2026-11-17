@@ -1,5 +1,6 @@
 #include "market_results.hpp"
 #include <fstream>
+#include <cmath>
 #include <iomanip>
 #include <iostream>
 
@@ -21,6 +22,9 @@ int main(int argc, char** argv) {
         if (turn == 3) results.interest(actor, .02);
         results.seal(world, region, turn);
         results.seal(world, region, turn);
+        auto recent = results.recent(actor);
+        double expected = turn == 1 ? 0 : turn == 2 ? 5 : turn == 3 ? 9.98 / 3 : 9.98 / 3;
+        if (!recent.first || std::abs(recent.second - expected) > 1e-12) return 3;
         std::cout << turn << ' ' << world.source.numeric(world.attribute(object, "credit_loss_turns")) << '\n';
     }
 }

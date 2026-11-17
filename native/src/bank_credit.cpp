@@ -53,6 +53,17 @@ double BankSettlement::loan_due(World& world, Row borrower) const {
     }
     return total.value();
 }
+double BankSettlement::loan_interest_due(World& world, Row borrower) const {
+    Row items = world.source.field(world.resolve(world.field(borrower, "loans")), "items");
+    OrderedArithmetic total;
+    for (uint32_t i = 0; i < world.source.nodes[items].count; ++i) {
+        Row loan = world.resolve(world.source.child(items, i));
+        double remaining = world.source.numeric(world.field(loan, "principle")) -
+                           world.source.numeric(world.field(loan, "principle_paid"));
+        if (remaining > 0) total.add(world.source.numeric(world.field(loan, "interest_rate")) * remaining, true);
+    }
+    return total.value();
+}
 double BankSettlement::repay_loans(World& world, Row row, Row borrower, double* interest_result) {
     auto& bank = banks.at(row);
     borrower = world.resolve(borrower);
