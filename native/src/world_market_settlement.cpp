@@ -11,24 +11,28 @@ WorldMarketSettlement::WorldMarketSettlement(World& state, uint32_t commodity, b
         Row object = world.actors.objects[actor];
         Row stock = world.source.field(world.resolve(world.field(object, "inventory")), "items");
         Row export_stock = world.source.field(world.resolve(world.field(object, "inventory_export")), "items");
+        Row foreign_stock = world.source.field(world.resolve(world.field(object, "inventory_foreign")), "items");
         Row basis = world.source.field(world.resolve(world.field(object, "cost_basis")), "items");
         if (good >= world.source.nodes[stock].count || good >= world.source.nodes[export_stock].count ||
+            good >= world.source.nodes[foreign_stock].count ||
             good >= world.source.nodes[basis].count)
             throw std::runtime_error("Market commodity outside actor inventory");
         stock_cells.push_back(world.source.child(stock, good));
         export_cells.push_back(world.source.child(export_stock, good));
         exports.push_back(world.source.numeric(export_cells.back()));
+        foreign_cells.push_back(world.source.child(foreign_stock, good));
+        foreign.push_back(world.source.numeric(foreign_cells.back()));
         cost_cells.push_back(world.source.child(basis, good));
         costs.push_back(world.source.numeric(cost_cells.back()));
         Row purchased = world.attribute(object, "food_purchased");
         food_purchased.push_back(purchased == missing ? 0 : world.source.numeric(purchased));
     }
-    changed.resize(costs.size()); changed_export.resize(costs.size()); changed_food.resize(costs.size());
+    changed.resize(costs.size()); changed_export.resize(costs.size()); changed_foreign.resize(costs.size()); changed_food.resize(costs.size());
 }
 void WorldMarketSettlement::settle(const MarketFill& fill) {
     if (fill.buyer >= costs.size() || fill.seller >= costs.size() || fill.buyer == fill.seller ||
         world.actors.ids[fill.buyer] != fill.buyer_id || world.actors.ids[fill.seller] != fill.seller_id ||
-        world.actors.regions[fill.buyer] != world.actors.regions[fill.seller])
+        (!fill.imported && world.actors.regions[fill.buyer] != world.actors.regions[fill.seller]))
         throw std::runtime_error("Invalid local market actor identity");
     bool buyer_trader = world.flag(world.actors.objects[fill.buyer], "is_trader");
     bool seller_trader = world.flag(world.actors.objects[fill.seller], "is_trader");
@@ -38,7 +42,8 @@ void WorldMarketSettlement::settle(const MarketFill& fill) {
     auto buyer_cell = world.actors.inventory_offsets[fill.buyer] + good;
     auto seller_cell = world.actors.inventory_offsets[fill.seller] + good;
     double& buyer_stock = world.actors.inventory[buyer_cell];
-    double& seller_stock = seller_trader ? exports[fill.seller] : world.actors.inventory[seller_cell];
+    double& seller_stock = fill.imported ? foreign[fill.seller] :
+        seller_trader ? exports[fill.seller] : world.actors.inventory[seller_cell];
     double& buyer_cash = world.actors.cash[fill.buyer];
     double& seller_cash = world.actors.cash[fill.seller];
     double next_basis = detail::new_basis(buyer_cash, seller_cash, buyer_stock, seller_stock, costs[fill.buyer], fill);
@@ -50,7 +55,8 @@ void WorldMarketSettlement::settle(const MarketFill& fill) {
     costs[fill.buyer] = next_basis;
     changed[fill.buyer] = true;
     if (!seller_trader) changed[fill.seller] = true;
-    if (seller_trader) changed_export[fill.seller] = true;
+    if (fill.imported) changed_foreign[fill.seller] = true;
+    else if (seller_trader) changed_export[fill.seller] = true;
     world.actors.cash_floating[fill.buyer] = world.actors.cash_floating[fill.seller] = true;
     if (is_food) { food_purchased[fill.buyer] += fill.quantity; changed_food[fill.buyer] = true; }
 }
@@ -64,5 +70,7 @@ void WorldMarketSettlement::save() {
     }
     for (Row actor = 0; actor < costs.size(); ++actor) if (changed_export[actor])
         world.source.set_number(export_cells[actor], exports[actor]);
+    for (Row actor = 0; actor < costs.size(); ++actor) if (changed_foreign[actor])
+        world.source.set_number(foreign_cells[actor], foreign[actor]);
 }
 }

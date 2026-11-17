@@ -60,6 +60,17 @@ double wallet_good(const World& world, Row actor, std::string_view wallet, uint3
     Row values = world.source.field(world.resolve(field), "items");
     return good < world.source.nodes[values].count ? world.source.numeric(world.source.child(values, good)) : 0;
 }
+bool is_neighbor(const World& world, Row tile, Row other) {
+    Row neighbors = world.field(tile, "neighbors");
+    if (neighbors == missing || world.source.is_null(neighbors)) return false;
+    Row items = world.source.field(world.resolve(neighbors), "items");
+    auto other_name = name_of(world, world.field(other, "name"));
+    for (uint32_t i = 0; i < world.source.nodes[items].count; ++i) {
+        Row key = world.source.child(world.source.child(items, i), 0);
+        if (name_of(world, key) == other_name) return true;
+    }
+    return false;
+}
 Row trader_destination(const World& world, Row object, Row tile) {
     Row destination = world.attribute(object, "destination_region");
     if (destination == missing || world.source.is_null(destination)) destination = world.attribute(tile, "destination_region");
@@ -194,6 +205,31 @@ void clear_local_goods(World& world, BankSettlement& banks, const Consumption& c
                 sellers.push_back({actor, world.actors.ids[actor], offer, ask});
             }
         }
+        // Cargo already delivered to this tile joins the same price-sorted
+        // local auction as household and producer stock. Cross-currency cargo
+        // is left for the full FX/tariff settlement layer.
+        Row local_currency = world.attribute(tile, "home_currency");
+        for (Row actor = 0; actor < world.actors.ids.size(); ++actor) {
+            if (!world.actors.alive[actor] || !world.flag(world.actors.objects[actor], "is_trader") ||
+                world.actors.regions[actor] == region) continue;
+            Row object = world.actors.objects[actor];
+            Row destination = trader_destination(world, object, tile);
+            if (destination != tile || !is_neighbor(world, tile,
+                    world.regions.objects[world.actors.regions[actor]])) continue;
+            Row home_currency = world.attribute(object, "home_currency");
+            if (local_currency == missing || home_currency == missing ||
+                name_of(world, local_currency) != name_of(world, home_currency)) continue;
+            uint32_t id = commodity_id(world, good);
+            int64_t quantity = integer_quantity(wallet_good(world, actor, "inventory_foreign", id));
+            if (quantity <= 0) continue;
+            Row basis = world.source.field(world.resolve(world.field(object, "cost_basis")), "items");
+            double source_cost = id < world.source.nodes[basis].count
+                ? world.source.numeric(world.source.child(basis, id)) : 0;
+            double ask = std::max(.05, source_cost > 0 ? source_cost : reference) *
+                (1 + number(world, tile, "IMPORT_MARGIN_MIN", .05));
+            total_asks += quantity;
+            sellers.push_back({actor, world.actors.ids[actor], quantity, ask, true});
+        }
         double ratio = total_asks > 0 ? double(total_bids) / total_asks : total_bids > 0 ? 5.0 : 1.0;
         for (auto& buyer : buyers) {
             Row object = world.actors.objects[buyer.actor];
@@ -221,7 +257,7 @@ void clear_local_goods(World& world, BankSettlement& banks, const Consumption& c
                 settlement.settle(fill);
                 sales.record(region, turn, good, fill.buyer_id, fill.quantity);
                 results.sale(world, fill.buyer, fill.seller, fill.quantity * fill.unit_price,
-                             world.actors.cash[fill.seller] - before, true);
+                             world.actors.cash[fill.seller] - before, true, fill.imported);
                 if (evidence) *evidence << "{\"turn\":" << turn << ",\"kind\":\"market_sale\",\"region\":"
                     << region << ",\"good\":\"" << good << "\",\"purpose\":\"local_goods\",\"buyer_id\":"
                     << fill.buyer_id << ",\"seller_id\":" << fill.seller_id << ",\"quantity\":" << fill.quantity

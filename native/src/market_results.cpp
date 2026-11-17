@@ -50,9 +50,9 @@ void MarketResults::begin() {
     std::fill(costs.begin(), costs.end(), 0);
 }
 void MarketResults::sale(const World& world, Row buyer, Row seller, double paid, double receipt,
-                         bool charge_buyer) {
+                         bool charge_buyer, bool imported) {
     if (buyer >= income.size() || seller >= income.size() ||
-        world.actors.regions[buyer] != world.actors.regions[seller])
+        (!imported && world.actors.regions[buyer] != world.actors.regions[seller]))
         throw std::runtime_error("Unsupported market result parties");
     income[seller] += receipt;
     if (!company[buyer] || charge_buyer) costs[buyer] += paid;

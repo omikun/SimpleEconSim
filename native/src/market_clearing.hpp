@@ -3,9 +3,9 @@
 #include <functional>
 
 namespace coc {
-struct MarketSellOrder { Row actor; uint64_t actor_id; int64_t quantity; double limit; };
+struct MarketSellOrder { Row actor; uint64_t actor_id; int64_t quantity; double limit; bool imported = false; };
 struct MarketBuyOrder { Row actor; uint64_t actor_id; int64_t quantity; double limit, available_cash; };
-struct MarketFill { Row buyer, seller; uint64_t buyer_id, seller_id; int64_t quantity; double unit_price; };
+struct MarketFill { Row buyer, seller; uint64_t buyer_id, seller_id; int64_t quantity; double unit_price; bool imported = false; };
 struct MarketClearResult { std::vector<MarketFill> fills; int64_t units = 0; double paid = 0; };
 
 // Local-order core of Python's clear_discriminatory: asks sort low first,
