@@ -22,6 +22,8 @@ PhaseResult run_phase(World& world, std::string_view name, uint32_t iterations,
     PhaseResult result;
     result.iterations = iterations;
     if (name == "core-preview") {
+        if (world.local_market_enabled)
+            throw std::runtime_error("The local-market profile is import-only until native market settlement is integrated");
         CoreLoop engine(world);
         auto start = std::chrono::steady_clock::now();
         for (uint32_t i = 0; i < iterations; ++i) {

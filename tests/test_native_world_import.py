@@ -89,7 +89,24 @@ class NativeWorldImportTests(unittest.TestCase):
         value['flags']['production'] = True
         result, _, _ = self.run_import(value)
         self.assertNotEqual(result.returncode, 0)
-        self.assertIn('disabled', result.stderr)
+        self.assertIn('profile', result.stderr)
+
+    def test_local_market_profile_enables_only_local_market(self):
+        value = fixture()
+        value['profile'] = 'isolate:local_market'
+        value['flags']['local_market'] = True
+        result, source, target = self.run_import(value)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(source.read_bytes(), target.read_bytes())
+        blocked = subprocess.run([str(self.executable), 'core-preview', str(source),
+                                  str(self.build / 'market-preview.coc'), '1'],
+                                 capture_output=True, text=True)
+        self.assertNotEqual(blocked.returncode, 0)
+        self.assertIn('import-only', blocked.stderr)
+        value['flags']['production'] = True
+        result, _, _ = self.run_import(value)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn('profile', result.stderr)
 
     def test_unknown_config_schema_is_rejected(self):
         for key in ('schema_version', 'gameplay_flags_version'):
