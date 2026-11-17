@@ -58,4 +58,13 @@ void Wealth::clear_region(const World& world, Row region) {
     for (auto i = world.regions.actor_offsets[region]; i < world.regions.actor_offsets[region + 1]; ++i)
         cached[i] = std::numeric_limits<double>::quiet_NaN();
 }
+void Wealth::refresh_loan_principles(const World& world, Row region) {
+    for (auto actor = world.regions.actor_offsets[region]; actor < world.regions.actor_offsets[region + 1]; ++actor) {
+        Row loans = world.source.field(world.resolve(world.field(world.actors.objects[actor], "loans")), "items");
+        double total = 0;
+        for (uint32_t i = 0; i < world.source.nodes[loans].count; ++i)
+            total += world.source.numeric(world.field(world.source.child(loans, i), "principle"));
+        loan_principles[actor] = total;
+    }
+}
 }

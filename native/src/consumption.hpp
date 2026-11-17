@@ -10,6 +10,7 @@ public:
     const std::vector<NonfoodUse>& consume_nonfood(World& world, Row actor, RandomCache& random);
     void save(World& world) const;
     void set_multiplier(Row actor, double value) { multipliers[actor] = value; }
+    double multiplier(Row actor) const { return multipliers.at(actor); }
 private:
     std::vector<uint32_t> output_goods, input_goods, input_quantities;
     std::vector<double> multipliers;

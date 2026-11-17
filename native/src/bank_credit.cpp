@@ -18,6 +18,7 @@ double BankSettlement::issue_loan(World& world, Row row, Row borrower, double re
         throw std::runtime_error("Invalid native loan request");
     auto& bank = banks.at(row);
     borrower = world.resolve(borrower);
+    if (!world.flag(borrower, "alive") || world.flag(borrower, "business_closed")) return 0;
     double amount = std::min({std::max(0.0, requested), std::max(0.0, policy_limit), lending_capacity(row)});
     if (amount <= 0) return 0;
     Row fields = world.source.add_collection('o', {});

@@ -1,0 +1,119 @@
+#include "market_finance.hpp"
+#include "gameplay_schema.hpp"
+#include <algorithm>
+#include <cmath>
+#include <stdexcept>
+#include <string>
+#include <unordered_map>
+
+namespace coc {
+namespace {
+double attr(const World& world, Row object, std::string_view name, double fallback = 0) {
+    Row cell = world.attribute(object, name);
+    return cell == missing || world.source.is_null(cell) ? fallback : world.source.numeric(cell);
+}
+std::string name_of(const World& world, Row value) {
+    return value == missing || world.source.is_null(value) ? "" : std::string(world.source.string(world.source.field(value, "name")));
+}
+std::unordered_map<std::string, Row> recipes(const World& world, Row region) {
+    std::unordered_map<std::string, Row> result;
+    Row items = world.source.field(world.resolve(world.field(region, "recipes")), "items");
+    for (uint32_t i = 0; i < world.source.nodes[items].count; ++i) {
+        Row pair = world.source.child(items, i);
+        result.emplace(name_of(world, world.source.child(pair, 0)), world.source.child(pair, 1));
+    }
+    return result;
+}
+double price(const World& world, const std::unordered_map<std::string, Row>& all, std::string_view name) {
+    auto found = all.find(std::string(name));
+    return found == all.end() ? 0 : world.source.numeric(world.dictionary(found->second, "price"));
+}
+}
+void prepare_market_finance(World& world, BankSettlement& banks, const ActorOrder& order,
+                            const Households& households, const Nutrition& nutrition,
+                            const Consumption& consumption, Row region, uint64_t turn,
+                            double cost_of_living, RecordWriter* evidence) {
+    Row tile = world.regions.objects.at(region), bank = world.regions.banks.at(region);
+    if (bank == missing) throw std::runtime_error("Market financing requires a bank");
+    auto all = recipes(world, tile);
+    double food = price(world, all, "food"), goods = food + price(world, all, "wood") + price(world, all, "furniture");
+    auto borrow = [&](Row actor, double requested) {
+        if (requested <= 0 || banks.lending_capacity(bank) <= 0) return 0.0;
+        Row object = world.actors.objects[actor];
+        if (!world.actors.alive[actor] || world.flag(object, "business_closed")) return 0.0;
+        double used = attr(world, object, "credit_loss_turns", attr(world, object, "credit_unprofitable_borrow_turns"));
+        if (!world.flag(object, "is_government") && used >= max_unprofitable_borrow_turns)
+            throw std::runtime_error("Market credit beyond the loss window requires native profitability assessment");
+        double amount = banks.issue_loan(world, bank, object, requested, banks.lending_capacity(bank), turn);
+        if (amount > 0 && evidence) *evidence << "{\"turn\":" << turn << ",\"kind\":\"bank_loan\",\"actor_id\":"
+                                              << world.actors.ids[actor] << ",\"amount\":" << amount << "}\n";
+        return amount;
+    };
+    auto fund = [&](Row actor, double target) {
+        Row object = world.actors.objects[actor];
+        double amount = std::min(banks.deposit_balance(bank, object), std::max(0.0, target - world.actors.cash[actor]));
+        if (amount > 0) banks.withdraw(world, bank, object, amount);
+        borrow(actor, std::max(0.0, target - world.actors.cash[actor]));
+    };
+    for (auto i = world.regions.actor_offsets[region]; i < world.regions.actor_offsets[region + 1]; ++i) {
+        Row actor = order.rows[i], object = world.actors.objects[actor];
+        if (!world.actors.alive[actor] || world.flag(object, "military_unit_id")) continue;
+        fund(actor, banks.loan_due(world, object));
+        double repayment = banks.repay_loans(world, bank, object);
+        if (repayment > 0 && evidence) *evidence << "{\"turn\":" << turn << ",\"kind\":\"bank_loan_repayment\",\"actor_id\":"
+                                                 << world.actors.ids[actor] << ",\"amount\":" << repayment << "}\n";
+        if (world.flag(object, "business_closed")) {
+            world.set_attribute(object, "remainingCash", world.source.add_integer(0));
+            continue;
+        }
+        bool company = world.flag(object, "is_corporation"), government = world.flag(object, "is_government");
+        if (!company && !government) {
+            auto meal = households.demand(world, nutrition, actor, 0);
+            if (!meal.dependent_order) fund(actor, meal.meal_gap * std::max(0.0, food) * 1.75);
+        }
+        auto output = name_of(world, world.field(object, "output"));
+        auto recipe = all.find(output);
+        if (recipe != all.end()) {
+            Row units = world.dictionary_find(recipe->second, "numInput");
+            if (units != missing && world.source.numeric(units) > 0) {
+                auto input = name_of(world, world.dictionary_find(recipe->second, "input"));
+                fund(actor, price(world, all, input) * world.source.numeric(units));
+            }
+        }
+        bool trader = world.flag(object, "is_trader");
+        double multiplier = consumption.multiplier(actor), cash = world.actors.cash[actor];
+        double deposits = banks.deposit_balance(bank, object);
+        double fraction = trader ? .10 : std::clamp(.70 / std::max(1.0, multiplier), .30, .70);
+        double floor = trader ? std::trunc(cost_of_living * 5) + std::trunc(goods * 15)
+                              : std::trunc(goods * (100 / std::max(1.0, multiplier)));
+        double excess = std::max(0.0, std::max(0.0, cash + deposits - floor) * fraction - deposits);
+        if (cash > floor && excess > 0) banks.deposit(world, bank, object, std::min(cash - floor, excess));
+        if (trader) {
+            double reserve = cost_of_living * 5;
+            double liquid = world.actors.cash[actor] + banks.deposit_balance(bank, object);
+            if (liquid < reserve) borrow(actor, reserve - liquid);
+            Row destination = world.attribute(object, "destination_region");
+            if (destination != missing && !world.source.is_null(destination)) {
+                Row remote = world.resolve(destination), gov = world.field(world.field(remote, "_institutions"), "gov");
+                double fee = .95;
+                if (!world.source.is_null(gov)) {
+                    if (world.flag(gov, "trader_recycling_enabled")) fee *= 1 - attr(world, gov, "trader_recycling_rate");
+                    if (world.flag(gov, "import_tariff_enabled"))
+                        fee *= 1 - attr(world, gov, "import_tariff_rate") * (1 - attr(world, gov, "import_drawback_rate"));
+                }
+                auto foreign = recipes(world, remote);
+                for (auto good : {"wood", "furniture"}) {
+                    double local = price(world, all, good);
+                    if (local > 0 && price(world, foreign, good) * fee > local * 1.01) {
+                        double target = local * 15 + reserve;
+                        double available = world.actors.cash[actor] + banks.deposit_balance(bank, object);
+                        if (available < target) borrow(actor, target - available);
+                        break;
+                    }
+                }
+            }
+        }
+        world.set_attribute(object, "remainingCash", world.source.add_number(world.actors.cash[actor]));
+    }
+}
+}
