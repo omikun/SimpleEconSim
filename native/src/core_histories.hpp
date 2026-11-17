@@ -23,7 +23,7 @@ private:
     struct Good {
         uint32_t id;
         Row population, hungry, cash, inventory, per_capita, gini, price, production, gdp;
-        double reference_price;
+        Row recipe;
     };
     struct Region {
         bool active;

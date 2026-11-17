@@ -94,7 +94,8 @@ void CoreHistories::sample_goods(World& world, Nutrition& nutrition, const Actor
         }
         double inequality = region.active && turn % 10 != 0 ? last(world, good.gini) : gini(world, scratch);
         append(world, good.gini, inequality);
-        append(world, good.price, good.reference_price);
+        append(world, good.price, good.recipe == missing ? 0 :
+               world.source.numeric(world.dictionary(good.recipe, "price")));
         append(world, good.production, 0, false);
         append(world, good.gdp, 0);
     }
