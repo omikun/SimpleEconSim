@@ -1,5 +1,6 @@
 #pragma once
 #include "world.hpp"
+#include <functional>
 
 namespace coc {
 struct MarketSellOrder { Row actor; uint64_t actor_id; int64_t quantity; double limit; };
@@ -13,4 +14,11 @@ struct MarketClearResult { std::vector<MarketFill> fills; int64_t units = 0; dou
 MarketClearResult clear_discriminatory(std::vector<MarketSellOrder> sells,
                                        std::vector<MarketBuyOrder> buys,
                                        int64_t total_bids);
+// Query spendable funds and settle each fill before considering the next one.
+// A seller may also be a later buyer, so their receipts must be visible.
+MarketClearResult clear_local_live(std::vector<MarketSellOrder> sells,
+                                  std::vector<MarketBuyOrder> buys,
+                                  int64_t total_bids,
+                                  const std::function<double(Row)>& spendable,
+                                  const std::function<void(const MarketFill&)>& settle);
 }
