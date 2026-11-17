@@ -1,0 +1,30 @@
+{
+  "seed": 4243,
+  "people": 922,
+  "steps": 32,
+  "rng": {
+    "regions": 81,
+    "actors": 927,
+    "banks": 5,
+    "shared_bank_regions": 7,
+    "load_seconds": 0.18005,
+    "phase_seconds": 0.00444088,
+    "phase_iterations": 10000,
+    "phase_records": 10000,
+    "random_words": 43954
+  },
+  "nutrition": {
+    "regions": 81,
+    "actors": 927,
+    "banks": 5,
+    "shared_bank_regions": 7,
+    "load_seconds": 0.155943,
+    "phase_seconds": 0.0641872,
+    "phase_iterations": 32,
+    "phase_records": 29504,
+    "random_words": 0
+  },
+  "python_nutrition_seconds": 0.22327749989926815,
+  "nutrition_and_rng_equal": true,
+  "coverage": "Isolated nutrition and RNG mechanisms. Whole-turn parity remains pending."
+}

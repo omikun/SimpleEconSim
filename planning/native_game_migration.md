@@ -65,3 +65,12 @@ shared bank indexes and independent round-trip comparator are implemented in
 proofs cover seeds 4243 and 4246. The format uses the existing canonical semantic
 graph and reports its normalization. Native turn stepping and executable
 checkpoint restoration are subsequent increments.
+
+Native mechanisms now implemented include the original MT19937/getrandbits
+selection, lazy random cache, shuffled actor consumption, nutrition and hunger
+memory, opening climate/cost/age calculations, and shared-bank deposit interest.
+Reference checks exercise these independently and in the combined civilian
+phase. The native recorder writes reader-compatible compressed/digest-checked
+phase evidence. Public aid, charitable flows, other core bookkeeping, complete
+turn coordination and full event parity remain integration work. The user
+confirmed that all-off must reproduce the current Python side effects exactly.

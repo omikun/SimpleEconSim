@@ -70,3 +70,38 @@ unsupported flags/schema versions, duplicated actors, malformed lengths,
 truncation and trailing bytes. Real-world proofs for seeds 4243 and 4246 are in
 `planning/reports/minimal_cpp_core/import-*.json`. Generated snapshots and
 executables remain in `tmp`.
+
+## Native mechanism checks
+
+The executable also accepts `rng INPUT OUTPUT ITERATIONS` and
+`meals INPUT OUTPUT ITERATIONS`. These commands exercise the migrated RNG and
+daily nutrition mechanisms independently. `scripts/check_native_phases.py`
+compares 10,000 mixed random operations and 32 nutrition steps against the
+existing Python implementations, including fractional inventories, prepared
+meals, trader wallets, calorie adaptation and hunger memory. Output includes
+all native meal records in `.records.jsonl` and a final state projection.
+These phase measurements exclude unported whole-turn work and the final
+snapshot export. The complete core pipeline and causal recording integration
+remain migration work.
+
+Additional migrated phases are `opening`, `nonfood`, `civilian-consumption`
+and `bank-interest`. The civilian phase follows the original province/tile
+schedule and interleaves nonfood consumption and meals in CPython's shuffled
+actor order. Its 40-iteration reference check covers hunger-memory wrapping
+and exact cached/global RNG continuation. Bank settlement preserves depositor
+insertion order, shared bank ownership and capital/loan-interest payout caps.
+The existing Python extension and native bank code share
+`core/native_kernels/ordered_arithmetic.hpp`.
+
+Each phase writes a compatible version-three `.ctr` file alongside diagnostic
+JSONL. The existing game reader verifies its compressed frames, SHA-256 chain
+and turn checkpoints. `scripts/check_native_trace.py` compares every decoded
+payload with its diagnostic counterpart. This establishes storage compatibility.
+Porting all game event schemas and completing turn-level event parity remain
+part of the full-core integration. Phase timings include both evidence files
+and their final flush, and exclude loading and final snapshot export.
+
+Build prerequisites include a C++17 compiler and zlib. SHA-256 uses system
+CommonCrypto on macOS and OpenSSL on other native platforms. Browser builds
+will need their platform binding. The default server/backend selection still
+uses the Python authority during migration.

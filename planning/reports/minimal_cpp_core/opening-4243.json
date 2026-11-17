@@ -1,0 +1,23 @@
+{
+  "native": {
+    "regions": 81,
+    "actors": 927,
+    "banks": 5,
+    "shared_bank_regions": 7,
+    "load_seconds": 0.171413,
+    "phase_seconds": 0.00654988,
+    "phase_iterations": 80,
+    "phase_records": 80,
+    "random_words": 0
+  },
+  "trace": {
+    "rows": 161,
+    "checkpoints": 80,
+    "sha256": "2233a93431c70055a0c4f4aa9d780960fa12cc2e0f060183571d937fab90b5f7",
+    "event_records": 161,
+    "coverage_groups": 0,
+    "virtual_samples": 0
+  },
+  "opening_calculations_equal": true,
+  "coverage": "Opening cost/age calculations and counters. Food initialization and institutional opening remain separate work."
+}

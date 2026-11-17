@@ -105,6 +105,7 @@ void World::index() {
             actors.objects.push_back(person);
             actors.regions.push_back(region);
             actors.cash.push_back(source.numeric(field(person, "cash")));
+            actors.cash_floating.push_back(source.nodes[field(person, "cash")].tag == 'd');
             Row alive = field(person, "alive");
             require(source.nodes[alive].tag == 't' || source.nodes[alive].tag == 'f', "Invalid alive flag");
             actors.alive.push_back(source.nodes[alive].tag == 't');

@@ -15,6 +15,7 @@ struct Node {
     uint32_t start = 0;
     uint32_t count = 0;
     double number = 0;
+    uint32_t capacity = 0;
 };
 
 class Snapshot {
@@ -26,6 +27,15 @@ public:
     static Snapshot load(std::istream& input);
     void save(std::ostream& output) const;
     Row field(Row object, std::string_view key) const;
+    Row find(Row object, std::string_view key) const;
+    void set_integer(Row node, int64_t value);
+    void set_number(Row node, double value);
+    Row add_number(double value);
+    void put(Row object, std::string_view key, Row value);
+    Row add_text(std::string_view value);
+    Row add_collection(char tag, const std::vector<Row>& children);
+    void replace_children(Row collection, const std::vector<Row>& children);
+    void append_child(Row collection, Row value);
     Row child(Row node, size_t index) const;
     std::string_view string(Row node) const;
     uint64_t integer(Row node) const;

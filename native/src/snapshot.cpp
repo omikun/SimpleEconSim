@@ -1,5 +1,6 @@
 #include "snapshot.hpp"
 #include <charconv>
+#include <algorithm>
 #include <cmath>
 #include <cstring>
 #include <istream>
@@ -81,6 +82,7 @@ Row Snapshot::read(std::istream& input, unsigned depth) {
         }
         nodes[row].start = edges.size();
         nodes[row].count = count;
+        nodes[row].capacity = count;
         edges.insert(edges.end(), children.begin(), children.end());
     } else {
         require(tag == 'n' || tag == 't' || tag == 'f', "Unknown snapshot tag");

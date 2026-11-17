@@ -1,0 +1,26 @@
+{
+  "native": {
+    "regions": 81,
+    "actors": 927,
+    "banks": 5,
+    "shared_bank_regions": 7,
+    "load_seconds": 0.189824,
+    "phase_seconds": 0.000549542,
+    "phase_iterations": 32,
+    "phase_records": 38,
+    "random_words": 0
+  },
+  "trace": {
+    "rows": 71,
+    "checkpoints": 32,
+    "sha256": "af54f0eb1defd0f295033c9a6fd817cd69484c9a827a9cde7c8504dc3d15ab0e",
+    "event_records": 71,
+    "coverage_groups": 0,
+    "virtual_samples": 0
+  },
+  "banks": 5,
+  "steps": 32,
+  "bank_balances_and_actor_cash_equal": true,
+  "total_paid": 212.02,
+  "coverage": "Isolated deposit-interest settlement, including shared banks and public depositors."
+}
