@@ -229,9 +229,13 @@ void CoreLoop::step(RecordWriter& evidence) {
                 evidence << "{\"turn\":" << turn << ",\"kind\":\"deposit_interest\",\"actor_id\":" << payment.actor_id
                          << ",\"amount\":" << payment.amount << "}\n";
         closeout.seal_group(world, group_index, turn);
-        if (meal_market_preview)
-            for (Row region : group.regions) if (settled[region]) market_results.seal(world, region, turn, &evidence);
     }
+    // Cross-region import sales may pay a trader whose source tile was
+    // processed earlier. Seal all regional operating results after every
+    // local market has cleared so those receipts enter the right turn.
+    if (meal_market_preview)
+        for (Row region = 0; region < settled.size(); ++region)
+            if (settled[region]) market_results.seal(world, region, turn, &evidence);
     histories.close_world(world);
     closeout.advance_world(world, turn);
     if (meal_market_preview) market_sales.save(world, turn);
