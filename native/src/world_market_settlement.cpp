@@ -36,7 +36,14 @@ void WorldMarketSettlement::settle(const MarketFill& fill) {
         throw std::runtime_error("Invalid local market actor identity");
     bool buyer_trader = world.flag(world.actors.objects[fill.buyer], "is_trader");
     bool seller_trader = world.flag(world.actors.objects[fill.seller], "is_trader");
-    bool buyer_export = buyer_trader && !consumption;
+    bool transport = false;
+    Row goods = world.source.field(world.source.root, "goods");
+    for (uint32_t i = 0; i < world.source.nodes[goods].count; ++i) {
+        Row entry = world.source.child(goods, i);
+        if (world.source.integer(world.source.field(entry, "value")) == good)
+            transport = world.source.string(world.source.field(entry, "name")) == "transport";
+    }
+    bool buyer_export = buyer_trader && !consumption && !transport;
     if (consumption && seller_trader)
         throw std::runtime_error("Trader food orders require their meal wallet rules");
     auto buyer_cell = world.actors.inventory_offsets[fill.buyer] + good;

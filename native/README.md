@@ -121,8 +121,9 @@ nonfood goods, then household food auctions before and after meals. It writes
 sales, paid-price observations, and a provisional consecutive loss clock.
 Recent profitability and wage-earner outlooks can be assessed after the loss
 window; independent producer and corporate outlooks still require their full
-production forecasts. Domestic nonfood trader orders and charity/government
-food purchases and already-delivered same-currency cargo sales are included.
+production forecasts. Domestic nonfood trader orders, the local transport
+service auction, charity/government food purchases, and already-delivered
+same-currency cargo sales are included.
 Cross-currency imports, tariff settlement, route settlement, trader food
 orders, and complete Python order provenance remain unported, so this does not
 establish Python market parity. The
