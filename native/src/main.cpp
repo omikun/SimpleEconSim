@@ -1,4 +1,6 @@
 #include "world.hpp"
+#include "phase_runner.hpp"
+#include <charconv>
 #include <chrono>
 #include <fstream>
 #include <iostream>
@@ -7,8 +9,19 @@
 
 int main(int argc, char** argv) {
     try {
-        if (argc != 4 || std::string(argv[1]) != "roundtrip")
-            throw std::runtime_error("Usage: coc-native roundtrip INPUT OUTPUT");
+        if (argc < 4) throw std::runtime_error("Usage: coc-native roundtrip|opening|rng|meals|nonfood|civilian-consumption|bank-interest INPUT OUTPUT [ITERATIONS]");
+        std::string mode = argv[1];
+        uint32_t iterations = 0;
+        if (mode == "roundtrip") {
+            if (argc != 4) throw std::runtime_error("Roundtrip takes exactly two paths");
+        } else {
+            if (argc != 5) throw std::runtime_error("Phase requires an iteration count");
+            std::string count = argv[4];
+            auto parsed = std::from_chars(count.data(), count.data() + count.size(), iterations);
+            if (parsed.ec != std::errc() || parsed.ptr != count.data() + count.size()
+                    || !iterations || iterations == UINT32_MAX)
+                throw std::runtime_error("Invalid iteration count");
+        }
         if (std::string(argv[2]) == argv[3])
             throw std::runtime_error("Input and output paths must differ");
         auto start = std::chrono::steady_clock::now();
@@ -16,6 +29,8 @@ int main(int argc, char** argv) {
         if (!input) throw std::runtime_error("Cannot open input");
         coc::World world(coc::Snapshot::load(input));
         double seconds = std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count();
+        coc::PhaseResult phase;
+        if (mode != "roundtrip") phase = coc::run_phase(world, mode, iterations, std::string(argv[3]) + ".records.jsonl");
         std::ofstream output(argv[3], std::ios::binary);
         if (!output) throw std::runtime_error("Cannot open output");
         world.source.save(output);
@@ -59,7 +74,11 @@ int main(int argc, char** argv) {
                   << ",\"actors\":" << world.actors.ids.size()
                   << ",\"banks\":" << world.bank_objects.size()
                   << ",\"shared_bank_regions\":" << world.shared_bank_regions
-                  << ",\"load_seconds\":" << seconds << "}\n";
+                  << ",\"load_seconds\":" << seconds
+                  << ",\"phase_seconds\":" << phase.seconds
+                  << ",\"phase_iterations\":" << phase.iterations
+                  << ",\"phase_records\":" << phase.records
+                  << ",\"random_words\":" << phase.random_words << "}\n";
     } catch (const std::exception& error) {
         std::cerr << error.what() << '\n';
         return 1;

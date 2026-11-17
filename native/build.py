@@ -3,6 +3,8 @@ import argparse
 import ast
 from pathlib import Path
 import subprocess
+import sys
+import tempfile
 
 
 def main():
@@ -25,16 +27,22 @@ def main():
     header += ',\n'.join(f'    "{name}"' for name in names) + '\n};\n}\n'
     (args.output / 'gameplay_schema.hpp').write_text(header)
     flags = ['clang++', '-std=c++17', '-O3', '-Wall', '-Wextra', '-Werror',
-             '-fno-fast-math', '-ffp-contract=off', '-I', str(args.output)]
+             '-fno-fast-math', '-ffp-contract=off', '-I', str(args.output), '-I', str(root / 'core/native_kernels')]
     objects = []
-    for name in ('snapshot', 'world'):
+    sources = sorted(path for path in (root / 'native/src').glob('*.cpp') if path.stem != 'main')
+    for source in sources:
+        name = source.stem
         target = args.output / (name + '.o')
-        subprocess.run([*flags, '-c', str(root / 'native/src' / (name + '.cpp')),
+        subprocess.run([*flags, '-c', str(source),
                         '-o', str(target)], check=True)
         objects.append(target)
     library = args.output / 'libcoc-world.a'
-    subprocess.run(['ar', 'rcs', str(library), *(str(path) for path in objects)], check=True)
-    subprocess.run([*flags, str(root / 'native/src/main.cpp'), str(library),
+    with tempfile.TemporaryDirectory(dir=args.output) as directory:
+        fresh = Path(directory) / 'libcoc-world.a'
+        subprocess.run(['ar', 'rcs', str(fresh), *(str(path) for path in objects)], check=True)
+        fresh.replace(library)
+    libraries = ['-lz'] + ([] if sys.platform == 'darwin' else ['-lcrypto'])
+    subprocess.run([*flags, str(root / 'native/src/main.cpp'), str(library), *libraries,
                     '-o', str(args.output / 'coc-native')], check=True)
 
 

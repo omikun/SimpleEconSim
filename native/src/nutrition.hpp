@@ -1,0 +1,34 @@
+#pragma once
+#include "world.hpp"
+#include <array>
+
+namespace coc {
+enum NutritionField { BaselineNeed, EnergyReserve, Deficit, Surplus, CaloriesEaten, Hunger, NutritionCount };
+struct Meal {
+    uint64_t actor_id;
+    uint32_t region;
+    double desired, eaten, from_local, from_prepared, from_foreign, from_export;
+    double need, reserve_before, reserve_after, deficit_before, deficit_after;
+};
+
+// Persistent columns. Lookup of serialized Python fields happens during binding.
+class Nutrition {
+public:
+    explicit Nutrition(World& world);
+    const std::vector<Meal>& consume(World& world, uint64_t turn);
+    void save(World& world) const;
+    void begin_records() { records.clear(); }
+    const Meal* consume_person(World& world, Row actor, uint64_t turn);
+private:
+    std::array<std::vector<double>, NutritionCount> columns;
+    std::array<std::vector<Row>, NutritionCount> cells;
+    std::vector<Meal> records;
+    std::vector<uint8_t> consumers, traders;
+    std::vector<uint64_t> last_turn;
+    std::vector<Row> foreign_cells, export_cells;
+    std::vector<double> foreign_food, export_food;
+    std::vector<std::array<double, 32>> hunger_memory;
+    std::vector<uint32_t> memory_sizes, memory_cursors;
+    uint32_t food, prepared;
+};
+}

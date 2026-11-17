@@ -8,6 +8,7 @@ struct Actors {
     std::vector<Row> regions;
     std::vector<Row> employers;
     std::vector<double> cash;
+    std::vector<uint8_t> cash_floating;
     std::vector<uint8_t> alive;
     std::vector<uint32_t> inventory_offsets{0};
     std::vector<double> inventory;
@@ -29,6 +30,15 @@ public:
     Row resolve(Row value) const;
     Row field(Row object, std::string_view name) const;
     Row dictionary(Row object, std::string_view key) const;
+    Row graph_root() const;
+    Row object_of_type(std::string_view type) const;
+    Row new_list(const std::vector<Row>& values);
+    Row new_dictionary();
+    Row dictionary_find(Row object, std::string_view key) const;
+    void dictionary_put(Row object, std::string_view key, Row value);
+    Row attribute(Row object, std::string_view name) const;
+    bool flag(Row object, std::string_view name) const;
+    void set_attribute(Row object, std::string_view name, Row value);
 private:
     std::vector<Row> objects;
     void validate();

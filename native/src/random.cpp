@@ -1,0 +1,92 @@
+#include "random.hpp"
+#include <stdexcept>
+
+namespace coc {
+Random::Random(World& world) {
+    auto root = world.graph_root();
+    auto tuple = world.source.field(world.dictionary(root, "python_rng"), "tuple");
+    if (world.source.integer(world.source.child(tuple, 0)) != 3)
+        throw std::runtime_error("Unsupported CPython RNG state version");
+    serialized_state = world.source.field(world.source.child(tuple, 1), "tuple");
+    if (world.source.nodes[serialized_state].count != 625)
+        throw std::runtime_error("Invalid MT19937 state length");
+    for (size_t i = 0; i < state.size(); ++i) {
+        auto value = world.source.integer(world.source.child(serialized_state, i));
+        if (value > UINT32_MAX) throw std::runtime_error("Invalid MT19937 word");
+        state[i] = value;
+    }
+    auto cursor = world.source.integer(world.source.child(serialized_state, 624));
+    if (cursor > 624) throw std::runtime_error("Invalid MT19937 cursor");
+    index = cursor;
+}
+void Random::twist() {
+    for (size_t i = 0; i < state.size(); ++i) {
+        uint32_t value = (state[i] & 0x80000000U) | (state[(i + 1) % 624] & 0x7fffffffU);
+        state[i] = state[(i + 397) % 624] ^ (value >> 1) ^ ((value & 1) ? 0x9908b0dfU : 0);
+    }
+    index = 0;
+}
+uint32_t Random::word() {
+    if (index >= 624) twist();
+    uint32_t value = state[index++];
+    value ^= value >> 11;
+    value ^= (value << 7) & 0x9d2c5680U;
+    value ^= (value << 15) & 0xefc60000U;
+    value ^= value >> 18;
+    ++words_used;
+    return value;
+}
+double Random::uniform() {
+    uint32_t high = word() >> 5;
+    uint32_t low = word() >> 6;
+    return (high * 67108864.0 + low) / 9007199254740992.0;
+}
+uint32_t Random::below(uint32_t limit) {
+    if (!limit) throw std::runtime_error("Empty random selection");
+    unsigned bits = 0;
+    for (uint32_t value = limit; value; value >>= 1) ++bits;
+    uint32_t result;
+    do { result = word() >> (32 - bits); } while (result >= limit);
+    return result;
+}
+void Random::save(World& world) const {
+    for (size_t i = 0; i < state.size(); ++i)
+        world.source.set_integer(world.source.child(serialized_state, i), state[i]);
+    world.source.set_integer(world.source.child(serialized_state, 624), index);
+}
+RandomCache::RandomCache(World& world, Random& generator) : random(generator) {
+    object = world.object_of_type("random_cache.RandomCache");
+    auto capacity = world.source.integer(world.field(object, "_capacity"));
+    if (!capacity || capacity > 1000000) throw std::runtime_error("Invalid random cache capacity");
+    auto index = world.source.integer(world.field(object, "_idx"));
+    if (index > capacity) throw std::runtime_error("Invalid random cache cursor");
+    cursor = index;
+    serialized_buffer = world.source.field(world.resolve(world.field(object, "_buf")), "items");
+    if (world.source.nodes[serialized_buffer].count != capacity) throw std::runtime_error("Random cache size mismatch");
+    buffer.reserve(capacity);
+    for (size_t i = 0; i < capacity; ++i) {
+        auto value = world.source.numeric(world.source.child(serialized_buffer, i));
+        if (value < 0 || value >= 1) throw std::runtime_error("Invalid cached random value");
+        buffer.push_back(value);
+    }
+}
+void RandomCache::reset() {
+    if (cursor >= buffer.size()) {
+        for (double& value : buffer) value = random.uniform();
+        cursor = 0;
+        refilled = true;
+    }
+}
+double RandomCache::uniform() {
+    reset();
+    return buffer[cursor++];
+}
+void RandomCache::save(World& world) const {
+    world.source.set_integer(world.field(object, "_idx"), cursor);
+    if (refilled) {
+        for (size_t i = 0; i < buffer.size(); ++i)
+            world.source.set_number(world.source.child(serialized_buffer, i), buffer[i]);
+    }
+}
+
+}

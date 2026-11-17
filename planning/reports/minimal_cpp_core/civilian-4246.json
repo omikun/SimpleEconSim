@@ -1,0 +1,27 @@
+{
+  "seed": 4246,
+  "people": 1122,
+  "iterations": 40,
+  "meals": 44880,
+  "native": {
+    "regions": 81,
+    "actors": 1127,
+    "banks": 5,
+    "shared_bank_regions": 7,
+    "load_seconds": 0.169323,
+    "phase_seconds": 0.177686,
+    "phase_iterations": 40,
+    "phase_records": 63123,
+    "random_words": 466238
+  },
+  "trace": {
+    "rows": 63164,
+    "checkpoints": 40,
+    "sha256": "6097f98f8cfa4f305af1bbbeaa7b6ae8b849df069268fe2896646b6010452356",
+    "event_records": 63164,
+    "coverage_groups": 0,
+    "virtual_samples": 0
+  },
+  "actor_state_and_rng_equal": true,
+  "coverage": "Civilian meal/nonfood phase including shuffle and cache. Whole-turn parity pending."
+}

@@ -1,0 +1,17 @@
+test_compensation_empty_results_and_integer_float_transitions (tests.test_account_rollups.AccountRollupTests.test_compensation_empty_results_and_integer_float_transitions) ... ok
+test_random_cross_actor_streams_match_every_field_bit_for_bit (tests.test_account_rollups.AccountRollupTests.test_random_cross_actor_streams_match_every_field_bit_for_bit) ... ok
+test_rule_validation (tests.test_account_rollups.AccountRollupTests.test_rule_validation) ... ok
+test_snapshots_refresh_and_unusual_inputs_keep_reference (tests.test_account_rollups.AccountRollupTests.test_snapshots_refresh_and_unusual_inputs_keep_reference) ... ok
+test_dangling_reference_is_rejected (tests.test_native_world_import.NativeWorldImportTests.test_dangling_reference_is_rejected) ... ok
+test_duplicate_actor_identity_is_rejected (tests.test_native_world_import.NativeWorldImportTests.test_duplicate_actor_identity_is_rejected) ... ok
+test_enabled_feature_is_rejected (tests.test_native_world_import.NativeWorldImportTests.test_enabled_feature_is_rejected) ... ok
+test_forward_employer_reference_materializes_dense_row (tests.test_native_world_import.NativeWorldImportTests.test_forward_employer_reference_materializes_dense_row) ... ok
+test_hot_column_rejects_lossy_integer (tests.test_native_world_import.NativeWorldImportTests.test_hot_column_rejects_lossy_integer) ... ok
+test_shared_bank_cycles_rng_unicode_and_large_integers (tests.test_native_world_import.NativeWorldImportTests.test_shared_bank_cycles_rng_unicode_and_large_integers) ... ok
+test_truncated_oversized_and_trailing_data_is_rejected (tests.test_native_world_import.NativeWorldImportTests.test_truncated_oversized_and_trailing_data_is_rejected) ... ok
+test_unknown_config_schema_is_rejected (tests.test_native_world_import.NativeWorldImportTests.test_unknown_config_schema_is_rejected) ... ok
+
+----------------------------------------------------------------------
+Ran 12 tests in 4.993s
+
+OK
