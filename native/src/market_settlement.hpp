@@ -8,4 +8,20 @@ struct MarketInventory {
     std::vector<double> cash, stock, cost_basis;
 };
 void settle_local_fill(MarketInventory& inventory, const MarketFill& fill);
+
+// Binds a commodity to the live actor columns. Saving writes only changed
+// inventory and cost cells, including actors that do not consume meals.
+class WorldMarketSettlement {
+public:
+    WorldMarketSettlement(World& world, uint32_t good, bool is_food);
+    void settle(const MarketFill& fill);
+    void save();
+private:
+    World& world;
+    uint32_t good;
+    bool is_food;
+    std::vector<Row> stock_cells, cost_cells;
+    std::vector<double> costs, food_purchased;
+    std::vector<uint8_t> changed, changed_food;
+};
 }
