@@ -109,7 +109,7 @@ MealOrders generate_meal_orders(World& world, const ActorOrder& order,
 }
 MarketClearResult clear_meal_orders(World& world, MealOrders orders,
                                    WorldMarketSettlement& settlement,
-                                   RecordWriter* evidence, uint64_t turn) {
+                                   RecordWriter* evidence, uint64_t turn, MarketResults* results) {
     int64_t total_bids = 0;
     for (const auto& order : orders.buyers) {
         if (order.quantity > INT64_MAX - total_bids) throw std::runtime_error("Food market bid total overflow");
@@ -121,6 +121,9 @@ MarketClearResult clear_meal_orders(World& world, MealOrders orders,
             double buyer_before = world.actors.cash[fill.buyer];
             double seller_before = world.actors.cash[fill.seller];
             settlement.settle(fill);
+            if (results) results->sale(world, fill.buyer, fill.seller,
+                                       fill.quantity * fill.unit_price,
+                                       world.actors.cash[fill.seller] - seller_before);
             if (evidence) *evidence << "{\"turn\":" << turn << ",\"kind\":\"market_sale\",\"region\":"
                 << world.actors.regions[fill.buyer] << ",\"good\":\"food\",\"purpose\":\"consumption\",\"buyer_id\":"
                 << fill.buyer_id << ",\"seller_id\":" << fill.seller_id << ",\"quantity\":" << fill.quantity

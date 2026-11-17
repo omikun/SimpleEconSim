@@ -1,0 +1,26 @@
+#include "market_results.hpp"
+#include <fstream>
+#include <iomanip>
+#include <iostream>
+
+int main(int argc, char** argv) {
+    if (argc != 2) return 1;
+    std::ifstream input(argv[1], std::ios::binary);
+    coc::World world(coc::Snapshot::load(input));
+    coc::Row region = 0;
+    while (region < world.regions.objects.size() && world.regions.actor_offsets[region + 1] - world.regions.actor_offsets[region] < 2) ++region;
+    if (region == world.regions.objects.size()) return 2;
+    coc::Row actor = world.regions.actor_offsets[region], other = actor + 1;
+    auto object = world.actors.objects[actor];
+    world.set_attribute(object, "credit_unprofitable_borrow_turns", world.source.add_integer(19));
+    coc::MarketResults results(world);
+    for (auto turn : {1, 2, 3, 5}) {
+        results.begin();
+        if (turn == 1) results.interest(actor, .004);
+        if (turn == 2) results.sale(world, other, actor, 10, 10);
+        if (turn == 3) results.interest(actor, .02);
+        results.seal(world, region, turn);
+        results.seal(world, region, turn);
+        std::cout << turn << ' ' << world.source.numeric(world.attribute(object, "credit_loss_turns")) << '\n';
+    }
+}

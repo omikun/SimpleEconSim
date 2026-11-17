@@ -10,7 +10,7 @@ namespace coc {
 CoreLoop::CoreLoop(World& state, bool market_preview) : world(state), random(world), cache(world, random),
     opening(world), nutrition(world), consumption(world), order(world), schedule(world),
     funds(world), banks(world, funds), institutions(world, funds), water(world), farms(world), households(world), wealth(world), charity(world, schedule), occupation(world),
-    social(world), histories(world, schedule), closeout(world, schedule), work(world), actor_trace(world),
+    social(world), histories(world, schedule), closeout(world, schedule), work(world), actor_trace(world), market_results(world),
     meal_market_preview(market_preview) {
     if (meal_market_preview) {
         Row goods = world.source.field(world.source.root, "goods");
@@ -52,6 +52,7 @@ CoreLoop::CoreLoop(World& state, bool market_preview) : world(state), random(wor
 void CoreLoop::step(RecordWriter& evidence) {
     if (turn == uint64_t(INT64_MAX)) throw std::runtime_error("Native turn clock exhausted");
     ++turn;
+    if (meal_market_preview) market_results.begin();
     water.allocate(turn);
     households.prepare(world, turn);
     farms.initialize(world, turn, water);
@@ -89,12 +90,12 @@ void CoreLoop::step(RecordWriter& evidence) {
             institutions.release_granary(world, nutrition, region, turn);
             if (meal_market_preview) {
                 prepare_market_finance(world, banks, order, households, nutrition, consumption, region, turn,
-                                       opening.costs[region], &evidence);
+                                       opening.costs[region], &evidence, &market_results);
                 wealth.refresh_loan_principles(world, region);
                 WorldMarketPrice price(world, region, "food");
                 auto orders = generate_meal_orders(world, order, households, nutrition, *market_farms,
                                                    banks, region, price.displayed());
-                auto sale = clear_meal_orders(world, std::move(orders), *market_settlement, &evidence, turn);
+                auto sale = clear_meal_orders(world, std::move(orders), *market_settlement, &evidence, turn, &market_results);
                 local_food_bought = sale.units;
                 price.record(turn, sale.units, sale.paid);
                 price.save();
@@ -142,6 +143,8 @@ void CoreLoop::step(RecordWriter& evidence) {
                 evidence << "{\"turn\":" << turn << ",\"kind\":\"deposit_interest\",\"actor_id\":" << payment.actor_id
                          << ",\"amount\":" << payment.amount << "}\n";
         closeout.seal_group(world, group_index, turn);
+        if (meal_market_preview)
+            for (Row region : group.regions) if (settled[region]) market_results.seal(world, region, turn, &evidence);
     }
     histories.close_world(world);
     closeout.advance_world(world, turn);
