@@ -108,6 +108,25 @@ FarmOpening::FarmOpening(World& world) : food(commodity(world, "food")) {
         profession.push_back(commodity(world, name));
     }
 }
+bool FarmOpening::can_operate(const World& world, Row actor, Row region, std::string_view id) const {
+    if (actor >= world.actors.ids.size()) return false;
+    bool controlled = false;
+    for (const auto& plot : plots) if (plot.region == region && plot.id == id) {
+        controlled = plot.tenure == "ENCLOSED" && plot.controller == world.actors.ids[actor];
+        break;
+    }
+    if (controlled) return true;
+    Row object = world.actors.objects[actor];
+    Row employer = world.field(object, "employer");
+    if (!world.source.is_null(employer)) object = world.resolve(employer);
+    else if (world.flag(object, "is_native_child")) {
+        Row livelihood = world.attribute(object, "primary_livelihood");
+        if (livelihood == missing || world.source.is_null(livelihood)) return false;
+    }
+    Row output = world.field(object, "output");
+    return !world.source.is_null(output) &&
+           world.source.string(world.source.field(output, "name")) == "food" && field_access[actor] > 0;
+}
 void FarmOpening::initialize(World& world, uint64_t turn, const Water& allocation) {
     if (initialized) return;
     initialized = true;
