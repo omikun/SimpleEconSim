@@ -49,12 +49,13 @@ void MarketResults::begin() {
     std::fill(income.begin(), income.end(), 0);
     std::fill(costs.begin(), costs.end(), 0);
 }
-void MarketResults::sale(const World& world, Row buyer, Row seller, double paid, double receipt) {
+void MarketResults::sale(const World& world, Row buyer, Row seller, double paid, double receipt,
+                         bool charge_buyer) {
     if (buyer >= income.size() || seller >= income.size() ||
         world.actors.regions[buyer] != world.actors.regions[seller])
         throw std::runtime_error("Unsupported market result parties");
     income[seller] += receipt;
-    if (!company[buyer]) costs[buyer] += paid;
+    if (!company[buyer] || charge_buyer) costs[buyer] += paid;
 }
 void MarketResults::interest(Row actor, double amount) { costs.at(actor) += std::max(0.0, amount); }
 std::pair<bool, double> MarketResults::recent(Row actor) const {

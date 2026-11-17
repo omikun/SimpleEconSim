@@ -1,5 +1,6 @@
 #include "core_loop.hpp"
 #include "market_finance.hpp"
+#include "local_goods_market.hpp"
 #include <cmath>
 #include <algorithm>
 #include <stdexcept>
@@ -94,6 +95,8 @@ void CoreLoop::step(RecordWriter& evidence) {
                 prepare_market_finance(world, banks, order, households, nutrition, consumption, region, turn,
                                        opening.costs[region], &evidence, &market_results, &market_sales);
                 wealth.refresh_loan_principles(world, region);
+                clear_local_goods(world, banks, consumption, nutrition, market_results,
+                                  market_sales, region, turn, &evidence);
                 market_price = std::make_unique<WorldMarketPrice>(world, region, "food");
                 auto orders = generate_meal_orders(world, order, households, nutrition, *market_farms,
                                                    banks, region, market_price->displayed());
