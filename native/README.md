@@ -116,17 +116,15 @@ uses the Python authority during migration.
 ## Integrated core preview
 
 `meal-market-preview INPUT OUTPUT TURNS [SAVE_INTERVAL]` is an explicit
-diagnostic for the post-payroll food auction inside the existing core turn.
-It writes purchases and paid-price observations and emits `market_sale`
-records. It runs initial financing for borrowers within the temporary loss
-window and tracks a provisional consecutive loss clock using the sales and
-loan interest currently implemented. Recent profitability and wage-earner
-outlooks can be assessed after the window; independent producer and corporate
-outlooks still require their production forecasts. It does not run the initial
-goods auction, public market purchases, or market price discovery, so it does not
-represent a complete local-market turn or Python market parity. Trader export
-offers and other unported cases may be rejected. The `isolate:local_market`
-snapshot profile is required.
+local-market diagnostic inside the existing core turn. It runs active domestic
+nonfood goods, then household food auctions before and after meals. It writes
+sales, paid-price observations, and a provisional consecutive loss clock.
+Recent profitability and wage-earner outlooks can be assessed after the loss
+window; independent producer and corporate outlooks still require their full
+production forecasts. Domestic trader orders, imports, public market
+purchases, complete Python order provenance, and full demand logs remain
+unported, so this does not establish Python market parity. The
+`isolate:local_market` snapshot profile is required.
 
 ```sh
 tmp/native-game/coc-native core-preview tmp/native-game/world.coc tmp/native-game/turn32.coc 32

@@ -5,7 +5,10 @@ namespace coc {
 namespace {
 std::string name_of(const World& world, Row value) {
     if (value == missing || world.source.is_null(value)) return {};
-    return std::string(world.source.string(world.source.field(value, "name")));
+    if (world.source.nodes[value].tag == 's') return std::string(world.source.string(value));
+    if (world.source.nodes[value].tag != 'o') return {};
+    Row name = world.source.find(value, "name");
+    return name == missing ? std::string{} : std::string(world.source.string(name));
 }
 double recipe_number(const World& world, Row recipe, std::string_view key, double fallback = 0) {
     if (recipe == missing) return fallback;
@@ -23,7 +26,9 @@ WorldGoodsOrders::WorldGoodsOrders(const World& world, Row row) : region(row) {
     Row entries = world.source.field(world.resolve(world.field(world.regions.objects.at(region), "recipes")), "items");
     for (uint32_t i = 0; i < world.source.nodes[entries].count; ++i) {
         Row pair = world.source.child(entries, i);
-        recipes.emplace(name_of(world, world.source.child(pair, 0)), world.source.child(pair, 1));
+        auto name = name_of(world, world.source.child(pair, 0));
+        recipes.emplace(name, world.source.child(pair, 1));
+        ordered_goods.push_back(name);
     }
 }
 GoodsOrderInputs WorldGoodsOrders::inputs(const World& world, const Consumption& consumption, Row actor,
