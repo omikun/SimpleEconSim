@@ -21,8 +21,13 @@ def main():
                    if isinstance(node, ast.Assign) and any(
                        isinstance(target, ast.Name) and target.id == 'GAMEPLAY_FLAGS_VERSION'
                        for target in node.targets))
+    loan_payments = next(ast.literal_eval(node.value) for node in tree.body
+                         if isinstance(node, ast.Assign) and any(
+                             isinstance(target, ast.Name) and target.id == 'BANK_LOAN_PAYMENTS'
+                             for target in node.targets))
     header = '#pragma once\n#include <array>\n#include <string_view>\nnamespace coc {\n'
     header += f'constexpr unsigned gameplay_version = {version};\n'
+    header += f'constexpr unsigned bank_loan_payments = {loan_payments};\n'
     header += f'constexpr std::array<std::string_view, {len(names)}> gameplay_names = {{\n'
     header += ',\n'.join(f'    "{name}"' for name in names) + '\n};\n}\n'
     (args.output / 'gameplay_schema.hpp').write_text(header)

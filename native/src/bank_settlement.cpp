@@ -16,6 +16,9 @@ BankSettlement::BankSettlement(World& world, Funds& accounts) : funds(accounts) 
         bank.capital = source.numeric(world.field(object, "capital"));
         bank.total_deposits = source.numeric(world.field(object, "total_deposits"));
         bank.liabilities = source.numeric(world.field(object, "total_liabilities"));
+        bank.loan_rate = source.numeric(world.field(object, "interest_rate"));
+        bank.reserve_fraction = source.numeric(world.field(object, "reserve_fraction"));
+        bank.total_interest_earned = source.numeric(world.field(object, "total_interest_earned"));
         bank.base_rate = source.numeric(world.field(object, "base_deposit_interest_rate"));
         bank.rate = source.numeric(world.field(object, "deposit_interest_rate"));
         bank.earned_interest = source.numeric(world.field(object, "total_deposit_interest_paid"));
@@ -63,6 +66,18 @@ const std::vector<InterestPayment>& BankSettlement::pay_interest(World& world, R
 }
 void BankSettlement::settle_interest(World& world, Row row, const std::vector<Row>& members) {
         auto& bank = banks[row];
+        if (bank.loans_changed) {
+            OrderedArithmetic interest;
+            Row loans = world.source.field(world.resolve(world.field(bank.object, "loans")), "items");
+            for (uint32_t i = 0; i < world.source.nodes[loans].count; ++i) {
+                Row loan = world.resolve(world.source.child(loans, i));
+                interest.add(world.source.numeric(world.field(loan, "interest_rate")) *
+                             (world.source.numeric(world.field(loan, "principle")) -
+                              world.source.numeric(world.field(loan, "principle_paid"))), true);
+            }
+            bank.loan_interest = interest.value();
+            bank.loans_changed = false;
+        }
         OrderedArithmetic cash;
         for (Row actor : members) {
             double amount = world.actors.cash[actor];
@@ -123,6 +138,10 @@ void BankSettlement::save(World& world) const {
         world.source.set_number(world.field(bank.object, "total_deposits"), bank.total_deposits);
         world.source.set_number(world.field(bank.object, "deposit_interest_rate"), bank.rate);
         world.source.set_number(world.field(bank.object, "total_deposit_interest_paid"), bank.earned_interest);
+        if (bank.loans_changed || world.source.numeric(world.field(bank.object, "total_liabilities")) != bank.liabilities)
+            world.source.set_number(world.field(bank.object, "total_liabilities"), bank.liabilities);
+        if (world.source.numeric(world.field(bank.object, "total_interest_earned")) != bank.total_interest_earned)
+            world.source.set_number(world.field(bank.object, "total_interest_earned"), bank.total_interest_earned);
         Row dictionary = world.field(bank.object, "deposits");
         Row items = world.source.field(world.resolve(dictionary), "items");
         Row keys = world.source.field(world.resolve(dictionary), "insertion_keys");
