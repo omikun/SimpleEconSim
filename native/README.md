@@ -121,13 +121,13 @@ nonfood goods, then household food auctions before and after meals. It writes
 sales, paid-price observations, and a provisional consecutive loss clock.
 Recent profitability and wage-earner outlooks can be assessed after the loss
 window; independent producer and corporate outlooks still require their full
-production forecasts. Domestic nonfood trader orders, the local transport
-service auction, charity/government food purchases, and already-delivered
-same-currency cargo sales are included.
-Trader route quotes use bilateral FX desk rates and destination fees.
-Cross-currency import settlement, tariff transfers, route execution, trader
-food orders, and complete Python order provenance remain unported, so this
-does not establish Python market parity. The
+production forecasts. Domestic nonfood trader orders, trader food purchases,
+the local transport service auction, charity/government food purchases, and
+already-delivered same- and cross-currency cargo sales are included. Imported
+sales credit foreign wallets and split tariff proceeds; trader route quotes use
+bilateral FX desk rates and destination fees. Route execution, FX desk
+convertibility, arrival-linked shipment costs, and complete Python order
+provenance remain unported, so this does not establish Python market parity. The
 `isolate:local_market` snapshot profile is required.
 
 ```sh

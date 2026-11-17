@@ -344,15 +344,34 @@ void clear_local_goods(World& world, BankSettlement& banks, const Consumption& c
             if (destination != tile || !is_neighbor(world, tile,
                     world.regions.objects[world.actors.regions[actor]])) continue;
             Row home_currency = world.attribute(object, "home_currency");
-            if (local_currency == missing || home_currency == missing ||
-                name_of(world, local_currency) != name_of(world, home_currency)) continue;
+            if (local_currency == missing || home_currency == missing) continue;
             uint32_t id = commodity_id(world, good);
             int64_t quantity = integer_quantity(wallet_good(world, actor, "inventory_foreign", id));
             if (quantity <= 0) continue;
             Row basis = world.source.field(world.resolve(world.field(object, "cost_basis")), "items");
             double source_cost = id < world.source.nodes[basis].count
                 ? world.source.numeric(world.source.child(basis, id)) : 0;
-            double ask = std::max(.05, source_cost > 0 ? source_cost : reference) *
+            Row source_tile = world.regions.objects[world.actors.regions[actor]];
+            Row source_recipe = recipe_for_tile(world, source_tile, good);
+            double source_reference = source_recipe == missing ? reference :
+                dict_number(world, source_recipe, "price", reference);
+            double landed_cost = std::max(.05, source_cost > 0 ? source_cost : source_reference) *
+                destination_fx_rate(world, source_tile, tile);
+            Row transport_recipe = recipe_for(world, region, "transport");
+            if (transport_recipe != missing) landed_cost += dict_number(world, transport_recipe, "price") /
+                std::max(1.0, dict_number(world, transport_recipe, "capacity", 10));
+            double effective_tariff = 0;
+            Row institutions = world.field(tile, "_institutions");
+            Row government = world.attribute(institutions, "gov");
+            if (name_of(world, local_currency) != name_of(world, home_currency) &&
+                government != missing && !world.source.is_null(government) &&
+                world.flag(government, "import_tariff_enabled")) {
+                double tariff = std::max(0.0, number(world, government, "import_tariff_rate"));
+                double drawback = world.flag(government, "import_drawback_enabled")
+                    ? std::clamp(number(world, government, "import_drawback_rate"), 0.0, 1.0) : 0;
+                effective_tariff = tariff * (1 - drawback);
+            }
+            double ask = landed_cost / std::max(.05, 1 - effective_tariff) *
                 (1 + number(world, tile, "IMPORT_MARGIN_MIN", .05));
             total_asks += quantity;
             sellers.push_back({actor, world.actors.ids[actor], quantity, ask, true});
@@ -376,7 +395,7 @@ void clear_local_goods(World& world, BankSettlement& banks, const Consumption& c
             buyer.limit = std::min({buyer.limit, world.actors.cash[buyer.actor] / buyer.quantity,
                                     market_base_bid_limit(reference, ratio, 0, false)});
         }
-        WorldMarketSettlement settlement(world, commodity_id(world, good), false, false);
+        WorldMarketSettlement settlement(world, commodity_id(world, good), false, false, region);
         auto cleared = clear_local_live(std::move(sellers), std::move(buyers), total_bids,
             [&](Row actor) { return std::max(0.0, world.actors.cash[actor]); },
             [&](const MarketFill& fill) {
@@ -384,7 +403,9 @@ void clear_local_goods(World& world, BankSettlement& banks, const Consumption& c
                 settlement.settle(fill);
                 sales.record(region, turn, good, fill.buyer_id, fill.quantity);
                 results.sale(world, fill.buyer, fill.seller, fill.quantity * fill.unit_price,
-                             world.actors.cash[fill.seller] - before, true, fill.imported);
+                             fill.imported ? settlement.seller_receipt(fill.seller)
+                                           : world.actors.cash[fill.seller] - before,
+                             true, fill.imported);
                 if (evidence) *evidence << "{\"turn\":" << turn << ",\"kind\":\"market_sale\",\"region\":"
                     << region << ",\"good\":\"" << good << "\",\"purpose\":\"local_goods\",\"buyer_id\":"
                     << fill.buyer_id << ",\"seller_id\":" << fill.seller_id << ",\"quantity\":" << fill.quantity
