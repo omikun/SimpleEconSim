@@ -131,11 +131,11 @@ CoreHistories::CoreHistories(World& world, const TurnSchedule& schedule) {
             good.inventory = series("inventory_log"); good.per_capita = series("per_capita_inventory"); good.gini = series("gini_log");
             good.price = name == "gov" || is_trader ? missing : series("price_log");
             good.production = name == "gov" ? missing : series("production_log"); good.gdp = name == "gov" ? missing : series("gdp_by_profession_log");
-            good.reference_price = 0;
+            good.recipe = missing;
             if (!is_trader) for (uint32_t j = 0; j < source.nodes[recipes].count; ++j) {
                 Row entry = source.child(recipes, j);
                 if (source.string(source.field(source.child(entry, 0), "name")) == name)
-                    good.reference_price = source.numeric(world.dictionary(source.child(entry, 1), "price"));
+                    good.recipe = source.child(entry, 1);
             }
             if (!region.active && name != "gov" && !is_trader)
                 for (auto history : {"demand_ratio_log", "demand_log", "supply_log", "sold_log"})

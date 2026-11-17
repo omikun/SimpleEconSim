@@ -59,7 +59,7 @@ Opening::Opening(World& world) {
         }
     }
 }
-void Opening::advance(uint64_t current_turn) {
+void Opening::advance(const World& world, uint64_t current_turn) {
     turn = current_turn;
     double phase = (turn % 80) / 80.0;
     anomaly = 0.5 * std::sin(2.0 * std::acos(-1.0) * phase);
@@ -69,7 +69,17 @@ void Opening::advance(uint64_t current_turn) {
     yield = warm ? std::max(1.0, 1.0 + anomaly * 0.5)
           : cold ? std::max(0.65, 1.0 + anomaly * 0.70) : 1.0;
     for (Row row = 0; row < prices.size(); ++row) {
-        const auto& price = prices[row];
+        auto& price = prices[row];
+        Row region = world.regions.objects[row];
+        Row recipes = world.source.field(world.resolve(world.field(region, "recipes")), "items");
+        for (uint32_t i = 0; i < world.source.nodes[recipes].count; ++i) {
+            Row pair = world.source.child(recipes, i);
+            auto name = world.source.string(world.source.field(world.source.child(pair, 0), "name"));
+            double current = world.source.numeric(world.dictionary(world.source.child(pair, 1), "price"));
+            if (name == "food") price.food = current;
+            else if (name == "wood") price.wood = current;
+            else if (name == "furniture") price.furniture = current;
+        }
         costs[row] = std::max(0.1, (4 * price.food + price.wood + 0.25 * price.furniture) * price.multiplier * climate_cost);
     }
     for (size_t i = 0; i < child_rows.size(); ++i) {
