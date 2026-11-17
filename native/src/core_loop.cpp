@@ -90,7 +90,7 @@ void CoreLoop::step(RecordWriter& evidence) {
             institutions.release_granary(world, nutrition, region, turn);
             if (meal_market_preview) {
                 prepare_market_finance(world, banks, order, households, nutrition, consumption, region, turn,
-                                       opening.costs[region], &evidence, &market_results);
+                                       opening.costs[region], &evidence, &market_results, &market_sales);
                 wealth.refresh_loan_principles(world, region);
                 WorldMarketPrice price(world, region, "food");
                 auto orders = generate_meal_orders(world, order, households, nutrition, *market_farms,
