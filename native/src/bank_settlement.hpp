@@ -11,6 +11,7 @@ public:
     const std::vector<InterestPayment>& pay_interest(World& world, Row bank, const std::vector<Row>& members);
     void save(World& world) const;
     double deposit_balance(Row bank, Row object) const;
+    double accessible_deposits(Row bank, Row object) const;
     double liquid_cash(World& world, Row bank, Row object);
     void change_cash(World& world, Row bank, Row object, double delta);
     double withdraw(World& world, Row bank, Row object, double amount);

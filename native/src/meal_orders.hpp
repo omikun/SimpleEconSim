@@ -6,6 +6,7 @@
 #include "market_settlement.hpp"
 #include "trace_writer.hpp"
 #include "market_results.hpp"
+#include "market_sales.hpp"
 
 namespace coc {
 struct MealOrders { std::vector<MarketBuyOrder> buyers; std::vector<MarketSellOrder> sellers; };
@@ -16,5 +17,5 @@ MealOrders generate_meal_orders(World& world, const ActorOrder& order,
 MarketClearResult clear_meal_orders(World& world, MealOrders orders,
                                    WorldMarketSettlement& settlement,
                                    RecordWriter* evidence = nullptr, uint64_t turn = 0,
-                                   MarketResults* results = nullptr);
+                                   MarketResults* results = nullptr, MarketSales* sales = nullptr);
 }

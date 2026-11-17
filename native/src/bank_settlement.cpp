@@ -109,6 +109,11 @@ double BankSettlement::deposit_balance(Row bank, Row object) const {
     for (const auto& value : banks.at(bank).deposits) if (value.object == object) return value.balance;
     return 0;
 }
+double BankSettlement::accessible_deposits(Row bank, Row object) const {
+    if (bank == missing) return 0;
+    double balance = std::max(0.0, deposit_balance(bank, object));
+    return banks.at(bank).frozen ? std::min(balance, banks.at(bank).withdrawal_cap) : balance;
+}
 double BankSettlement::liquid_cash(World&, Row, Row object) {
     return funds.cash(funds.bind(object));
 }
