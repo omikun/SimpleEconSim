@@ -62,14 +62,21 @@ MealOrders generate_meal_orders(World& world, const ActorOrder& order,
             auto demand = households.demand(world, nutrition, actor, farms.reserve_turns(actor));
             double cash_before = world.actors.cash[actor];
             world.set_attribute(object, "remainingCash", source.add_number(cash_before));
-            double withdrawal = std::min(banks.deposit_balance(bank, object),
-                                         std::max(0.0, reference * 1.75 * demand.desired - cash_before));
-            if (withdrawal > 0) banks.withdraw(world, bank, object, withdrawal);
+            if (!trader) {
+                double withdrawal = std::min(banks.deposit_balance(bank, object),
+                                             std::max(0.0, reference * 1.75 * demand.desired - cash_before));
+                if (withdrawal > 0) banks.withdraw(world, bank, object, withdrawal);
+            }
             double cash = world.actors.cash[actor];
-            quantity = household_food_bid(demand, independent_inputs, reference, cash, true).quantity;
+            if (trader) {
+                double unit_budget = std::min(std::max(0.0, cash), reference * 1.75);
+                quantity = unit_budget > 0 ? std::min(std::ceil(demand.desired),
+                    std::floor(std::max(0.0, cash) / unit_budget)) : 0;
+            } else quantity = household_food_bid(demand, independent_inputs, reference, cash, true).quantity;
             if (quantity > 0) {
-                double limit = std::min(market_base_bid_limit(reference, 2, nutrition.hunger(actor), true),
-                                        std::max(0.0, cash) / quantity);
+                double limit = trader ? std::min(reference * 1.75, std::max(0.0, cash) / quantity) :
+                    std::min(market_base_bid_limit(reference, 2, nutrition.hunger(actor), true),
+                             std::max(0.0, cash) / quantity);
                 result.buyers.push_back({actor, world.actors.ids[actor], int64_t(quantity), limit, cash});
             }
             protected_food = protected_household_food(demand, stock, independent_inputs);
@@ -91,15 +98,18 @@ MealOrders generate_meal_orders(World& world, const ActorOrder& order,
             protected_food = std::ceil(inputs + meals + std::max(0.0, number(world, object, "contracted_food_units")) * workers + seed);
         }
         if (trader) {
-            // Trader export offers require route valuation and wallet settlement.
             Row wallet = source.field(world.resolve(world.field(object, "inventory_export")), "items");
             Row goods = source.field(source.root, "goods");
+            double export_food = 0;
             for (uint32_t g = 0; g < source.nodes[goods].count; ++g) {
                 Row entry = source.child(goods, g);
                 if (source.string(source.field(entry, "name")) == "food" &&
                     source.numeric(source.child(wallet, source.integer(source.field(entry, "value")))) > 0)
-                    throw std::runtime_error("Trader food export offers require route valuation");
+                    export_food = source.numeric(source.child(wallet, source.integer(source.field(entry, "value"))));
             }
+            if (export_food > 0)
+                result.sellers.push_back({actor, world.actors.ids[actor], int64_t(export_food), reference,
+                                          false, true});
             continue;
         }
         double offered = food_surplus(stock, protected_food);
