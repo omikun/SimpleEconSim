@@ -1,0 +1,13 @@
+test_dangling_reference_is_rejected (tests.test_native_world_import.NativeWorldImportTests.test_dangling_reference_is_rejected) ... ok
+test_duplicate_actor_identity_is_rejected (tests.test_native_world_import.NativeWorldImportTests.test_duplicate_actor_identity_is_rejected) ... ok
+test_enabled_feature_is_rejected (tests.test_native_world_import.NativeWorldImportTests.test_enabled_feature_is_rejected) ... ok
+test_forward_employer_reference_materializes_dense_row (tests.test_native_world_import.NativeWorldImportTests.test_forward_employer_reference_materializes_dense_row) ... ok
+test_hot_column_rejects_lossy_integer (tests.test_native_world_import.NativeWorldImportTests.test_hot_column_rejects_lossy_integer) ... ok
+test_shared_bank_cycles_rng_unicode_and_large_integers (tests.test_native_world_import.NativeWorldImportTests.test_shared_bank_cycles_rng_unicode_and_large_integers) ... ok
+test_truncated_oversized_and_trailing_data_is_rejected (tests.test_native_world_import.NativeWorldImportTests.test_truncated_oversized_and_trailing_data_is_rejected) ... ok
+test_unknown_config_schema_is_rejected (tests.test_native_world_import.NativeWorldImportTests.test_unknown_config_schema_is_rejected) ... ok
+
+----------------------------------------------------------------------
+Ran 8 tests in 1.317s
+
+OK
