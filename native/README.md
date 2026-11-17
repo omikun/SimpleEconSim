@@ -55,8 +55,8 @@ references, duplicate keys and actor identities, and lossy integer conversion
 into double columns. The flag schema header is generated from the existing
 central config at build time.
 The importer also recognizes `isolate:local_market`, with that gate as the only
-enabled flag. It is import/round-trip only until market orders and settlement
-are integrated; native turn execution rejects that profile explicitly.
+enabled flag. Full `core-preview` execution rejects this profile until both
+market passes and financing are integrated.
 
 The cold graph uses contiguous node, edge and text arenas. Mutable simulation
 columns start with region-ordered actor IDs, cash, alive state, employer rows,
@@ -114,6 +114,15 @@ will need their platform binding. The default server/backend selection still
 uses the Python authority during migration.
 
 ## Integrated core preview
+
+`meal-market-preview INPUT OUTPUT TURNS [SAVE_INTERVAL]` is an explicit
+diagnostic for the post-payroll food auction inside the existing core turn.
+It writes purchases and paid-price observations and emits `market_sale`
+records. It does not run the initial goods auction, ordinary credit and debt
+service, public market purchases, or market price discovery, so it does not
+represent a complete local-market turn or Python market parity. Trader export
+offers and other unported cases may be rejected. The `isolate:local_market`
+snapshot profile is required.
 
 ```sh
 tmp/native-game/coc-native core-preview tmp/native-game/world.coc tmp/native-game/turn32.coc 32

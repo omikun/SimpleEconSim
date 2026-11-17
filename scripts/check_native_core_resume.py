@@ -37,15 +37,16 @@ def main():
     parser.add_argument('input', type=Path)
     parser.add_argument('--output', type=Path, required=True)
     parser.add_argument('--executable', type=Path, default=Path('tmp/native-game/coc-native'))
+    parser.add_argument('--mode', choices=('core-preview', 'meal-market-preview'), default='core-preview')
     args = parser.parse_args()
     args.output.parent.mkdir(parents=True, exist_ok=True)
     paths = [args.output.with_suffix('.full.coc'), args.output.with_suffix('.half.coc'), args.output.with_suffix('.resumed.coc'), args.output.with_suffix('.frequent.coc')]
     results = []
     for source, target, turns in [(args.input, paths[0], 32), (args.input, paths[1], 16), (paths[1], paths[2], 16)]:
-        result = subprocess.run([str(args.executable), 'core-preview', str(source), str(target), str(turns)],
+        result = subprocess.run([str(args.executable), args.mode, str(source), str(target), str(turns)],
                                 check=True, text=True, capture_output=True)
         results.append(json.loads(result.stdout))
-    result = subprocess.run([str(args.executable), 'core-preview', str(args.input), str(paths[3]), '32', '1'],
+    result = subprocess.run([str(args.executable), args.mode, str(args.input), str(paths[3]), '32', '1'],
                             check=True, text=True, capture_output=True)
     results.append(json.loads(result.stdout))
     full, resumed = read_snapshot(paths[0]), read_snapshot(paths[2])

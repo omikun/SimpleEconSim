@@ -77,7 +77,7 @@ void Opening::advance(uint64_t current_turn) {
         dependent_needs[i].second = age < 5 ? 1000 : age < 14 ? 1500 : 2000;
     }
 }
-void Opening::save(World& world, const std::vector<uint8_t>* active_regions) const {
+void Opening::save(World& world, const std::vector<uint8_t>* active_regions, bool preserve_food_purchased) const {
     for (Row row = 0; row < world.regions.objects.size(); ++row) {
         Row object = world.regions.objects[row];
         const auto& price = prices[row];
@@ -110,7 +110,7 @@ void Opening::save(World& world, const std::vector<uint8_t>* active_regions) con
         Row object = world.actors.objects[row];
         if (!active_regions || active_regions->at(world.actors.regions[row])) {
             integer(world, object, "food_foraged", 0);
-            integer(world, object, "food_purchased", 0);
+            if (!preserve_food_purchased) integer(world, object, "food_purchased", 0);
             number(world, object, "temporary_work_share", 0);
         }
         integer(world, object, "food_levied_this_turn", 0);

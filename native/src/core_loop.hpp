@@ -14,13 +14,16 @@
 #include "core_closeout.hpp"
 #include "work_allocation.hpp"
 #include "actor_turn_trace.hpp"
+#include "meal_orders.hpp"
+#include "world_market_price.hpp"
+#include <memory>
 
 namespace coc {
 // Integration loop under validation. Core bookkeeping and event parity are
 // tracked separately from the already verified numerical mechanisms.
 class CoreLoop {
 public:
-    explicit CoreLoop(World& world);
+    explicit CoreLoop(World& world, bool meal_market_preview = false);
     void step(RecordWriter& evidence);
     void save();
     uint64_t turn = 0;
@@ -48,6 +51,8 @@ private:
     CoreCloseout closeout;
     WorkAllocation work;
     ActorTurnTrace actor_trace;
+    bool meal_market_preview;
+    uint32_t food_good = UINT32_MAX;
     std::vector<uint8_t> settled, update_multiplier;
     std::vector<Row> group_members;
     void emit_flows(RecordWriter& evidence);

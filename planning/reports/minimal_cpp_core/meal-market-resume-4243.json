@@ -1,0 +1,53 @@
+{
+  "mode": "meal-market-preview",
+  "scope": "Post-payroll domestic food auction only; initial market, financing and price discovery remain unimplemented. Not a Python market parity or full-recording benchmark.",
+  "native_state_equal": true,
+  "repeated_save_state_equal": true,
+  "reachable_objects": 136630,
+  "snapshots": [
+    {
+      "regions": 81,
+      "actors": 927,
+      "banks": 5,
+      "shared_bank_regions": 7,
+      "load_seconds": 0.181091,
+      "phase_seconds": 1.2434,
+      "phase_iterations": 32,
+      "phase_records": 63652,
+      "random_words": 452662
+    },
+    {
+      "regions": 81,
+      "actors": 927,
+      "banks": 5,
+      "shared_bank_regions": 7,
+      "load_seconds": 0.158749,
+      "phase_seconds": 0.691086,
+      "phase_iterations": 16,
+      "phase_records": 33956,
+      "random_words": 425258
+    },
+    {
+      "regions": 81,
+      "actors": 927,
+      "banks": 5,
+      "shared_bank_regions": 7,
+      "load_seconds": 0.340278,
+      "phase_seconds": 0.483945,
+      "phase_iterations": 16,
+      "phase_records": 29696,
+      "random_words": 27404
+    },
+    {
+      "regions": 81,
+      "actors": 927,
+      "banks": 5,
+      "shared_bank_regions": 7,
+      "load_seconds": 0.154552,
+      "phase_seconds": 1.97705,
+      "phase_iterations": 32,
+      "phase_records": 63652,
+      "random_words": 452662
+    }
+  ]
+}
