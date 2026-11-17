@@ -1,0 +1,53 @@
+{
+  "mode": "meal-market-preview",
+  "scope": "Includes early financing and post-payroll domestic food auction. Missing first goods auction, credit loss clock, profitability assessment, public buying and price discovery; not complete market parity.",
+  "native_state_equal": true,
+  "repeated_save_state_equal": true,
+  "reachable_objects": 137242,
+  "snapshots": [
+    {
+      "regions": 81,
+      "actors": 927,
+      "banks": 5,
+      "shared_bank_regions": 7,
+      "load_seconds": 0.179882,
+      "phase_seconds": 2.15108,
+      "phase_iterations": 32,
+      "phase_records": 65429,
+      "random_words": 452478
+    },
+    {
+      "regions": 81,
+      "actors": 927,
+      "banks": 5,
+      "shared_bank_regions": 7,
+      "load_seconds": 0.166436,
+      "phase_seconds": 1.12704,
+      "phase_iterations": 16,
+      "phase_records": 34851,
+      "random_words": 425207
+    },
+    {
+      "regions": 81,
+      "actors": 927,
+      "banks": 5,
+      "shared_bank_regions": 7,
+      "load_seconds": 0.498009,
+      "phase_seconds": 0.792054,
+      "phase_iterations": 16,
+      "phase_records": 30578,
+      "random_words": 27271
+    },
+    {
+      "regions": 81,
+      "actors": 927,
+      "banks": 5,
+      "shared_bank_regions": 7,
+      "load_seconds": 0.152202,
+      "phase_seconds": 2.8339,
+      "phase_iterations": 32,
+      "phase_records": 65429,
+      "random_words": 452478
+    }
+  ]
+}

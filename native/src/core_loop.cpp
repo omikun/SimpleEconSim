@@ -1,4 +1,5 @@
 #include "core_loop.hpp"
+#include "market_finance.hpp"
 #include <cmath>
 #include <algorithm>
 #include <stdexcept>
@@ -87,6 +88,9 @@ void CoreLoop::step(RecordWriter& evidence) {
             histories.begin_region(world, banks, order, region);
             institutions.release_granary(world, nutrition, region, turn);
             if (meal_market_preview) {
+                prepare_market_finance(world, banks, order, households, nutrition, consumption, region, turn,
+                                       opening.costs[region], &evidence);
+                wealth.refresh_loan_principles(world, region);
                 WorldMarketPrice price(world, region, "food");
                 auto orders = generate_meal_orders(world, order, households, nutrition, *market_farms,
                                                    banks, region, price.displayed());
@@ -143,6 +147,10 @@ void CoreLoop::step(RecordWriter& evidence) {
     closeout.advance_world(world, turn);
     actor_trace.save(world, banks, nutrition, work, turn, evidence);
     evidence << "{\"turn\":" << turn << ",\"kind\":\"native_turn_completed\"}\n";
+    // Financing can add per-actor attributes at any turn. Materialize each
+    // completed turn so a fresh-process continuation sees the same attribute
+    // creation order and persisted loan state as an uninterrupted run.
+    if (meal_market_preview) save();
 }
 void CoreLoop::emit_flows(RecordWriter& evidence) {
     for (const auto& flow : institutions.flows) {
