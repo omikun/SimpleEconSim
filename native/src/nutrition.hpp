@@ -17,6 +17,10 @@ public:
     explicit Nutrition(World& world);
     const std::vector<Meal>& consume(World& world, uint64_t turn);
     void save(World& world) const;
+    double hunger(Row actor) const { return columns[Hunger][actor]; }
+    double reserve(Row actor) const { return columns[EnergyReserve][actor]; }
+    double appetite(Row actor) const;
+    void set_need(Row actor, double value) { columns[BaselineNeed][actor] = value; }
     void begin_records() { records.clear(); }
     const Meal* consume_person(World& world, Row actor, uint64_t turn);
 private:

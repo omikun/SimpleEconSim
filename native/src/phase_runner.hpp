@@ -8,5 +8,5 @@ struct PhaseResult {
     double seconds = 0;
 };
 PhaseResult run_phase(World& world, std::string_view name, uint32_t iterations,
-                      const std::string& records_path);
+                      const std::string& records_path, uint32_t save_interval = 0);
 }

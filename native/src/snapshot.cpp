@@ -118,7 +118,8 @@ double Snapshot::numeric(Row row) const {
 }
 bool Snapshot::is_null(Row row) const { return nodes.at(row).tag == 'n'; }
 Row Snapshot::field(Row row, std::string_view key) const {
-    require(nodes.at(row).tag == 'o', "Expected object");
+    if (nodes.at(row).tag != 'o')
+        throw std::runtime_error("Expected object for field " + std::string(key) + " at node " + std::to_string(row));
     for (uint32_t i = 0; i < nodes[row].count; i += 2)
         if (string(child(row, i)) == key) return child(row, i + 1);
     throw std::runtime_error("Missing snapshot field: " + std::string(key));

@@ -1,0 +1,46 @@
+#pragma once
+#include "bank_settlement.hpp"
+#include "charity.hpp"
+#include "consumption.hpp"
+#include "institution_food.hpp"
+#include "opening.hpp"
+#include "occupation.hpp"
+#include "farm_opening.hpp"
+#include "households.hpp"
+#include "water.hpp"
+#include "schedule.hpp"
+#include "trace_writer.hpp"
+
+namespace coc {
+// Integration loop under validation. Core bookkeeping and event parity are
+// tracked separately from the already verified numerical mechanisms.
+class CoreLoop {
+public:
+    explicit CoreLoop(World& world);
+    void step(RecordWriter& evidence);
+    void save();
+    uint64_t turn = 0;
+    uint64_t random_words() const { return random.words_used; }
+private:
+    World& world;
+    Random random;
+    RandomCache cache;
+    Opening opening;
+    Nutrition nutrition;
+    Consumption consumption;
+    ActorOrder order;
+    TurnSchedule schedule;
+    Funds funds;
+    BankSettlement banks;
+    InstitutionFood institutions;
+    Water water;
+    FarmOpening farms;
+    Households households;
+    Wealth wealth;
+    Charity charity;
+    OccupationEntry occupation;
+    std::vector<uint8_t> settled, update_multiplier;
+    std::vector<Row> group_members;
+    void emit_flows(RecordWriter& evidence);
+};
+}

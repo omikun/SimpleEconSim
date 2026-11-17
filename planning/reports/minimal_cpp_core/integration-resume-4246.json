@@ -1,0 +1,52 @@
+{
+  "native_state_equal": true,
+  "repeated_save_state_equal": true,
+  "reachable_objects": 116607,
+  "snapshots": [
+    {
+      "regions": 81,
+      "actors": 1127,
+      "banks": 5,
+      "shared_bank_regions": 7,
+      "load_seconds": 0.17497,
+      "phase_seconds": 0.156523,
+      "phase_iterations": 32,
+      "phase_records": 37296,
+      "random_words": 462674
+    },
+    {
+      "regions": 81,
+      "actors": 1127,
+      "banks": 5,
+      "shared_bank_regions": 7,
+      "load_seconds": 0.175433,
+      "phase_seconds": 0.0978198,
+      "phase_iterations": 16,
+      "phase_records": 19248,
+      "random_words": 429688
+    },
+    {
+      "regions": 81,
+      "actors": 1127,
+      "banks": 5,
+      "shared_bank_regions": 7,
+      "load_seconds": 0.198174,
+      "phase_seconds": 0.0775732,
+      "phase_iterations": 16,
+      "phase_records": 18048,
+      "random_words": 32986
+    },
+    {
+      "regions": 81,
+      "actors": 1127,
+      "banks": 5,
+      "shared_bank_regions": 7,
+      "load_seconds": 0.189354,
+      "phase_seconds": 0.945229,
+      "phase_iterations": 32,
+      "phase_records": 37296,
+      "random_words": 462674
+    }
+  ],
+  "comparison": "Every reachable state field and reference, renumbering only graph object identities. Cached execution state compared separately by actor ID."
+}

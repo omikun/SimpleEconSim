@@ -1,0 +1,43 @@
+#include "funds.hpp"
+
+namespace coc {
+Funds::Funds(World& state) : world(state) {
+    accounts.reserve(world.actors.ids.size());
+    by_object.reserve(world.actors.ids.size());
+    for (Row actor = 0; actor < world.actors.ids.size(); ++actor) {
+        Row object = world.actors.objects[actor];
+        by_object.emplace(object, accounts.size());
+        accounts.push_back({object, actor, world.field(object, "cash"), missing});
+    }
+}
+Row Funds::bind(Row object) {
+    object = world.resolve(object);
+    auto found = by_object.find(object);
+    if (found != by_object.end()) return found->second;
+    Row row = accounts.size();
+    Row cell = world.field(object, "cash");
+    accounts.push_back({object, missing, cell, Row(external_cash.size())});
+    external_cash.push_back(world.source.numeric(cell));
+    external_floating.push_back(world.source.nodes[cell].tag == 'd');
+    by_object.emplace(object, row);
+    return row;
+}
+double& Funds::cash(Row row) {
+    const auto& account = accounts.at(row);
+    return account.actor != missing ? world.actors.cash[account.actor] : external_cash[account.external];
+}
+void Funds::change(Row row, double amount) {
+    cash(row) += amount;
+    const auto& account = accounts[row];
+    if (account.actor != missing) world.actors.cash_floating[account.actor] = 1;
+    else external_floating[account.external] = 1;
+}
+void Funds::save() const {
+    for (const auto& account : accounts) {
+        bool floating = account.actor != missing ? world.actors.cash_floating[account.actor] : external_floating[account.external];
+        double value = account.actor != missing ? world.actors.cash[account.actor] : external_cash[account.external];
+        if (floating) world.source.set_number(account.cell, value);
+        else world.source.set_integer(account.cell, value);
+    }
+}
+}

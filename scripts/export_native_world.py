@@ -12,7 +12,7 @@ def main():
     from sim_server.sim_server import SimServer
     from simulation_semantics import canonical_state
     from world_config import GAMEPLAY_FLAGS_VERSION
-    from native_snapshot import write_snapshot
+    from native_snapshot import execution_state, write_snapshot
     from goods import Goods
     server = SimServer(seed=args.seed, terrain_seed=args.seed, nation_seed=args.seed,
                        topology='hex', gameplay_profile='core', trace_enabled=False)
@@ -23,6 +23,7 @@ def main():
     envelope = dict(schema_version=1, gameplay_flags_version=GAMEPLAY_FLAGS_VERSION,
                     seed=args.seed, turn=server.turn, profile='core',
                     flags=server.gameplay_flags.as_dict(),
+                    native_execution=execution_state(server.tiles),
                     goods=[dict(name=good.name, value=good.value) for good in Goods],
                     state=state)
     args.output.parent.mkdir(parents=True, exist_ok=True)

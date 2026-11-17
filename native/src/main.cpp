@@ -9,18 +9,24 @@
 
 int main(int argc, char** argv) {
     try {
-        if (argc < 4) throw std::runtime_error("Usage: coc-native roundtrip|opening|rng|meals|nonfood|civilian-consumption|bank-interest INPUT OUTPUT [ITERATIONS]");
+        if (argc < 4) throw std::runtime_error("Usage: coc-native MODE INPUT OUTPUT [ITERATIONS [SAVE_INTERVAL]]; modes: roundtrip, core-preview, opening, rng, meals, nonfood, civilian-consumption, bank-interest");
         std::string mode = argv[1];
-        uint32_t iterations = 0;
+        uint32_t iterations = 0, save_interval = 0;
         if (mode == "roundtrip") {
             if (argc != 4) throw std::runtime_error("Roundtrip takes exactly two paths");
         } else {
-            if (argc != 5) throw std::runtime_error("Phase requires an iteration count");
+            if (argc != 5 && !(mode == "core-preview" && argc == 6)) throw std::runtime_error("Phase requires an iteration count; core-preview optionally takes a save interval");
             std::string count = argv[4];
             auto parsed = std::from_chars(count.data(), count.data() + count.size(), iterations);
             if (parsed.ec != std::errc() || parsed.ptr != count.data() + count.size()
                     || !iterations || iterations == UINT32_MAX)
                 throw std::runtime_error("Invalid iteration count");
+            if (argc == 6) {
+                std::string interval = argv[5];
+                auto parsed_interval = std::from_chars(interval.data(), interval.data() + interval.size(), save_interval);
+                if (parsed_interval.ec != std::errc() || parsed_interval.ptr != interval.data() + interval.size() || !save_interval)
+                    throw std::runtime_error("Invalid save interval");
+            }
         }
         if (std::string(argv[2]) == argv[3])
             throw std::runtime_error("Input and output paths must differ");
@@ -30,7 +36,7 @@ int main(int argc, char** argv) {
         coc::World world(coc::Snapshot::load(input));
         double seconds = std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count();
         coc::PhaseResult phase;
-        if (mode != "roundtrip") phase = coc::run_phase(world, mode, iterations, std::string(argv[3]) + ".records.jsonl");
+        if (mode != "roundtrip") phase = coc::run_phase(world, mode, iterations, std::string(argv[3]) + ".records.jsonl", save_interval);
         std::ofstream output(argv[3], std::ios::binary);
         if (!output) throw std::runtime_error("Cannot open output");
         world.source.save(output);

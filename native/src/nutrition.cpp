@@ -76,6 +76,11 @@ Nutrition::Nutrition(World& world) : food(good_id(world, "food")), prepared(good
         if (previous != missing && !world.source.is_null(previous)) last_turn[actor] = world.source.integer(previous);
     }
 }
+double Nutrition::appetite(Row actor) const {
+    double reserve = std::max(0.0, columns[EnergyReserve][actor]);
+    return rounded_appetite(std::max(1.0, std::ceil(columns[BaselineNeed][actor] / 500.0))
+           * (1 + 0.25 * std::max(0.0, 1 - reserve / 40000.0)));
+}
 const std::vector<Meal>& Nutrition::consume(World& world, uint64_t turn) {
     begin_records();
     for (Row actor = 0; actor < world.actors.ids.size(); ++actor) consume_person(world, actor, turn);
@@ -88,8 +93,7 @@ const Meal* Nutrition::consume_person(World& world, Row actor, uint64_t turn) {
     double reserve = std::max(0.0, reserve_before);
     double factor = 0.65 + 0.35 * std::min(1.0, reserve / 40000.0);
     double need = std::max(1.0, baseline) * factor;
-    double desired = rounded_appetite(std::max(1.0, std::ceil(baseline / 500.0))
-                   * (1 + 0.25 * std::max(0.0, 1 - reserve / 40000.0)));
+    double desired = appetite(actor);
     auto begin = world.actors.inventory_offsets[actor];
     double prepared_take = std::min(desired, std::max(0.0, world.actors.inventory[begin + prepared]));
     // Physical edible accounts are quantized to thousandths before settlement.

@@ -31,6 +31,9 @@ public:
     void set_integer(Row node, int64_t value);
     void set_number(Row node, double value);
     Row add_number(double value);
+    Row add_integer(int64_t value);
+    Row add_null();
+    Row add_boolean(bool value);
     void put(Row object, std::string_view key, Row value);
     Row add_text(std::string_view value);
     Row add_collection(char tag, const std::vector<Row>& children);

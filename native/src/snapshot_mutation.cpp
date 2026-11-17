@@ -30,6 +30,21 @@ Row Snapshot::add_number(double value) {
     set_number(row, value);
     return row;
 }
+Row Snapshot::add_integer(int64_t value) {
+    Row row = add_null();
+    set_integer(row, value);
+    return row;
+}
+Row Snapshot::add_null() {
+    Row row = nodes.size();
+    nodes.push_back({});
+    return row;
+}
+Row Snapshot::add_boolean(bool value) {
+    Row row = nodes.size();
+    nodes.push_back({value ? 't' : 'f', 0, 0, 0});
+    return row;
+}
 Row Snapshot::add_text(std::string_view value) {
     // Copy first because value may point inside the growing text arena.
     std::string owned(value);

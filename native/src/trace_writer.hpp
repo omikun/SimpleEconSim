@@ -39,6 +39,7 @@ public:
     }
     void close();
     explicit operator bool() const;
+    uint64_t records() const { return sequence; }
 private:
     std::ofstream json;
     TraceWriter trace;

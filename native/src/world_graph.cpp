@@ -31,13 +31,10 @@ void World::dictionary_put(Row object, std::string_view key, Row value) {
     ordered.push_back(name);
     source.replace_children(keys, ordered);
 }
-Row World::new_list(const std::vector<Row>& values) {
-    Row identity = source.add_number(objects.size());
+Row World::register_object(Row object) {
+    Row identity = source.add_number(0);
     source.set_integer(identity, objects.size());
-    Row object = source.add_collection('o', {});
     source.put(object, "id", identity);
-    source.put(object, "type", source.add_text("builtins.list"));
-    source.put(object, "items", source.add_collection('l', values));
     objects.push_back(object);
     Row table = source.field(source.field(source.field(source.root, "state"), "graph"), "objects");
     source.append_child(table, object);
@@ -45,12 +42,59 @@ Row World::new_list(const std::vector<Row>& values) {
     source.put(reference, "ref", identity);
     return reference;
 }
+void World::dictionary_erase(Row object, std::string_view key) {
+    object = resolve(object);
+    Row entries = source.field(object, "items");
+    Row keys = source.field(object, "insertion_keys");
+    std::vector<Row> rows, ordered;
+    for (uint32_t i = 0; i < source.nodes[entries].count; ++i) {
+        Row entry = source.child(entries, i);
+        Row name = source.child(entry, 0);
+        if (source.nodes[name].tag != 's' || source.string(name) != key) rows.push_back(entry);
+    }
+    for (uint32_t i = 0; i < source.nodes[keys].count; ++i) {
+        Row name = source.child(keys, i);
+        if (source.nodes[name].tag != 's' || source.string(name) != key) ordered.push_back(name);
+    }
+    source.replace_children(entries, rows);
+    source.replace_children(keys, ordered);
+}
+Row World::new_list(const std::vector<Row>& values) {
+    Row object = source.add_collection('o', {});
+    source.put(object, "type", source.add_text("builtins.list"));
+    source.put(object, "items", source.add_collection('l', values));
+    return register_object(object);
+}
+Row World::new_instance(std::string_view type, Row fields) {
+    Row object = source.add_collection('o', {});
+    source.put(object, "type", source.add_text(type));
+    source.put(object, "fields", fields);
+    return register_object(object);
+}
 Row World::new_dictionary() {
     Row reference = new_list({});
     Row object = resolve(reference);
     source.put(object, "type", source.add_text("builtins.dict"));
     source.put(object, "insertion_keys", source.add_collection('l', {}));
     return reference;
+}
+Row World::reference(Row object) {
+    object = resolve(object);
+    Row value = source.add_collection('o', {});
+    source.put(value, "ref", source.field(object, "id"));
+    return value;
+}
+Row World::new_dictionary(const std::vector<std::pair<Row, Row>>& entries) {
+    Row dictionary = new_dictionary();
+    std::vector<Row> items, keys;
+    items.reserve(entries.size()); keys.reserve(entries.size());
+    for (const auto& entry : entries) {
+        items.push_back(source.add_collection('l', {entry.first, entry.second}));
+        keys.push_back(entry.first);
+    }
+    source.replace_children(source.field(resolve(dictionary), "items"), items);
+    source.replace_children(source.field(resolve(dictionary), "insertion_keys"), keys);
+    return dictionary;
 }
 Row World::object_of_type(std::string_view type) const {
     Row match = missing;

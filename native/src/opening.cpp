@@ -77,7 +77,7 @@ void Opening::advance(uint64_t current_turn) {
         dependent_needs[i].second = age < 5 ? 1000 : age < 14 ? 1500 : 2000;
     }
 }
-void Opening::save(World& world) const {
+void Opening::save(World& world, const std::vector<uint8_t>* active_regions) const {
     for (Row row = 0; row < world.regions.objects.size(); ++row) {
         Row object = world.regions.objects[row];
         const auto& price = prices[row];
@@ -86,6 +86,7 @@ void Opening::save(World& world) const {
         integer(world, object, "deaths_this_turn", 0);
         integer(world, object, "emergency_grain_levy_units", 0);
         world.set_attribute(object, "deaths_by_cause_this_turn", world.new_dictionary());
+        if (active_regions && !active_regions->at(row)) continue;
         number(world, object, "cost_of_living", costs[row]);
         number(world, object, "food_price", price.food);
         number(world, object, "all_goods_price", price.food + price.wood + price.furniture);
@@ -107,15 +108,18 @@ void Opening::save(World& world) const {
     }
     for (Row row = 0; row < world.actors.ids.size(); ++row) {
         Row object = world.actors.objects[row];
-        integer(world, object, "food_foraged", 0);
-        integer(world, object, "food_purchased", 0);
-        number(world, object, "temporary_work_share", 0);
+        if (!active_regions || active_regions->at(world.actors.regions[row])) {
+            integer(world, object, "food_foraged", 0);
+            integer(world, object, "food_purchased", 0);
+            number(world, object, "temporary_work_share", 0);
+        }
         integer(world, object, "food_levied_this_turn", 0);
         Row empty = world.source.nodes.size();
         world.source.nodes.push_back({});
         world.set_attribute(object, "food_levy_cap_this_turn", empty);
     }
     for (size_t i = 0; i < child_rows.size(); ++i) {
+        if (active_regions && !active_regions->at(world.actors.regions[child_rows[i]])) continue;
         Row object = world.actors.objects[child_rows[i]];
         number(world, object, "calorie_need_kcal", dependent_needs[i].second);
     }
