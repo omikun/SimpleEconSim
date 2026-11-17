@@ -1,5 +1,8 @@
 #include "households.hpp"
+#include "ordered_arithmetic.hpp"
 #include <algorithm>
+#include <cmath>
+#include <stdexcept>
 #include <unordered_map>
 
 namespace coc {
@@ -56,6 +59,30 @@ Households::Households(const World& world) {
     }
 }
 bool Households::child(Row actor, uint64_t turn) const { return native_child[actor] && turn - birth[actor] < 14; }
+HouseholdDemand Households::demand(const World& world, const Nutrition& nutrition,
+                                   Row person, double reserve_turns) const {
+    if (person >= human.size() || !human[person] || !std::isfinite(reserve_turns))
+        throw std::runtime_error("Invalid household demand request");
+    Row region = world.actors.regions[person], group = group_by_person[person];
+    if (group == missing || group >= families[region].size())
+        throw std::runtime_error("Household must be prepared before requesting food demand");
+    const auto& family = families[region][group];
+    OrderedArithmetic ordinary_sum, meal_sum, available_sum;
+    for (Row member : family.members) {
+        ordinary_sum.add(nutrition.basic(member), false);
+        meal_sum.add(nutrition.appetite(member), true);
+        Row emergency = world.attribute(world.actors.objects[member], "emergency_food_units");
+        available_sum.add(std::max(0.0, nutrition.food_units(world, member)) +
+                          std::max(0.0, nutrition.prepared_units(world, member)) +
+                          (emergency == missing ? 0.0 : std::max(0.0, world.source.numeric(emergency))), true);
+    }
+    double ordinary = ordinary_sum.value(), meal = meal_sum.value(), available = available_sum.value();
+    reserve_turns = std::max(0.0, reserve_turns);
+    double target = meal + ordinary * reserve_turns;
+    bool dependent = family.leader != person;
+    return {std::max(0.0, meal - available), target, reserve_turns,
+            dependent ? 0.0 : std::max(0.0, target - available), ordinary, available, dependent};
+}
 void Households::prepare(const World& world, uint64_t turn) {
     for (Row region = 0; region < families.size(); ++region) if (needs_initialization[region]) {
         rebuild(world, region, turn);
