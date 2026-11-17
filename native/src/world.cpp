@@ -41,7 +41,7 @@ void World::validate() {
     require(source.integer(source.field(source.root, "gameplay_flags_version")) == gameplay_version,
             "Unsupported gameplay flags version");
     require(source.string(source.field(source.root, "profile")) == "core", "Only core imports are supported");
-    require(source.integer(source.field(source.root, "turn")) == 0, "Expected turn-zero world");
+    source.integer(source.field(source.root, "turn"));
     Row flags = source.field(source.root, "flags");
     require(source.nodes[flags].count == gameplay_names.size() * 2, "Gameplay flag count mismatch");
     std::unordered_set<std::string_view> names;

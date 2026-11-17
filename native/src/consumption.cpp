@@ -97,6 +97,8 @@ const std::vector<NonfoodUse>& Consumption::consume_nonfood(World& world, Row ac
 }
 void Consumption::save(World& world) const {
     for (Row actor = 0; actor < world.actors.ids.size(); ++actor) {
+        Row multiplier = world.field(world.actors.objects[actor], "consumption_multiplier");
+        if (world.source.numeric(multiplier) != multipliers[actor]) world.source.set_number(multiplier, multipliers[actor]);
         Row items = world.source.field(world.resolve(world.field(world.actors.objects[actor], "inventory")), "items");
         auto begin = world.actors.inventory_offsets[actor];
         auto end = world.actors.inventory_offsets[actor + 1];

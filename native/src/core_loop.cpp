@@ -1,0 +1,153 @@
+#include "core_loop.hpp"
+#include <cmath>
+#include <algorithm>
+#include <stdexcept>
+#include <limits>
+#include <unordered_map>
+
+namespace coc {
+CoreLoop::CoreLoop(World& state) : world(state), random(world), cache(world, random),
+    opening(world), nutrition(world), consumption(world), order(world), schedule(world),
+    funds(world), banks(world, funds), institutions(world, funds), water(world), farms(world), households(world), wealth(world), charity(world, schedule), occupation(world) {
+    turn = world.source.integer(world.source.field(world.source.root, "turn"));
+    if (turn > uint64_t(INT64_MAX)) throw std::runtime_error("Native turn exceeds supported signed clock");
+    Row previous = world.source.find(world.source.root, "native_execution");
+    if (previous != missing && world.source.integer(world.source.field(previous, "version")) != 1)
+        throw std::runtime_error("Unsupported native execution-cache version");
+    if (previous == missing) previous = world.source.find(world.source.root, "native_core_preview");
+    if (previous != missing) {
+        Row values = world.source.find(previous, "wealth_cache_by_id");
+        if (values == missing) throw std::runtime_error("Unsupported prototype wealth-cache layout");
+        if (world.source.nodes[values].count != wealth.cached.size()) throw std::runtime_error("Wealth cache count mismatch");
+        std::unordered_map<uint64_t, Row> rows;
+        for (Row row = 0; row < world.actors.ids.size(); ++row) rows.emplace(world.actors.ids[row], row);
+        std::vector<bool> assigned(rows.size());
+        for (Row i = 0; i < wealth.cached.size(); ++i) {
+            Row entry = world.source.child(values, i);
+            auto found = rows.find(world.source.integer(world.source.child(entry, 0)));
+            if (found == rows.end() || assigned[found->second]) throw std::runtime_error("Invalid wealth-cache actor identity");
+            Row value = world.source.child(entry, 1);
+            wealth.cached[found->second] = world.source.is_null(value) ? std::numeric_limits<double>::quiet_NaN() : world.source.numeric(value);
+            assigned[found->second] = true;
+        }
+    }
+    for (Row region : world.regions.objects) settled.push_back(!world.flag(region, "wilderness"));
+    for (const auto& group : schedule.groups) if (group.province != missing)
+        for (Row region : group.regions) settled[region] = true;
+    for (Row actor : world.actors.objects) update_multiplier.push_back(world.flag(actor, "alive") && !world.flag(actor, "is_corporation"));
+    group_members.reserve(world.actors.ids.size());
+}
+void CoreLoop::step(RecordWriter& evidence) {
+    if (turn == uint64_t(INT64_MAX)) throw std::runtime_error("Native turn clock exhausted");
+    ++turn;
+    water.allocate(turn);
+    households.prepare(world, turn);
+    farms.initialize(world, turn, water);
+    opening.advance(turn);
+    for (const auto& need : opening.dependent_needs)
+        if (settled[world.actors.regions[need.first]]) nutrition.set_need(need.first, need.second);
+    nutrition.begin_records();
+    institutions.flows.clear();
+    for (size_t group_index = 0; group_index < schedule.groups.size(); ++group_index) {
+        const auto& group = schedule.groups[group_index];
+        group_members.clear();
+        for (Row region : group.regions)
+            for (auto i = world.regions.actor_offsets[region]; i < world.regions.actor_offsets[region + 1]; ++i)
+                group_members.push_back(order.rows[i]);
+        charity.collect(world, banks, wealth, nutrition, order, institutions, group_index);
+        for (Row region : group.regions) {
+            if (!settled[region]) continue;
+            cache.reset();
+            wealth.clear_region(world, region);
+            institutions.release_granary(world, nutrition, region, turn);
+            if (turn % 10 == 0) {
+                for (auto i = world.regions.actor_offsets[region]; i < world.regions.actor_offsets[region + 1]; ++i) {
+                    Row actor = order.rows[i];
+                    if (!update_multiplier[actor]) continue;
+                    double funds = wealth.value(world, banks, actor);
+                    double cost = opening.costs[region];
+                    consumption.set_multiplier(actor, funds > cost ? std::clamp(std::sqrt(funds / cost), 1.0, 10.0) : 1.0);
+                }
+            }
+            institutions.provide_aid(world, nutrition, order, random, region, turn);
+            emit_flows(evidence);
+            order.shuffle_region(world, region, random);
+            cache.reset();
+            auto begin = world.regions.actor_offsets[region];
+            auto end = world.regions.actor_offsets[region + 1];
+            for (auto i = begin; i < end; ++i) {
+                Row actor = order.rows[i];
+                for (const auto& use : consumption.consume_nonfood(world, actor, cache)) {
+                    evidence << "{\"turn\":" << turn << ",\"kind\":\"nonfood\",\"actor_id\":" << use.actor
+                             << ",\"good\":" << use.good << ",\"before\":" << use.before << ",\"after\":" << use.after << "}\n";
+                }
+                if (const Meal* meal = nutrition.consume_person(world, actor, turn))
+                    evidence << "{\"turn\":" << turn << ",\"kind\":\"meal\",\"actor_id\":" << meal->actor_id
+                             << ",\"eaten\":" << meal->eaten << ",\"deficit_after\":" << meal->deficit_after << "}\n";
+                occupation.enter(world, actor, turn, evidence);
+            }
+            institutions.distribute_welfare(world, nutrition, order, region);
+            emit_flows(evidence);
+            households.rebuild(world, region, turn);
+        }
+        // Province captures its membership before tiles shuffle and settles
+        // interest before advancing the next province. Independent tiles only
+        // settle through their market path, which the core profile disables.
+        if (group.province != missing && !group.regions.empty())
+            for (const auto& payment : banks.pay_interest(world, world.regions.banks[group.regions.front()], group_members))
+                evidence << "{\"turn\":" << turn << ",\"kind\":\"deposit_interest\",\"actor_id\":" << payment.actor_id
+                         << ",\"amount\":" << payment.amount << "}\n";
+    }
+}
+void CoreLoop::emit_flows(RecordWriter& evidence) {
+    for (const auto& flow : institutions.flows) {
+        evidence << "{\"turn\":" << turn << ",\"kind\":\"" << flow.kind << "\",\"region\":" << flow.region << ",\"actor_id\":";
+        if (flow.actor == missing) evidence << "null";
+        else evidence << world.actors.ids[flow.actor];
+        evidence << ",\"amount\":" << flow.units << "}\n";
+    }
+    institutions.flows.clear();
+}
+void CoreLoop::save() {
+    opening.save(world, &settled);
+    institutions.save(world);
+    water.save(world);
+    farms.save(world);
+    households.save(world, order);
+    charity.save(world);
+    occupation.save(world);
+    nutrition.save(world);
+    consumption.save(world);
+    banks.save(world);
+    order.save(world);
+    cache.save(world);
+    random.save(world);
+    funds.save();
+    Row state = world.source.add_collection('o', {});
+    Row progress = world.source.add_number(0);
+    world.source.set_integer(progress, turn);
+    world.source.put(state, "iterations", progress);
+    std::vector<Row> cache_order;
+    for (Row actor = 0; actor < world.actors.ids.size(); ++actor) cache_order.push_back(actor);
+    std::sort(cache_order.begin(), cache_order.end(), [&](Row a, Row b) { return world.actors.ids[a] < world.actors.ids[b]; });
+    std::vector<Row> cached;
+    for (Row actor : cache_order) {
+        Row id = world.source.add_number(0);
+        world.source.set_integer(id, world.actors.ids[actor]);
+        Row value;
+        if (std::isnan(wealth.cached[actor])) { value = world.source.nodes.size(); world.source.nodes.push_back({}); }
+        else value = world.source.add_number(wealth.cached[actor]);
+        cached.push_back(world.source.add_collection('l', {id, value}));
+    }
+    world.source.put(state, "wealth_cache_by_id", world.source.add_collection('l', cached));
+    world.source.put(state, "version", world.source.add_integer(1));
+    world.source.put(world.source.root, "native_execution", state);
+    state = world.source.add_collection('o', {});
+    world.source.put(state, "iterations", progress);
+    world.source.set_integer(world.source.field(world.source.root, "turn"), turn);
+    Row extra = world.dictionary(world.graph_root(), "extra");
+    world.dictionary_put(extra, "turn", progress);
+    world.source.put(state, "status", world.source.add_text("incomplete core integration"));
+    world.source.put(world.source.root, "native_core_preview", state);
+}
+}

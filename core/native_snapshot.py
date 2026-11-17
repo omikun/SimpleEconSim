@@ -3,6 +3,16 @@ import struct
 from pathlib import Path
 
 
+def execution_state(tiles):
+    """Preserve decision-sensitive caches omitted by the semantic graph.
+
+    Wealth is cached until regional opening, so its sampling point affects
+    province-level donations. Cache entries use public IDs across row reorders.
+    """
+    actors = sorted((actor for tile in tiles for actor in tile.agents), key=lambda actor: actor.id)
+    return dict(version=1, wealth_cache_by_id=[[actor.id, actor._cached_wealth] for actor in actors])
+
+
 def write_value(stream, value):
     if value is None:
         stream.write(b'n')

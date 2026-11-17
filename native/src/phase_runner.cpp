@@ -6,6 +6,7 @@
 #include "schedule.hpp"
 #include "opening.hpp"
 #include "trace_writer.hpp"
+#include "core_loop.hpp"
 #include "random.hpp"
 #include <chrono>
 #include <fstream>
@@ -14,13 +15,24 @@
 
 namespace coc {
 PhaseResult run_phase(World& world, std::string_view name, uint32_t iterations,
-                      const std::string& records_path) {
-    if (name != "meals" && name != "rng" && name != "nonfood" && name != "civilian-consumption" && name != "bank-interest" && name != "opening") throw std::runtime_error("Unknown native phase");
+                      const std::string& records_path, uint32_t save_interval) {
+    if (name != "meals" && name != "rng" && name != "nonfood" && name != "civilian-consumption" && name != "bank-interest" && name != "opening" && name != "core-preview") throw std::runtime_error("Unknown native phase");
     RecordWriter output(records_path, name);
     if (!output) throw std::runtime_error("Cannot open native phase evidence");
     PhaseResult result;
     result.iterations = iterations;
-    if (name == "meals") {
+    if (name == "core-preview") {
+        CoreLoop engine(world);
+        auto start = std::chrono::steady_clock::now();
+        for (uint32_t i = 0; i < iterations; ++i) {
+            engine.step(output);
+            if (save_interval && (i + 1) % save_interval == 0) engine.save();
+        }
+        engine.save();
+        result.random_words = engine.random_words();
+        output.close();
+        result.seconds = std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count();
+    } else if (name == "meals") {
         Nutrition nutrition(world);
         auto start = std::chrono::steady_clock::now();
         for (uint32_t turn = 1; turn <= iterations; ++turn) {
@@ -113,7 +125,8 @@ PhaseResult run_phase(World& world, std::string_view name, uint32_t iterations,
         output.close();
         result.seconds = std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count();
     } else if (name == "bank-interest") {
-        BankSettlement settlement(world);
+        Funds funds(world);
+        BankSettlement settlement(world, funds);
         auto start = std::chrono::steady_clock::now();
         for (uint32_t turn = 1; turn <= iterations; ++turn) {
             for (const auto& payment : settlement.pay_interest(world)) {
@@ -123,6 +136,7 @@ PhaseResult run_phase(World& world, std::string_view name, uint32_t iterations,
             }
         }
         settlement.save(world);
+        funds.save();
         output.close();
         result.seconds = std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count();
     } else {
@@ -141,6 +155,7 @@ PhaseResult run_phase(World& world, std::string_view name, uint32_t iterations,
         result.seconds = std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count();
     }
     if (!output) throw std::runtime_error("Native phase evidence write failed");
+    result.records = output.records();
     return result;
 }
 }

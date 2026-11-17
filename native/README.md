@@ -1,7 +1,9 @@
-# Standalone C++ world importer
+# Standalone C++ simulation migration
 
-The first migration increment loads a turn-zero `core` world into a C++17
-library and executable. Build artifacts go in `tmp/native-game`. The executable
+The migration loads a `core` world into a C++17 library and executable.
+`roundtrip` verifies importing; `core-preview` exercises the integrated turn
+loop while the remaining bookkeeping and game-event schemas are ported.
+Build artifacts go in `tmp/native-game`. The executable
 links the C++ standard library and `libcoc-world.a`. Python prepares the starting
 snapshot and checks the result.
 
@@ -38,8 +40,11 @@ schema version and commodity IDs. Graph references retain cycles and aliases.
 Existing canonical normalization and omitted cache/observation fields are
 reported in the snapshot and verification report. Byte-valued objects and
 function code retain the canonical representation (hashes and symbols). This
-is a semantic import format. An executable checkpoint format and restoration
-of callbacks belong to the subsequent save/resume work.
+is a semantic import format. Native preview saves now support fresh-process
+continuation of the implemented mechanisms. Python callback restoration and a
+complete game checkpoint remain subsequent work. The versioned
+`native_execution` envelope preserves wealth caches by public actor ID;
+these influence donation timing and are omitted by the semantic graph.
 
 The binary format begins with `COCWORLD` and little-endian version 1. Tagged
 values contain null, bool, decimal arbitrary-width integer, IEEE double,
@@ -58,7 +63,7 @@ hash maps are released after indexing. Unconverted fields remain in the cold
 graph for later phase migrations. Numeric scalar types remain intact there.
 
 `roundtrip` reconstructs the interchange from decoded native nodes and writes
-materialized columns for verification. Turn stepping is the next increment.
+materialized columns for verification.
 Import latency measures parsing, validation and indexing, and is independent
 of the future per-turn performance measurements.
 
@@ -105,3 +110,52 @@ Build prerequisites include a C++17 compiler and zlib. SHA-256 uses system
 CommonCrypto on macOS and OpenSSL on other native platforms. Browser builds
 will need their platform binding. The default server/backend selection still
 uses the Python authority during migration.
+
+## Integrated core preview
+
+```sh
+tmp/native-game/coc-native core-preview tmp/native-game/world.coc tmp/native-game/turn32.coc 32
+PYTHONPATH=. venv/bin/python scripts/compare_native_core.py --seed 4243 --institutions --output tmp/native-game/integration.json
+PYTHONPATH=. venv/bin/python scripts/check_native_core_resume.py tmp/native-game/world.coc --output tmp/native-game/resume.json
+```
+
+`CoreLoop::step` owns the clock, persistent columns, shared cash registry, RNG
+streams, provincial schedule and mechanism state. It runs the always-on opening
+harvest/pantry declaration, seasonal water allocation, charity donations,
+granary release, public and charitable food aid, nonfood consumption, meals,
+occupation entry, welfare, household grouping and provincial deposit interest.
+The original all-off behavior remains the reference, including side effects
+that run with gameplay gates disabled. Independent wilderness retains its
+separate inactive dynamics path.
+
+The comparison checks inventories, cash, hunger/calories, consumption
+multipliers, occupations, complete farm/opening-food dictionaries, water
+histories, households, located institutional stocks, charity logs and bank
+balances against 32 complete Python turns. The enriched fixture uses actual
+resident loans, deposits and pre-stocked charities. It also writes a full
+reachable-graph difference report: **whole-state parity is not yet achieved**.
+This exposes remaining fields instead of treating the checked subset as the
+whole simulation. Python's lazy-imported global symbols also appear in that
+unfiltered diagnostic.
+
+The continuation proof compares uninterrupted 32 turns with 16 + reload + 16,
+and with saves after every turn, including a repeated final save. It compares
+all reachable native fields/references and decision caches. The optional final
+CLI argument is a state-materialization interval for that check; for example
+`core-preview INPUT OUTPUT 32 1` materializes after every turn. The arenas still
+retain superseded cold objects until process exit; checkpoint compaction is
+pending.
+
+Remaining work includes actor journals and account sealing, government fiscal
+debt/legacy policy branches, pending obligations and petition maintenance,
+work allocations, social classes, remaining histories, food ledgers/audits,
+world and nation closeout, farm changes after initialization and the complete
+causal event schemas. Emergency food levy policy is rejected explicitly until
+its settlement is implemented. Existing installations and scenario-specific
+opening yield modifiers need additional coverage. `core-preview` is kept
+explicitly incomplete and does not replace the server backend.
+
+Preview timings include phase evidence and state materialization, but exclude
+load and final binary export. Its phase records do **not** represent full game
+recording. Do not compare these times to the full-recording Python acceptance
+baseline or claim the complete-game performance target from them.

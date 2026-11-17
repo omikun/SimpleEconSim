@@ -63,14 +63,30 @@ The turn-zero importer, native arena representation, region-ordered actor column
 shared bank indexes and independent round-trip comparator are implemented in
 `native/`. Build and usage instructions are in `native/README.md`. Real-world
 proofs cover seeds 4243 and 4246. The format uses the existing canonical semantic
-graph and reports its normalization. Native turn stepping and executable
-checkpoint restoration are subsequent increments.
+graph and reports its normalization. Native turn integration and checkpoint
+continuation are now under validation.
 
 Native mechanisms now implemented include the original MT19937/getrandbits
 selection, lazy random cache, shuffled actor consumption, nutrition and hunger
 memory, opening climate/cost/age calculations, and shared-bank deposit interest.
 Reference checks exercise these independently and in the combined civilian
 phase. The native recorder writes reader-compatible compressed/digest-checked
-phase evidence. Public aid, charitable flows, other core bookkeeping, complete
-turn coordination and full event parity remain integration work. The user
+phase evidence. The user
 confirmed that all-off must reproduce the current Python side effects exactly.
+
+The integrated native preview now coordinates turn advancement, opening food,
+water rights, donations, aid, consumption, adult occupation entry, welfare,
+households and provincial bank settlement. Shared institutional cash has one
+authoritative registry alongside resident columns. Bank settlement uses the
+province's captured pre-shuffle member order. Wealth caches preserve the same
+sampling point as Python and survive native checkpoints by public actor ID.
+The reference comparator checks two seeds and an enriched loan/deposit/charity
+fixture over 32 complete Python turns. Native continuation compares 32 against
+16 + fresh-process reload + 16 and snapshots materialized every turn.
+
+This remains M1 integration, not completion. The full reachable-graph audit
+explicitly reports outstanding state differences. Core history/accounting,
+fiscal debt and pending-state paths, complete game event parity, world closeout
+and broader domain fixtures remain. Native phase recording is storage-compatible
+but not equivalent to full game recording, so preview times are not performance
+acceptance. See `native/README.md` for commands and the precise coverage boundary.

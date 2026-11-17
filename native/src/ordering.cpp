@@ -4,6 +4,11 @@
 namespace coc {
 ActorOrder::ActorOrder(World& world) : rows(world.actors.ids.size()) {
     std::iota(rows.begin(), rows.end(), 0);
+    references.reserve(rows.size());
+    for (Row object : world.regions.objects) {
+        Row items = world.source.field(world.resolve(world.field(object, "agents")), "items");
+        for (uint32_t i = 0; i < world.source.nodes[items].count; ++i) references.push_back(world.source.child(items, i));
+    }
 }
 void ActorOrder::shuffle_region(const World& world, Row region, Random& random) {
     auto begin = world.regions.actor_offsets[region];
@@ -17,12 +22,9 @@ void ActorOrder::save(World& world) const {
         auto begin = world.regions.actor_offsets[region];
         auto end = world.regions.actor_offsets[region + 1];
         // Reuse the reference nodes rather than introducing new domain objects.
-        std::vector<Row> references;
-        references.reserve(end - begin);
-        for (auto i = begin; i < end; ++i) references.push_back(world.source.child(items, i - begin));
         std::vector<Row> reordered;
         reordered.reserve(end - begin);
-        for (auto i = begin; i < end; ++i) reordered.push_back(references[rows[i] - begin]);
+        for (auto i = begin; i < end; ++i) reordered.push_back(references[rows[i]]);
         world.source.replace_children(items, reordered);
     }
 }
