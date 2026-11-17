@@ -1,0 +1,7 @@
+.............
+----------------------------------------------------------------------
+Ran 13 tests in 11.875s
+
+OK
+
+Additional check: exact-mean results verified bit for bit against statistics.mean on all 508 numerical fixtures.

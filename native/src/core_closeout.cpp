@@ -1,0 +1,75 @@
+#include "core_closeout.hpp"
+#include <unordered_map>
+
+namespace coc {
+CoreCloseout::CoreCloseout(World& world, const TurnSchedule& schedule) {
+    auto& source = world.source;
+    std::unordered_map<Row, Row> by_government;
+    for (const auto& group : schedule.groups) {
+        Row object = missing;
+        if (!group.regions.empty()) {
+            Row region = world.regions.objects[group.regions.front()];
+            Row value = world.field(world.field(region, "_institutions"), "gov");
+            if (!source.is_null(value) && (group.province != missing || !world.flag(region, "wilderness"))) object = world.resolve(value);
+        }
+        if (object == missing) { group_governments.push_back(missing); continue; }
+        auto inserted = by_government.emplace(object, governments.size());
+        if (inserted.second) {
+            Government government{};
+            government.object = object;
+            government.history = source.field(world.resolve(world.field(object, "income_log")), "items");
+            Row pending = world.field(object, "_income_pending");
+            size_t index = 0;
+            for (auto name : {"tax", "tariff", "inheritance"}) {
+                Row value = world.dictionary_find(pending, name);
+                government.pending[index++] = value == missing ? 0 : source.numeric(value);
+            }
+            governments.push_back(government);
+        }
+        group_governments.push_back(inserted.first->second);
+    }
+    // Server pair_orders use global tile order on both axes. The core profile
+    // never changes territorial adjacency or dispatches new cargo.
+    for (Row region : world.regions.objects) {
+        if (world.flag(region, "wilderness")) continue;
+        Row neighbors = world.field(region, "neighbors");
+        Row exchanges = world.field(region, "forex_desks");
+        for (Row other : world.regions.objects) {
+            if (other == region || world.flag(other, "wilderness")) continue;
+            std::string name(source.string(world.field(other, "name")));
+            if (world.dictionary_find(neighbors, name) == missing) continue;
+            Row desk = world.dictionary_find(exchanges, name);
+            if (desk == missing || source.is_null(desk)) continue;
+            double reserves = 0;
+            Row bank = world.field(world.field(region, "_institutions"), "bank");
+            if (!source.is_null(bank)) {
+                Row book = world.field(bank, "foreign_reserves");
+                Row balance = world.dictionary_find(book, source.string(world.field(desk, "other")));
+                if (balance != missing) reserves = source.numeric(balance);
+            }
+            desks.push_back({source.field(world.resolve(world.field(desk, "log")), "items"),
+                             source.numeric(world.field(desk, "mid")), reserves});
+        }
+    }
+}
+void CoreCloseout::seal_group(World& world, size_t group, uint64_t turn) {
+    Row index = group_governments.at(group);
+    if (index == missing) return;
+    auto& government = governments[index];
+    Row snapshot = world.new_dictionary();
+    world.dictionary_put(snapshot, "turn", world.source.add_integer(turn));
+    size_t column = 0;
+    for (auto name : {"tax", "tariff", "inheritance"}) world.dictionary_put(snapshot, name, world.source.add_number(government.pending[column++]));
+    world.source.append_child(government.history, snapshot);
+    government.pending.fill(0);
+    world.set_attribute(government.object, "_income_pending", world.new_dictionary());
+}
+void CoreCloseout::advance_world(World& world, uint64_t turn) {
+    for (const auto& desk : desks) {
+        Row sample = world.source.add_collection('o', {});
+        world.source.put(sample, "tuple", world.source.add_collection('l', {world.source.add_integer(turn),
+            world.source.add_number(desk.mid), world.source.add_number(desk.reserves)}));
+        world.source.append_child(desk.history, sample);
+    }
+}
+}

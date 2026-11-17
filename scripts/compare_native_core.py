@@ -5,6 +5,9 @@ from pathlib import Path
 import random
 import subprocess
 import time
+import hashlib
+from enum import Enum
+from collections import deque
 from native_snapshot import execution_state, read_snapshot, write_snapshot
 
 
@@ -13,6 +16,8 @@ def main():
     parser.add_argument('--seed', type=int, default=4243)
     parser.add_argument('--turns', type=int, default=32)
     parser.add_argument('--institutions', action='store_true', help='Exercise resident loans, interest and stocked charities.')
+    parser.add_argument('--empty-settlement', action='store_true', help='Leave a settled province seat empty while retaining its external treasury.')
+    parser.add_argument('--observations', action='store_true', help='Seed nonzero frozen health, work, faction and history state.')
     parser.add_argument('--executable', type=Path, default=Path('tmp/native-game/coc-native'))
     parser.add_argument('--output', type=Path, required=True)
     args = parser.parse_args()
@@ -23,6 +28,30 @@ def main():
     from check_native_trace import check
     server = SimServer(seed=args.seed, terrain_seed=args.seed, nation_seed=args.seed,
                        topology='hex', gameplay_profile='core', trace_enabled=False)
+    if args.empty_settlement:
+        empty = next(tile for tile in server.tiles if not tile.wilderness)
+        empty.agents = []
+        empty.trader_agents = []
+    if args.observations:
+        tile = next(tile for tile in server.tiles if not tile.wilderness and tile.agents)
+        people = [a for a in tile.agents if not a.is_government and not a.is_corporation]
+        people[0].diseases = ['respiratory', 'malnutrition']
+        people[1].diseases = ['pestilence', 'respiratory']
+        people[0].health_attrition = .4
+        people[0].engineering_work_turn = 1
+        people[0].engineering_work_share = .3
+        people[0].subsistence_arrival_turn = 1
+        people[0].subsistence_travel_work = .2
+        people[1].in_workhouse = True
+        people[2].is_striking = True
+        tile.workday_cap = 6
+        tile.infant_fatalities_this_turn = 2
+        tile.disease_fatalities_this_turn = 3
+        tile.avg_alienation_log[:] = [.3]
+        tile.avg_health_attrition_log[:] = [.2]
+        for faction in tile.factions.factions.values():
+            faction.grievances = {'hunger': .3, 'custom': -.1}
+            faction.support = .7
     if args.institutions:
         from econsim_trade_money import Loan
         banks = set()
@@ -67,7 +96,21 @@ def main():
     fields = {o['fields']['id']: o['fields'] for o in objects if o['type'] == 'agent.Agent'}
     mismatches = []
     counts = {}
+    checked = 0
+    def project(value):
+        if isinstance(value, Enum):
+            return value.name
+        if isinstance(value, dict):
+            return {project(k): project(v) for k, v in value.items()}
+        if isinstance(value, (list, tuple, deque)):
+            return [project(v) for v in value]
+        if hasattr(value, 'id'):
+            return value.id
+        return value
     def compare(key, expected, actual):
+        nonlocal checked
+        checked += 1
+        expected, actual = project(expected), project(actual)
         if expected != actual:
             counts[key.split(':')[-1]] = counts.get(key.split(':')[-1], 0) + 1
             if len(mismatches) < 30:
@@ -76,8 +119,10 @@ def main():
         for actor in tile.agents:
             row = fields[actor.id]
             for name in ('cash', 'hungry_steps', 'energy_reserve_kcal', 'calorie_deficit_kcal',
-                         'last_calories_eaten', 'consumption_multiplier', 'last_career_switch', 'livelihood_started_turn'):
+                         'last_calories_eaten', 'consumption_multiplier', 'last_career_switch', 'livelihood_started_turn',
+                         '_start_cash', '_start_deposits', '_delta_cash', '_delta_deposits'):
                 compare(f'{actor.id}:{name}', getattr(actor, name), row[name])
+            compare(f'{actor.id}:social_class', actor.social_class, row['social_class'])
             for wallet in ('inventory', 'inventory_foreign', 'inventory_export'):
                 compare(f'{actor.id}:{wallet}', list(getattr(actor, wallet)), objects[row[wallet]['ref']]['items'])
     def decode(value):
@@ -87,6 +132,8 @@ def main():
             return value
         if 'enum' in value:
             return value['name']
+        if 'tuple' in value:
+            return [decode(item) for item in value['tuple']]
         if set(value) == {'ref'}:
             obj = objects[value['ref']]
             if obj['type'] == 'agent.Agent':
@@ -102,11 +149,28 @@ def main():
     native_regions = {obj['fields']['name']: obj['fields'] for obj in objects if obj['type'] == 'micro.region.core.Region'}
     for tile in server.tiles:
         native_tile = native_regions[tile.name]
-        for name in ('farms', 'food_initialization', 'water_allocations', 'water_allocation_events', 'career_events', 'households', 'household_people'):
+        histories = ('gdp_log', 'total_population', 'population_log', 'production_log', 'price_log', 'cash_log',
+                     'inventory_log', 'per_capita_inventory', 'gini_log', 'gdp_by_profession_log', 'hungry_log',
+                     'cost_of_living_log', 'bank_cash_log', 'total_cash_log', 'trader_cash_log',
+                     'population_change_rate_log', 'tenure_log', 'social_class_log', 'unrest_log',
+                     'disease_cases_log', 'tax_distribution_log', 'faction_support_log', 'faction_grievance_log', 'forage_log',
+                     'surplus_value_log', 'rate_of_exploitation_log', 'protest_energy_log', 'medical_spending_private_log',
+                     'medical_spending_public_log', 'trade_flow_log', 'workplace_accidents_log', 'sabotage_log',
+                     'untreated_cases_log', 'avg_alienation_log', 'avg_health_attrition_log', 'avg_consciousness_log',
+                     'strikers_log', 'broken_machinery_log', 'entertainment_log', 'soil_fertility_log',
+                     'nutrition_density_log', 'pollution_air_log', 'pollution_water_log', 'pollution_soil_log',
+                     'workday_cap_log', 'avg_shift_hours_log', 'rent_collected_log', 'rent_arrears_log',
+                     'tribute_collected_log', 'export_value_log', 'import_value_log', 'net_trade_value_log')
+        for name in ('farms', 'food_initialization', 'water_allocations', 'water_allocation_events', 'career_events', 'households', 'household_people', *histories):
             expected = getattr(tile, name, [] if name == 'career_events' else {})
             if name == 'household_people':
                 expected = {ident: actor.id for ident, actor in expected.items()}
             compare(f'{tile.name}:{name}', expected, decode(native_tile[name]) if name in native_tile else ([] if name == 'career_events' else {}))
+        if not tile.wilderness:
+            compare(f'{tile.name}:work_allocations', tile.work_allocations, decode(native_tile['work_allocations']))
+            for name in ('workhouse_inmates_log', 'dead_pop', 'dead_starved_population', 'infant_fatalities_log'):
+                compare(f'{tile.name}:{name}', getattr(tile, name), decode(native_tile[name]))
+        compare(f'{tile.name}:disease_fatalities_log', tile.disease_fatalities_log, decode(native_tile['disease_fatalities_log']))
         compare(f'{tile.name}:water_rights', [vars(right) for right in tile.water_rights], decode(native_tile['water_rights']))
         compare(f'{tile.name}:granary_stock', tile.granary_stock, native_tile.get('granary_stock'))
         institution = objects[native_tile['_institutions']['ref']]['fields']
@@ -122,6 +186,12 @@ def main():
         if tile.gov is not None:
             government = objects[institution['gov']['ref']]['fields']
             compare(f'{tile.name}:government_stocks', tile.gov.food_by_site_milli, decode(government['food_by_site_milli']))
+            compare(f'{tile.name}:government_income', tile.gov.income_log, decode(government['income_log']))
+            compare(f'{tile.name}:pending_government_income', tile.gov._income_pending, decode(government['_income_pending']))
+        exchanges = dict(objects[native_tile['forex_desks']['ref']]['items'])
+        for destination, desk in tile.forex_desks.items():
+            native_desk = objects[exchanges[destination]['ref']]['fields']
+            compare(f'{tile.name}:{destination}:forex_log', desk.log, decode(native_desk['log']))
     for tile in server.tiles:
         for actor in tile.agents:
             compare(f'{actor.id}:primary_livelihood', getattr(actor.primary_livelihood, 'name', None), decode(fields[actor.id]['primary_livelihood']))
@@ -130,8 +200,11 @@ def main():
     trace = check(str(target) + '.records.jsonl')
     from native_state_diff import graph_differences
     complete_state = graph_differences(expected_state, actual_state)
-    report = dict(seed=args.seed, turns=args.turns, institutions_fixture=args.institutions, native=json.loads(native.stdout),
-                  python_seconds=python_seconds, compared_actor_fields_equal=not counts,
+    report = dict(seed=args.seed, turns=args.turns, institutions_fixture=args.institutions,
+                  empty_settlement_fixture=args.empty_settlement, native=json.loads(native.stdout),
+                  observations_fixture=args.observations,
+                  python_seconds=python_seconds, compared_domain_fields_equal=not counts,
+                  domain_comparisons=checked, executable_sha256=hashlib.sha256(args.executable.read_bytes()).hexdigest(),
                   python_rng_equal=rng_equal, mismatch_counts=counts, first_mismatches=mismatches,
                   trace=trace, coverage='Integration preview. Complete state and game-event parity pending.')
     report['complete_state'] = complete_state

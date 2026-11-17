@@ -1,0 +1,57 @@
+#pragma once
+#include "opening.hpp"
+#include "nutrition.hpp"
+#include "schedule.hpp"
+#include "social_status.hpp"
+#include "bank_settlement.hpp"
+
+namespace coc {
+// Bind history destinations once, then write through row handles. Graph-name
+// lookups stay outside the population and inventory reductions.
+class CoreHistories {
+public:
+    CoreHistories(World& world, const TurnSchedule& schedule);
+    void begin_region(World& world, const BankSettlement& banks, const ActorOrder& order, Row region);
+    void capture_deltas(World& world, const BankSettlement& banks, Row region);
+    void save(World& world) const;
+    void sample(World& world, Nutrition& nutrition, BankSettlement& banks,
+                const ActorOrder& order, const Opening& opening, SocialStatus& social, Row region, uint64_t turn);
+    void close_world(World& world);
+private:
+    struct Constant { Row items; double value; bool floating; };
+    struct Good {
+        uint32_t id;
+        Row population, hungry, cash, inventory, per_capita, gini, price, production, gdp;
+        double reference_price;
+    };
+    struct Region {
+        bool active;
+        Row object, bank, charity_account;
+        Row population, living_cost, gdp, total_cash, bank_cash, trader_cash, population_rate;
+        Row social, unrest, disease, tax, forage, faction_support, faction_grievance, tenure, shifts, infants;
+        Row source_counters[2], pending_trade[3];
+        double initial_cost, workday, average_shift = 8;
+        bool opened = false;
+        uint64_t pending_infants = 0;
+        std::vector<Good> goods;
+        std::vector<Constant> constants;
+        std::vector<std::pair<std::string, double>> supports, grievances;
+        std::vector<Row> bought;
+    };
+    std::vector<Region> regions;
+    std::vector<uint32_t> output;
+    std::vector<uint8_t> corporate, government, trader;
+    std::vector<std::vector<std::string>> diseases;
+    std::vector<double> start_cash, start_deposits, delta_cash, delta_deposits, shift_hours;
+    std::vector<uint32_t> employees;
+    uint32_t food, wood, furniture, gov;
+    std::vector<Row> scratch;
+    Row list(World& world, Row object, std::string_view name);
+    static Row good_list(World& world, Row object, std::string_view name, std::string_view good);
+    static void append(World& world, Row list, double value, bool floating = true);
+    static double last(const World& world, Row list, double fallback = 0);
+    double gini(World& world, std::vector<Row>& actors) const;
+    void sample_goods(World& world, Nutrition& nutrition, const ActorOrder& order, Region& region, Row row, uint64_t turn);
+    void neutral_records(World& world, const ActorOrder& order, Region& region, Row row, uint64_t turn);
+};
+}

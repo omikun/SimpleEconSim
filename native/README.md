@@ -124,6 +124,10 @@ streams, provincial schedule and mechanism state. It runs the always-on opening
 harvest/pantry declaration, seasonal water allocation, charity donations,
 granary release, public and charitable food aid, nonfood consumption, meals,
 occupation entry, welfare, household grouping and provincial deposit interest.
+It also owns the production-off work budgets, social-class updates, opening
+cash/deposit snapshots, regional numeric histories, provincial income sealing
+and frozen-FX desk samples. History destinations are bound once; work and
+social-state loops operate on actor columns and row indexes.
 The original all-off behavior remains the reference, including side effects
 that run with gameplay gates disabled. Independent wilderness retains its
 separate inactive dynamics path.
@@ -131,12 +135,20 @@ separate inactive dynamics path.
 The comparison checks inventories, cash, hunger/calories, consumption
 multipliers, occupations, complete farm/opening-food dictionaries, water
 histories, households, located institutional stocks, charity logs and bank
-balances against 32 complete Python turns. The enriched fixture uses actual
+balances against 32 complete Python turns. It now also checks regional histories,
+work allocations, social classes, government income and FX logs. The enriched fixture uses
 resident loans, deposits and pre-stocked charities. It also writes a full
 reachable-graph difference report: **whole-state parity is not yet achieved**.
 This exposes remaining fields instead of treating the checked subset as the
 whole simulation. Python's lazy-imported global symbols also appear in that
 unfiltered diagnostic.
+
+Additional fixture switches are `--empty-settlement` (an empty province seat
+with its treasury outside the resident rows) and `--observations` (nonzero
+diseases, health, engineering/travel work, confinement, factions and carried
+history values). Exact per-capita averages use an integer-limb accumulator;
+508 numerical fixtures check the represented result bit for bit against
+Python's `statistics.mean`, including cancellation, extremes and subnormals.
 
 The continuation proof compares uninterrupted 32 turns with 16 + reload + 16,
 and with saves after every turn, including a repeated final save. It compares
@@ -148,7 +160,7 @@ pending.
 
 Remaining work includes actor journals and account sealing, government fiscal
 debt/legacy policy branches, pending obligations and petition maintenance,
-work allocations, social classes, remaining histories, food ledgers/audits,
+remaining histories, food ledgers/audits,
 world and nation closeout, farm changes after initialization and the complete
 causal event schemas. Emergency food levy policy is rejected explicitly until
 its settlement is implemented. Existing installations and scenario-specific

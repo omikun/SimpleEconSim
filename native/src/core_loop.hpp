@@ -10,6 +10,9 @@
 #include "water.hpp"
 #include "schedule.hpp"
 #include "trace_writer.hpp"
+#include "core_histories.hpp"
+#include "core_closeout.hpp"
+#include "work_allocation.hpp"
 
 namespace coc {
 // Integration loop under validation. Core bookkeeping and event parity are
@@ -39,6 +42,10 @@ private:
     Wealth wealth;
     Charity charity;
     OccupationEntry occupation;
+    SocialStatus social;
+    CoreHistories histories;
+    CoreCloseout closeout;
+    WorkAllocation work;
     std::vector<uint8_t> settled, update_multiplier;
     std::vector<Row> group_members;
     void emit_flows(RecordWriter& evidence);

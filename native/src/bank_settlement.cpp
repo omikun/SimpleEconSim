@@ -15,6 +15,7 @@ BankSettlement::BankSettlement(World& world, Funds& accounts) : funds(accounts) 
         bank.withdrawal_cap = cap == missing ? 5 : source.numeric(cap);
         bank.capital = source.numeric(world.field(object, "capital"));
         bank.total_deposits = source.numeric(world.field(object, "total_deposits"));
+        bank.liabilities = source.numeric(world.field(object, "total_liabilities"));
         bank.base_rate = source.numeric(world.field(object, "base_deposit_interest_rate"));
         bank.rate = source.numeric(world.field(object, "deposit_interest_rate"));
         bank.earned_interest = source.numeric(world.field(object, "total_deposit_interest_paid"));
@@ -141,5 +142,10 @@ void BankSettlement::save(World& world) const {
             }
         }
     }
+}
+double BankSettlement::equity(Row row) const {
+    if (row == missing) return 0;
+    const auto& bank = banks.at(row);
+    return bank.capital + bank.total_deposits - bank.liabilities;
 }
 }

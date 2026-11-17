@@ -8,7 +8,8 @@
 namespace coc {
 CoreLoop::CoreLoop(World& state) : world(state), random(world), cache(world, random),
     opening(world), nutrition(world), consumption(world), order(world), schedule(world),
-    funds(world), banks(world, funds), institutions(world, funds), water(world), farms(world), households(world), wealth(world), charity(world, schedule), occupation(world) {
+    funds(world), banks(world, funds), institutions(world, funds), water(world), farms(world), households(world), wealth(world), charity(world, schedule), occupation(world),
+    social(world), histories(world, schedule), closeout(world, schedule), work(world) {
     turn = world.source.integer(world.source.field(world.source.root, "turn"));
     if (turn > uint64_t(INT64_MAX)) throw std::runtime_error("Native turn exceeds supported signed clock");
     Row previous = world.source.find(world.source.root, "native_execution");
@@ -56,10 +57,16 @@ void CoreLoop::step(RecordWriter& evidence) {
                 group_members.push_back(order.rows[i]);
         charity.collect(world, banks, wealth, nutrition, order, institutions, group_index);
         for (Row region : group.regions) {
-            if (!settled[region]) continue;
+            if (!settled[region]) {
+                histories.sample(world, nutrition, banks, order, opening, social, region, turn);
+                continue;
+            }
             cache.reset();
             wealth.clear_region(world, region);
+            histories.begin_region(world, banks, order, region);
             institutions.release_granary(world, nutrition, region, turn);
+            histories.capture_deltas(world, banks, region);
+            work.prepare(world, nutrition, occupation, order, region, turn);
             if (turn % 10 == 0) {
                 for (auto i = world.regions.actor_offsets[region]; i < world.regions.actor_offsets[region + 1]; ++i) {
                     Row actor = order.rows[i];
@@ -89,6 +96,7 @@ void CoreLoop::step(RecordWriter& evidence) {
             institutions.distribute_welfare(world, nutrition, order, region);
             emit_flows(evidence);
             households.rebuild(world, region, turn);
+            histories.sample(world, nutrition, banks, order, opening, social, region, turn);
         }
         // Province captures its membership before tiles shuffle and settles
         // interest before advancing the next province. Independent tiles only
@@ -97,7 +105,11 @@ void CoreLoop::step(RecordWriter& evidence) {
             for (const auto& payment : banks.pay_interest(world, world.regions.banks[group.regions.front()], group_members))
                 evidence << "{\"turn\":" << turn << ",\"kind\":\"deposit_interest\",\"actor_id\":" << payment.actor_id
                          << ",\"amount\":" << payment.amount << "}\n";
+        closeout.seal_group(world, group_index, turn);
     }
+    histories.close_world(world);
+    closeout.advance_world(world, turn);
+    evidence << "{\"turn\":" << turn << ",\"kind\":\"native_turn_completed\"}\n";
 }
 void CoreLoop::emit_flows(RecordWriter& evidence) {
     for (const auto& flow : institutions.flows) {
@@ -113,9 +125,12 @@ void CoreLoop::save() {
     institutions.save(world);
     water.save(world);
     farms.save(world);
+    work.save(world);
     households.save(world, order);
     charity.save(world);
     occupation.save(world);
+    social.save(world);
+    histories.save(world);
     nutrition.save(world);
     consumption.save(world);
     banks.save(world);
