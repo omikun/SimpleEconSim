@@ -51,6 +51,7 @@ private:
     CoreCloseout closeout;
     WorkAllocation work;
     ActorTurnTrace actor_trace;
+    MarketResults market_results;
     bool meal_market_preview;
     uint32_t food_good = UINT32_MAX;
     std::vector<uint8_t> settled, update_multiplier;

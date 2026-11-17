@@ -38,19 +38,23 @@ def main():
     parser.add_argument('--output', type=Path, required=True)
     parser.add_argument('--executable', type=Path, default=Path('tmp/native-game/coc-native'))
     parser.add_argument('--mode', choices=('core-preview', 'meal-market-preview'), default='core-preview')
+    parser.add_argument('--turns', type=int, default=32)
     args = parser.parse_args()
+    if args.turns < 2:
+        parser.error('--turns must be at least 2')
     args.output.parent.mkdir(parents=True, exist_ok=True)
     paths = [args.output.with_suffix('.full.coc'), args.output.with_suffix('.half.coc'), args.output.with_suffix('.resumed.coc'), args.output.with_suffix('.frequent.coc')]
     results = []
-    for source, target, turns in [(args.input, paths[0], 32), (args.input, paths[1], 16), (paths[1], paths[2], 16)]:
+    half = args.turns // 2
+    for source, target, turns in [(args.input, paths[0], args.turns), (args.input, paths[1], half), (paths[1], paths[2], args.turns - half)]:
         result = subprocess.run([str(args.executable), args.mode, str(source), str(target), str(turns)],
                                 check=True, text=True, capture_output=True)
         results.append(json.loads(result.stdout))
-    result = subprocess.run([str(args.executable), args.mode, str(args.input), str(paths[3]), '32', '1'],
+    result = subprocess.run([str(args.executable), args.mode, str(args.input), str(paths[3]), str(args.turns), '1'],
                             check=True, text=True, capture_output=True)
     results.append(json.loads(result.stdout))
     full, resumed = read_snapshot(paths[0]), read_snapshot(paths[2])
-    if full['turn'] != 32 or resumed['turn'] != 32:
+    if full['turn'] != args.turns or resumed['turn'] != args.turns:
         raise AssertionError('Native continuation clock differs')
     left, right = reachable_graph(full['state']), reachable_graph(resumed['state'])
     if left != right:

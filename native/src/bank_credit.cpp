@@ -53,13 +53,13 @@ double BankSettlement::loan_due(World& world, Row borrower) const {
     }
     return total.value();
 }
-double BankSettlement::repay_loans(World& world, Row row, Row borrower) {
+double BankSettlement::repay_loans(World& world, Row row, Row borrower, double* interest_result) {
     auto& bank = banks.at(row);
     borrower = world.resolve(borrower);
     Row account = funds.bind(borrower);
     double due = loan_due(world, borrower);
     if (funds.cash(account) < due) withdraw(world, row, borrower, due - funds.cash(account));
-    double remaining_cash = std::max(0.0, funds.cash(account)), total = 0;
+    double remaining_cash = std::max(0.0, funds.cash(account)), total = 0, interest_total = 0;
     Row items = world.source.field(world.resolve(world.field(borrower, "loans")), "items");
     std::vector<Row> active;
     for (uint32_t i = 0; i < world.source.nodes[items].count; ++i) {
@@ -81,12 +81,14 @@ double BankSettlement::repay_loans(World& world, Row row, Row borrower) {
             bank.liabilities -= principal_paid;
             bank.capital += interest_paid;
             bank.total_interest_earned += interest_paid;
+            interest_total += interest_paid;
             bank.loans_changed = true;
             total += payment; remaining_cash -= payment; paid += principal_paid;
         }
         if (paid < principle) active.push_back(ref);
     }
     if (total > 0) funds.change(account, -total);
+    if (interest_result) *interest_result = interest_total;
     world.set_attribute(borrower, "loans", world.new_list(active));
     return total;
 }

@@ -32,7 +32,7 @@ double price(const World& world, const std::unordered_map<std::string, Row>& all
 void prepare_market_finance(World& world, BankSettlement& banks, const ActorOrder& order,
                             const Households& households, const Nutrition& nutrition,
                             const Consumption& consumption, Row region, uint64_t turn,
-                            double cost_of_living, RecordWriter* evidence) {
+                            double cost_of_living, RecordWriter* evidence, MarketResults* results) {
     Row tile = world.regions.objects.at(region), bank = world.regions.banks.at(region);
     if (bank == missing) throw std::runtime_error("Market financing requires a bank");
     auto all = recipes(world, tile);
@@ -59,7 +59,9 @@ void prepare_market_finance(World& world, BankSettlement& banks, const ActorOrde
         Row actor = order.rows[i], object = world.actors.objects[actor];
         if (!world.actors.alive[actor] || world.flag(object, "military_unit_id")) continue;
         fund(actor, banks.loan_due(world, object));
-        double repayment = banks.repay_loans(world, bank, object);
+        double interest = 0;
+        double repayment = banks.repay_loans(world, bank, object, &interest);
+        if (results) results->interest(actor, interest);
         if (repayment > 0 && evidence) *evidence << "{\"turn\":" << turn << ",\"kind\":\"bank_loan_repayment\",\"actor_id\":"
                                                  << world.actors.ids[actor] << ",\"amount\":" << repayment << "}\n";
         if (world.flag(object, "business_closed")) {

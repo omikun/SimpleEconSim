@@ -119,8 +119,8 @@ uses the Python authority during migration.
 diagnostic for the post-payroll food auction inside the existing core turn.
 It writes purchases and paid-price observations and emits `market_sale`
 records. It runs initial financing for borrowers within the temporary loss
-window; sealing accounts and advancing the consecutive loss clock remain
-unimplemented. It does not run the initial goods auction, profitability
+window and tracks a provisional consecutive loss clock using the sales and
+loan interest currently implemented. It does not run the initial goods auction, profitability
 assessment after the loss window, public market purchases, or market price discovery, so it does not
 represent a complete local-market turn or Python market parity. Trader export
 offers and other unported cases may be rejected. The `isolate:local_market`
