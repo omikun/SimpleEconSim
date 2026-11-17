@@ -1,0 +1,610 @@
+{
+  "seed": 4243,
+  "prototype": "baseline",
+  "trace": true,
+  "revision": "ae8a844995298d6ba3fc3cc1e382bfb11592c6c6",
+  "source_signature": "a35d2eeb6400710bbec80ad7a0ee6d31a708bc62ad516c92699390483b445e2e",
+  "source_unchanged": true,
+  "tiles": 81,
+  "construction_seconds": 0.07414108305238187,
+  "turns": [
+    {
+      "turn": 1,
+      "seconds": 0.24467275012284517,
+      "process_seconds": 0.23660300000000012,
+      "thread_seconds": 0.22750975000000007,
+      "profiled": false,
+      "people": 922,
+      "actors": 927,
+      "firms": 0
+    },
+    {
+      "turn": 2,
+      "seconds": 0.18089570803567767,
+      "process_seconds": 0.17893599999999998,
+      "thread_seconds": 0.17049045800000018,
+      "profiled": false,
+      "people": 922,
+      "actors": 927,
+      "firms": 0
+    },
+    {
+      "turn": 3,
+      "seconds": 0.17533849994651973,
+      "process_seconds": 0.17808500000000005,
+      "thread_seconds": 0.16964483400000008,
+      "profiled": false,
+      "people": 922,
+      "actors": 927,
+      "firms": 0
+    },
+    {
+      "turn": 4,
+      "seconds": 0.18078220798633993,
+      "process_seconds": 0.18672599999999973,
+      "thread_seconds": 0.17795491600000002,
+      "profiled": false,
+      "people": 922,
+      "actors": 927,
+      "firms": 0
+    },
+    {
+      "turn": 5,
+      "seconds": 0.16725008306093514,
+      "process_seconds": 0.17253499999999988,
+      "thread_seconds": 0.16419916599999995,
+      "profiled": false,
+      "people": 922,
+      "actors": 927,
+      "firms": 0
+    },
+    {
+      "turn": 6,
+      "seconds": 0.1794014999177307,
+      "process_seconds": 0.18321500000000013,
+      "thread_seconds": 0.1747548750000001,
+      "profiled": false,
+      "people": 922,
+      "actors": 927,
+      "firms": 0
+    },
+    {
+      "turn": 7,
+      "seconds": 0.17618154105730355,
+      "process_seconds": 0.1812400000000003,
+      "thread_seconds": 0.1730879999999999,
+      "profiled": false,
+      "people": 922,
+      "actors": 927,
+      "firms": 0
+    },
+    {
+      "turn": 8,
+      "seconds": 0.18349874997511506,
+      "process_seconds": 0.18963700000000028,
+      "thread_seconds": 0.1810663749999999,
+      "profiled": false,
+      "people": 922,
+      "actors": 927,
+      "firms": 0
+    },
+    {
+      "turn": 9,
+      "seconds": 0.22116883285343647,
+      "process_seconds": 0.20412600000000003,
+      "thread_seconds": 0.19590445899999986,
+      "profiled": false,
+      "people": 922,
+      "actors": 927,
+      "firms": 0
+    },
+    {
+      "turn": 10,
+      "seconds": 0.1988035838585347,
+      "process_seconds": 0.20010899999999987,
+      "thread_seconds": 0.19154908400000004,
+      "profiled": false,
+      "people": 922,
+      "actors": 927,
+      "firms": 0
+    },
+    {
+      "turn": 11,
+      "seconds": 0.16297787497751415,
+      "process_seconds": 0.16967799999999977,
+      "thread_seconds": 0.16180150000000015,
+      "profiled": false,
+      "people": 922,
+      "actors": 927,
+      "firms": 0
+    },
+    {
+      "turn": 12,
+      "seconds": 0.18284816714003682,
+      "process_seconds": 0.1847669999999999,
+      "thread_seconds": 0.17632404200000007,
+      "profiled": false,
+      "people": 922,
+      "actors": 927,
+      "firms": 0
+    },
+    {
+      "turn": 13,
+      "seconds": 0.18576054088771343,
+      "process_seconds": 0.18596699999999977,
+      "thread_seconds": 0.17752287499999975,
+      "profiled": false,
+      "people": 922,
+      "actors": 927,
+      "firms": 0
+    },
+    {
+      "turn": 14,
+      "seconds": 0.18062649993225932,
+      "process_seconds": 0.18692299999999973,
+      "thread_seconds": 0.17814637499999986,
+      "profiled": false,
+      "people": 922,
+      "actors": 927,
+      "firms": 0
+    },
+    {
+      "turn": 15,
+      "seconds": 0.18537333281710744,
+      "process_seconds": 0.18982899999999958,
+      "thread_seconds": 0.18038391700000034,
+      "profiled": false,
+      "people": 922,
+      "actors": 927,
+      "firms": 0
+    },
+    {
+      "turn": 16,
+      "seconds": 0.2060425418894738,
+      "process_seconds": 0.21074099999999962,
+      "thread_seconds": 0.2021120000000005,
+      "profiled": false,
+      "people": 922,
+      "actors": 927,
+      "firms": 0
+    },
+    {
+      "turn": 17,
+      "seconds": 0.19347024988383055,
+      "process_seconds": 0.19437300000000057,
+      "thread_seconds": 0.18489691699999966,
+      "profiled": false,
+      "people": 922,
+      "actors": 927,
+      "firms": 0
+    },
+    {
+      "turn": 18,
+      "seconds": 0.1824270838405937,
+      "process_seconds": 0.18696599999999997,
+      "thread_seconds": 0.17879695900000048,
+      "profiled": false,
+      "people": 922,
+      "actors": 927,
+      "firms": 0
+    },
+    {
+      "turn": 19,
+      "seconds": 0.19665766693651676,
+      "process_seconds": 0.20254899999999942,
+      "thread_seconds": 0.19179812500000004,
+      "profiled": false,
+      "people": 922,
+      "actors": 927,
+      "firms": 0
+    },
+    {
+      "turn": 20,
+      "seconds": 0.1984414579346776,
+      "process_seconds": 0.1973419999999999,
+      "thread_seconds": 0.18796358300000016,
+      "profiled": false,
+      "people": 922,
+      "actors": 927,
+      "firms": 0
+    },
+    {
+      "turn": 21,
+      "seconds": 0.2090676671359688,
+      "process_seconds": 0.21566799999999997,
+      "thread_seconds": 0.2055539160000004,
+      "profiled": false,
+      "people": 922,
+      "actors": 927,
+      "firms": 0
+    },
+    {
+      "turn": 22,
+      "seconds": 0.2389441670384258,
+      "process_seconds": 0.2410489999999994,
+      "thread_seconds": 0.23072312499999992,
+      "profiled": false,
+      "people": 922,
+      "actors": 927,
+      "firms": 0
+    },
+    {
+      "turn": 23,
+      "seconds": 0.19231475004926324,
+      "process_seconds": 0.1981780000000004,
+      "thread_seconds": 0.18854320800000046,
+      "profiled": false,
+      "people": 922,
+      "actors": 927,
+      "firms": 0
+    },
+    {
+      "turn": 24,
+      "seconds": 0.17752650007605553,
+      "process_seconds": 0.1856939999999998,
+      "thread_seconds": 0.17638525000000005,
+      "profiled": false,
+      "people": 922,
+      "actors": 927,
+      "firms": 0
+    },
+    {
+      "turn": 25,
+      "seconds": 0.1795857499819249,
+      "process_seconds": 0.1873560000000003,
+      "thread_seconds": 0.17792216599999922,
+      "profiled": false,
+      "people": 922,
+      "actors": 927,
+      "firms": 0
+    },
+    {
+      "turn": 26,
+      "seconds": 0.1959522501565516,
+      "process_seconds": 0.20175300000000007,
+      "thread_seconds": 0.19167391700000014,
+      "profiled": false,
+      "people": 922,
+      "actors": 927,
+      "firms": 0
+    },
+    {
+      "turn": 27,
+      "seconds": 0.2226659159641713,
+      "process_seconds": 0.22845799999999983,
+      "thread_seconds": 0.21921575000000004,
+      "profiled": false,
+      "people": 922,
+      "actors": 927,
+      "firms": 0
+    },
+    {
+      "turn": 28,
+      "seconds": 0.20086941705085337,
+      "process_seconds": 0.20798699999999926,
+      "thread_seconds": 0.19805808299999939,
+      "profiled": false,
+      "people": 922,
+      "actors": 927,
+      "firms": 0
+    },
+    {
+      "turn": 29,
+      "seconds": 0.2268368338700384,
+      "process_seconds": 0.2317450000000001,
+      "thread_seconds": 0.22031216600000025,
+      "profiled": false,
+      "people": 922,
+      "actors": 927,
+      "firms": 0
+    },
+    {
+      "turn": 30,
+      "seconds": 0.2749290829524398,
+      "process_seconds": 0.22326900000000016,
+      "thread_seconds": 0.2133625420000005,
+      "profiled": false,
+      "people": 922,
+      "actors": 927,
+      "firms": 0
+    },
+    {
+      "turn": 31,
+      "seconds": 0.2265977500937879,
+      "process_seconds": 0.20066499999999987,
+      "thread_seconds": 0.1913079170000005,
+      "profiled": false,
+      "people": 922,
+      "actors": 927,
+      "firms": 0
+    },
+    {
+      "turn": 32,
+      "seconds": 0.3802741658873856,
+      "process_seconds": 0.3420140000000007,
+      "thread_seconds": 0.33207149999999963,
+      "profiled": false,
+      "people": 922,
+      "actors": 927,
+      "firms": 0
+    }
+  ],
+  "latency": {
+    "turns": 32,
+    "mean": 0.20338072260346962,
+    "median": 0.1928924999665469,
+    "p95": 0.2749290829524398,
+    "maximum": 0.3802741658873856,
+    "below_one_second": 32
+  },
+  "last_ten_latency": {
+    "turns": 10,
+    "mean": 0.22775524160824717,
+    "median": 0.21176766650751233,
+    "p95": 0.3802741658873856,
+    "maximum": 0.3802741658873856,
+    "below_one_second": 10
+  },
+  "profiles": [],
+  "prototype_counts": {},
+  "flags": {
+    "nation_ai": false,
+    "construction_projects": false,
+    "private_technology_adoption": false,
+    "wage_quotes": false,
+    "trade_epidemic_spread": false,
+    "migration": false,
+    "frontier_claims": false,
+    "regime": false,
+    "military": false,
+    "wars": false,
+    "diplomacy": false,
+    "innovation": false,
+    "popular_resistance": false,
+    "imperialism": false,
+    "sovereign_bonds": false,
+    "scenario_progression": false,
+    "workhouse": false,
+    "elite_planning": false,
+    "career_mobility": false,
+    "workplace_resistance": false,
+    "foraging": false,
+    "wilderness": false,
+    "feudal_tribute": false,
+    "abundance": false,
+    "national_food_logistics": false,
+    "food_spoilage": false,
+    "food_relief": false,
+    "household_food": false,
+    "taxation": false,
+    "profits": false,
+    "household_lifecycle": false,
+    "local_market": false,
+    "labor_market": false,
+    "wages": false,
+    "production": false,
+    "independent_input_requests": false,
+    "forex": false,
+    "regional_trade": false,
+    "land_rent": false,
+    "crop_credit": false,
+    "crop_share_tenancy": false,
+    "alienation": false,
+    "pollution": false,
+    "disease": false,
+    "factions": false,
+    "unrest": false
+  },
+  "sampling": null,
+  "gc_thresholds": [
+    56000,
+    10,
+    10
+  ],
+  "thread_switch_interval": 9.999999999999999e-05,
+  "allocator": "default",
+  "python_hash_seed": "0",
+  "python_trace_rows": false,
+  "python_farm_work": false,
+  "python_freeze": false,
+  "legacy_careers": false,
+  "career_reference": null,
+  "gameplay_profile": "core",
+  "final_gc_charged": true,
+  "peak_rss_bytes": 253001728,
+  "settings": {
+    "mode": "active",
+    "max_decisions": 3,
+    "horizon": 4,
+    "max_states": 200,
+    "world_max_states": 2000,
+    "replans": 2
+  },
+  "metrics_digest": "e1322414fc7083782ad02f30707938a7e17d81fa622c338336f996651aaa2cfe",
+  "python_rng": "5404cd1260bcfdcd555cd63993aa5b1924970d340c1ba9f95e9eb9e774e2c5fc",
+  "numpy_rng": "a9e64ea95edde1734abbb9c2b4e28caff70f5b879a606fbe5dbfcee82fba57f2",
+  "violations": [],
+  "recording_signature": "1ac197dd383328b8d7093c4fff6a7ba39b960c6b92a1cdbd208d1c34279eab22",
+  "native_source_signature": "a7d77c5ce3888db25bc837fa04b7f7e80373248c7b7fb66ca8c735da3c5d3352",
+  "native_binary_signature": "ec37afd19fa2360e791ca3ff7fa9dcef1b00b965bdbcc23e886b19778a356c21",
+  "native_source_unchanged": true,
+  "kernel_source_signature": "05ef20c186a0c0893f1c35aaf8607efc58b5245eb7356c88f22bcbbddfdf71fe",
+  "kernel_binary_signature": "e40b2afdcb096ca5e87362668aeb0b813495cda0b1e3c368ec6279d1a337c921",
+  "kernel_source_unchanged": true,
+  "kernel_binary_unchanged": true,
+  "native_binary_unchanged": true,
+  "recording_source_unchanged": true,
+  "notes": [
+    "Full 81-tile world; all gameplay flags retained, active planning.",
+    "No UI, HTTP server or economic-inspector recorder.",
+    "Construction, output collection and state diagnostics are outside measured steps.",
+    "cProfile distorts timing; profiled turns are excluded from latency summaries."
+  ],
+  "observation_caches": [
+    {
+      "name": "career_switch_hurdle_and_cooldown",
+      "calls": 0,
+      "hits": 0,
+      "evaluations": 0
+    },
+    {
+      "name": "business_food_target",
+      "calls": 0,
+      "hits": 0,
+      "evaluations": 0
+    },
+    {
+      "name": "independent_food_inputs",
+      "calls": 0,
+      "hits": 0,
+      "evaluations": 0
+    },
+    {
+      "name": "protected_food",
+      "calls": 0,
+      "hits": 0,
+      "evaluations": 0
+    },
+    {
+      "name": "food_surplus",
+      "calls": 0,
+      "hits": 0,
+      "evaluations": 0
+    },
+    {
+      "name": "commons_access",
+      "calls": 0,
+      "hits": 0,
+      "evaluations": 0
+    },
+    {
+      "name": "capacity",
+      "calls": 0,
+      "hits": 0,
+      "evaluations": 0
+    },
+    {
+      "name": "_eligible_users",
+      "calls": 0,
+      "hits": 0,
+      "evaluations": 0
+    },
+    {
+      "name": "potential",
+      "calls": 0,
+      "hits": 0,
+      "evaluations": 0
+    },
+    {
+      "name": "effective_access",
+      "calls": 59599,
+      "hits": 0,
+      "evaluations": 59599
+    },
+    {
+      "name": "_due_cash_totals",
+      "calls": 0,
+      "hits": 0,
+      "evaluations": 0
+    },
+    {
+      "name": "operating_outlook",
+      "calls": 0,
+      "hits": 0,
+      "evaluations": 0
+    },
+    {
+      "name": "living_actors",
+      "calls": 0,
+      "hits": 0,
+      "evaluations": 0
+    },
+    {
+      "name": "_by_operator",
+      "calls": 0,
+      "hits": 0,
+      "evaluations": 0
+    },
+    {
+      "name": "planting_demand",
+      "calls": 0,
+      "hits": 0,
+      "evaluations": 0
+    },
+    {
+      "name": "seed_gap",
+      "calls": 0,
+      "hits": 0,
+      "evaluations": 0
+    },
+    {
+      "name": "_seed_requirements",
+      "calls": 0,
+      "hits": 0,
+      "evaluations": 0
+    },
+    {
+      "name": "farm_return",
+      "calls": 0,
+      "hits": 0,
+      "evaluations": 0
+    },
+    {
+      "name": "demand",
+      "calls": 0,
+      "hits": 0,
+      "evaluations": 0
+    },
+    {
+      "name": "working_adult",
+      "calls": 29664,
+      "hits": 0,
+      "evaluations": 29664
+    },
+    {
+      "name": "profession",
+      "calls": 98044,
+      "hits": 0,
+      "evaluations": 98044
+    },
+    {
+      "name": "_budgeted_rows",
+      "calls": 0,
+      "hits": 0,
+      "evaluations": 0
+    },
+    {
+      "name": "household_plan_view",
+      "calls": 0,
+      "hits": 0,
+      "evaluations": 0
+    },
+    {
+      "name": "_household_order_book",
+      "calls": 0,
+      "hits": 0,
+      "evaluations": 0
+    }
+  ],
+  "career_kernel": {
+    "frames": 0,
+    "people": 0,
+    "candidate_capacity": 0
+  },
+  "recording": {
+    "encoder": "pyrjson",
+    "path": "/private/tmp/coc-gameplay-clean/tmp/traces/2ad6ff6837674f8fa28631303b8a877f-1.ctr",
+    "bytes": 10155225,
+    "writer_stats": {
+      "packed_frames": 399,
+      "raw_frames": 0,
+      "covered_snapshots": 0,
+      "explicit_snapshots": 11144,
+      "logical_records": 102752
+    },
+    "events": 102752,
+    "expanded_events": 169253,
+    "digest": "616511104a45a0f99c70ab89aadad6a8d0e0ef44efd79397e44cf9bb7a06bc34"
+  },
+  "state_signature": "f14687ce05b383c0b52b9d987a03eeda13cb446f5b33bb8aa6e55d745f38511f"
+}

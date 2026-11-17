@@ -47,6 +47,10 @@ class GameplayFlagsTests(unittest.TestCase):
 
     def test_core_profile_advances_with_all_optional_mechanisms_off(self):
         flags = resolve_gameplay_flags(profile='core')
+        profile_server = SimServer(seed=612, terrain_seed=612, nation_seed=612,
+                                   topology='hex', trace_enabled=False,
+                                   gameplay_profile='core')
+        self.assertFalse(any(profile_server.gameplay_flags.as_dict().values()))
         server = SimServer(seed=612, terrain_seed=612, nation_seed=612,
                            topology='hex', scenario_id='labor_frontier_rivalry',
                            trace_enabled=False, gameplay_flags=flags,

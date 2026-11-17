@@ -92,6 +92,7 @@ def run(args):
     started = time.perf_counter()
     server = SimServer(seed=args.seed, terrain_seed=args.seed, nation_seed=args.seed,
                        topology='hex', trace_enabled=args.trace,
+                       gameplay_profile=args.gameplay_profile,
                        elite_planning_config=ElitePlanningConfig(mode='active'))
     construction = time.perf_counter()-started
     gc_thresholds = gc.get_threshold()
@@ -168,6 +169,7 @@ def run(args):
             python_freeze=args.python_freeze,
             legacy_careers=args.legacy_careers,
             career_reference=career_reference if args.legacy_careers else None,
+            gameplay_profile=server.gameplay_profile,
             final_gc_charged=args.gc_threshold0 is not None or args.final_gc,
             peak_rss_bytes=resource.getrusage(resource.RUSAGE_SELF).ru_maxrss *
                            (1 if sys.platform == 'darwin' else 1024),
@@ -242,6 +244,7 @@ def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument('--seed',type=int,default=4243)
     p.add_argument('--turns',type=int,default=32)
+    p.add_argument('--gameplay-profile', choices=('full', 'core'), default='full')
     p.add_argument('--profile-turns',type=int,nargs='*',default=[])
     p.add_argument('--sample-turns',type=int,nargs='*',default=[], help='Wall-stack sampling instead of native timing on selected turns')
     p.add_argument('--trace',action='store_true')
