@@ -157,6 +157,9 @@ Local auctions and public food purchases also write to the ledger. Imported
 sales link the buyer's payment to the seller's cash or foreign wallet receipt,
 and export purchases carry the acquisition ID and unit cost into their cargo.
 The funded demand forecast now reads recent purchases from this ledger.
+FX settlement records desk matches as one linked cash and wallet transfer and
+records bank conversions separately. Traders repatriate residual balances
+before buying foreign working capital for the next turn.
 
 ```sh
 tmp/native-game/coc-native core-preview tmp/native-game/world.coc tmp/native-game/turn32.coc 32

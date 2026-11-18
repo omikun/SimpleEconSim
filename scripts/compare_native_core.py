@@ -166,7 +166,8 @@ def main():
     def market_totals(events):
         totals = {}
         observed = {'spot_sale', 'freight', 'shipment_departure', 'shipment_arrival',
-                    'market_sale_cash_receipt', 'wallet_transfer_in', 'wallet_transfer_out'}
+                    'market_sale_cash_receipt', 'wallet_transfer_in', 'wallet_transfer_out',
+                    'fx_conversion', 'fx_order_cash_transfer'}
         for event in events:
             if event['kind'] not in observed or event['turn'] <= 0:
                 continue
