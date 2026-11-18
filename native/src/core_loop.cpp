@@ -216,7 +216,9 @@ void CoreLoop::step(RecordWriter& evidence) {
                 world.set_attribute(world.regions.objects[region], "food_after_payroll_units", world.source.add_integer(sale.units));
             }
             histories.capture_deltas(world, banks, region);
+            institutions.settle_fiscal_reserve(world, banks, region, turn, evidence);
             if (turn % 10 == 0) {
+                wealth.refresh_loan_principles(world, region);
                 for (auto i = world.regions.actor_offsets[region]; i < world.regions.actor_offsets[region + 1]; ++i) {
                     Row actor = order.rows[i];
                     if (!update_multiplier[actor]) continue;

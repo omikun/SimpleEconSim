@@ -60,7 +60,7 @@ void prepare_market_finance(World& world, BankSettlement& banks, const ActorOrde
         // consecutive-loss grace period is exhausted, None does not qualify
         // for more credit, but it does not abort the market turn.
         if (!limit.available) limit = {true, 0};
-        double amount = banks.issue_loan(world, bank, object, requested, limit.amount, turn);
+        double amount = banks.issue_loan(world, bank, object, requested, limit.amount, turn, region);
         if (amount > 0 && evidence) *evidence << "{\"turn\":" << turn << ",\"kind\":\"bank_loan\",\"actor_id\":"
                                               << world.actors.ids[actor] << ",\"amount\":" << amount << "}\n";
         return amount;

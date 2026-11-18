@@ -225,6 +225,8 @@ def main():
             compare(f'{tile.name}:government_stocks', tile.gov.food_by_site_milli, decode(government['food_by_site_milli']))
             compare(f'{tile.name}:government_income', tile.gov.income_log, decode(government['income_log']))
             compare(f'{tile.name}:pending_government_income', tile.gov._income_pending, decode(government['_income_pending']))
+            for name in ('borrow_log', 'tax_rate', 'tax_rate_log'):
+                compare(f'{tile.name}:government.{name}', getattr(tile.gov, name), decode(government[name]))
         exchanges = dict(objects[native_tile['forex_desks']['ref']]['items'])
         for destination, desk in tile.forex_desks.items():
             native_desk = objects[exchanges[destination]['ref']]['fields']
