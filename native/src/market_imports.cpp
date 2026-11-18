@@ -1,4 +1,5 @@
 #include "market_imports.hpp"
+#include "ordering.hpp"
 #include <algorithm>
 #include <cmath>
 
@@ -147,14 +148,14 @@ double import_ask(const World& world, Row destination, Row source, Row trader, R
 }
 }
 
-std::vector<MarketSellOrder> delivered_import_orders(const World& world, Row destination,
+std::vector<MarketSellOrder> delivered_import_orders(const World& world, const ActorOrder& order, Row destination,
                                                       uint32_t good, std::string_view name,
                                                       double reference) {
     std::vector<MarketSellOrder> result;
     Row destination_name = world.attribute(destination, "name");
     std::string_view destination_text = destination_name == missing ? std::string_view{} :
         world.source.string(destination_name);
-    for (Row actor = 0; actor < world.actors.objects.size(); ++actor) {
+    for (Row actor : order.rows) {
         Row trader = world.actors.objects[actor];
         if (!world.actors.alive[actor] || !world.flag(trader, "is_trader")) continue;
         Row assigned = value(world, trader, "destination_region");

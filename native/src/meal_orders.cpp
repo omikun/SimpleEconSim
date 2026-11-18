@@ -121,7 +121,7 @@ MealOrders generate_meal_orders(World& world, const ActorOrder& order,
     }
     if (food_good != UINT32_MAX) {
         try {
-            auto imports = delivered_import_orders(world, tile, food_good, "food", reference);
+            auto imports = delivered_import_orders(world, order, tile, food_good, "food", reference);
             result.sellers.insert(result.sellers.end(), imports.begin(), imports.end());
         } catch (const std::exception& error) {
             throw std::runtime_error("Food import order generation failed: " + std::string(error.what()));

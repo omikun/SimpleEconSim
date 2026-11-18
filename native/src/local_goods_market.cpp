@@ -5,6 +5,7 @@
 #include "market_quotes.hpp"
 #include "market_settlement.hpp"
 #include "market_imports.hpp"
+#include "ordering.hpp"
 #include "world_goods_orders.hpp"
 #include "world_market_price.hpp"
 #include <algorithm>
@@ -128,7 +129,7 @@ Row enum_cell(World& world, Row dictionary, std::string_view name) {
     }
     return missing;
 }
-void clear_transport(World& world, MarketResults& results, MarketSales& sales,
+void clear_transport(World& world, MarketResults& results, MarketSales& sales, const ActorOrder& order,
                      Row region, uint64_t turn, RecordWriter* evidence) {
     Row tile = world.regions.objects[region], recipe = recipe_for(world, region, "transport");
     if (recipe == missing) return;
@@ -139,7 +140,8 @@ void clear_transport(World& world, MarketResults& results, MarketSales& sales,
     int64_t bids_total = 0, asks_total = 0;
     std::vector<MarketBuyOrder> buyers;
     std::vector<MarketSellOrder> sellers;
-    for (Row actor = world.regions.actor_offsets[region]; actor < world.regions.actor_offsets[region + 1]; ++actor) {
+    for (Row member = world.regions.actor_offsets[region]; member < world.regions.actor_offsets[region + 1]; ++member) {
+        Row actor = order.rows[member];
         Row object = world.actors.objects[actor];
         if (!world.actors.alive[actor]) continue;
         if (world.flag(object, "is_trader")) {
@@ -211,7 +213,7 @@ void clear_transport(World& world, MarketResults& results, MarketSales& sales,
 }
 
 void clear_local_goods(World& world, BankSettlement& banks, const Consumption& consumption,
-                       const Nutrition& nutrition,
+                       const Nutrition& nutrition, const ActorOrder& order,
                        MarketResults& results, MarketSales& sales, Row region, uint64_t turn,
                        RecordWriter* evidence, TradeMarketSales* trade_sales) {
     Row tile = world.regions.objects.at(region), bank = world.regions.banks.at(region);
@@ -228,7 +230,8 @@ void clear_local_goods(World& world, BankSettlement& banks, const Consumption& c
         Row import_only = world.dictionary_find(current_recipe, "import_only");
         if (import_only != missing && world.source.nodes[import_only].tag == 't') continue;
         bool active = false;
-        for (Row actor = world.regions.actor_offsets[region]; actor < world.regions.actor_offsets[region + 1]; ++actor) {
+        for (Row member = world.regions.actor_offsets[region]; member < world.regions.actor_offsets[region + 1]; ++member) {
+            Row actor = order.rows[member];
             if (!world.actors.alive[actor]) continue;
             Row object = world.actors.objects[actor];
             if (name_of(world, world.field(object, "output")) == good ||
@@ -251,7 +254,8 @@ void clear_local_goods(World& world, BankSettlement& banks, const Consumption& c
         std::vector<MarketBuyOrder> buyers;
         std::vector<MarketSellOrder> sellers;
         int64_t total_bids = 0, total_asks = 0;
-        for (Row actor = world.regions.actor_offsets[region]; actor < world.regions.actor_offsets[region + 1]; ++actor) {
+        for (Row member = world.regions.actor_offsets[region]; member < world.regions.actor_offsets[region + 1]; ++member) {
+            Row actor = order.rows[member];
             Row object = world.actors.objects[actor];
             if (!world.actors.alive[actor] || world.flag(object, "military_unit_id") ||
                 world.flag(object, "business_closed")) continue;
@@ -322,7 +326,7 @@ void clear_local_goods(World& world, BankSettlement& banks, const Consumption& c
                 sellers.push_back({actor, world.actors.ids[actor], offer, ask});
             }
         }
-        auto imports = delivered_import_orders(world, tile, commodity_id(world, good), good, reference);
+        auto imports = delivered_import_orders(world, order, tile, commodity_id(world, good), good, reference);
         for (const auto& imported : imports) {
             if (imported.quantity > INT64_MAX - total_asks)
                 throw std::runtime_error("Imported market ask total overflow");
@@ -372,6 +376,6 @@ void clear_local_goods(World& world, BankSettlement& banks, const Consumption& c
         else price.update(turn, ratio);
         price.save();
     }
-    clear_transport(world, results, sales, region, turn, evidence);
+    clear_transport(world, results, sales, order, region, turn, evidence);
 }
 }

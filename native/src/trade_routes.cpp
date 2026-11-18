@@ -52,8 +52,8 @@ Row good_property(const World& world, Row good, std::string_view key) {
 }
 }
 
-TradeRoutes::TradeRoutes(World& state, Funds& accounts, InstitutionFood& public_food)
-    : world(state), funds(accounts), institutions(public_food) {
+TradeRoutes::TradeRoutes(World& state, Funds& accounts, InstitutionFood& public_food, const ActorOrder& order)
+    : world(state), funds(accounts), institutions(public_food), actor_order(order) {
     Row list = world.source.field(world.source.root, "goods");
     Row values = world.source.nodes[list].tag == 'l' ? list : items(world, list);
     for (uint32_t i = 0; i < world.source.nodes[values].count; ++i) {
@@ -166,7 +166,8 @@ void TradeRoutes::repoint_traders() {
         const auto actor_begin = world.regions.actor_offsets[source_index];
         const auto actor_end = world.regions.actor_offsets[source_index + 1];
         std::unordered_map<uint64_t, int64_t> input_demand;
-        for (Row actor_row = actor_begin; actor_row < actor_end; ++actor_row) {
+        for (Row member = actor_begin; member < actor_end; ++member) {
+            Row actor_row = actor_order.rows[member];
             Row trader = world.actors.objects[actor_row];
             if (!world.flag(trader, "is_trader") || !world.actors.alive[actor_row]) continue;
             Row best_destination = missing, best_good = missing;
@@ -689,7 +690,7 @@ void TradeRoutes::resolve_parked(uint64_t turn) {
         region_indices.reserve(regions.size());
         for (Row i = 0; i < regions.size(); ++i)
             region_indices.emplace(text_or_empty(world, world.attribute(regions[i], "name")), i);
-        for (Row actor = 0; actor < world.actors.objects.size(); ++actor) {
+        for (Row actor : actor_order.rows) {
             Row trader = world.actors.objects[actor];
             if (!world.actors.alive[actor] || !world.flag(trader, "is_trader")) continue;
             Row buckets = items(world, field_or_attribute(world, trader, "parked_foreign"));
@@ -782,7 +783,8 @@ void TradeRoutes::settle_away_trader_food(uint64_t turn, RecordWriter& evidence)
             const auto source_end = world.regions.actor_offsets[source_index + 1];
             const auto destination_begin = world.regions.actor_offsets[destination_index];
             const auto destination_end = world.regions.actor_offsets[destination_index + 1];
-            for (Row trader_row = source_begin; trader_row < source_end; ++trader_row) {
+            for (Row member = source_begin; member < source_end; ++member) {
+                Row trader_row = actor_order.rows[member];
                 Row trader = world.actors.objects[trader_row];
                 if (!world.flag(trader, "is_trader") ||
                     text_or_empty(world, field_or_attribute(world, trader, "home_region")) !=
@@ -795,7 +797,8 @@ void TradeRoutes::settle_away_trader_food(uint64_t turn, RecordWriter& evidence)
                 int64_t affordable = static_cast<int64_t>(std::clamp(std::floor(balance / price), 0.0, 8.0));
                 int64_t to_buy = std::min(8 * food_scale - trader_food, affordable * food_scale);
                 int64_t bought = 0;
-                for (Row seller_row = destination_begin; seller_row < destination_end && bought < to_buy; ++seller_row) {
+                for (Row seller_member = destination_begin; seller_member < destination_end && bought < to_buy; ++seller_member) {
+                    Row seller_row = actor_order.rows[seller_member];
                     Row seller = world.actors.objects[seller_row];
                     if (world.flag(seller, "is_trader") ||
                         text_or_empty(world, good_property(world, world.field(seller, "output"), "name")) != "food") continue;
@@ -865,7 +868,8 @@ void TradeRoutes::post_exports(Row region_index, uint64_t turn, MarketResults* r
         carrier = carrier == missing || world.source.is_null(carrier) ? missing : world.resolve(carrier);
         auto begin = world.regions.actor_offsets[region_index];
         auto end = world.regions.actor_offsets[region_index + 1];
-        for (Row actor = begin; actor < end; ++actor) {
+        for (Row member = begin; member < end; ++member) {
+            Row actor = actor_order.rows[member];
             Row trader = world.actors.objects[actor];
             if (!world.flag(trader, "is_trader") || !world.actors.alive[actor]) continue;
             Row destination = field_or_attribute(world, trader, "destination_region");
