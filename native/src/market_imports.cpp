@@ -150,6 +150,50 @@ double import_ask(const World& world, Row destination, Row source, Row trader, R
 }
 }
 
+std::vector<double> in_transit_inventory(const World& world, Row region) {
+    Row tile = world.regions.objects[region];
+    Row routes = sequence(world, value(world, tile, "routes"));
+    auto first_actor = world.actors.objects.begin() + world.regions.actor_offsets[region];
+    auto end_actor = world.actors.objects.begin() + world.regions.actor_offsets[region + 1];
+    auto first_stock = world.actors.inventory_offsets[world.regions.actor_offsets[region]];
+    auto end_stock = world.actors.inventory_offsets[world.regions.actor_offsets[region + 1]];
+    Row catalog = world.source.field(world.source.root, "goods");
+    std::vector<double> holdings;
+    auto add_route = [&](Row route) {
+        Row shipments = sequence(world, value(world, route, "in_transit"));
+        if (shipments == missing) return;
+        for (uint32_t i = 0; i < world.source.nodes[shipments].count; ++i) {
+            Row parts = sequence(world, world.source.child(shipments, i));
+            Row trader = world.resolve(world.source.child(parts, 0));
+            auto found = std::find(first_actor, end_actor, trader);
+            if (found == end_actor) continue;
+            Row good = world.source.child(parts, 1);
+            auto name = string_value(world, good, "name");
+            for (uint32_t g = 0; g < world.source.nodes[catalog].count; ++g) {
+                Row entry = world.source.child(catalog, g);
+                if (world.source.string(world.source.field(entry, "name")) != name) continue;
+                auto commodity = world.source.integer(world.source.field(entry, "value"));
+                auto actor = found - world.actors.objects.begin();
+                auto offset = world.actors.inventory_offsets[actor] + commodity;
+                if (offset < world.actors.inventory_offsets[actor + 1]) {
+                    if (holdings.empty()) holdings.resize(end_stock - first_stock);
+                    holdings[offset - first_stock] += world.source.numeric(world.source.child(parts, 2));
+                }
+                break;
+            }
+        }
+    };
+    if (routes == missing || !world.source.nodes[routes].count) {
+        add_route(value(world, tile, "route"));
+    } else {
+        for (uint32_t i = 0; i < world.source.nodes[routes].count; ++i) {
+            Row pair = world.source.child(routes, i);
+            add_route(world.source.child(pair, 1));
+        }
+    }
+    return holdings;
+}
+
 std::vector<MarketSellOrder> delivered_import_orders(const World& world, const ActorOrder& order, Row destination,
                                                       uint32_t good, std::string_view name,
                                                       double reference) {
