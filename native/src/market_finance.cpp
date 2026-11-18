@@ -77,7 +77,7 @@ void prepare_market_finance(World& world, BankSettlement& banks, const ActorOrde
         fund(actor, banks.loan_due(world, object));
         double interest = 0;
         double repayment = banks.repay_loans(world, bank, object, &interest);
-        if (results) results->interest(actor, interest);
+        if (results) results->expense(actor, interest);
         if (repayment > 0 && evidence) *evidence << "{\"turn\":" << turn << ",\"kind\":\"bank_loan_repayment\",\"actor_id\":"
                                                  << world.actors.ids[actor] << ",\"amount\":" << repayment << "}\n";
         if (world.flag(object, "business_closed")) {

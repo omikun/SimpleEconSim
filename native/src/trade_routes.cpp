@@ -1,4 +1,6 @@
 #include "trade_routes.hpp"
+#include "economic_ledger.hpp"
+#include "market_results.hpp"
 #include <algorithm>
 #include <cmath>
 #include <limits>
@@ -421,6 +423,7 @@ void TradeRoutes::arrive(Row route, Row shipment) {
     world.dictionary_put(lot, "parked", world.source.add_boolean(!active));
     world.source.append_child(lot_items, lot);
     if (world.source.nodes[lot_items].count > 500) world.source.drop_first_child(lot_items);
+    record_arrival(source, trader, lot);
 }
 
 void TradeRoutes::load_pending(Row route) {
@@ -479,7 +482,7 @@ double TradeRoutes::home_value(Row trader, Row region, Row good) const {
     return rate > 0 ? price * rate : 0;
 }
 
-void TradeRoutes::post_parked(Row route, Row trader, Row good, int64_t quantity) {
+void TradeRoutes::post_parked(Row route, Row trader, Row good, int64_t quantity, uint64_t turn) {
     if (world.flag(route, "is_blocked_by_strike") || world.flag(route, "is_blockaded") ||
         world.flag(route, "is_quarantined")) return;
     Row source = world.resolve(field_or_attribute(world, route, "src"));
@@ -604,17 +607,21 @@ void TradeRoutes::post_parked(Row route, Row trader, Row good, int64_t quantity)
     if (remaining > 0) {
         Row shipment_id = next_shipment();
         Row status = world.source.add_text("unlinked_legacy_cargo");
+        Row currency = field_or_attribute(world, source, "home_currency");
         Row link = world.new_dictionary({
             {world.source.add_text("quantity"), world.source.add_integer(remaining)},
             {world.source.add_text("status"), status}});
         additions.push_back(world.new_list({world.reference(trader), shipment_good(good),
             world.source.add_integer(remaining), source_name, shipment_id,
             world.source.add_null(), world.source.add_number(0),
-            field_or_attribute(world, source, "home_currency"),
+            currency == missing ? world.source.add_null() : currency,
             world.source.add_null(), source_name, status,
             world.new_list({world.attribute(route, "name")}), world.new_list({link})}));
     }
-    for (Row entry : additions) world.source.append_child(pending, entry);
+    for (Row entry : additions) {
+        world.source.append_child(pending, entry);
+        record_departure(route, entry, turn);
+    }
 }
 
 TradeRoutes::AcquisitionBatch TradeRoutes::take_acquisitions(Row trader,
@@ -670,7 +677,7 @@ TradeRoutes::AcquisitionBatch TradeRoutes::take_acquisitions(Row trader,
     return batch;
 }
 
-void TradeRoutes::resolve_parked() {
+void TradeRoutes::resolve_parked(uint64_t turn) {
     struct ParkedCargo { Row trader, source, target, stock; };
     const auto& regions = world.regions.objects;
     std::vector<std::vector<ParkedCargo>> cargo_by_region(regions.size());
@@ -728,7 +735,7 @@ void TradeRoutes::resolve_parked() {
                 const double local_value = home_value(trader, destination, good);
                 const double target_value = home_value(trader, target, good);
                 if (target_value > local_value && target_value >= cost * 1.05)
-                    post_parked(route, trader, good, quantity);
+                    post_parked(route, trader, good, quantity, turn);
             }
         }
     }
@@ -833,10 +840,9 @@ void TradeRoutes::settle_away_trader_food(uint64_t turn, RecordWriter& evidence)
     }
 }
 
-void TradeRoutes::post_exports(uint64_t turn) {
+void TradeRoutes::post_exports(Row region_index, uint64_t turn, MarketResults* results) {
     Row food = good_named("food");
-    for (Row region_index = 0; region_index < world.regions.objects.size(); ++region_index) {
-      try {
+    try {
         Row region = world.regions.objects[region_index];
         Row region_name = world.attribute(region, "name");
         Row currency = field_or_attribute(world, region, "home_currency");
@@ -966,6 +972,7 @@ void TradeRoutes::post_exports(uint64_t turn) {
                 remove_export_stock(export_quantity);
                 double unit_cost = costs != missing && index < world.source.nodes[costs].count ?
                     world.source.numeric(world.source.child(costs, index)) : 0;
+                Row departure_cost = world.source.add_number(unit_cost);
                 AcquisitionBatch acquisition_batch = take_acquisitions(trader, good_name, export_quantity);
                 std::string_view cost_status = unit_cost > 0 ? "trader_cost_basis" : "unknown_cost_basis";
                 if (acquisition_batch.known_quantity == export_quantity && acquisition_batch.known_quantity > 0) {
@@ -978,7 +985,8 @@ void TradeRoutes::post_exports(uint64_t turn) {
                 Row acquisitions = world.new_list(acquisition_batch.links);
                 Row entry = world.new_list({world.reference(trader), shipment_good(good),
                     world.source.add_integer(export_quantity), region_name, shipment_id,
-                    world.source.add_number(unit_cost), world.source.add_number(freight), currency,
+                    world.source.add_number(unit_cost), world.source.add_number(freight),
+                    currency == missing ? world.source.add_null() : currency,
                     shipment_id, region_name, world.source.add_text(cost_status),
                     world.new_list(history), acquisitions});
                 world.source.append_child(pending, entry);
@@ -998,13 +1006,28 @@ void TradeRoutes::post_exports(uint64_t turn) {
                         world.actors.cash_floating[recipient] = 1;
                         world.source.set_number(carrier_cash, world.actors.cash[recipient]);
                     }
+                    EconomicEvent event{};
+                    event.kind = "freight";
+                    event.turn = turn;
+                    event.payer = world.actors.ids[actor];
+                    event.recipient = world.source.integer(world.field(carrier, "id"));
+                    event.good = good_property(world, good, "name");
+                    event.quantity = export_quantity;
+                    event.amount = total;
+                    event.asset = route_name;
+                    event.detail = economic_event_detail(world, {
+                        {"destination", world.attribute(world.field(route, "dst"), "name")},
+                        {"unit_cost", world.source.add_number(freight)},
+                    });
+                    record_economic_event(world, region, event);
+                    if (results) results->expense(actor, total);
                 }
+                record_departure(route, entry, turn, departure_cost);
             }
         }
     } catch (const std::exception& error) {
         throw std::runtime_error("Native route export phase failed in region " +
             std::to_string(region_index) + ": " + error.what());
-      }
     }
 }
 }

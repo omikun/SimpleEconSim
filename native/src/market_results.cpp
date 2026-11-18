@@ -60,7 +60,7 @@ void MarketResults::sale(const World& world, Row buyer, Row seller, double paid,
 void MarketResults::public_income(Row seller, double receipt) {
     income.at(seller) += receipt;
 }
-void MarketResults::interest(Row actor, double amount) { costs.at(actor) += std::max(0.0, amount); }
+void MarketResults::expense(Row actor, double amount) { costs.at(actor) += std::max(0.0, amount); }
 std::pair<bool, double> MarketResults::recent(Row actor) const {
     const auto& values = history.at(actor);
     if (values.empty()) return {false, 0};
