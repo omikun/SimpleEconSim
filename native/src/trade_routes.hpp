@@ -26,6 +26,7 @@ private:
     std::vector<Row> routes;
     Row good_named(std::string_view name) const;
     Row good_object(Row region, std::string_view name) const;
+    double edge_friction(Row source, Row destination, Row route) const;
     Row recipe_named(Row region, std::string_view name) const;
     Row route_to(Row region, Row destination) const;
     void collect_routes();
