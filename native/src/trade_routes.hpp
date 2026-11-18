@@ -10,6 +10,7 @@ class TradeRoutes {
 public:
     explicit TradeRoutes(World& world);
     void open_turn();
+    void repoint_traders();
     void resolve_parked();
     void settle_away_trader_food(uint64_t turn, RecordWriter& evidence);
     void post_exports(uint64_t turn);
@@ -24,6 +25,7 @@ private:
     std::unordered_map<Row, Row> actor_rows;
     std::vector<Row> routes;
     Row good_named(std::string_view name) const;
+    Row good_object(Row region, std::string_view name) const;
     Row recipe_named(Row region, std::string_view name) const;
     Row route_to(Row region, Row destination) const;
     void collect_routes();
