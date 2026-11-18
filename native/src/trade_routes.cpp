@@ -151,128 +151,122 @@ Row TradeRoutes::route_to(Row region, Row destination) const {
     return route == missing || world.source.is_null(route) ? missing : world.resolve(route);
 }
 
-void TradeRoutes::repoint_traders() {
-    for (size_t source_index = 0; source_index < world.regions.objects.size(); ++source_index) {
-        Row source = world.regions.objects[source_index];
-        Row neighbors = items(world, field_or_attribute(world, source, "neighbors"));
-        if (neighbors == missing || !world.source.nodes[neighbors].count) continue;
-        Row routes_map = field_or_attribute(world, source, "routes");
-        double freight_base = 0;
-        Row transport = recipe_named(source, "transport");
-        if (transport != missing)
-            freight_base = std::max(0.0, numeric_or(world, transport, "price", 0) /
-                std::max(1.0, numeric_or(world, transport, "capacity", 10)));
-        const double required_margin = std::max(0.0, numeric_or(world, source, "IMPORT_MARGIN_MIN", .05));
-        const auto actor_begin = world.regions.actor_offsets[source_index];
-        const auto actor_end = world.regions.actor_offsets[source_index + 1];
-        std::unordered_map<uint64_t, int64_t> input_demand;
-        for (Row member = actor_begin; member < actor_end; ++member) {
-            Row actor_row = actor_order.rows[member];
-            Row trader = world.actors.objects[actor_row];
-            if (!world.flag(trader, "is_trader") || !world.actors.alive[actor_row]) continue;
-            Row best_destination = missing, best_good = missing;
-            double best_score = -1e18;
-            for (uint32_t i = 0; i < world.source.nodes[neighbors].count; ++i) {
-                Row pair = world.source.child(neighbors, i);
-                Row name_row = world.source.child(pair, 0);
-                const auto destination_name = text_or_empty(world, name_row);
-                Row destination_ref = world.source.child(pair, 1);
-                if (destination_ref == missing || world.source.is_null(destination_ref)) continue;
-                Row destination = world.resolve(destination_ref);
-                Row destination_recipes = items(world, field_or_attribute(world, destination, "recipes"));
-                if (destination_recipes == missing) continue;
-                Row route = routes_map == missing ? missing : world.dictionary_find(routes_map, destination_name);
-                if (route == missing || world.source.is_null(route)) continue;
-                route = world.resolve(route);
-                if (world.flag(route, "is_blocked_by_strike") || world.flag(route, "is_blockaded") ||
-                    world.flag(route, "is_quarantined")) continue;
-                double friction = edge_friction(source, destination, route);
-                if (!std::isfinite(friction)) continue;
-                freight_base = std::max(0.0, numeric_or(world,
-                    recipe_named(source, "transport"), "price", 0) /
-                    std::max(1.0, numeric_or(world, recipe_named(source, "transport"), "capacity", 10)));
-                const double freight = freight_base * std::max(.2, friction);
-                Row desk_map = field_or_attribute(world, source, "forex_desks");
-                Row desk = desk_map == missing ? missing : world.dictionary_find(desk_map, destination_name);
-                const double fx_rate = desk == missing ? 1 : numeric_or(world, desk, "mid", 1) *
-                    (1 - numeric_or(world, desk, "spread", .02) / 2);
-                Row gov = field_or_attribute(world, destination, "gov");
-                if (gov == missing) {
-                    Row institutions = field_or_attribute(world, destination, "_institutions");
-                    gov = field_or_attribute(world, institutions, "gov");
-                }
-                double fee = .95;
-                if (gov != missing && !world.source.is_null(gov) && world.flag(gov, "trader_recycling_enabled"))
-                    fee *= 1 - std::clamp(numeric_or(world, gov, "trader_recycling_rate", 0), 0.0, 1.0);
-                const auto source_currency = text_or_empty(world,
-                    field_or_attribute(world, source, "home_currency"));
-                const auto destination_currency = text_or_empty(world,
-                    field_or_attribute(world, destination, "home_currency"));
-                double effective_tariff = 0;
-                if (gov != missing && !world.source.is_null(gov) && source_currency != destination_currency &&
-                    !source_currency.empty() && !destination_currency.empty() &&
-                    world.flag(gov, "import_tariff_enabled")) {
-                    double tariff = std::max(0.0, numeric_or(world, gov, "import_tariff_rate", 0));
-                    double drawback = world.flag(gov, "import_drawback_enabled") ?
-                        std::clamp(numeric_or(world, gov, "import_drawback_rate", 0), 0.0, 1.0) : 0;
-                    effective_tariff = tariff * (1 - drawback);
-                }
-                for (Row good : goods) {
-                    const auto name = text_or_empty(world, good_property(world, good, "name"));
-                    if (name.empty() || name == "none" || name == "gov" || name == "transport") continue;
-                    Row source_recipe = recipe_named(source, name);
-                    Row destination_recipe = recipe_named(destination, name);
-                    if (source_recipe == missing || destination_recipe == missing) continue;
-                    const double local_price = numeric_or(world, source_recipe, "price", 0);
-                    const double destination_price = numeric_or(world, destination_recipe, "price", 0);
-                    if (local_price <= 0 || destination_price <= 0) continue;
-                    const double net_receipt = destination_price * fx_rate * fee * (1 - effective_tariff);
-                    const double unit_margin = net_receipt - local_price - freight;
-                    const double threshold = local_price * required_margin;
-                    if (unit_margin <= threshold) continue;
-                    const uint64_t good_id = world.source.integer(good_property(world, good, "value"));
-                    const uint64_t key = uint64_t(destination_ref) * 65536 + good_id;
-                    auto demand = input_demand.find(key);
-                    if (demand == input_demand.end()) {
-                        int64_t requested = 0;
-                        auto dest_index = std::find(world.regions.objects.begin(), world.regions.objects.end(), destination) - world.regions.objects.begin();
-                        const auto producer_begin = world.regions.actor_offsets[dest_index];
-                        const auto producer_end = world.regions.actor_offsets[dest_index + 1];
-                        const auto good_name = name;
-                        for (Row producer_row = producer_begin; producer_row < producer_end; ++producer_row) {
-                            Row producer = world.actors.objects[producer_row];
-                            if (!world.actors.alive[producer_row] || !world.flag(producer, "is_corporation")) continue;
-                            Row output = field_or_attribute(world, producer, "output");
-                            Row producer_recipe = recipe_named(destination,
-                                text_or_empty(world, good_property(world, output, "name")));
-                            if (producer_recipe == missing || text_or_empty(world,
-                                good_property(world, field_or_attribute(world, producer_recipe, "input"), "name")) != good_name) continue;
-                            Row employees = items(world, field_or_attribute(world, producer, "employees"));
-                            const double target = numeric_or(world, producer_recipe, "numInput", 0) * 2 *
-                                (1 + (employees == missing ? 0 : world.source.nodes[employees].count));
-                            const double stock = world.actors.inventory[world.actors.inventory_offsets[producer_row] + good_id];
-                            const double shortfall = std::max(0.0, target - stock);
-                            const double affordable = std::max(0.0, world.actors.cash[producer_row]) /
-                                std::max(.05, destination_price);
-                            requested += static_cast<int64_t>(std::min(shortfall, affordable));
-                        }
-                        demand = input_demand.emplace(key, requested).first;
-                    }
-                    const double demand_bonus = std::min(local_price * .20,
-                        local_price * .05 * demand->second);
-                    const double score = unit_margin - threshold + demand_bonus;
-                    if (score > best_score) {
-                        best_score = score;
-                        best_destination = destination;
-                        best_good = good_object(destination, name);
-                    }
-                }
-            }
-            if (best_destination != missing && best_score > 0) {
-                world.set_attribute(trader, "destination_region", world.reference(best_destination));
-                if (best_good != missing) world.set_attribute(trader, "trade_good", best_good);
+int64_t TradeRoutes::funded_input_demand(Row region, std::string_view good, uint32_t commodity, double price) const {
+    Row destination = world.regions.objects[region];
+    int64_t requested = 0;
+    for (Row actor = world.regions.actor_offsets[region]; actor < world.regions.actor_offsets[region + 1]; ++actor) {
+        Row producer = world.actors.objects[actor];
+        if (!world.actors.alive[actor] || !world.flag(producer, "is_corporation")) continue;
+        Row output = field_or_attribute(world, producer, "output");
+        Row recipe = recipe_named(destination, text_or_empty(world, good_property(world, output, "name")));
+        if (recipe == missing ||
+            text_or_empty(world, good_property(world, field_or_attribute(world, recipe, "input"), "name")) != good)
+            continue;
+        Row employees = items(world, field_or_attribute(world, producer, "employees"));
+        double target = numeric_or(world, recipe, "numInput", 0) * 2 *
+            (1 + (employees == missing ? 0 : world.source.nodes[employees].count));
+        double stock = world.actors.inventory[world.actors.inventory_offsets[actor] + commodity];
+        double shortfall = std::max(0.0, target - stock);
+        double affordable = std::max(0.0, world.actors.cash[actor]) / std::max(.05, price);
+        requested += static_cast<int64_t>(std::min(shortfall, affordable));
+    }
+    return requested;
+}
+
+void TradeRoutes::repoint_traders(Row source_index) {
+    Row source = world.regions.objects[source_index];
+    Row neighbors = field_or_attribute(world, source, "neighbors");
+    if (neighbors == missing || world.source.is_null(neighbors)) return;
+    Row neighbor_names = world.source.field(world.resolve(neighbors), "insertion_keys");
+    if (!world.source.nodes[neighbor_names].count) return;
+
+    std::vector<Row> traders;
+    const auto actor_begin = world.regions.actor_offsets[source_index];
+    const auto actor_end = world.regions.actor_offsets[source_index + 1];
+    for (Row member = actor_begin; member < actor_end; ++member) {
+        Row actor = actor_order.rows[member], trader = world.actors.objects[actor];
+        if (world.actors.alive[actor] && world.flag(trader, "is_trader")) traders.push_back(trader);
+    }
+    if (traders.empty()) return;
+
+    Row routes_map = field_or_attribute(world, source, "routes");
+    if (routes_map == missing || world.source.is_null(routes_map)) return;
+    Row desk_map = field_or_attribute(world, source, "forex_desks");
+    Row transport = recipe_named(source, "transport");
+    double freight_base = numeric_or(world, transport, "price", 0) /
+        std::max(1.0, numeric_or(world, transport, "capacity", 10));
+    double required_margin = numeric_or(world, source, "IMPORT_MARGIN_MIN", .05);
+    Row best_destination = missing, best_good = missing;
+    double best_score = 0;
+    for (uint32_t i = 0; i < world.source.nodes[neighbor_names].count; ++i) {
+        const auto destination_name = text_or_empty(world, world.source.child(neighbor_names, i));
+        Row destination_ref = world.dictionary_find(neighbors, destination_name);
+        if (destination_ref == missing || world.source.is_null(destination_ref)) continue;
+        Row destination = world.resolve(destination_ref);
+        auto dest_index = std::find(world.regions.objects.begin(), world.regions.objects.end(), destination);
+        if (dest_index == world.regions.objects.end()) continue;
+        Row route = world.dictionary_find(routes_map, destination_name);
+        if (route == missing || world.source.is_null(route)) continue;
+        route = world.resolve(route);
+        double friction = edge_friction(source, destination, route);
+        if (!std::isfinite(friction)) continue;
+        const double freight = freight_base * std::max(.2, friction);
+        Row desk = desk_map == missing || world.source.is_null(desk_map) ? missing :
+            world.dictionary_find(desk_map, destination_name);
+        const double fx_rate = desk == missing ? 1 : numeric_or(world, desk, "mid", 1) *
+            (1 - numeric_or(world, desk, "spread", .02) / 2);
+        Row gov = field_or_attribute(world, destination, "gov");
+        if (gov == missing) {
+            Row institutions = field_or_attribute(world, destination, "_institutions");
+            gov = field_or_attribute(world, institutions, "gov");
+        }
+        const bool has_government = gov != missing && !world.source.is_null(gov);
+        double fee = has_government ? .95 : 1;
+        if (has_government && world.flag(gov, "trader_recycling_enabled"))
+            fee *= 1 - std::clamp(numeric_or(world, gov, "trader_recycling_rate", 0), 0.0, 1.0);
+        const auto source_currency = text_or_empty(world,
+            field_or_attribute(world, source, "home_currency"));
+        const auto destination_currency = text_or_empty(world,
+            field_or_attribute(world, destination, "home_currency"));
+        double effective_tariff = 0;
+        if (has_government && source_currency != destination_currency &&
+            !source_currency.empty() && !destination_currency.empty() &&
+            world.flag(gov, "import_tariff_enabled")) {
+            double tariff = std::max(0.0, numeric_or(world, gov, "import_tariff_rate", 0));
+            double drawback = world.flag(gov, "import_drawback_enabled") ?
+                std::clamp(numeric_or(world, gov, "import_drawback_rate", 0), 0.0, 1.0) : 0;
+            effective_tariff = tariff * (1 - drawback);
+        }
+        for (Row good : goods) {
+            const auto name = text_or_empty(world, good_property(world, good, "name"));
+            if (name.empty() || name == "none" || name == "gov" || name == "transport") continue;
+            Row source_recipe = recipe_named(source, name);
+            Row destination_recipe = recipe_named(destination, name);
+            if (source_recipe == missing || destination_recipe == missing) continue;
+            const double local_price = numeric_or(world, source_recipe, "price", 0);
+            const double destination_price = numeric_or(world, destination_recipe, "price", 0);
+            if (local_price <= 0 || destination_price <= 0) continue;
+            const double net_receipt = destination_price * fx_rate * fee * (1 - effective_tariff);
+            const double unit_margin = net_receipt - local_price - freight;
+            const double threshold = local_price * required_margin;
+            if (unit_margin <= threshold) continue;
+            auto commodity = world.source.integer(good_property(world, good, "value"));
+            int64_t requested = funded_input_demand(dest_index - world.regions.objects.begin(),
+                                                    name, commodity, destination_price);
+            const double demand_bonus = std::min(local_price * .20, local_price * .05 * requested);
+            const double score = unit_margin - threshold + demand_bonus;
+            if (score > best_score) {
+                best_score = score;
+                best_destination = destination;
+                best_good = good_object(destination, name);
             }
         }
+    }
+    if (best_destination == missing || best_good == missing) return;
+    Row destination = world.reference(best_destination);
+    for (Row trader : traders) {
+        world.set_attribute(trader, "destination_region", destination);
+        world.set_attribute(trader, "trade_good", best_good);
     }
 }
 

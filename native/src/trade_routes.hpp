@@ -14,7 +14,7 @@ class TradeRoutes {
 public:
     TradeRoutes(World& world, Funds& funds, InstitutionFood& institutions, const ActorOrder& order);
     void open_turn();
-    void repoint_traders();
+    void repoint_traders(Row region);
     void resolve_parked(uint64_t turn);
     void settle_away_trader_food(uint64_t turn, RecordWriter& evidence);
     void post_exports(Row region, uint64_t turn, MarketResults* results = nullptr);
@@ -45,6 +45,7 @@ private:
     Row good_object(Row region, std::string_view name) const;
     double edge_friction(Row source, Row destination, Row route) const;
     Row recipe_named(Row region, std::string_view name) const;
+    int64_t funded_input_demand(Row region, std::string_view good, uint32_t commodity, double price) const;
     Row route_to(Row region, Row destination) const;
     void collect_routes();
     void advance(Row route);
