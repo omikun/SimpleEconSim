@@ -82,6 +82,7 @@ void CoreLoop::step(RecordWriter& evidence) {
             world.set_attribute(actor, "food_purchased", world.source.add_integer(0));
     }
     opening.advance(world, turn);
+    if (trade_routes) trade_routes->repoint_traders();
     actor_trace.begin(world, banks, nutrition, turn);
     for (const auto& need : opening.dependent_needs)
         if (settled[world.actors.regions[need.first]]) nutrition.set_need(need.first, need.second);
