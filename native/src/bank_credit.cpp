@@ -5,14 +5,8 @@
 #include <algorithm>
 #include <cmath>
 #include <stdexcept>
-#include <string>
 
 namespace coc {
-namespace {
-Row bank_asset(World& world, Row tile) {
-    return world.source.add_text("bank:" + std::string(world.source.string(world.field(tile, "name"))));
-}
-}
 
 double BankSettlement::lending_capacity(Row row, double withdrawal) const {
     const auto& bank = banks.at(row);
@@ -47,13 +41,9 @@ double BankSettlement::issue_loan(World& world, Row row, Row borrower, double re
     funds.change(funds.bind(borrower), amount);
     world.set_attribute(borrower, "credit_last_unprofitable_borrow_turn", world.source.add_integer(turn));
     if (region != missing) {
-        Row tile = world.regions.objects[region];
-        EconomicEvent event{"bank_loan", turn, std::nullopt,
-            world.source.integer(world.field(borrower, "id"))};
-        event.amount = amount;
-        event.asset = bank_asset(world, tile);
-        event.detail = economic_event_detail(world, {{"loan_principal", world.source.add_number(amount)}});
-        record_economic_event(world, tile, event);
+        Row detail = economic_event_detail(world, {{"loan_principal", world.source.add_number(amount)}});
+        record_account_event(world, {region, turn, {}}, world.source.integer(world.field(borrower, "id")),
+                             "bank_loan", true, amount, detail);
     }
     return amount;
 }
@@ -103,7 +93,9 @@ double BankSettlement::repay_loans(World& world, Row row, Row borrower, double* 
     borrower = world.resolve(borrower);
     Row account = funds.bind(borrower);
     double due = loan_due(world, borrower);
-    if (funds.cash(account) < due) withdraw(world, row, borrower, due - funds.cash(account));
+    if (funds.cash(account) < due)
+        withdraw(world, row, borrower, std::min(deposit_balance(row, borrower), due - funds.cash(account)),
+                 {region, turn, "bank_loan_repayment"});
     double remaining_cash = std::max(0.0, funds.cash(account)), total = 0;
     OrderedArithmetic principal_before, interest_before, principal_after, interest_after;
     Row items = world.source.field(world.resolve(world.field(borrower, "loans")), "items");
@@ -137,16 +129,12 @@ double BankSettlement::repay_loans(World& world, Row row, Row borrower, double* 
     if (total > 0) {
         funds.change(account, -total);
         if (region != missing) {
-            Row tile = world.regions.objects[region];
-            EconomicEvent event{"bank_loan_repayment", turn, world.source.integer(world.field(borrower, "id")),
-                                std::nullopt};
-            event.amount = total;
-            event.asset = bank_asset(world, tile);
-            event.detail = economic_event_detail(world, {
+            Row detail = economic_event_detail(world, {
                 {"principal_repaid", world.source.add_number(principal_after.value() - principal_before.value())},
                 {"interest_paid", world.source.add_number(interest)},
             });
-            record_economic_event(world, tile, event);
+            record_account_event(world, {region, turn, {}}, world.source.integer(world.field(borrower, "id")),
+                                 "bank_loan_repayment", false, total, detail);
         }
     }
     if (interest_result) *interest_result = interest;
@@ -171,7 +159,8 @@ double BankSettlement::service_public_debt(World& world, Row row, Row borrower, 
         double cash = funds.cash(account);
         double payment = std::min(remaining + interest, cash + deposit_balance(row, borrower));
         if (remaining > 0 && payment > 0) {
-            if (cash < payment) withdraw(world, row, borrower, payment - cash);
+            if (cash < payment) withdraw(world, row, borrower, payment - cash,
+                                         {region, turn, "government_debt_service"});
             funds.change(account, -payment);
             apply_loan_payment(world, Row(lender - world.bank_objects.begin()), loan, payment);
             EconomicEvent event{"bank_loan_repayment", turn, world.source.integer(world.field(borrower, "id")),

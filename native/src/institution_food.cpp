@@ -133,7 +133,7 @@ InstitutionFood::InstitutionFood(World& world, Funds& accounts) : funds(accounts
 }
 std::optional<PublicFoodOrder> InstitutionFood::food_market_order(World& world, BankSettlement& banks,
                                                                  Row row, double desired,
-                                                                 double price, bool charity) {
+                                                                 double price, bool charity, uint64_t turn) {
     const auto& region = regions.at(row);
     Row bank = world.regions.banks[row];
     Row account = charity ? region.charity_account : region.treasury;
@@ -149,7 +149,9 @@ std::optional<PublicFoodOrder> InstitutionFood::food_market_order(World& world, 
                                 desired, target - stock});
     if (quantity <= 0) return std::nullopt;
     double shortfall = quantity * price - cash;
-    if (shortfall > 0) banks.withdraw(world, bank, object, std::min(deposit, shortfall));
+    if (shortfall > 0)
+        banks.withdraw(world, bank, object, std::min(deposit, shortfall),
+                       {row, turn, charity ? "charity_food_purchase" : "government_food_purchase"});
     return PublicFoodOrder{account, object, world.source.integer(world.field(object, "id")), quantity, charity};
 }
 void InstitutionFood::settle_food_purchase(World& world, size_t row, const PublicFoodOrder& order,
@@ -182,13 +184,15 @@ void InstitutionFood::settle_food_purchase(World& world, size_t row, const Publi
         region.food_site_present = true;
     }
 }
-void InstitutionFood::deposit_market_cash(World& world, BankSettlement& banks, Row row, bool charity) {
+void InstitutionFood::deposit_market_cash(World& world, BankSettlement& banks, Row row, bool charity, uint64_t turn) {
     const auto& region = regions.at(row);
     Row bank = world.regions.banks[row];
     Row object = charity ? region.charity_object : region.treasury_object;
     if (bank == missing || object == missing) return;
     double cash = banks.liquid_cash(world, bank, object);
-    if (cash > 0) banks.deposit(world, bank, object, cash);
+    if (cash > 0)
+        banks.deposit(world, bank, object, cash,
+                      {row, turn, charity ? "charity_post_market_cash_sweep" : "government_post_market_cash_sweep"});
 }
 double& InstitutionFood::stock(World& world, Row actor) const {
     return world.actors.inventory[world.actors.inventory_offsets[actor] + food_good];

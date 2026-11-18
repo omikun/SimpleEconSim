@@ -22,7 +22,7 @@ double CoreLoop::buy_public_food(Row region, double price, const FarmMarketView&
     });
     double total = 0;
     for (bool charity : {true, false}) {
-        if (auto bid = institutions.food_market_order(world, banks, region, desired, price, charity)) {
+        if (auto bid = institutions.food_market_order(world, banks, region, desired, price, charity, turn)) {
             double remaining = bid->quantity;
             double cash = banks.liquid_cash(world, bank, bid->object);
             for (Row seller : sellers) {
@@ -44,7 +44,7 @@ double CoreLoop::buy_public_food(Row region, double price, const FarmMarketView&
                          << ",\"unit_price\":" << price << ",\"paid\":" << receipt << "}\n";
             }
         }
-        institutions.deposit_market_cash(world, banks, region, charity);
+        institutions.deposit_market_cash(world, banks, region, charity, turn);
     }
     return total;
 }
@@ -123,13 +123,19 @@ void CoreLoop::step(RecordWriter& evidence) {
         if (settled[world.actors.regions[need.first]]) nutrition.set_need(need.first, need.second);
     nutrition.begin_records();
     institutions.flows.clear();
+    auto pay_deposit_interest = [&](Row region) {
+        for (const auto& payment : banks.pay_interest(world, world.regions.banks[region], group_members,
+                                                      {region, turn, {}}))
+            evidence << "{\"turn\":" << turn << ",\"kind\":\"deposit_interest\",\"actor_id\":" << payment.actor_id
+                     << ",\"amount\":" << payment.amount << "}\n";
+    };
     for (size_t group_index = 0; group_index < schedule.groups.size(); ++group_index) {
         const auto& group = schedule.groups[group_index];
         group_members.clear();
         for (Row region : group.regions)
             for (auto i = world.regions.actor_offsets[region]; i < world.regions.actor_offsets[region + 1]; ++i)
                 group_members.push_back(order.rows[i]);
-        charity.collect(world, banks, wealth, nutrition, order, institutions, group_index);
+        charity.collect(world, banks, wealth, nutrition, order, institutions, group_index, turn);
         for (Row region : group.regions) {
             if (!settled[region]) {
                 histories.sample(world, nutrition, banks, order, opening, social, region, turn);
@@ -149,14 +155,15 @@ void CoreLoop::step(RecordWriter& evidence) {
             wealth.clear_region(world, region);
             histories.begin_region(world, banks, order, region);
             if (meal_market_preview) {
+                if (group.province == missing) pay_deposit_interest(region);
                 prepare_market_finance(world, banks, order, households, nutrition, consumption, region, turn,
                                        opening.costs[region], &evidence, &market_results, &market_sales);
                 wealth.refresh_loan_principles(world, region);
                 market_price = std::make_unique<WorldMarketPrice>(world, region, "food");
                 food_market_reference = market_price->displayed();
                 auto orders = generate_meal_orders(world, order, households, nutrition, *market_farms,
-                    banks, region, food_market_reference, food_good, FoodAuction::BeforePayroll);
-                auto goods_orders = prepare_local_goods(world, banks, consumption, nutrition, order, region);
+                    banks, region, food_market_reference, food_good, FoodAuction::BeforePayroll, turn);
+                auto goods_orders = prepare_local_goods(world, banks, consumption, nutrition, order, region, turn);
                 Row first_actor = world.regions.actor_offsets[region];
                 food_bids.resize(world.regions.actor_offsets[region + 1] - first_actor);
                 food_before_first_auction.resize(food_bids.size());
@@ -195,7 +202,7 @@ void CoreLoop::step(RecordWriter& evidence) {
             if (meal_market_preview) {
                 // The meal auction happens after income and dispatch, before residents eat.
                 auto orders = generate_meal_orders(world, order, households, nutrition, *market_farms,
-                                                  banks, region, food_market_reference, food_good);
+                    banks, region, food_market_reference, food_good, FoodAuction::AfterPayroll, turn);
                 Row first_actor = world.regions.actor_offsets[region];
                 for (const auto& bid : orders.buyers) {
                     Row i = bid.actor - first_actor;
@@ -263,10 +270,7 @@ void CoreLoop::step(RecordWriter& evidence) {
         // Province captures its membership before tiles shuffle and settles
         // interest before advancing the next province. Independent tiles only
         // settle through their market path, which the core profile disables.
-        if (group.province != missing && !group.regions.empty())
-            for (const auto& payment : banks.pay_interest(world, world.regions.banks[group.regions.front()], group_members))
-                evidence << "{\"turn\":" << turn << ",\"kind\":\"deposit_interest\",\"actor_id\":" << payment.actor_id
-                         << ",\"amount\":" << payment.amount << "}\n";
+        if (group.province != missing && !group.regions.empty()) pay_deposit_interest(group.regions.front());
         closeout.seal_group(world, group_index, turn);
     }
     if (trade_routes) {

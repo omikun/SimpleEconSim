@@ -8,7 +8,7 @@ class Charity {
 public:
     Charity(World& world, const TurnSchedule& schedule);
     void collect(World& world, BankSettlement& banks, Wealth& wealth, Nutrition& nutrition,
-                 const ActorOrder& order, const InstitutionFood& food, size_t group);
+                 const ActorOrder& order, const InstitutionFood& food, size_t group, uint64_t turn);
     void save(World& world) const;
 private:
     struct Institution {

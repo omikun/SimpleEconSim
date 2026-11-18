@@ -4,18 +4,24 @@
 
 namespace coc {
 struct InterestPayment { uint32_t bank; uint64_t actor_id; double amount; };
+struct BankPosting {
+    Row region = missing;
+    uint64_t turn = 0;
+    std::string_view reason;
+};
 class BankSettlement {
 public:
     BankSettlement(World& world, Funds& funds);
     const std::vector<InterestPayment>& pay_interest(World& world);
-    const std::vector<InterestPayment>& pay_interest(World& world, Row bank, const std::vector<Row>& members);
+    const std::vector<InterestPayment>& pay_interest(World& world, Row bank, const std::vector<Row>& members,
+                                                     BankPosting posting = {});
     void save(World& world) const;
     double deposit_balance(Row bank, Row object) const;
     double accessible_deposits(Row bank, Row object) const;
     double liquid_cash(World& world, Row bank, Row object);
     void change_cash(World& world, Row bank, Row object, double delta);
-    double withdraw(World& world, Row bank, Row object, double amount);
-    void deposit(World& world, Row bank, Row object, double amount);
+    double withdraw(World& world, Row bank, Row object, double amount, BankPosting posting = {});
+    void deposit(World& world, Row bank, Row object, double amount, BankPosting posting = {});
     double equity(Row bank) const;
     double lending_capacity(Row bank, double withdrawal = 0) const;
     double issue_loan(World& world, Row bank, Row borrower, double requested,
@@ -40,8 +46,11 @@ private:
     Funds& funds;
     std::vector<Bank> banks;
     Deposit& account(World& world, Row bank, Row object);
+    double move_deposit(World& world, Row bank, Row object, double requested, bool withdrawal, BankPosting posting);
+    void record_account_event(World& world, BankPosting posting, uint64_t actor, std::string_view kind,
+                              bool withdrawal, double amount, Row detail) const;
     void apply_loan_payment(World& world, Row bank, Row loan, double amount);
     std::vector<InterestPayment> payments;
-    void settle_interest(World& world, Row bank, const std::vector<Row>& members);
+    void settle_interest(World& world, Row bank, const std::vector<Row>& members, BankPosting posting);
 };
 }

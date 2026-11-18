@@ -45,7 +45,7 @@ Charity::Charity(World& world, const TurnSchedule& schedule) {
     ranked.reserve(world.actors.ids.size());
 }
 void Charity::collect(World& world, BankSettlement& banks, Wealth& wealth, Nutrition& nutrition,
-                       const ActorOrder& order, const InstitutionFood& food, size_t group) {
+                       const ActorOrder& order, const InstitutionFood& food, size_t group, uint64_t turn) {
     auto& institution = institutions.at(group);
     if (institution.object == missing) return;
     members.clear(); ranked.clear();
@@ -89,12 +89,16 @@ void Charity::collect(World& world, BankSettlement& banks, Wealth& wealth, Nutri
         double deposit = banks.deposit_balance(institution.bank, world.actors.objects[actor]);
         double amount = std::min((value - institution.threshold) * (emergency ? institution.wealthy_emergency : institution.wealthy_normal), world.actors.cash[actor] + deposit);
         double withdrawal = std::min({amount, std::max(0.0, amount - world.actors.cash[actor]), deposit});
-        if (withdrawal > 0) banks.withdraw(world, institution.bank, world.actors.objects[actor], withdrawal);
+        if (withdrawal > 0)
+            banks.withdraw(world, institution.bank, world.actors.objects[actor], withdrawal,
+                           {world.actors.regions[actor], turn, "charity_donation"});
         transfer(actor, amount);
     }
     institution.collected += donated;
     double cash = banks.liquid_cash(world, institution.bank, institution.agent);
-    if (cash > 0) banks.deposit(world, institution.bank, institution.agent, cash);
+    if (cash > 0)
+        banks.deposit(world, institution.bank, institution.agent, cash,
+                      {institution.regions.front(), turn, "charity_donation_reserve"});
 }
 void Charity::save(World& world) const {
     for (const auto& institution : institutions) {

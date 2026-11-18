@@ -1,4 +1,5 @@
 #include "bank_settlement.hpp"
+#include "economic_ledger.hpp"
 #include "ordered_arithmetic.hpp"
 #include <algorithm>
 #include <stdexcept>
@@ -56,15 +57,16 @@ BankSettlement::BankSettlement(World& world, Funds& accounts) : funds(accounts) 
 }
 const std::vector<InterestPayment>& BankSettlement::pay_interest(World& world) {
     payments.clear();
-    for (Row row = 0; row < banks.size(); ++row) settle_interest(world, row, banks[row].members);
+    for (Row row = 0; row < banks.size(); ++row) settle_interest(world, row, banks[row].members, {});
     return payments;
 }
-const std::vector<InterestPayment>& BankSettlement::pay_interest(World& world, Row row, const std::vector<Row>& members) {
+const std::vector<InterestPayment>& BankSettlement::pay_interest(World& world, Row row,
+                                                                const std::vector<Row>& members, BankPosting posting) {
     payments.clear();
-    if (row != missing) settle_interest(world, row, members);
+    if (row != missing) settle_interest(world, row, members, posting);
     return payments;
 }
-void BankSettlement::settle_interest(World& world, Row row, const std::vector<Row>& members) {
+void BankSettlement::settle_interest(World& world, Row row, const std::vector<Row>& members, BankPosting posting) {
         auto& bank = banks[row];
         if (bank.loans_changed) {
             OrderedArithmetic interest;
@@ -96,6 +98,10 @@ void BankSettlement::settle_interest(World& world, Row row, const std::vector<Ro
             bank.earned_interest += amount;
             paid += amount;
             payments.push_back({row, deposit.actor_id, amount});
+            if (posting.region != missing) {
+                Row detail = economic_event_detail(world, {{"funded_from_bank_capital", world.source.add_boolean(true)}});
+                record_account_event(world, posting, deposit.actor_id, "bank_deposit_interest", true, amount, detail);
+            }
         }
 }
 BankSettlement::Deposit& BankSettlement::account(World& world, Row bank, Row object) {
@@ -120,22 +126,56 @@ double BankSettlement::liquid_cash(World&, Row, Row object) {
 void BankSettlement::change_cash(World&, Row, Row object, double delta) {
     funds.change(funds.bind(object), delta);
 }
-double BankSettlement::withdraw(World& world, Row bank, Row object, double amount) {
-    auto& value = account(world, bank, object);
-    double limit = banks[bank].frozen ? std::min(value.balance, banks[bank].withdrawal_cap) : value.balance;
-    double settled = std::clamp(amount, 0.0, std::max(0.0, limit));
-    value.balance -= settled;
-    banks[bank].total_deposits -= settled;
-    change_cash(world, bank, object, settled);
+void BankSettlement::record_account_event(World& world, BankPosting posting, uint64_t actor, std::string_view kind,
+                                         bool credit, double amount, Row detail) const {
+    Row tile = world.regions.objects[posting.region];
+    EconomicEvent event{kind, posting.turn, std::nullopt, std::nullopt};
+    if (credit) event.recipient = actor;
+    else event.payer = actor;
+    event.amount = amount;
+    event.asset = world.source.add_text("bank:" + std::string(world.source.string(world.field(tile, "name"))));
+    event.detail = detail;
+    record_economic_event(world, tile, event);
+}
+double BankSettlement::move_deposit(World& world, Row row, Row object, double requested, bool withdrawal,
+                                   BankPosting posting) {
+    auto& value = account(world, row, object);
+    auto& bank = banks[row];
+    double cash = funds.cash(value.account);
+    double balance = value.balance;
+    double total = bank.total_deposits;
+    double limit = bank.frozen ? std::min(balance, bank.withdrawal_cap) : balance;
+    double settled = withdrawal ? std::clamp(requested, 0.0, std::max(0.0, limit)) : requested;
+    if (settled <= 0) return 0;
+    if (!withdrawal && settled > cash) throw std::runtime_error("Deposit exceeds native cash");
+    double cash_change = withdrawal ? settled : -settled;
+    funds.change(value.account, cash_change);
+    value.balance -= cash_change;
+    bank.total_deposits -= cash_change;
+    if (posting.region != missing) {
+        auto& source = world.source;
+        Row detail = economic_event_detail(world, {
+            {"requested_amount", source.add_number(requested)}, {"settled_amount", source.add_number(settled)},
+            {"reason", source.add_text(posting.reason)},
+            {"cash_before", source.add_number(cash)}, {"cash_after", source.add_number(funds.cash(value.account))},
+            {"deposit_before", source.add_number(balance)}, {"deposit_after", source.add_number(value.balance)},
+            {"bank_deposits_before", source.add_number(total)}, {"bank_deposits_after", source.add_number(bank.total_deposits)},
+        });
+        if (withdrawal) {
+            world.dictionary_put(detail, "bank_frozen", source.add_boolean(bank.frozen));
+            world.dictionary_put(detail, "frozen_withdrawal_cap",
+                bank.frozen ? source.add_number(bank.withdrawal_cap) : source.add_null());
+        }
+        record_account_event(world, posting, value.actor_id, withdrawal ? "bank_withdrawal" : "bank_deposit",
+                             withdrawal, settled, detail);
+    }
     return settled;
 }
-void BankSettlement::deposit(World& world, Row bank, Row object, double amount) {
-    auto& value = account(world, bank, object);
-    if (amount <= 0) return;
-    if (amount > liquid_cash(world, bank, object)) throw std::runtime_error("Deposit exceeds native cash");
-    value.balance += amount;
-    banks[bank].total_deposits += amount;
-    change_cash(world, bank, object, -amount);
+double BankSettlement::withdraw(World& world, Row bank, Row object, double amount, BankPosting posting) {
+    return move_deposit(world, bank, object, amount, true, posting);
+}
+void BankSettlement::deposit(World& world, Row bank, Row object, double amount, BankPosting posting) {
+    move_deposit(world, bank, object, amount, false, posting);
 }
 void BankSettlement::save(World& world) const {
     for (const auto& bank : banks) {

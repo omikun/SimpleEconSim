@@ -19,10 +19,10 @@ public:
                      Random& random, Row region, uint64_t turn);
     void distribute_welfare(World& world, Nutrition& nutrition, const ActorOrder& order, Row region, uint64_t turn);
     std::optional<PublicFoodOrder> food_market_order(World& world, BankSettlement& banks, Row region,
-                                                     double desired, double price, bool charity);
+                                                     double desired, double price, bool charity, uint64_t turn);
     void settle_food_purchase(World& world, size_t region, const PublicFoodOrder& order,
                               Row seller, double quantity, double price);
-    void deposit_market_cash(World& world, BankSettlement& banks, Row region, bool charity);
+    void deposit_market_cash(World& world, BankSettlement& banks, Row region, bool charity, uint64_t turn);
     void settle_fiscal_reserve(World& world, BankSettlement& banks, Row region, uint64_t turn,
                                RecordWriter& evidence);
     void save(World& world);

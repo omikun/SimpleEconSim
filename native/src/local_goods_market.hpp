@@ -19,7 +19,7 @@ struct LocalGoodsOrders {
     std::vector<MarketSellOrder> sellers;
 };
 std::vector<LocalGoodsOrders> prepare_local_goods(World& world, BankSettlement& banks,
-    const Consumption& consumption, const Nutrition& nutrition, const ActorOrder& order, Row region);
+    const Consumption& consumption, const Nutrition& nutrition, const ActorOrder& order, Row region, uint64_t turn);
 void clear_local_goods(World& world, BankSettlement& banks, const ActorOrder& order,
                        MarketResults& results, Row region, uint64_t turn, std::vector<LocalGoodsOrders> markets,
                        RecordWriter* evidence = nullptr, TradeMarketSales* trade_sales = nullptr);
