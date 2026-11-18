@@ -138,10 +138,11 @@ balances, and converts resident foreign wallets. FX reserve-pressure quote
 updates now use the Python reserve-pressure and PPP rules. Shipment acquisition
 lots retain weighted costs and source links through export and parked rerouting.
 Traders now select a profitable neighboring route using desk FX, destination
-fees, tariffs, freight quotes and funded corporate input demand. Procedural
-terrain-edge friction, the full Python causal accounting stream, and several
-charter and logistics lifecycle details remain unported, so this does not yet
-establish Python market parity. Active exclusive-route charters cap
+fees, tariffs, freight quotes, elevation and river friction, and funded
+corporate input demand. Terrain infrastructure changes, the full Python causal
+accounting stream, and several charter and logistics lifecycle details remain
+unported, so this does not yet establish Python market parity. Active
+exclusive-route charters cap
 unauthorized shipments and accumulate opposition using the Python leakage
 rule. Away traders can buy food
 from destination households, and import auction sales update per-pair
