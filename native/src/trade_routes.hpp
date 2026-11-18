@@ -4,6 +4,7 @@
 #include <unordered_map>
 
 namespace coc {
+class MarketResults;
 // Native counterpart of Route.advance/deliver_pending and
 // post_exports_to_route. All persistent state stays in the imported graph.
 class TradeRoutes {
@@ -11,9 +12,9 @@ public:
     explicit TradeRoutes(World& world);
     void open_turn();
     void repoint_traders();
-    void resolve_parked();
+    void resolve_parked(uint64_t turn);
     void settle_away_trader_food(uint64_t turn, RecordWriter& evidence);
-    void post_exports(uint64_t turn);
+    void post_exports(Row region, uint64_t turn, MarketResults* results = nullptr);
 private:
     struct AcquisitionBatch {
         std::vector<Row> links;
@@ -35,7 +36,9 @@ private:
     void advance(Row route);
     void load_pending(Row route);
     void arrive(Row route, Row shipment);
-    void post_parked(Row route, Row trader, Row good, int64_t quantity);
+    void post_parked(Row route, Row trader, Row good, int64_t quantity, uint64_t turn);
+    void record_departure(Row route, Row shipment, uint64_t turn, Row unit_cost = missing);
+    void record_arrival(Row source, Row trader, Row lot);
     AcquisitionBatch take_acquisitions(Row trader, std::string_view good, int64_t quantity);
     double home_value(Row trader, Row region, Row good) const;
     void set_list(Row object, std::string_view key, const std::vector<Row>& rows);

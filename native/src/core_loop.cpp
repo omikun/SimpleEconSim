@@ -176,6 +176,7 @@ void CoreLoop::step(RecordWriter& evidence) {
             }
             histories.capture_deltas(world, banks, region);
             work.prepare(world, nutrition, occupation, order, region, turn);
+            if (trade_routes) trade_routes->post_exports(region, turn, &market_results);
             if (turn % 10 == 0) {
                 for (auto i = world.regions.actor_offsets[region]; i < world.regions.actor_offsets[region + 1]; ++i) {
                     Row actor = order.rows[i];
@@ -243,9 +244,8 @@ void CoreLoop::step(RecordWriter& evidence) {
     }
     if (trade_routes) {
         try {
-            trade_routes->resolve_parked();
+            trade_routes->resolve_parked(turn);
             trade_routes->settle_away_trader_food(turn, evidence);
-            trade_routes->post_exports(turn);
         }
         catch (const std::exception& error) {
             throw std::runtime_error("Native route dispatch failed: " + std::string(error.what()));

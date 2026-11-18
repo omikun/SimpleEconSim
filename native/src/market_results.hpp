@@ -11,7 +11,7 @@ public:
     void sale(const World& world, Row buyer, Row seller, double buyer_payment, double seller_receipt,
               bool charge_buyer = false, bool imported = false);
     void public_income(Row seller, double receipt);
-    void interest(Row actor, double amount);
+    void expense(Row actor, double amount);
     std::pair<bool, double> recent(Row actor) const;
     void seal(World& world, Row region, uint64_t turn, RecordWriter* evidence = nullptr);
 private:
