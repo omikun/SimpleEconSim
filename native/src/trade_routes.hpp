@@ -5,11 +5,13 @@
 
 namespace coc {
 class MarketResults;
+class Funds;
+class InstitutionFood;
 // Native counterpart of Route.advance/deliver_pending and
 // post_exports_to_route. All persistent state stays in the imported graph.
 class TradeRoutes {
 public:
-    explicit TradeRoutes(World& world);
+    TradeRoutes(World& world, Funds& funds, InstitutionFood& institutions);
     void open_turn();
     void repoint_traders();
     void resolve_parked(uint64_t turn);
@@ -30,6 +32,8 @@ private:
         double trader_food_before, seller_food_before;
     };
     World& world;
+    Funds& funds;
+    InstitutionFood& institutions;
     std::vector<Row> goods;
     std::unordered_map<Row, Row> shipment_goods;
     std::unordered_map<Row, Row> actor_rows;

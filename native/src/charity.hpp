@@ -13,7 +13,8 @@ public:
 private:
     struct Institution {
         Row object = missing, agent = missing, bank = missing;
-        double threshold, fraction, cash_threshold, price;
+        double threshold, fraction, cash_threshold;
+        Row price_cell = missing;
         double corporate_normal, corporate_emergency, wealthy_normal, wealthy_emergency;
         double collected = 0, target = 0;
         uint64_t hungry = 0;

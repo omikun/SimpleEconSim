@@ -12,6 +12,7 @@ class InstitutionFood {
 public:
     InstitutionFood(World& world, Funds& funds);
     void release_granary(World& world, Nutrition& nutrition, Row region, uint64_t turn);
+    void retain_export_food(Row region, int64_t quantity);
     void provide_aid(World& world, Nutrition& nutrition, const ActorOrder& order,
                      Random& random, Row region, uint64_t turn);
     void distribute_welfare(World& world, Nutrition& nutrition, const ActorOrder& order, Row region);
@@ -27,9 +28,9 @@ private:
     struct Region {
         Row government, treasury, treasury_object, charity, charity_account, charity_object;
         std::string name;
-        double food = 0, charitable_food = 0, granary = 0, price = 1;
+        double food = 0, charitable_food = 0, granary = 0;
         double reserve_target = 0, min_coverage = 0, max_coverage = 0;
-        double charity_target = 50;
+        Row price_cell = missing;
         uint32_t child_age = 0, phase_offset = 0;
         bool emergency = false;
         bool food_site_present = false, charity_site_present = false;
