@@ -43,4 +43,63 @@ void TradeRoutes::record_arrival(Row source, Row trader, Row lot) {
     });
     record_economic_event(world, source, event);
 }
+
+Row TradeRoutes::record_away_food_sale(const AwayFoodSale& sale, double trader_wallet_after,
+                                      double trader_food_after, double seller_food_after) {
+    auto& snapshot = world.source;
+    Row source_name = world.attribute(sale.source, "name");
+    Row destination_name = world.attribute(sale.destination, "name");
+    Row counter = world.attribute(sale.destination, "_next_trader_food_transfer_id");
+    uint64_t id = counter == missing ? 1 : snapshot.integer(counter);
+    Row transfer_id = snapshot.add_text("trader-food:" + std::to_string(sale.turn) + ":" +
+        std::string(snapshot.string(source_name)) + ":" + std::string(snapshot.string(destination_name)) +
+        ":" + std::to_string(id));
+    world.set_attribute(sale.destination, "_next_trader_food_transfer_id", snapshot.add_integer(id + 1));
+    const double amount = sale.quantity * sale.unit_price;
+    auto detail = [&]() {
+        return economic_event_detail(world, {
+            {"transfer_id", transfer_id}, {"payment_kind", snapshot.add_text("away_trader_food_purchase")},
+            {"tender", snapshot.add_text(sale.wallet_payment ? "foreign_wallet" : "hand_cash")},
+            {"source_tile", source_name}, {"destination_tile", destination_name},
+            {"trader_id", snapshot.add_integer(world.actors.ids[sale.trader])},
+            {"seller_id", snapshot.add_integer(world.actors.ids[sale.seller])}, {"good", sale.good},
+            {"quantity", snapshot.add_integer(static_cast<int64_t>(sale.quantity))},
+            {"unit_price", snapshot.add_number(sale.unit_price)}, {"amount", snapshot.add_number(amount)},
+            {"currency", sale.currency}, {"trader_cash_before", snapshot.add_number(sale.trader_cash_before)},
+            {"trader_cash_after", snapshot.add_number(world.actors.cash[sale.trader])},
+            {"trader_wallet_before", snapshot.add_number(sale.trader_wallet_before)},
+            {"trader_wallet_after", snapshot.add_number(trader_wallet_after)},
+            {"seller_cash_before", snapshot.add_number(sale.seller_cash_before)},
+            {"seller_cash_after", snapshot.add_number(world.actors.cash[sale.seller])},
+            {"trader_food_before", snapshot.add_integer(static_cast<int64_t>(sale.trader_food_before))},
+            {"trader_food_after", snapshot.add_integer(static_cast<int64_t>(trader_food_after))},
+            {"seller_food_before", snapshot.add_integer(static_cast<int64_t>(sale.seller_food_before))},
+            {"seller_food_after", snapshot.add_integer(static_cast<int64_t>(seller_food_after))},
+        });
+    };
+    EconomicEvent event{};
+    event.turn = sale.turn;
+    event.payer = world.actors.ids[sale.trader];
+    event.amount = amount;
+    event.asset = event.source = transfer_id;
+    event.currency = sale.currency;
+    if (sale.wallet_payment) {
+        event.kind = "wallet_transfer_out";
+        event.detail = detail();
+        world.dictionary_put(event.detail, "settlement_leg", snapshot.add_text("trader_wallet_debit"));
+        record_economic_event(world, sale.source, event);
+        event.payer.reset();
+    }
+    event.kind = "spot_sale";
+    event.recipient = world.actors.ids[sale.seller];
+    event.good = sale.good;
+    event.quantity = sale.quantity;
+    event.detail = detail();
+    world.dictionary_put(event.detail, "cash_receipt", snapshot.add_number(amount));
+    world.dictionary_put(event.detail, "seller_receipt", snapshot.add_number(amount));
+    world.dictionary_put(event.detail, "wallet_receipt", snapshot.add_number(0));
+    world.dictionary_put(event.detail, "away_trader_purchase", snapshot.add_boolean(true));
+    record_economic_event(world, sale.destination, event);
+    return transfer_id;
+}
 }

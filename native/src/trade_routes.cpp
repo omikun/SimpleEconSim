@@ -745,6 +745,9 @@ void TradeRoutes::settle_away_trader_food(uint64_t turn, RecordWriter& evidence)
     Row food = good_named("food");
     if (food == missing) return;
     const uint64_t food_index = world.source.integer(good_property(world, food, "value"));
+    const Row food_name = good_property(world, food, "name");
+    constexpr int64_t food_scale = 1000;
+    auto food_units = [](double stock) { return std::llround(stock * food_scale); };
     for (size_t source_index = 0; source_index < world.regions.objects.size(); ++source_index) {
         Row source = world.regions.objects[source_index];
         Row neighbors = field_or_attribute(world, source, "neighbors");
@@ -756,15 +759,17 @@ void TradeRoutes::settle_away_trader_food(uint64_t turn, RecordWriter& evidence)
             Row destination = world.resolve(world.source.child(pair, 1));
             if (world.flag(destination, "wilderness")) continue;
             Row destination_name = world.attribute(destination, "name");
-            Row desk = desks == missing ? missing : world.dictionary_find(desks, text_or_empty(world, destination_name));
-            if (desk == missing) {
+            Row desk = desks == missing || world.source.is_null(desks) ? missing :
+                world.dictionary_find(desks, text_or_empty(world, destination_name));
+            if (desk == missing || world.source.is_null(desk)) {
                 Row legacy = field_or_attribute(world, source, "forex");
                 if (legacy != missing && !world.source.is_null(legacy)) desk = world.resolve(legacy);
             }
             Row source_currency = field_or_attribute(world, source, "home_currency");
-            bool use_fx = desk != missing && source_currency != missing && !world.source.is_null(source_currency);
             Row destination_currency = field_or_attribute(world, destination, "home_currency");
-            const auto currency = text_or_empty(world, destination_currency);
+            const std::string currency(text_or_empty(world, destination_currency));
+            bool use_fx = desk != missing && !world.source.is_null(desk) &&
+                source_currency != missing && !world.source.is_null(source_currency);
             Row recipe = recipe_named(destination, "food");
             if (recipe == missing) continue;
             const double price = numeric_or(world, recipe, "price", 0);
@@ -780,60 +785,57 @@ void TradeRoutes::settle_away_trader_food(uint64_t turn, RecordWriter& evidence)
                 if (!world.flag(trader, "is_trader") ||
                     text_or_empty(world, field_or_attribute(world, trader, "home_region")) !=
                     text_or_empty(world, world.attribute(source, "name"))) continue;
-                const uint64_t current_food = static_cast<uint64_t>(world.actors.inventory[
-                    world.actors.inventory_offsets[trader_row] + food_index]);
-                if (current_food >= 8) continue;
+                const size_t trader_cell = world.actors.inventory_offsets[trader_row] + food_index;
+                int64_t trader_food = food_units(world.actors.inventory[trader_cell]);
+                if (trader_food >= 8 * food_scale) continue;
                 Row wallets = field_or_attribute(world, trader, "wallets");
-                double balance = use_fx && !currency.empty() && wallets != missing ?
-                    numeric_or(world, wallets, currency, 0) : world.actors.cash[trader_row];
-                const uint64_t need = 8 - current_food;
-                const uint64_t affordable = static_cast<uint64_t>(std::max(0.0, std::floor(balance / price)));
-                uint64_t to_buy = std::min(need, affordable), bought = 0;
+                double balance = use_fx ? numeric_or(world, wallets, currency, 0) : world.actors.cash[trader_row];
+                int64_t affordable = static_cast<int64_t>(std::clamp(std::floor(balance / price), 0.0, 8.0));
+                int64_t to_buy = std::min(8 * food_scale - trader_food, affordable * food_scale);
+                int64_t bought = 0;
                 for (Row seller_row = destination_begin; seller_row < destination_end && bought < to_buy; ++seller_row) {
                     Row seller = world.actors.objects[seller_row];
                     if (world.flag(seller, "is_trader") ||
                         text_or_empty(world, good_property(world, world.field(seller, "output"), "name")) != "food") continue;
                     const size_t seller_cell = world.actors.inventory_offsets[seller_row] + food_index;
-                    double seller_stock = world.actors.inventory[seller_cell];
-                    if (seller_stock <= 2) continue;
-                    const uint64_t take = std::min<uint64_t>(static_cast<uint64_t>(seller_stock - 2), to_buy - bought);
-                    if (!take) continue;
+                    int64_t seller_food = food_units(world.actors.inventory[seller_cell]);
+                    int64_t units = std::min(seller_food - 2 * food_scale, to_buy - bought);
+                    if (units <= 0) continue;
+                    double take = static_cast<double>(units) / food_scale;
                     const double amount = take * price;
-                    const double seller_cash_before = world.actors.cash[seller_row];
-                    const double trader_cash_before = world.actors.cash[trader_row];
-                    const double wallet_before = use_fx ? numeric_or(world, wallets, currency, 0) : 0;
-                    const size_t trader_cell = world.actors.inventory_offsets[trader_row] + food_index;
-                    world.actors.inventory[seller_cell] -= take;
-                    world.actors.inventory[trader_cell] += take;
+                    const double wallet_before = numeric_or(world, wallets, currency, 0);
+                    AwayFoodSale sale{source, destination, trader_row, seller_row, destination_currency,
+                        food_name, turn, take, price, use_fx, world.actors.cash[trader_row], wallet_before,
+                        world.actors.cash[seller_row], world.actors.inventory[trader_cell], world.actors.inventory[seller_cell]};
+                    trader_food += units;
+                    world.actors.inventory[seller_cell] = static_cast<double>(seller_food - units) / food_scale;
+                    world.actors.inventory[trader_cell] = static_cast<double>(trader_food) / food_scale;
                     Row seller_inventory = items(world, field_or_attribute(world, seller, "inventory"));
                     Row trader_inventory = items(world, field_or_attribute(world, trader, "inventory"));
                     world.source.set_number(world.source.child(seller_inventory, food_index), world.actors.inventory[seller_cell]);
                     world.source.set_number(world.source.child(trader_inventory, food_index), world.actors.inventory[trader_cell]);
                     world.actors.cash[seller_row] += amount;
+                    world.actors.cash_floating[seller_row] = 1;
                     world.source.set_number(world.field(seller, "cash"), world.actors.cash[seller_row]);
+                    double wallet_after = wallet_before;
                     if (use_fx) {
-                        if (wallets == missing || world.source.is_null(wallets)) {
-                            wallets = world.new_dictionary();
-                            world.set_attribute(trader, "wallets", wallets);
-                        }
-                        world.dictionary_put(wallets, currency,
-                            world.source.add_number(std::max(0.0, wallet_before - amount)));
+                        wallet_after = std::max(0.0, wallet_before - amount);
+                        world.dictionary_put(wallets, currency, world.source.add_number(wallet_after));
                     } else {
                         world.actors.cash[trader_row] -= amount;
+                        world.actors.cash_floating[trader_row] = 1;
                         world.source.set_number(world.field(trader, "cash"), world.actors.cash[trader_row]);
                     }
-                    Row transfer_counter = field_or_attribute(world, destination, "_next_trader_food_transfer_id");
-                    uint64_t transfer_id = transfer_counter == missing ? 1 : world.source.integer(transfer_counter);
-                    world.set_attribute(destination, "_next_trader_food_transfer_id", world.source.add_integer(transfer_id + 1));
+                    Row transfer_id = record_away_food_sale(sale, wallet_after, world.actors.inventory[trader_cell],
+                                                            world.actors.inventory[seller_cell]);
                     evidence << "{\"turn\":" << turn << ",\"kind\":\"away_trader_food_purchase\",\"source\":\""
                              << text_or_empty(world, world.attribute(source, "name")) << "\",\"destination\":\""
                              << text_or_empty(world, destination_name) << "\",\"trader_id\":" << world.actors.ids[trader_row]
                              << ",\"seller_id\":" << world.actors.ids[seller_row] << ",\"quantity\":" << take
-                             << ",\"unit_price\":" << price << ",\"currency\":\"" << currency
+                             << ",\"unit_price\":" << price << ",\"transfer_id\":\""
+                             << world.source.string(transfer_id) << "\",\"currency\":\"" << currency
                              << "\",\"tender\":\"" << (use_fx ? "foreign_wallet" : "hand_cash") << "\"}\n";
-                    (void)seller_cash_before;
-                    (void)trader_cash_before;
-                    bought += take;
+                    bought += units;
                 }
             }
         }
