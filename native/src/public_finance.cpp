@@ -15,7 +15,7 @@ void InstitutionFood::settle_fiscal_reserve(World& world, BankSettlement& banks,
     int64_t food_milli = government_unmapped_milli.at(region.government);
     for (const auto& site : regions)
         if (site.government == region.government) food_milli += std::llround(site.food * 1000);
-    double price = region.price_cell == missing ? 1 : world.source.numeric(region.price_cell);
+    double price = world.source.numeric(world.field(world.regions.objects[row], "food_price"));
     double reserve = region.reserve_target * price * 2;
     double net_worth = funds.cash(region.treasury) + banks.deposit_balance(bank, region.treasury_object)
                       + food_milli / 1000.0 * price - debt;

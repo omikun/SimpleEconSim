@@ -102,12 +102,6 @@ InstitutionFood::InstitutionFood(World& world, Funds& accounts) : funds(accounts
         }
         region.granary = optional(world, object, "granary_stock", 25);
         region.phase_offset = optional(world, object, "seasonal_phase_offset", 0);
-        Row recipes = source.field(world.resolve(world.field(object, "recipes")), "items");
-        for (uint32_t i = 0; i < source.nodes[recipes].count; ++i) {
-            Row pair = source.child(recipes, i);
-            if (source.string(source.field(source.child(pair, 0), "name")) == "food")
-                region.price_cell = world.dictionary(source.child(pair, 1), "price");
-        }
         regions.push_back(region);
     }
     auto bind_unmapped_stock = [&](auto& balances, Row owner, double mapped) {
@@ -239,7 +233,7 @@ void InstitutionFood::provide_aid(World& world, Nutrition& nutrition, const Acto
         flows.push_back({"child_food_aid", row, actor, 1});
     }
     if (region.food > 0 && !selected.empty()) {
-        double price = region.price_cell == missing ? 1 : world.source.numeric(region.price_cell);
+        double price = world.source.numeric(world.field(world.regions.objects[row], "food_price"));
         double excess_cash = std::max(0.0, funds.cash(region.treasury) - region.reserve_target * price);
         double surplus = region.food + excess_cash / std::max(0.01, price);
         double capacity = std::max(1.0, selected.size() * region.max_coverage);
@@ -277,7 +271,7 @@ void InstitutionFood::provide_aid(World& world, Nutrition& nutrition, const Acto
 void InstitutionFood::distribute_welfare(World& world, Nutrition& nutrition, const ActorOrder& order, Row row) {
     auto& region = regions[row];
     if (region.government == missing) return;
-    double price = region.price_cell == missing ? 1 : world.source.numeric(region.price_cell);
+    double price = world.source.numeric(world.field(world.regions.objects[row], "food_price"));
     double excess = std::max(0.0, funds.cash(region.treasury) - region.reserve_target * price * 2);
     if (excess <= 0) return;
     selected.clear();

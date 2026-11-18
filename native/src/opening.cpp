@@ -87,19 +87,28 @@ void Opening::advance(const World& world, uint64_t current_turn) {
         dependent_needs[i].second = age < 5 ? 1000 : age < 14 ? 1500 : 2000;
     }
 }
+void Opening::publish_prices(World& world, Row row) const {
+    Row object = world.regions.objects[row];
+    const auto& price = prices[row];
+    for (auto [key, value] : {std::pair{"cost_of_living", costs[row]},
+                              std::pair{"food_price", price.food},
+                              std::pair{"all_goods_price", price.food + price.wood + price.furniture}}) {
+        Row cell = world.attribute(object, key);
+        if (cell == missing) number(world, object, key, value);
+        else world.source.set_number(cell, value);
+    }
+}
+
 void Opening::save(World& world, const std::vector<uint8_t>* active_regions, bool preserve_food_purchased) const {
     for (Row row = 0; row < world.regions.objects.size(); ++row) {
         Row object = world.regions.objects[row];
-        const auto& price = prices[row];
         integer(world, object, "_last_turn", turn);
         integer(world, object, "births_this_turn", 0);
         integer(world, object, "deaths_this_turn", 0);
         integer(world, object, "emergency_grain_levy_units", 0);
         world.set_attribute(object, "deaths_by_cause_this_turn", world.new_dictionary());
         if (active_regions && !active_regions->at(row)) continue;
-        number(world, object, "cost_of_living", costs[row]);
-        number(world, object, "food_price", price.food);
-        number(world, object, "all_goods_price", price.food + price.wood + price.furniture);
+        publish_prices(world, row);
         Row climate = world.new_dictionary();
         world.set_attribute(object, "secular_climate", climate);
         Row time = world.source.add_number(0);
