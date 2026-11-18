@@ -129,6 +129,9 @@ already-delivered same- and cross-currency cargo sales are included. Imported
 sales credit foreign wallets and split tariff proceeds; trader route quotes use
 bilateral FX desk rates and destination fees. The route lifecycle advances
 shipments, settles delivered active or parked cargo, and dispatches exports.
+It also reroutes parked cargo when the trader's current destination offers a
+better FX-adjusted sale above the carried cost margin, while keeping lot and
+acquisition quantities attached to the new shipment.
 The FX cycle replenishes trader working capital, matches retained desk orders,
 uses bank reserves and FX pools for residual conversions, repatriates trader
 balances, and converts resident foreign wallets. FX reserve-pressure quote
