@@ -18,17 +18,27 @@ double CoreLoop::buy_public_food(Row region, double price, const FarmMarketView&
     Row end_actor = world.regions.actor_offsets[region + 1];
     Row bank = world.regions.banks[region];
     std::vector<Row> sellers(order.rows.begin() + first_actor, order.rows.begin() + end_actor);
-    std::stable_sort(sellers.begin(), sellers.end(), [&](Row a, Row b) {
-        return seller_asks[a - first_actor] > seller_asks[b - first_actor];
-    });
     double total = 0;
     for (bool charity : {true, false}) {
+        bool emergency = !charity && institutions.emergency_policy(region);
+        if (emergency) {
+            std::stable_sort(sellers.begin(), sellers.end(), [&](Row a, Row b) {
+                double left = public_food_surplus(world, households, nutrition, market_farms, a, true);
+                double right = public_food_surplus(world, households, nutrition, market_farms, b, true);
+                return left != right ? left > right : world.actors.ids[a] < world.actors.ids[b];
+            });
+            institutions.prepare_emergency_meal_target(world, nutrition, region);
+        } else {
+            std::stable_sort(sellers.begin(), sellers.end(), [&](Row a, Row b) {
+                return seller_asks[a - first_actor] > seller_asks[b - first_actor];
+            });
+        }
         if (auto bid = institutions.food_market_order(world, banks, region, desired, price, charity, turn)) {
             double remaining = bid->quantity;
             double cash = banks.liquid_cash(world, bank, bid->object);
             for (Row seller : sellers) {
                 if (remaining <= 0 || cash < price) break;
-                double available = public_food_surplus(world, households, nutrition, market_farms, seller);
+                double available = public_food_surplus(world, households, nutrition, market_farms, seller, emergency);
                 double bought = std::min({remaining, available, std::floor(cash / price)});
                 if (bought <= 0) continue;
                 double receipt = bought * price;
@@ -106,15 +116,23 @@ CoreLoop::CoreLoop(World& state, bool market_preview) : world(state), random(wor
 void CoreLoop::step(RecordWriter& evidence) {
     if (turn == uint64_t(INT64_MAX)) throw std::runtime_error("Native turn clock exhausted");
     ++turn;
+    for (Row region = 0; region < world.regions.objects.size(); ++region)
+        world.set_attribute(world.regions.objects[region], "emergency_grain_levy_units", world.source.add_integer(0));
+    for (Row actor = 0; actor < world.actors.objects.size(); ++actor) {
+        world.set_attribute(world.actors.objects[actor], "food_levied_this_turn", world.source.add_integer(0));
+        world.set_attribute(world.actors.objects[actor], "food_levy_cap_this_turn", world.source.add_null());
+    }
     if (meal_market_preview) market_results.begin();
     if (trade_routes) trade_routes->open_turn();
     water.allocate(turn);
     households.prepare(world, turn);
     farms.initialize(world, turn, water);
     std::unique_ptr<FarmMarketView> market_farms;
-    if (meal_market_preview) {
+    if (meal_market_preview || institutions.any_emergency_policy()) {
         farms.save(world);
         market_farms = std::make_unique<FarmMarketView>(world, farms, turn);
+    }
+    if (meal_market_preview) {
         for (Row actor : world.actors.objects)
             world.set_attribute(actor, "food_purchased", world.source.add_integer(0));
     }
@@ -186,7 +204,15 @@ void CoreLoop::step(RecordWriter& evidence) {
                     food_market_asks += row.quantity;
                     if (!row.imported) local_asks += row.quantity;
                 }
-                early_food_sample = local_asks > 0 || (food_market_asks > 0 && !orders.buyers.empty());
+                bool emergency_food_surplus = false;
+                if (institutions.emergency_policy(region))
+                    for (Row actor = first_actor; actor < world.regions.actor_offsets[region + 1]; ++actor)
+                        if (public_food_surplus(world, households, nutrition, *market_farms, actor, true) > 0) {
+                            emergency_food_surplus = true;
+                            break;
+                        }
+                early_food_sample = local_asks > 0 || (food_market_asks > 0 && !orders.buyers.empty()) ||
+                                    emergency_food_surplus;
                 WorldMarketSettlement settlement(world, food_good, true, false, region, &trade_market_sales, &banks);
                 auto sale = clear_meal_orders(world, std::move(orders), settlement, &evidence, turn, &market_results);
                 for (Row i = 0; i < food_bids.size(); ++i) if (food_bids[i] > 0)
@@ -238,6 +264,7 @@ void CoreLoop::step(RecordWriter& evidence) {
                 world.set_attribute(world.regions.objects[region], "_food_after_payroll_turn", world.source.add_integer(turn));
                 world.set_attribute(world.regions.objects[region], "food_after_payroll_units", world.source.add_integer(sale.units));
             }
+            institutions.release_emergency_food(world, nutrition, region, turn);
             histories.capture_deltas(world, banks, region);
             institutions.settle_fiscal_reserve(world, banks, region, turn, evidence);
             if (turn % 10 == 0) {
@@ -250,7 +277,7 @@ void CoreLoop::step(RecordWriter& evidence) {
                     consumption.set_multiplier(actor, funds > cost ? std::clamp(std::sqrt(funds / cost), 1.0, 10.0) : 1.0);
                 }
             }
-            institutions.provide_aid(world, nutrition, order, random, region, turn);
+            institutions.provide_aid(world, nutrition, order, random, households, market_farms.get(), region, turn);
             emit_flows(evidence);
             order.shuffle_region(world, region, random);
             cache.reset();
@@ -270,6 +297,7 @@ void CoreLoop::step(RecordWriter& evidence) {
             institutions.distribute_welfare(world, nutrition, order, region, turn);
             emit_flows(evidence);
             households.rebuild(world, region, turn);
+            institutions.enforce_storage(world, region, turn);
             histories.sample(world, nutrition, banks, order, opening, social, region, turn);
             if (meal_market_preview) histories.set_food_purchased(world, region, local_food_bought);
         }

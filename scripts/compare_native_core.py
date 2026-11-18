@@ -68,6 +68,28 @@ def seed_in_transit_inventory(tiles):
     assert route.holdings_of(trader)[Goods.wood] == capacity
 
 
+def seed_emergency_food(tiles, levy=False):
+    from goods import Goods
+
+    tile = next(tile for tile in tiles if not tile.wilderness and tile.gov
+                and any(a.output == Goods.food for a in tile.agents)
+                and any(not a.is_corporation and not a.is_government for a in tile.agents))
+    tile.gov.emergency_food_policy = True
+    tile.gov.target_food_reserve = 0
+    tile.gov.agent.cash = 0.0 if levy else 10000.0
+    tile.gov.add_food(tile, 0)
+    tile.granary_stock = 20 if levy else 0
+    if levy:
+        tile.granary_handling_capacity = 9
+        tile.granary_emergency_reserve = 2
+    residents = [a for a in tile.agents if not a.is_corporation and not a.is_government
+                 and not getattr(a, 'military_unit_id', None)]
+    for resident in residents:
+        resident.inv_set(Goods.food, 0)
+    farmer = next(a for a in tile.agents if a.output == Goods.food)
+    farmer.inv_set(Goods.food, 120)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--seed', type=int, default=4243)
@@ -77,6 +99,8 @@ def main():
     parser.add_argument('--observations', action='store_true', help='Seed nonzero frozen health, work, faction and history state.')
     parser.add_argument('--charters', action='store_true', help='Exercise charter petitions, bid restrictions and route leakage.')
     parser.add_argument('--cargo', action='store_true', help='Exercise local bids with a trader at in-transit capacity.')
+    parser.add_argument('--emergency-food', action='store_true', help='Exercise emergency public food procurement, levy and aid.')
+    parser.add_argument('--emergency-food-levy', action='store_true', help='Exercise emergency food levies and granary releases.')
     market_profile = parser.add_mutually_exclusive_group()
     market_profile.add_argument('--local-market', action='store_true', help='Enable the local market only.')
     market_profile.add_argument('--market-trade', action='store_true', help='Enable local markets, regional trade and FX.')
@@ -96,6 +120,10 @@ def main():
         seed_market_charters(server.tiles, args.market_trade)
     if args.cargo:
         seed_in_transit_inventory(server.tiles)
+    if args.emergency_food:
+        seed_emergency_food(server.tiles)
+    if args.emergency_food_levy:
+        seed_emergency_food(server.tiles, levy=True)
     if args.empty_settlement:
         empty = next(tile for tile in server.tiles if not tile.wilderness)
         empty.agents = []
@@ -310,6 +338,8 @@ def main():
                   observations_fixture=args.observations,
                   charters_fixture=args.charters,
                   cargo_fixture=args.cargo,
+                  emergency_food_fixture=args.emergency_food,
+                  emergency_food_levy_fixture=args.emergency_food_levy,
                   python_seconds=python_seconds, compared_domain_fields_equal=not counts,
                   domain_comparisons=checked, executable_sha256=hashlib.sha256(args.executable.read_bytes()).hexdigest(),
                   python_rng_equal=rng_equal, mismatch_counts=counts, first_mismatches=mismatches,

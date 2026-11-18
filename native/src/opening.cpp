@@ -105,7 +105,6 @@ void Opening::save(World& world, const std::vector<uint8_t>* active_regions, boo
         integer(world, object, "_last_turn", turn);
         integer(world, object, "births_this_turn", 0);
         integer(world, object, "deaths_this_turn", 0);
-        integer(world, object, "emergency_grain_levy_units", 0);
         world.set_attribute(object, "deaths_by_cause_this_turn", world.new_dictionary());
         if (active_regions && !active_regions->at(row)) continue;
         publish_prices(world, row);
@@ -132,10 +131,6 @@ void Opening::save(World& world, const std::vector<uint8_t>* active_regions, boo
             if (!preserve_food_purchased) integer(world, object, "food_purchased", 0);
             number(world, object, "temporary_work_share", 0);
         }
-        integer(world, object, "food_levied_this_turn", 0);
-        Row empty = world.source.nodes.size();
-        world.source.nodes.push_back({});
-        world.set_attribute(object, "food_levy_cap_this_turn", empty);
     }
     for (size_t i = 0; i < child_rows.size(); ++i) {
         if (active_regions && !active_regions->at(world.actors.regions[child_rows[i]])) continue;
