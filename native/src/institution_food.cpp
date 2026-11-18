@@ -81,6 +81,10 @@ InstitutionFood::InstitutionFood(World& world, Funds& accounts) : funds(accounts
             region.max_coverage = source.numeric(world.field(government, "food_aid_max_coverage"));
             region.child_age = source.integer(world.field(government, "child_food_aid_max_age"));
             region.emergency = world.flag(government, "emergency_food_policy");
+            Row province = world.attribute(object, "province");
+            Row seat = world.attribute(object, "_seat_gov_agent");
+            region.fiscal_seat = province == missing || source.is_null(province) ||
+                                 seat == missing || world.flag(object, "_seat_gov_agent");
             if (region.emergency) throw std::runtime_error("Emergency levy policy requires its native settlement implementation");
         }
         Row charity = world.field(institutions, "charity");
@@ -106,15 +110,20 @@ InstitutionFood::InstitutionFood(World& world, Funds& accounts) : funds(accounts
         }
         regions.push_back(region);
     }
-    for (const auto& region : regions) if (region.charity != missing) {
-        auto inserted = charity_unmapped_milli.emplace(region.charity, 0);
+    auto bind_unmapped_stock = [&](auto& balances, Row owner, double mapped) {
+        if (owner == missing) return;
+        auto inserted = balances.emplace(owner, 0);
         if (inserted.second) {
-            Row book = world.field(region.charity, "food_by_site_milli");
+            Row book = world.field(owner, "food_by_site_milli");
             Row items = source.field(world.resolve(book), "items");
             for (uint32_t i = 0; i < source.nodes[items].count; ++i)
-                inserted.first->second += source.numeric(source.child(source.child(items, i), 1));
+                inserted.first->second += source.integer(source.child(source.child(items, i), 1));
         }
-        inserted.first->second -= std::llround(region.charitable_food * 1000);
+        inserted.first->second -= std::llround(mapped * 1000);
+    };
+    for (const auto& region : regions) {
+        bind_unmapped_stock(charity_unmapped_milli, region.charity, region.charitable_food);
+        bind_unmapped_stock(government_unmapped_milli, region.government, region.food);
     }
     for (Row object : world.actors.objects) {
         corporations.push_back(world.flag(object, "is_corporation"));

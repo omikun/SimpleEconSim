@@ -7,6 +7,7 @@
 #include <unordered_map>
 
 namespace coc {
+class RecordWriter;
 struct PublicFlow { const char* kind; Row region, actor; double units; };
 struct PublicFoodOrder { Row account; Row object; uint64_t buyer_id; double quantity; bool charity; };
 class InstitutionFood {
@@ -22,6 +23,8 @@ public:
     void settle_food_purchase(World& world, size_t region, const PublicFoodOrder& order,
                               Row seller, double quantity, double price);
     void deposit_market_cash(World& world, BankSettlement& banks, Row region, bool charity);
+    void settle_fiscal_reserve(World& world, BankSettlement& banks, Row region, uint64_t turn,
+                               RecordWriter& evidence);
     void save(World& world);
     double charitable_stock(const std::vector<Row>& regions) const;
     std::vector<PublicFlow> flows;
@@ -34,6 +37,7 @@ private:
         Row price_cell = missing;
         uint32_t child_age = 0, phase_offset = 0;
         bool emergency = false;
+        bool fiscal_seat = false;
         bool food_site_present = false, charity_site_present = false;
         uint64_t charity_distributed = 0;
     };
@@ -43,6 +47,7 @@ private:
     std::vector<double> birth_turns;
     std::unordered_map<Row, std::pair<uint64_t, uint64_t>> charity_log_opening;
     std::unordered_map<Row, int64_t> charity_unmapped_milli;
+    std::unordered_map<Row, int64_t> government_unmapped_milli;
     std::vector<Row> selected, young;
     uint32_t food_good;
     double& stock(World& world, Row actor) const;

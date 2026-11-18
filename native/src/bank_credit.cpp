@@ -1,4 +1,5 @@
 #include "bank_settlement.hpp"
+#include "economic_ledger.hpp"
 #include "gameplay_schema.hpp"
 #include "ordered_arithmetic.hpp"
 #include <algorithm>
@@ -13,7 +14,7 @@ double BankSettlement::lending_capacity(Row row, double withdrawal) const {
                     (1.0 - bank.reserve_fraction) - bank.liabilities);
 }
 double BankSettlement::issue_loan(World& world, Row row, Row borrower, double requested,
-                                  double policy_limit, uint64_t turn) {
+                                  double policy_limit, uint64_t turn, Row region) {
     if (!std::isfinite(requested) || !std::isfinite(policy_limit))
         throw std::runtime_error("Invalid native loan request");
     auto& bank = banks.at(row);
@@ -38,6 +39,13 @@ double BankSettlement::issue_loan(World& world, Row row, Row borrower, double re
     bank.loans_changed = true;
     funds.change(funds.bind(borrower), amount);
     world.set_attribute(borrower, "credit_last_unprofitable_borrow_turn", world.source.add_integer(turn));
+    if (region != missing) {
+        EconomicEvent event{"bank_loan", turn, std::nullopt,
+            world.source.integer(world.field(borrower, "id"))};
+        event.amount = amount;
+        event.detail = economic_event_detail(world, {{"loan_principal", world.source.add_number(amount)}});
+        record_economic_event(world, world.regions.objects[region], event);
+    }
     return amount;
 }
 double BankSettlement::loan_due(World& world, Row borrower) const {
@@ -64,6 +72,23 @@ double BankSettlement::loan_interest_due(World& world, Row borrower) const {
     }
     return total.value();
 }
+double BankSettlement::apply_loan_payment(World& world, Row row, Row loan, double amount) {
+    auto& bank = banks.at(row);
+    auto& source = world.source;
+    Row principal_paid_cell = world.field(loan, "principle_paid");
+    Row interest_paid_cell = world.field(loan, "interest_paid");
+    double paid = source.numeric(principal_paid_cell);
+    double remaining = source.numeric(world.field(loan, "principle")) - paid;
+    double interest = std::min(source.numeric(world.field(loan, "interest_rate")) * remaining, amount);
+    double principal = std::max(0.0, amount - interest);
+    source.set_number(principal_paid_cell, paid + principal);
+    source.set_number(interest_paid_cell, source.numeric(interest_paid_cell) + interest);
+    bank.liabilities -= principal;
+    bank.capital += interest;
+    bank.total_interest_earned += interest;
+    bank.loans_changed = true;
+    return interest;
+}
 double BankSettlement::repay_loans(World& world, Row row, Row borrower, double* interest_result) {
     auto& bank = banks.at(row);
     borrower = world.resolve(borrower);
@@ -84,17 +109,10 @@ double BankSettlement::repay_loans(World& world, Row row, Row borrower, double* 
             double interest = world.source.numeric(world.field(loan, "interest_rate")) * remaining;
             double payment = std::min(remaining_cash, interest + std::min(remaining, principle /
                                       world.source.numeric(world.field(loan, "num_payments"))));
-            double interest_paid = std::min(interest, payment);
-            double principal_paid = std::max(0.0, payment - interest_paid);
-            world.source.set_number(world.field(loan, "principle_paid"), paid + principal_paid);
-            world.source.set_number(world.field(loan, "interest_paid"),
-                world.source.numeric(world.field(loan, "interest_paid")) + interest_paid);
-            bank.liabilities -= principal_paid;
-            bank.capital += interest_paid;
-            bank.total_interest_earned += interest_paid;
-            interest_total += interest_paid;
-            bank.loans_changed = true;
-            total += payment; remaining_cash -= payment; paid += principal_paid;
+            interest_total += apply_loan_payment(world, row, loan, payment);
+            total += payment;
+            remaining_cash -= payment;
+            paid = world.source.numeric(world.field(loan, "principle_paid"));
         }
         if (paid < principle) active.push_back(ref);
     }
@@ -102,5 +120,51 @@ double BankSettlement::repay_loans(World& world, Row row, Row borrower, double* 
     if (interest_result) *interest_result = interest_total;
     world.set_attribute(borrower, "loans", world.new_list(active));
     return total;
+}
+
+double BankSettlement::service_public_debt(World& world, Row row, Row borrower, Row region, uint64_t turn) {
+    Row items = world.source.field(world.resolve(world.field(borrower, "loans")), "items");
+    if (!world.source.nodes[items].count) return 0;
+    OrderedArithmetic outstanding;
+    Row account = funds.bind(borrower);
+    std::vector<Row> active;
+    for (uint32_t i = 0; i < world.source.nodes[items].count; ++i) {
+        Row loan = world.source.child(items, i);
+        double principal = world.source.numeric(world.field(loan, "principle"));
+        double remaining = principal - world.source.numeric(world.field(loan, "principle_paid"));
+        double interest = world.source.numeric(world.field(loan, "interest_rate")) * remaining;
+        Row lender_object = world.resolve(world.field(loan, "bank"));
+        auto lender = std::find(world.bank_objects.begin(), world.bank_objects.end(), lender_object);
+        if (lender == world.bank_objects.end()) throw std::runtime_error("Public debt lender outside bank table");
+        double cash = funds.cash(account);
+        double payment = std::min(remaining + interest, cash + deposit_balance(row, borrower));
+        if (remaining > 0 && payment > 0) {
+            if (cash < payment) withdraw(world, row, borrower, payment - cash);
+            funds.change(account, -payment);
+            apply_loan_payment(world, Row(lender - world.bank_objects.begin()), loan, payment);
+            EconomicEvent event{"bank_loan_repayment", turn, world.source.integer(world.field(borrower, "id")),
+                                std::nullopt};
+            event.amount = payment;
+            event.detail = economic_event_detail(world, {{"public_debt_service", world.source.add_boolean(true)},
+                {"principal_remaining_before", world.source.add_number(remaining)}});
+            record_economic_event(world, world.regions.objects[region], event);
+            remaining = principal - world.source.numeric(world.field(loan, "principle_paid"));
+        }
+        if (remaining > 0) {
+            active.push_back(loan);
+            outstanding.add(remaining, true);
+        } else {
+            auto& source = world.source;
+            Row loans = source.field(world.resolve(world.field(lender_object, "loans")), "items");
+            std::vector<Row> unpaid;
+            for (uint32_t j = 0; j < source.nodes[loans].count; ++j) {
+                Row reference = source.child(loans, j);
+                if (world.resolve(reference) != world.resolve(loan)) unpaid.push_back(reference);
+            }
+            source.replace_children(loans, unpaid);
+        }
+    }
+    if (active.size() != world.source.nodes[items].count) world.source.replace_children(items, active);
+    return outstanding.value();
 }
 }
