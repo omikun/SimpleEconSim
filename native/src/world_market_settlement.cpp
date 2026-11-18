@@ -27,9 +27,9 @@ double repatriate_rate(const World& world, Row source, Row destination) {
 }
 
 WorldMarketSettlement::WorldMarketSettlement(World& state, uint32_t commodity, bool food, bool is_consumption,
-                                               Row active_market_region)
+                                               Row active_market_region, TradeMarketSales* market_trade_sales)
     : world(state), good(commodity), is_food(food), consumption(is_consumption),
-      market_region(active_market_region) {
+      market_region(active_market_region), trade_sales(market_trade_sales) {
     for (Row actor = 0; actor < world.actors.ids.size(); ++actor) {
         Row object = world.actors.objects[actor];
         Row stock = world.source.field(world.resolve(world.field(object, "inventory")), "items");
@@ -142,6 +142,14 @@ void WorldMarketSettlement::settle(const MarketFill& fill) {
         world.actors.cash_floating[fill.seller] = 1;
     }
     settled_receipts[fill.seller] = seller_proceeds;
+    if (fill.imported && trade_sales != nullptr && market_region != missing) {
+        Row source_name = world.attribute(seller_object, "home_region");
+        if ((source_name == missing || world.source.is_null(source_name)) && fill.import_lot != missing)
+            source_name = world.dictionary_find(fill.import_lot, "source_region");
+        if (source_name != missing && !world.source.is_null(source_name))
+            trade_sales->record(world.regions.objects[market_region], world.source.string(source_name),
+                                good, fill.quantity, amount);
+    }
     if (buyer_export) { exports[fill.buyer] += fill.quantity; changed_export[fill.buyer] = true; }
     else buyer_stock += fill.quantity;
     seller_stock -= fill.quantity;

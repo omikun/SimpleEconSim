@@ -14,6 +14,7 @@ CoreLoop::CoreLoop(World& state, bool market_preview) : world(state), random(wor
     opening(world), nutrition(world), consumption(world), order(world), schedule(world),
     funds(world), banks(world, funds), institutions(world, funds), water(world), farms(world), households(world), wealth(world), charity(world, schedule), occupation(world),
     social(world), histories(world, schedule), closeout(world, schedule), work(world), actor_trace(world), market_results(world), market_sales(world),
+    trade_market_sales(world),
     meal_market_preview(market_preview) {
     if (meal_market_preview) {
         Row goods = world.source.field(world.source.root, "goods");
@@ -104,12 +105,13 @@ void CoreLoop::step(RecordWriter& evidence) {
             histories.begin_region(world, banks, order, region);
             institutions.release_granary(world, nutrition, region, turn);
             if (meal_market_preview) {
-                market_settlement = std::make_unique<WorldMarketSettlement>(world, food_good, true, true, region);
+                market_settlement = std::make_unique<WorldMarketSettlement>(world, food_good, true, true, region,
+                                                                           &trade_market_sales);
                 prepare_market_finance(world, banks, order, households, nutrition, consumption, region, turn,
                                        opening.costs[region], &evidence, &market_results, &market_sales);
                 wealth.refresh_loan_principles(world, region);
                 clear_local_goods(world, banks, consumption, nutrition, market_results,
-                                  market_sales, region, turn, &evidence);
+                                  market_sales, region, turn, &evidence, &trade_market_sales);
                 market_price = std::make_unique<WorldMarketPrice>(world, region, "food");
                 food_market_reference = market_price->displayed();
                 auto orders = generate_meal_orders(world, order, households, nutrition, *market_farms,
@@ -241,6 +243,7 @@ void CoreLoop::step(RecordWriter& evidence) {
     if (trade_routes) {
         try {
             trade_routes->resolve_parked();
+            trade_routes->settle_away_trader_food(turn, evidence);
             trade_routes->post_exports(turn);
         }
         catch (const std::exception& error) {
@@ -259,6 +262,7 @@ void CoreLoop::step(RecordWriter& evidence) {
     if (meal_market_preview)
         for (Row region = 0; region < settled.size(); ++region)
             if (settled[region]) market_results.seal(world, region, turn, &evidence);
+    if (world.regional_trade_enabled) trade_market_sales.seal(world, histories);
     histories.close_world(world);
     closeout.advance_world(world, turn);
     if (meal_market_preview) market_sales.save(world, turn);

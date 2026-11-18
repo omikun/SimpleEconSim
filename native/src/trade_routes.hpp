@@ -1,5 +1,6 @@
 #pragma once
 #include "world.hpp"
+#include "trace_writer.hpp"
 #include <unordered_map>
 
 namespace coc {
@@ -10,6 +11,7 @@ public:
     explicit TradeRoutes(World& world);
     void open_turn();
     void resolve_parked();
+    void settle_away_trader_food(uint64_t turn, RecordWriter& evidence);
     void post_exports(uint64_t turn);
 private:
     World& world;

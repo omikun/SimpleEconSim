@@ -213,7 +213,7 @@ void clear_transport(World& world, MarketResults& results, MarketSales& sales,
 void clear_local_goods(World& world, BankSettlement& banks, const Consumption& consumption,
                        const Nutrition& nutrition,
                        MarketResults& results, MarketSales& sales, Row region, uint64_t turn,
-                       RecordWriter* evidence) {
+                       RecordWriter* evidence, TradeMarketSales* trade_sales) {
     Row tile = world.regions.objects.at(region), bank = world.regions.banks.at(region);
     if (bank == missing) throw std::runtime_error("Local goods market requires a bank");
     WorldGoodsOrders rules(world, region);
@@ -348,7 +348,7 @@ void clear_local_goods(World& world, BankSettlement& banks, const Consumption& c
             buyer.limit = std::min({buyer.limit, world.actors.cash[buyer.actor] / buyer.quantity,
                                     market_base_bid_limit(reference, ratio, 0, false)});
         }
-        WorldMarketSettlement settlement(world, commodity_id(world, good), false, false, region);
+        WorldMarketSettlement settlement(world, commodity_id(world, good), false, false, region, trade_sales);
         auto cleared = clear_local_live(std::move(sellers), std::move(buyers), total_bids,
             [&](Row actor) { return std::max(0.0, world.actors.cash[actor]); },
             [&](const MarketFill& fill) {

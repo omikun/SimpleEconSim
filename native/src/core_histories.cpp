@@ -99,7 +99,8 @@ CoreHistories::CoreHistories(World& world, const TurnSchedule& schedule) {
         auto constant = [&](std::string_view name, double value, bool floating = true) {
             region.constants.push_back({bind(name), value, floating});
         };
-        for (auto name : {"surplus_value_log", "rate_of_exploitation_log", "protest_energy_log", "medical_spending_private_log", "medical_spending_public_log", "trade_flow_log"}) constant(name, 0);
+        region.trade_flow = bind("trade_flow_log");
+        for (auto name : {"surplus_value_log", "rate_of_exploitation_log", "protest_energy_log", "medical_spending_private_log", "medical_spending_public_log"}) constant(name, 0);
         for (auto name : {"workplace_accidents_log", "sabotage_log", "untreated_cases_log"}) constant(name, 0, false);
         for (auto name : {"avg_alienation_log", "avg_health_attrition_log", "avg_consciousness_log", "strikers_log", "broken_machinery_log"})
             constant(name, region.active ? last(world, bind(name)) : 0);
@@ -161,6 +162,22 @@ CoreHistories::CoreHistories(World& world, const TurnSchedule& schedule) {
     delta_cash.resize(output.size()); delta_deposits.resize(output.size());
 }
 void CoreHistories::close_world(World& world) {
-    for (const auto& region : regions) for (Row list : region.pending_trade) append(world, list, 0);
+    for (const auto& region : regions) {
+        for (size_t i = 0; i < 3; ++i) append(world, region.pending_trade[i], region.trade_values[i]);
+        append(world, region.trade_flow, region.trade_values[2]);
+    }
+}
+void CoreHistories::record_trade_pair(World& world, Row source, Row destination,
+                                      std::string_view good, int64_t quantity, double value) {
+    append(world, good_list(world, source, "export_vol", good), quantity, false);
+    append(world, good_list(world, source, "export_val", good), value);
+    append(world, good_list(world, destination, "import_vol", good), quantity, false);
+    append(world, good_list(world, destination, "import_val", good), value);
+}
+void CoreHistories::set_trade_values(Row region, double exports, double imports) {
+    auto& values = regions.at(region).trade_values;
+    values[0] = exports;
+    values[1] = imports;
+    values[2] = exports - imports;
 }
 }
