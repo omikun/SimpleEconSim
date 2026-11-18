@@ -21,7 +21,7 @@ MealOrders generate_meal_orders(World& world, const ActorOrder& order,
                                 const Households& households, const Nutrition& nutrition,
                                 const FarmMarketView& farms, BankSettlement& banks,
                                 Row region, double reference, uint32_t food_good = missing,
-                                FoodAuction phase = FoodAuction::AfterPayroll);
+                                FoodAuction phase = FoodAuction::AfterPayroll, uint64_t turn = 0);
 double public_food_surplus(const World& world, const Households& households,
                            const Nutrition& nutrition, const FarmMarketView& farms, Row actor);
 MarketClearResult clear_meal_orders(World& world, MealOrders orders,

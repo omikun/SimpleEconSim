@@ -65,16 +65,16 @@ void prepare_market_finance(World& world, BankSettlement& banks, const ActorOrde
                                               << world.actors.ids[actor] << ",\"amount\":" << amount << "}\n";
         return amount;
     };
-    auto fund = [&](Row actor, double target) {
+    auto fund = [&](Row actor, double target, std::string_view reason) {
         Row object = world.actors.objects[actor];
         double amount = std::min(banks.deposit_balance(bank, object), std::max(0.0, target - world.actors.cash[actor]));
-        if (amount > 0) banks.withdraw(world, bank, object, amount);
+        if (amount > 0) banks.withdraw(world, bank, object, amount, {region, turn, reason});
         borrow(actor, std::max(0.0, target - world.actors.cash[actor]));
     };
     for (auto i = world.regions.actor_offsets[region]; i < world.regions.actor_offsets[region + 1]; ++i) {
         Row actor = order.rows[i], object = world.actors.objects[actor];
         if (!world.actors.alive[actor] || world.flag(object, "military_unit_id")) continue;
-        fund(actor, banks.loan_due(world, object));
+        fund(actor, banks.loan_due(world, object), "scheduled_debt_service");
         double interest = 0;
         double repayment = banks.repay_loans(world, bank, object, &interest, region, turn);
         if (results) results->expense(actor, interest);
@@ -87,7 +87,8 @@ void prepare_market_finance(World& world, BankSettlement& banks, const ActorOrde
         bool company = world.flag(object, "is_corporation"), government = world.flag(object, "is_government");
         if (!company && !government) {
             auto meal = households.demand(world, nutrition, actor, 0);
-            if (!meal.dependent_order) fund(actor, meal.meal_gap * std::max(0.0, food) * 1.75);
+            if (!meal.dependent_order)
+                fund(actor, meal.meal_gap * std::max(0.0, food) * 1.75, "food_purchase_liquidity");
         }
         auto output = name_of(world, world.field(object, "output"));
         auto recipe = all.find(output);
@@ -95,7 +96,7 @@ void prepare_market_finance(World& world, BankSettlement& banks, const ActorOrde
             Row units = world.dictionary_find(recipe->second, "numInput");
             if (units != missing && world.source.numeric(units) > 0) {
                 auto input = name_of(world, world.dictionary_find(recipe->second, "input"));
-                fund(actor, price(world, all, input) * world.source.numeric(units));
+                fund(actor, price(world, all, input) * world.source.numeric(units), "production_input_liquidity");
             }
         }
         bool trader = world.flag(object, "is_trader");
@@ -105,7 +106,8 @@ void prepare_market_finance(World& world, BankSettlement& banks, const ActorOrde
         double floor = trader ? std::trunc(cost_of_living * 5) + std::trunc(goods * 15)
                               : std::trunc(goods * (100 / std::max(1.0, multiplier)));
         double excess = std::max(0.0, std::max(0.0, cash + deposits - floor) * fraction - deposits);
-        if (cash > floor && excess > 0) banks.deposit(world, bank, object, std::min(cash - floor, excess));
+        if (cash > floor && excess > 0)
+            banks.deposit(world, bank, object, std::min(cash - floor, excess), {region, turn, "excess_cash_sweep"});
         if (trader) {
             double reserve = cost_of_living * 5;
             double liquid = world.actors.cash[actor] + banks.deposit_balance(bank, object);

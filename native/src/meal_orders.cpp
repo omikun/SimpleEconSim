@@ -27,7 +27,7 @@ double recipe_number(const World& world, Row recipe, std::string_view key, doubl
 MealOrders generate_meal_orders(World& world, const ActorOrder& order,
                                 const Households& households, const Nutrition& nutrition,
                                 const FarmMarketView& farms, BankSettlement& banks,
-                                Row region, double reference, uint32_t food_good, FoodAuction phase) {
+                                Row region, double reference, uint32_t food_good, FoodAuction phase, uint64_t turn) {
     if (!std::isfinite(reference) || reference <= 0) throw std::runtime_error("Invalid food reference price");
     Row tile = world.regions.objects.at(region), bank = world.regions.banks.at(region);
     if (bank == missing) throw std::runtime_error("Food market requires a regional bank");
@@ -73,7 +73,7 @@ MealOrders generate_meal_orders(World& world, const ActorOrder& order,
         double budget = world.actors.cash[actor];
         auto fund = [&](double desired_cash) {
             double withdrawal = std::min(banks.deposit_balance(bank, object), std::max(0.0, desired_cash - budget));
-            if (withdrawal > 0) banks.withdraw(world, bank, object, withdrawal);
+            if (withdrawal > 0) banks.withdraw(world, bank, object, withdrawal, {region, turn, "fund_market_bid"});
         };
         if (early) {
             budget = number(world, object, "remainingCash", budget);

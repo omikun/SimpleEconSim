@@ -228,7 +228,7 @@ double market_resale_limit(const World& world, Row region, Row actor, std::strin
 }
 
 std::vector<LocalGoodsOrders> prepare_local_goods(World& world, BankSettlement& banks,
-    const Consumption& consumption, const Nutrition& nutrition, const ActorOrder& order, Row region) {
+    const Consumption& consumption, const Nutrition& nutrition, const ActorOrder& order, Row region, uint64_t turn) {
     Row tile = world.regions.objects.at(region), bank = world.regions.banks.at(region);
     if (bank == missing) throw std::runtime_error("Local goods market requires a bank");
     WorldGoodsOrders rules(world, region);
@@ -281,7 +281,7 @@ std::vector<LocalGoodsOrders> prepare_local_goods(World& world, BankSettlement& 
             double deposit = banks.deposit_balance(bank, object);
             if (deposit > 0 && cash_left < reference * desired) {
                 double withdrawal = std::min(deposit, reference * desired - cash_left);
-                banks.withdraw(world, bank, object, withdrawal);
+                banks.withdraw(world, bank, object, withdrawal, {region, turn, "fund_market_bid"});
             }
             bool trader = world.flag(object, "is_trader");
             GoodsOrderInputs inputs{};
