@@ -78,7 +78,6 @@ void CoreLoop::step(RecordWriter& evidence) {
         market_farms = std::make_unique<FarmMarketView>(world, farms, turn);
         for (Row actor : world.actors.objects)
             world.set_attribute(actor, "food_purchased", world.source.add_integer(0));
-        market_settlement = std::make_unique<WorldMarketSettlement>(world, food_good, true, true);
     }
     opening.advance(world, turn);
     actor_trace.begin(world, banks, nutrition, turn);
@@ -104,6 +103,7 @@ void CoreLoop::step(RecordWriter& evidence) {
             histories.begin_region(world, banks, order, region);
             institutions.release_granary(world, nutrition, region, turn);
             if (meal_market_preview) {
+                market_settlement = std::make_unique<WorldMarketSettlement>(world, food_good, true, true, region);
                 prepare_market_finance(world, banks, order, households, nutrition, consumption, region, turn,
                                        opening.costs[region], &evidence, &market_results, &market_sales);
                 wealth.refresh_loan_principles(world, region);

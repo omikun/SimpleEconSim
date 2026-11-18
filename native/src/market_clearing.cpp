@@ -35,7 +35,7 @@ MarketClearResult clear_local_live(std::vector<MarketSellOrder> sells,
             const int64_t quantity = std::min({remaining, buy.quantity, affordable, total_bids - result.units});
             if (quantity <= 0) { ++bi; continue; }
             MarketFill fill{buy.actor, sell.actor, buy.actor_id, sell.actor_id, quantity, price,
-                            sell.imported, sell.export_stock, sell.import_lot};
+                            sell.imported, sell.export_stock, sell.import_lot, sell.import_parked};
             settle(fill);
             result.fills.push_back(fill);
             result.units += quantity;
@@ -73,7 +73,7 @@ MarketClearResult clear_discriminatory(std::vector<MarketSellOrder> sells,
             const int64_t quantity = std::min({remaining, buy.quantity, std::max<int64_t>(0, affordable), total_bids - result.units});
             if (quantity <= 0) { ++bi; continue; }
             result.fills.push_back({buy.actor, sell.actor, buy.actor_id, sell.actor_id, quantity, price,
-                                    sell.imported, sell.export_stock, sell.import_lot});
+                                    sell.imported, sell.export_stock, sell.import_lot, sell.import_parked});
             result.units += quantity;
             result.paid += quantity * price;
             remaining -= quantity;

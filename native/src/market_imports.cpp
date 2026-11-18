@@ -158,46 +158,63 @@ std::vector<MarketSellOrder> delivered_import_orders(const World& world, Row des
         Row trader = world.actors.objects[actor];
         if (!world.actors.alive[actor] || !world.flag(trader, "is_trader")) continue;
         Row assigned = value(world, trader, "destination_region");
-        if (assigned == missing || world.source.is_null(assigned) || world.resolve(assigned) != destination) continue;
-        Row foreign = sequence(world, value(world, trader, "inventory_foreign"));
-        if (foreign == missing || good >= world.source.nodes[foreign].count) continue;
-        int64_t stock = static_cast<int64_t>(world.source.numeric(world.source.child(foreign, good)));
-        if (stock <= 0) continue;
+        bool active_destination = assigned != missing && !world.source.is_null(assigned) &&
+                                  world.resolve(assigned) == destination;
         Row source = world.actors.regions[actor];
         source = world.regions.objects[source];
         Row neighbors = value(world, destination, "neighbors");
         if (neighbors != missing && world.dictionary_find(neighbors,
                 string_value(world, source, "name")) == missing) continue;
-        Row lots = sequence(world, value(world, trader, "import_lots"));
-        int64_t remaining = stock;
-        if (lots != missing) {
-            for (uint32_t i = 0; i < world.source.nodes[lots].count; ++i) {
-                Row lot = world.resolve(world.source.child(lots, i));
-                if (string_value(world, lot, "good") != name ||
-                    string_value(world, lot, "destination") != destination_text ||
-                    bool_value(world, lot, "parked")) continue;
-                int64_t quantity = std::min<int64_t>(remaining,
-                    static_cast<int64_t>(number_value(world, lot, "quantity")));
-                if (quantity <= 0) continue;
-                double ask = 0;
-                try { ask = import_ask(world, destination, source, trader, lot, good, name, reference); }
-                catch (const std::exception& error) {
-                    throw std::runtime_error("Import quote failed for trader " +
-                        std::to_string(world.actors.ids[actor]) + ": " + error.what());
-                }
-                result.push_back({actor, world.actors.ids[actor], quantity, ask, true, false, lot});
-                remaining -= quantity;
+        std::vector<std::pair<int64_t, bool>> pools;
+        if (active_destination) {
+            Row foreign = sequence(world, value(world, trader, "inventory_foreign"));
+            if (foreign != missing && good < world.source.nodes[foreign].count) {
+                int64_t stock = static_cast<int64_t>(world.source.numeric(world.source.child(foreign, good)));
+                if (stock > 0) pools.push_back({stock, false});
             }
         }
-        int64_t unlinked = std::max<int64_t>(0, remaining);
-        if (unlinked > 0) {
-            double ask = 0;
-            try { ask = import_ask(world, destination, source, trader, missing, good, name, reference); }
-            catch (const std::exception& error) {
-                throw std::runtime_error("Unlinked import quote failed for trader " +
-                    std::to_string(world.actors.ids[actor]) + ": " + error.what());
+        Row parked_map = value(world, trader, "parked_foreign");
+        if (parked_map != missing && !world.source.is_null(parked_map)) {
+            Row bucket = world.dictionary_find(parked_map, destination_text);
+            Row parked_items = bucket == missing ? missing : sequence(world, bucket);
+            if (parked_items != missing && good < world.source.nodes[parked_items].count) {
+                int64_t stock = static_cast<int64_t>(world.source.numeric(world.source.child(parked_items, good)));
+                if (stock > 0) pools.push_back({stock, true});
             }
-            result.push_back({actor, world.actors.ids[actor], unlinked, ask, true, false, missing});
+        }
+        if (pools.empty()) continue;
+        Row lots = sequence(world, value(world, trader, "import_lots"));
+        for (const auto& pool : pools) {
+            int64_t remaining = pool.first;
+            if (lots != missing) {
+                for (uint32_t i = 0; i < world.source.nodes[lots].count && remaining > 0; ++i) {
+                    Row lot = world.resolve(world.source.child(lots, i));
+                    if (string_value(world, lot, "good") != name ||
+                        string_value(world, lot, "destination") != destination_text ||
+                        bool_value(world, lot, "parked") != pool.second) continue;
+                    int64_t quantity = std::min<int64_t>(remaining,
+                        static_cast<int64_t>(number_value(world, lot, "quantity")));
+                    if (quantity <= 0) continue;
+                    double ask = 0;
+                    try { ask = import_ask(world, destination, source, trader, lot, good, name, reference); }
+                    catch (const std::exception& error) {
+                        throw std::runtime_error("Import quote failed for trader " +
+                            std::to_string(world.actors.ids[actor]) + ": " + error.what());
+                    }
+                    result.push_back({actor, world.actors.ids[actor], quantity, ask, true, false, lot, pool.second});
+                    remaining -= quantity;
+                }
+            }
+            if (remaining > 0) {
+                double ask = 0;
+                try { ask = import_ask(world, destination, source, trader, missing, good, name, reference); }
+                catch (const std::exception& error) {
+                    throw std::runtime_error("Unlinked import quote failed for trader " +
+                        std::to_string(world.actors.ids[actor]) + ": " + error.what());
+                }
+                result.push_back({actor, world.actors.ids[actor], remaining, ask, true, false,
+                                  missing, pool.second});
+            }
         }
     }
     return result;
