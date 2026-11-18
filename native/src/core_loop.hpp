@@ -17,6 +17,7 @@
 #include "meal_orders.hpp"
 #include "world_market_price.hpp"
 #include "trade_routes.hpp"
+#include "trade_market_sales.hpp"
 #include "forex_cycle.hpp"
 #include <memory>
 
@@ -55,6 +56,7 @@ private:
     ActorTurnTrace actor_trace;
     MarketResults market_results;
     MarketSales market_sales;
+    TradeMarketSales trade_market_sales;
     std::unique_ptr<TradeRoutes> trade_routes;
     std::unique_ptr<ForexCycle> forex_cycle;
     bool meal_market_preview;

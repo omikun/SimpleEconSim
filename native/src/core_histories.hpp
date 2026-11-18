@@ -17,6 +17,9 @@ public:
     void sample(World& world, Nutrition& nutrition, BankSettlement& banks,
                 const ActorOrder& order, const Opening& opening, SocialStatus& social, Row region, uint64_t turn);
     void close_world(World& world);
+    void record_trade_pair(World& world, Row source, Row destination, std::string_view good,
+                           int64_t quantity, double value);
+    void set_trade_values(Row region, double exports, double imports);
     void set_food_purchased(World& world, Row region, int64_t units);
 private:
     struct Constant { Row items; double value; bool floating; };
@@ -30,7 +33,8 @@ private:
         Row object, bank, charity_account;
         Row population, living_cost, gdp, total_cash, bank_cash, trader_cash, population_rate;
         Row social, unrest, disease, tax, forage, faction_support, faction_grievance, tenure, shifts, infants;
-        Row source_counters[2], pending_trade[3];
+        Row source_counters[2], pending_trade[3], trade_flow;
+        double trade_values[3]{};
         double initial_cost, workday, average_shift = 8;
         bool opened = false;
         uint64_t pending_infants = 0;

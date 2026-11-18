@@ -138,7 +138,9 @@ balances, and converts resident foreign wallets. FX reserve-pressure quote
 updates, complete Python order provenance and the full provenance/accounting
 event stream remain unported, so this does not yet establish Python market
 parity. Active exclusive-route charters now cap unauthorized shipments and
-accumulate opposition using the Python leakage rule.
+accumulate opposition using the Python leakage rule. Away traders can buy food
+from destination households, and import auction sales now update per-pair
+quantity/value histories and home-currency trade balance logs.
 
 ```sh
 tmp/native-game/coc-native core-preview tmp/native-game/world.coc tmp/native-game/turn32.coc 32
