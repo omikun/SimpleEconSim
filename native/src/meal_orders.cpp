@@ -24,7 +24,7 @@ double recipe_number(const World& world, Row recipe, std::string_view key, doubl
 MealOrders generate_meal_orders(World& world, const ActorOrder& order,
                                 const Households& households, const Nutrition& nutrition,
                                 const FarmMarketView& farms, BankSettlement& banks,
-                                Row region, double reference) {
+                                Row region, double reference, uint32_t food_good) {
     if (!std::isfinite(reference) || reference <= 0) throw std::runtime_error("Invalid food reference price");
     Row tile = world.regions.objects.at(region), bank = world.regions.banks.at(region);
     if (bank == missing) throw std::runtime_error("Food market requires a regional bank");
@@ -119,6 +119,14 @@ MealOrders generate_meal_orders(World& world, const ActorOrder& order,
             result.sellers.push_back({actor, world.actors.ids[actor], int64_t(offered), limit});
         }
     }
+    if (food_good != UINT32_MAX) {
+        try {
+            auto imports = delivered_import_orders(world, tile, food_good, "food", reference);
+            result.sellers.insert(result.sellers.end(), imports.begin(), imports.end());
+        } catch (const std::exception& error) {
+            throw std::runtime_error("Food import order generation failed: " + std::string(error.what()));
+        }
+    }
     return result;
 }
 double public_food_surplus(const World& world, const Households& households,
@@ -186,22 +194,38 @@ MarketClearResult clear_meal_orders(World& world, MealOrders orders,
         if (order.quantity > INT64_MAX - total_bids) throw std::runtime_error("Food market bid total overflow");
         total_bids += order.quantity;
     }
-    return clear_local_live(std::move(orders.sellers), std::move(orders.buyers), total_bids,
+    try { return clear_local_live(std::move(orders.sellers), std::move(orders.buyers), total_bids,
         [&](Row actor) { return std::max(0.0, world.actors.cash.at(actor)); },
         [&](const MarketFill& fill) {
             double buyer_before = world.actors.cash[fill.buyer];
             double seller_before = world.actors.cash[fill.seller];
-            settlement.settle(fill);
-            if (sales) sales->record(world.actors.regions[fill.buyer], turn, "food", fill.buyer_id, fill.quantity);
-            if (results) results->sale(world, fill.buyer, fill.seller,
-                                       fill.quantity * fill.unit_price,
-                                       world.actors.cash[fill.seller] - seller_before);
+            try { settlement.settle(fill); }
+            catch (const std::exception& error) {
+                throw std::runtime_error("Food fill settlement failed for buyer " +
+                    std::to_string(fill.buyer_id) + " seller " + std::to_string(fill.seller_id) +
+                    " imported=" + std::to_string(fill.imported) + ": " + error.what());
+            }
+            try {
+                if (sales) sales->record(world.actors.regions[fill.buyer], turn, "food", fill.buyer_id, fill.quantity);
+            } catch (const std::exception& error) {
+                throw std::runtime_error("Food market sales record failed: " + std::string(error.what()));
+            }
+            try {
+                if (results) results->sale(world, fill.buyer, fill.seller,
+                                           fill.quantity * fill.unit_price,
+                                           settlement.seller_receipt(fill.seller), false, fill.imported);
+            } catch (const std::exception& error) {
+                throw std::runtime_error("Food market results failed: " + std::string(error.what()));
+            }
             if (evidence) *evidence << "{\"turn\":" << turn << ",\"kind\":\"market_sale\",\"region\":"
                 << world.actors.regions[fill.buyer] << ",\"good\":\"food\",\"purpose\":\"consumption\",\"buyer_id\":"
                 << fill.buyer_id << ",\"seller_id\":" << fill.seller_id << ",\"quantity\":" << fill.quantity
                 << ",\"unit_price\":" << fill.unit_price << ",\"paid\":" << fill.quantity * fill.unit_price
                 << ",\"buyer_cash_before\":" << buyer_before << ",\"buyer_cash_after\":" << world.actors.cash[fill.buyer]
                 << ",\"seller_cash_before\":" << seller_before << ",\"seller_cash_after\":" << world.actors.cash[fill.seller] << "}\n";
-        });
+        }); }
+    catch (const std::exception& error) {
+        throw std::runtime_error("Food local auction failed: " + std::string(error.what()));
+    }
 }
 }
