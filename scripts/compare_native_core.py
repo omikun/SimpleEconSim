@@ -18,7 +18,9 @@ def main():
     parser.add_argument('--institutions', action='store_true', help='Exercise resident loans, interest and stocked charities.')
     parser.add_argument('--empty-settlement', action='store_true', help='Leave a settled province seat empty while retaining its external treasury.')
     parser.add_argument('--observations', action='store_true', help='Seed nonzero frozen health, work, faction and history state.')
-    parser.add_argument('--local-market', action='store_true', help='Run with only the local_market gameplay gate enabled.')
+    market_profile = parser.add_mutually_exclusive_group()
+    market_profile.add_argument('--local-market', action='store_true', help='Enable the local market only.')
+    market_profile.add_argument('--market-trade', action='store_true', help='Enable local markets, regional trade and FX.')
     parser.add_argument('--executable', type=Path, default=Path('tmp/native-game/coc-native'))
     parser.add_argument('--output', type=Path, required=True)
     args = parser.parse_args()
@@ -27,7 +29,8 @@ def main():
     from world_config import GAMEPLAY_FLAGS_VERSION
     from goods import Goods
     from check_native_trace import check
-    profile = 'isolate:local_market' if args.local_market else 'core'
+    profile = 'market_trade' if args.market_trade else 'isolate:local_market' if args.local_market else 'core'
+    market_enabled = profile != 'core'
     server = SimServer(seed=args.seed, terrain_seed=args.seed, nation_seed=args.seed,
                        topology='hex', gameplay_profile=profile, trace_enabled=False)
     if args.empty_settlement:
@@ -74,22 +77,32 @@ def main():
             tile.bank.base_deposit_interest_rate = .03
             for person in reversed(people[:4]):
                 tile.bank.Deposit(person, min(person.cash, 20.0))
+    def state_at(turn):
+        extra = {'turn': turn}
+        if args.market_trade:
+            extra.update(currencies=server.currencies, pair_orders=server.pair_orders,
+                         nation_history=server._nation_history)
+        return canonical_state(server.tiles, server.nations, extra=extra)
+
     snapshot = dict(schema_version=1, gameplay_flags_version=GAMEPLAY_FLAGS_VERSION,
                     seed=args.seed, turn=0, profile=profile, flags=server.gameplay_flags.as_dict(),
                     native_execution=execution_state(server.tiles),
                     goods=[dict(name=g.name, value=g.value) for g in Goods],
-                    state=canonical_state(server.tiles, server.nations, extra={'turn': 0}))
+                    state=state_at(0))
     args.output.parent.mkdir(parents=True, exist_ok=True)
     source = args.output.with_suffix('.input.coc')
     target = args.output.with_suffix('.native.coc')
     write_snapshot(source, snapshot)
-    native = subprocess.run([str(args.executable), 'core-preview', str(source), str(target), str(args.turns)],
-                            check=True, text=True, capture_output=True)
+    mode = 'meal-market-preview' if market_enabled else 'core-preview'
+    native = subprocess.run([str(args.executable), mode, str(source), str(target), str(args.turns)],
+                            text=True, capture_output=True)
+    if native.returncode:
+        parser.exit(native.returncode, native.stderr)
     started = time.perf_counter()
     for _ in range(args.turns):
         server.step()
     python_seconds = time.perf_counter() - started
-    expected_state = canonical_state(server.tiles, server.nations, extra={'turn': args.turns})
+    expected_state = state_at(args.turns)
     write_snapshot(args.output.with_suffix('.python.coc'), dict(snapshot, turn=args.turns, state=expected_state))
     actual_state = read_snapshot(target)['state']
     graph = actual_state['graph']
@@ -149,6 +162,22 @@ def main():
             raise AssertionError('Unsupported domain projection ' + obj['type'])
         return {k: decode(v) for k, v in value.items()}
     native_regions = {obj['fields']['name']: obj['fields'] for obj in objects if obj['type'] == 'micro.region.core.Region'}
+
+    def market_totals(events):
+        totals = {}
+        observed = {'spot_sale', 'freight', 'shipment_departure', 'shipment_arrival',
+                    'market_sale_cash_receipt', 'wallet_transfer_in', 'wallet_transfer_out'}
+        for event in events:
+            if event['kind'] not in observed or event['turn'] <= 0:
+                continue
+            key = event['kind'], event.get('good') or ''
+            row = totals.setdefault(key, [0, 0.0, 0.0])
+            row[0] += 1
+            row[1] += event['quantity']
+            row[2] += event['amount']
+        return [[*key, row[0], round(row[1], 9), round(row[2], 9)]
+                for key, row in sorted(totals.items())]
+
     for tile in server.tiles:
         native_tile = native_regions[tile.name]
         histories = ('gdp_log', 'total_population', 'population_log', 'production_log', 'price_log', 'cash_log',
@@ -168,6 +197,11 @@ def main():
             if name == 'household_people':
                 expected = {ident: actor.id for ident, actor in expected.items()}
             compare(f'{tile.name}:{name}', expected, decode(native_tile[name]) if name in native_tile else ([] if name == 'career_events' else {}))
+        if market_enabled:
+            for name in ('sold_log', 'demand_log', 'supply_log', '_trade_prices'):
+                compare(f'{tile.name}:{name}', getattr(tile, name, {}), decode(native_tile.get(name, {})))
+            compare(f'{tile.name}:market_ledger_totals', market_totals(getattr(tile, 'economic_events', [])),
+                    market_totals(decode(native_tile.get('economic_events', []))))
         if not tile.wilderness:
             compare(f'{tile.name}:work_allocations', tile.work_allocations, decode(native_tile['work_allocations']))
             for name in ('workhouse_inmates_log', 'dead_pop', 'dead_starved_population', 'infant_fatalities_log'):
@@ -202,7 +236,7 @@ def main():
     trace = check(str(target) + '.records.jsonl')
     from native_state_diff import graph_differences
     complete_state = graph_differences(expected_state, actual_state)
-    report = dict(seed=args.seed, turns=args.turns, institutions_fixture=args.institutions,
+    report = dict(seed=args.seed, turns=args.turns, profile=profile, institutions_fixture=args.institutions,
                   empty_settlement_fixture=args.empty_settlement, native=json.loads(native.stdout),
                   observations_fixture=args.observations,
                   python_seconds=python_seconds, compared_domain_fields_equal=not counts,
