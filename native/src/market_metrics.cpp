@@ -1,4 +1,5 @@
 #include "market_metrics.hpp"
+#include <cmath>
 #include <string>
 
 namespace coc {
@@ -51,17 +52,20 @@ void append_integer(World& world, Row list, int64_t value) {
 }
 }
 void record_market_metrics(World& world, Row region, std::string_view good, uint64_t turn,
-                           int64_t bids, int64_t asks, int64_t sold, double paid,
+                           int64_t bids, int64_t asks, double sold, double paid,
                            MarketSamples samples, int64_t priced_units) {
     double ratio = asks > 0 ? double(bids) / asks : bids > 0 ? 5.0 : 1.0;
     append_integer(world, good_list(world, region, "demand_log", good), bids);
     append_integer(world, good_list(world, region, "supply_log", good), asks);
     Row ratios = good_list(world, region, "demand_ratio_log", good);
     world.source.append_child(ratios, world.source.add_number(ratio));
-    if (samples != MarketSamples::None)
-        append_integer(world, good_list(world, region, "sold_log", good), sold);
+    if (samples != MarketSamples::None) {
+        Row list = good_list(world, region, "sold_log", good);
+        if (std::trunc(sold) == sold) append_integer(world, list, sold);
+        else world.source.append_child(list, world.source.add_number(sold));
+    }
     if (samples == MarketSamples::VolumeAndPrice) {
-        int64_t units = priced_units < 0 ? sold : priced_units;
+        double units = priced_units < 0 ? sold : priced_units;
         double realized = units > 0 ? paid / units : paid;
         Row prices = good_list(world, region, "_trade_prices", good);
         world.source.append_child(prices, world.source.add_number(realized));

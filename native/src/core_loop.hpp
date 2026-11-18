@@ -65,6 +65,8 @@ private:
     Row food_name = missing;
     std::vector<uint8_t> settled, update_multiplier;
     std::vector<Row> group_members;
+    double buy_public_food(Row region, double price, const FarmMarketView& market_farms,
+                           const std::vector<int64_t>& seller_asks, RecordWriter& evidence);
     void emit_flows(RecordWriter& evidence);
 };
 }
