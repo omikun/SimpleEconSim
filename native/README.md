@@ -147,6 +147,9 @@ unauthorized shipments and accumulate opposition using the Python leakage
 rule. Away traders can buy food
 from destination households, and import auction sales update per-pair
 quantity/value histories and home-currency trade balance logs.
+The regional economic ledger records freight, shipment departures and arrivals,
+and away trader food purchases. Wallet purchases link the source wallet debit
+to the destination seller's cash receipt under one transfer ID.
 
 ```sh
 tmp/native-game/coc-native core-preview tmp/native-game/world.coc tmp/native-game/turn32.coc 32

@@ -21,6 +21,14 @@ private:
         int64_t known_quantity = 0;
         double weighted_cost = 0;
     };
+    struct AwayFoodSale {
+        Row source, destination, trader, seller, currency, good;
+        uint64_t turn;
+        double quantity, unit_price;
+        bool wallet_payment;
+        double trader_cash_before, trader_wallet_before, seller_cash_before;
+        double trader_food_before, seller_food_before;
+    };
     World& world;
     std::vector<Row> goods;
     std::unordered_map<Row, Row> shipment_goods;
@@ -39,6 +47,8 @@ private:
     void post_parked(Row route, Row trader, Row good, int64_t quantity, uint64_t turn);
     void record_departure(Row route, Row shipment, uint64_t turn, Row unit_cost = missing);
     void record_arrival(Row source, Row trader, Row lot);
+    Row record_away_food_sale(const AwayFoodSale& sale, double trader_wallet_after,
+                              double trader_food_after, double seller_food_after);
     AcquisitionBatch take_acquisitions(Row trader, std::string_view good, int64_t quantity);
     double home_value(Row trader, Row region, Row good) const;
     void set_list(Row object, std::string_view key, const std::vector<Row>& rows);
