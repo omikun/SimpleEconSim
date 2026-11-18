@@ -7,7 +7,7 @@ from pathlib import Path
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--seed', type=int, default=4243)
-    parser.add_argument('--profile', choices=('core', 'isolate:local_market'), default='core')
+    parser.add_argument('--profile', choices=('core', 'isolate:local_market', 'market_trade'), default='core')
     parser.add_argument('--output', type=Path, required=True)
     args = parser.parse_args()
     from sim_server.sim_server import SimServer

@@ -54,9 +54,10 @@ schema versions, enabled/unknown/missing flags, invalid object IDs, dangling
 references, duplicate keys and actor identities, and lossy integer conversion
 into double columns. The flag schema header is generated from the existing
 central config at build time.
-The importer also recognizes `isolate:local_market`, with that gate as the only
-enabled flag. Full `core-preview` execution rejects this profile until both
-market passes and financing are integrated.
+The importer recognizes `isolate:local_market` and the `market_trade` execution
+profile. `market_trade` enables only local markets, regional trade and forex in
+the shared gameplay config. `meal-market-preview` uses the profile to run the
+native local-market turn and route shipment lifecycle.
 
 The cold graph uses contiguous node, edge and text arenas. Mutable simulation
 columns start with region-ordered actor IDs, cash, alive state, employer rows,
@@ -128,7 +129,10 @@ sales credit foreign wallets and split tariff proceeds; trader route quotes use
 bilateral FX desk rates and destination fees. Route execution, FX desk
 convertibility, arrival-linked shipment costs, and complete Python order
 provenance remain unported, so this does not establish Python market parity. The
-`isolate:local_market` snapshot profile is required.
+`market_trade` exports enable route advancement, pending shipment loading,
+arrival into active or parked foreign inventory, and post-market export
+dispatch. Currency desk cycling and the full provenance/accounting event stream
+are still incomplete, so this is not yet Python market parity.
 
 ```sh
 tmp/native-game/coc-native core-preview tmp/native-game/world.coc tmp/native-game/turn32.coc 32

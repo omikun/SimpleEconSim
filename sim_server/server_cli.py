@@ -38,7 +38,7 @@ def main():
                         choices=sorted(GAMEPLAY_FLAG_NAMES), metavar='NAME',
                         help='Disable one gameplay mechanism for this run; repeatable')
     parser.add_argument('--profile', default='full', metavar='PROFILE',
-                        help='Gameplay profile: full, core, or isolate:MECHANISM')
+                        help='Gameplay profile: full, core, market_trade, or isolate:MECHANISM')
     from world_config import add_elite_planning_arguments, elite_planning_config_from_args
     add_elite_planning_arguments(parser)
     args = parser.parse_args()

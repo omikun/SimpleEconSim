@@ -25,6 +25,8 @@ public:
     explicit World(Snapshot snapshot);
     Snapshot source;
     bool local_market_enabled = false;
+    bool regional_trade_enabled = false;
+    bool forex_enabled = false;
     Actors actors;
     Regions regions;
     std::vector<Row> bank_objects;
