@@ -6,6 +6,7 @@
 #include "market_settlement.hpp"
 #include "market_imports.hpp"
 #include "ordering.hpp"
+#include "python_floor_divide.hpp"
 #include "world_goods_orders.hpp"
 #include "world_market_price.hpp"
 #include <algorithm>
@@ -67,16 +68,14 @@ Row trader_destination(const World& world, Row object, Row tile) {
     if (destination == missing || world.source.is_null(destination)) destination = world.attribute(tile, "destination_region");
     return destination == missing || world.source.is_null(destination) ? missing : world.resolve(destination);
 }
-double destination_fx_rate(const World& world, Row source, Row destination) {
-    auto home_currency = name_of(world, world.attribute(source, "home_currency"));
-    auto foreign_currency = name_of(world, world.attribute(destination, "home_currency"));
-    if (home_currency.empty() || foreign_currency.empty() || home_currency == foreign_currency) return 1;
+double destination_fx_rate(const World& world, Row source, Row destination, double fallback) {
     Row desks = world.attribute(source, "forex_desks");
     auto destination_name = name_of(world, world.field(destination, "name"));
     Row desk = desks == missing || world.source.is_null(desks)
         ? missing : world.dictionary_find(desks, destination_name);
-    if (desk == missing) return number(world, source, "exchange_rate", 1);
-    double mid = number(world, desk, "mid", number(world, source, "exchange_rate", 1));
+    if (desk == missing || world.source.is_null(desk)) desk = world.attribute(source, "forex");
+    if (desk == missing || world.source.is_null(desk)) return fallback;
+    double mid = number(world, desk, "mid", fallback);
     double spread = number(world, desk, "spread", 0);
     return std::max(0.0, mid * (1 - spread / 2));
 }
@@ -214,7 +213,8 @@ double market_foreign_sale_value(const World& world, Row region, Row actor, std:
     if (destination == missing) return 0;
     Row recipe = recipe_for_tile(world, destination, good);
     if (recipe == missing) return 0;
-    return dict_number(world, recipe, "price") * destination_fx_rate(world, tile, destination) *
+    return dict_number(world, recipe, "price") * destination_fx_rate(world, tile, destination,
+        number(world, tile, "exchange_rate", 1)) *
         destination_trade_fee(world, destination, actor);
 }
 
@@ -292,17 +292,16 @@ std::vector<LocalGoodsOrders> prepare_local_goods(World& world, BankSettlement& 
             if (trader) {
                 Row chosen = world.attribute(object, "trade_good");
                 if (chosen != missing && !world.source.is_null(chosen) && name_of(world, chosen) != good) continue;
-                destination = trader_destination(world, object, tile);
+                trader_limit = market_resale_limit(world, region, object, good);
+                destination = world.attribute(object, "destination_region");
+                destination = destination == missing || world.source.is_null(destination) ? missing : world.resolve(destination);
                 if (destination != missing) {
                     Row remote_recipe = recipe_for_tile(world, destination, good);
-                    double fx = destination_fx_rate(world, tile, destination);
+                    double fx = destination_fx_rate(world, tile, destination, 1);
                     foreign_net = remote_recipe == missing ? 0 : dict_number(world, remote_recipe, "price") * fx;
-                    trader_limit = remote_recipe == missing ? 0 : foreign_net *
-                        destination_trade_fee(world, destination, object);
                     Row transport = recipe_for(world, region, "transport");
                     freight = transport == missing ? 0 : dict_number(world, transport, "price") /
                         std::max(1.0, dict_number(world, transport, "capacity", 10));
-                    trader_limit = std::max(0.0, trader_limit - freight);
                 }
                 double max_inventory = dict_number(world, current_recipe, "maxinv", 10);
                 double holding = world.actors.inventory[world.actors.inventory_offsets[actor] + commodity] +
@@ -313,7 +312,7 @@ std::vector<LocalGoodsOrders> prepare_local_goods(World& world, BankSettlement& 
                 double margin = number(world, tile, "IMPORT_MARGIN_MIN", .05);
                 if (space > 0 && spendable >= reference &&
                     (destination == missing || foreign_net > (reference + freight) * (1 + margin))) {
-                    bid = integer_quantity(std::min(space, std::floor(spendable / reference)));
+                    bid = integer_quantity(std::min(space, python_floor_divide(spendable, reference)));
                 }
             } else {
                 inputs = rules.inputs(world, consumption, actor, good, reference, food_price,
