@@ -148,7 +148,7 @@ GAMEPLAY_FLAG_DEPENDENCIES = {
     "trade_epidemic_spread": ("disease",),
     "wilderness": ("foraging", "household_food", "household_lifecycle"),
 }
-GAMEPLAY_PROFILE_NAMES = ("full", "core")
+GAMEPLAY_PROFILE_NAMES = ("full", "core", "market_trade")
 SCENARIO_GAMEPLAY_OVERRIDES = {
     "labor_frontier_rivalry": {
         "elite_planning": False,
@@ -210,6 +210,10 @@ def resolve_gameplay_flags(*, disabled=(), base: GameplayFlags | None = None,
         elif selected_profile == "core":
             flags = replace(FULL_GAMEPLAY_FLAGS,
                             **{name: False for name in GAMEPLAY_FLAG_NAMES})
+        elif selected_profile == "market_trade":
+            flags = replace(FULL_GAMEPLAY_FLAGS,
+                            **{name: name in {"local_market", "regional_trade", "forex"}
+                               for name in GAMEPLAY_FLAG_NAMES})
         else:
             mechanism = selected_profile[len("isolate:"):]
             enabled = _dependency_closure((mechanism,))

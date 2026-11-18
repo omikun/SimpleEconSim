@@ -46,6 +46,12 @@ CoreLoop::CoreLoop(World& state, bool market_preview) : world(state), random(wor
             assigned[found->second] = true;
         }
     }
+    if (world.regional_trade_enabled) {
+        try { trade_routes = std::make_unique<TradeRoutes>(world); }
+        catch (const std::exception& error) {
+            throw std::runtime_error("Native route setup failed: " + std::string(error.what()));
+        }
+    }
     for (Row region : world.regions.objects) settled.push_back(!world.flag(region, "wilderness"));
     for (const auto& group : schedule.groups) if (group.province != missing)
         for (Row region : group.regions) settled[region] = true;
@@ -56,6 +62,7 @@ void CoreLoop::step(RecordWriter& evidence) {
     if (turn == uint64_t(INT64_MAX)) throw std::runtime_error("Native turn clock exhausted");
     ++turn;
     if (meal_market_preview) market_results.begin();
+    if (trade_routes) trade_routes->open_turn();
     water.allocate(turn);
     households.prepare(world, turn);
     farms.initialize(world, turn, water);
@@ -229,6 +236,12 @@ void CoreLoop::step(RecordWriter& evidence) {
                 evidence << "{\"turn\":" << turn << ",\"kind\":\"deposit_interest\",\"actor_id\":" << payment.actor_id
                          << ",\"amount\":" << payment.amount << "}\n";
         closeout.seal_group(world, group_index, turn);
+    }
+    if (trade_routes) {
+        try { trade_routes->post_exports(); }
+        catch (const std::exception& error) {
+            throw std::runtime_error("Native route dispatch failed: " + std::string(error.what()));
+        }
     }
     // Cross-region import sales may pay a trader whose source tile was
     // processed earlier. Seal all regional operating results after every
