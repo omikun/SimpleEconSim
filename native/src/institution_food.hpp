@@ -17,7 +17,8 @@ public:
     InstitutionFood(World& world, Funds& funds);
     void release_granary(World& world, Nutrition& nutrition, Row region, uint64_t turn);
     void release_emergency_food(World& world, Nutrition& nutrition, Row region, uint64_t turn);
-    void enforce_storage(World& world, Row region, uint64_t turn);
+    void enforce_storage(World& world, const Households& households, const Nutrition& nutrition,
+                         Row region, uint64_t turn);
     void retain_export_food(Row region, int64_t quantity);
     void provide_aid(World& world, Nutrition& nutrition, const ActorOrder& order,
                      Random& random, const Households& households,
@@ -59,7 +60,7 @@ private:
     std::unordered_map<Row, int64_t> charity_unmapped_milli;
     std::unordered_map<Row, int64_t> government_unmapped_milli;
     std::vector<Row> selected, young;
-    uint32_t food_good;
+    uint32_t food_good, prepared_good;
     double& stock(World& world, Row actor) const;
     void levy_emergency_food(World& world, Nutrition& nutrition, const Households& households,
                              const FarmMarketView& market_farms, Row region, uint64_t turn);
