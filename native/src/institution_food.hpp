@@ -34,7 +34,6 @@ private:
         std::string name;
         double food = 0, charitable_food = 0, granary = 0;
         double reserve_target = 0, min_coverage = 0, max_coverage = 0;
-        Row price_cell = missing;
         uint32_t child_age = 0, phase_offset = 0;
         bool emergency = false;
         bool fiscal_seat = false;

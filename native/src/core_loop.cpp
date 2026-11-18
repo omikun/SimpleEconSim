@@ -137,6 +137,7 @@ void CoreLoop::step(RecordWriter& evidence) {
                 continue;
             }
             cache.reset();
+            opening.publish_prices(world, region);
             std::unique_ptr<WorldMarketPrice> market_price;
             std::vector<int64_t> food_bids;
             std::vector<double> food_before_first_auction;
