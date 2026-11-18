@@ -173,7 +173,8 @@ MealOrders generate_meal_orders(World& world, const ActorOrder& order,
     for (auto& buyer : result.buyers) {
         bool person = !world.flag(world.actors.objects[buyer.actor], "is_corporation");
         double ceiling = market_base_bid_limit(reference, ratio, nutrition.hunger(buyer.actor), person);
-        buyer.limit = std::min({buyer.limit, ceiling, std::max(0.0, buyer.available_cash) / buyer.quantity});
+        buyer.limit = std::min(buyer.limit, ceiling);
+        if (!early) buyer.limit = std::min(buyer.limit, std::max(0.0, buyer.available_cash) / buyer.quantity);
     }
     return result;
 }
@@ -237,9 +238,11 @@ MarketClearResult clear_meal_orders(World& world, MealOrders orders,
                                    WorldMarketSettlement& settlement,
                                    RecordWriter* evidence, uint64_t turn, MarketResults* results) {
     int64_t total_bids = 0;
-    for (const auto& order : orders.buyers) {
-        if (order.quantity > INT64_MAX - total_bids) throw std::runtime_error("Food market bid total overflow");
-        total_bids += order.quantity;
+    for (auto& bid : orders.buyers) {
+        if (bid.quantity > INT64_MAX - total_bids) throw std::runtime_error("Food market bid total overflow");
+        total_bids += bid.quantity;
+        if (bid.quantity > 0)
+            bid.limit = std::min(bid.limit, std::max(0.0, world.actors.cash[bid.actor]) / bid.quantity);
     }
     try { return clear_local_live(std::move(orders.sellers), std::move(orders.buyers), total_bids,
         [&](Row actor) { return std::max(0.0, world.actors.cash.at(actor)); },

@@ -120,15 +120,6 @@ void ensure_reference(World& world, Row region, std::string_view good, double pr
     }
     world.dictionary_put(references, good, world.source.add_number(std::max(.1, price)));
 }
-Row enum_cell(World& world, Row dictionary, std::string_view name) {
-    if (dictionary == missing || world.source.is_null(dictionary)) return missing;
-    Row items = world.source.field(world.resolve(dictionary), "items");
-    for (uint32_t i = 0; i < world.source.nodes[items].count; ++i) {
-        Row pair = world.source.child(items, i);
-        if (name_of(world, world.source.child(pair, 0)) == name) return world.source.child(pair, 1);
-    }
-    return missing;
-}
 void clear_transport(World& world, MarketResults& results, const ActorOrder& order,
                      Row region, uint64_t turn, RecordWriter* evidence) {
     Row tile = world.regions.objects[region], recipe = recipe_for(world, region, "transport");
@@ -172,23 +163,29 @@ void clear_transport(World& world, MarketResults& results, const ActorOrder& ord
             if (offer > 0) { asks_total += offer; sellers.push_back({actor, world.actors.ids[actor], offer, price}); }
         }
     }
-    double ratio = asks_total > 0 ? double(bids_total) / asks_total : bids_total > 0 ? 5.0 : 1.0;
-    Row food_recipe = recipe_for(world, region, "food");
-    double food_price = food_recipe == missing ? 1 : dict_number(world, food_recipe, "price", 1);
+    WorldMarketPrice observations(world, region, "transport");
+    if (bids_total == 0 && asks_total == 0) {
+        observations.decay();
+        observations.save();
+        record_market_chart_ratio(world, region, "transport", turn, 5.0);
+        return;
+    }
+    double ratio = asks_total > 0 ? double(bids_total) / asks_total : 5.0;
+    double food_price = number(world, tile, "food_price", 1);
     double input_units = dict_number(world, recipe, "numInput");
-    double output_units = std::max(1.0, dict_number(world, recipe, "production", 1));
-    double fundamental = input_units > 0
-        ? input_units * (name_of(world, world.dictionary_find(recipe, "input")) == "food" ? food_price : 1) / output_units : 1;
-    double floor = input_units > 0 ? fundamental * 1.10 : std::max(4 * food_price / output_units, .10);
-    double before = price;
-    if (bids_total == 0 && asks_total == 0) price = std::max(floor, price > fundamental * 1.05 ? price * .95 : price);
-    else if (ratio >= 1) price *= 1.01 + .19 * std::min(1.0, (ratio - 1) / 5);
+    double output_units = dict_number(world, recipe, "production", 1);
+    double fundamental = 1;
+    if (input_units > 0 && output_units > 0) {
+        auto input_name = name_of(world, world.dictionary_find(recipe, "input"));
+        Row input = recipe_for(world, region, input_name);
+        if (input != missing) fundamental = input_units * dict_number(world, input, "price") / output_units;
+    }
+    double floor = input_units > 0 ? fundamental * 1.10 : std::max(4 * food_price / std::max(1.0, output_units), .10);
+    if (ratio >= 1) price *= 1.01 + .19 * std::min(1.0, (ratio - 1) / 5);
     else if (ratio < .2) price *= .90 + .05 * ratio / .2;
     else if (ratio < .5) price *= .95 + .05 * (ratio - .2) / .3;
     price = std::max({floor, price, .1});
     world.source.set_number(world.dictionary(recipe, "price"), price);
-    Row reference = enum_cell(world, world.attribute(tile, "_price_ref"), "transport");
-    if (reference != missing) world.source.set_number(reference, price);
     for (auto& order : buyers) order.limit = price;
     for (auto& order : sellers) order.limit = price;
     WorldMarketSettlement settlement(world, transport, false, false);
@@ -204,9 +201,10 @@ void clear_transport(World& world, MarketResults& results, const ActorOrder& ord
                 << ",\"unit_price\":" << fill.unit_price << ",\"paid\":" << fill.quantity * fill.unit_price << "}\n";
         });
     settlement.save();
+    observations.record(turn, cleared.units, cleared.paid);
+    observations.save();
     record_market_metrics(world, region, "transport", turn, bids_total, asks_total,
-                          cleared.units, cleared.units ? cleared.paid : price);
-    (void)before;
+                          cleared.units, cleared.paid, MarketSamples::Volume);
 }
 }
 
@@ -229,30 +227,35 @@ double market_resale_limit(const World& world, Row region, Row actor, std::strin
     return std::max(0.0, market_foreign_sale_value(world, region, actor, good) - freight);
 }
 
-void clear_local_goods(World& world, BankSettlement& banks, const Consumption& consumption,
-                       const Nutrition& nutrition, const ActorOrder& order,
-                       MarketResults& results, Row region, uint64_t turn,
-                       RecordWriter* evidence, TradeMarketSales* trade_sales) {
+std::vector<LocalGoodsOrders> prepare_local_goods(World& world, BankSettlement& banks,
+    const Consumption& consumption, const Nutrition& nutrition, const ActorOrder& order, Row region) {
     Row tile = world.regions.objects.at(region), bank = world.regions.banks.at(region);
     if (bank == missing) throw std::runtime_error("Local goods market requires a bank");
     WorldGoodsOrders rules(world, region);
     double food_price = number(world, tile, "food_price", 1);
     double lower = number(world, tile, "ASK_URGENCY_MIN", .7);
     double upper = number(world, tile, "ASK_URGENCY_MAX", 1.8);
-    for (const auto& name : rules.market_goods()) {
+    std::vector<LocalGoodsOrders> markets;
+    std::vector<std::string> names{"wood", "furniture"};
+    for (const auto& name : rules.market_goods())
+        if (name != "wood" && name != "furniture") names.push_back(name);
+    for (const auto& name : names) {
         std::string_view good = name;
         if (good == "food" || good == "transport" || good == "none" || good == "gov") continue;
         Row current_recipe = recipe_for(world, region, good);
         if (current_recipe == missing) continue;
         Row import_only = world.dictionary_find(current_recipe, "import_only");
         if (import_only != missing && world.source.nodes[import_only].tag == 't') continue;
-        bool active = false;
-        for (Row member = world.regions.actor_offsets[region]; member < world.regions.actor_offsets[region + 1]; ++member) {
+        uint32_t commodity = commodity_id(world, good);
+        double reference = dict_number(world, current_recipe, "price", 1);
+        if (!std::isfinite(reference) || reference <= 0) continue;
+        bool active = good == "wood" || good == "furniture";
+        for (Row member = world.regions.actor_offsets[region]; !active && member < world.regions.actor_offsets[region + 1]; ++member) {
             Row actor = order.rows[member];
             if (!world.actors.alive[actor]) continue;
             Row object = world.actors.objects[actor];
             if (name_of(world, world.field(object, "output")) == good ||
-                world.actors.inventory[world.actors.inventory_offsets[actor] + commodity_id(world, good)] > 0) {
+                world.actors.inventory[world.actors.inventory_offsets[actor] + commodity] > 0) {
                 active = true; break;
             }
             Row output_recipe = recipe_for(world, region, name_of(world, world.field(object, "output")));
@@ -260,22 +263,20 @@ void clear_local_goods(World& world, BankSettlement& banks, const Consumption& c
                 active = true; break;
             }
         }
+        std::vector<MarketSellOrder> imports;
+        if (world.regional_trade_enabled)
+            imports = delivered_import_orders(world, order, tile, commodity, good, reference);
+        active = active || !imports.empty();
         if (!active) continue;
-        ensure_reference(world, region, good, dict_number(world, current_recipe, "price", 1));
-        WorldMarketPrice price(world, region, good);
-        double reference = price.displayed();
-        if (!std::isfinite(reference) || reference <= 0) continue;
+        ensure_reference(world, region, good, reference);
         int64_t desired = good == "wood" ? 10 : good == "furniture"
             ? std::max<int64_t>(1, int64_t(16 / std::max(1.0, reference)))
             : std::max<int64_t>(1, int64_t(12 / std::max(1.0, reference)));
-        std::vector<MarketBuyOrder> buyers;
-        std::vector<MarketSellOrder> sellers;
-        int64_t total_bids = 0, total_asks = 0;
+        auto& market = markets.emplace_back(LocalGoodsOrders{name, commodity, reference, 0, 0, {}, {}});
         for (Row member = world.regions.actor_offsets[region]; member < world.regions.actor_offsets[region + 1]; ++member) {
             Row actor = order.rows[member];
             Row object = world.actors.objects[actor];
-            if (!world.actors.alive[actor] || world.flag(object, "military_unit_id") ||
-                world.flag(object, "business_closed")) continue;
+            if (!world.actors.alive[actor] || world.flag(object, "military_unit_id")) continue;
             double cash_left = number(world, object, "remainingCash", world.actors.cash[actor]);
             double deposit = banks.deposit_balance(bank, object);
             if (deposit > 0 && cash_left < reference * desired) {
@@ -304,10 +305,9 @@ void clear_local_goods(World& world, BankSettlement& banks, const Consumption& c
                     trader_limit = std::max(0.0, trader_limit - freight);
                 }
                 double max_inventory = dict_number(world, current_recipe, "maxinv", 10);
-                uint32_t id = commodity_id(world, good);
-                double holding = world.actors.inventory[world.actors.inventory_offsets[actor] + id] +
-                                 wallet_good(world, actor, "inventory_export", id) +
-                                 wallet_good(world, actor, "inventory_foreign", id);
+                double holding = world.actors.inventory[world.actors.inventory_offsets[actor] + commodity] +
+                                 wallet_good(world, actor, "inventory_export", commodity) +
+                                 wallet_good(world, actor, "inventory_foreign", commodity);
                 double space = std::max(0.0, max_inventory - holding);
                 double spendable = std::max(0.0, cash_left - number(world, tile, "cost_of_living") * 5);
                 double margin = number(world, tile, "IMPORT_MARGIN_MIN", .05);
@@ -321,34 +321,56 @@ void clear_local_goods(World& world, BankSettlement& banks, const Consumption& c
                 bid = integer_quantity(goods_bid(inputs));
                 offer = integer_quantity(goods_offer(inputs));
             }
-            if (bid > 0) {
+            if (bid > 0 && !world.flag(object, "business_closed")) {
                 Row remaining = world.attribute(object, "remainingCash");
                 double reserved = std::max(0.0, cash_left - bid * reference);
                 if (remaining == missing) world.set_attribute(object, "remainingCash", world.source.add_number(reserved));
                 else world.source.set_number(remaining, reserved);
-                total_bids += bid;
-                buyers.push_back({actor, world.actors.ids[actor], bid,
-                                  std::min(trader_limit, market_base_bid_limit(reference, 2, 0, false)), cash_left});
+                market.bids += bid;
+                market.buyers.push_back({actor, world.actors.ids[actor], bid, trader_limit, cash_left});
             }
             if (offer > 0) {
-                double ask = reference;
+                double ask = std::max(.05, reference);
                 if (!trader && inputs.output_good)
                     ask = market_ask_terms(reference, inputs.stock,
                         dict_number(world, current_recipe, "maxinv", 10),
                         nutrition.hunger(actor), lower, upper).price;
-                total_asks += offer;
-                sellers.push_back({actor, world.actors.ids[actor], offer, ask});
+                market.asks += offer;
+                market.sellers.push_back({actor, world.actors.ids[actor], offer, ask});
             }
         }
-        auto imports = delivered_import_orders(world, order, tile, commodity_id(world, good), good, reference);
         for (const auto& imported : imports) {
-            if (imported.quantity > INT64_MAX - total_asks)
+            if (imported.quantity > INT64_MAX - market.asks)
                 throw std::runtime_error("Imported market ask total overflow");
-            total_asks += imported.quantity;
-            sellers.push_back(imported);
+            market.asks += imported.quantity;
+            market.sellers.push_back(imported);
         }
+    }
+    return markets;
+}
+
+void clear_local_goods(World& world, BankSettlement& banks, const ActorOrder& order,
+                       MarketResults& results, Row region, uint64_t turn, std::vector<LocalGoodsOrders> markets,
+                       RecordWriter* evidence, TradeMarketSales* trade_sales) {
+    for (auto& market : markets) {
+        const auto& good = market.good;
+        double reference = market.reference;
+        int64_t total_bids = market.bids, total_asks = market.asks;
+        WorldMarketPrice price(world, region, good);
         double ratio = total_asks > 0 ? double(total_bids) / total_asks : total_bids > 0 ? 5.0 : 1.0;
-        for (auto& buyer : buyers) {
+        if (total_bids == 0 || total_asks == 0) {
+            if (total_bids == 0 && total_asks == 0) {
+                price.decay();
+                record_market_chart_ratio(world, region, good, turn, ratio);
+            } else {
+                price.update(turn, ratio);
+                record_market_metrics(world, region, good, turn, total_bids, total_asks, 0, reference,
+                                      MarketSamples::None);
+            }
+            price.save();
+            continue;
+        }
+        for (auto& buyer : market.buyers) {
             Row object = world.actors.objects[buyer.actor];
             auto output = name_of(world, world.field(object, "output"));
             Row output_recipe = recipe_for(world, region, output);
@@ -357,8 +379,8 @@ void clear_local_goods(World& world, BankSettlement& banks, const Consumption& c
                 double units = dict_number(world, output_recipe, "numInput");
                 double output_units = dict_number(world, output_recipe, "production");
                 if (units > 0 && output_units > 0) {
-                    double payroll = number(world, object, "wage") *
-                        world.source.nodes[world.source.field(world.resolve(world.field(object, "employees")), "items")].count;
+                    double payroll = std::max(0.0, number(world, object, "wage") *
+                        world.source.nodes[world.source.field(world.resolve(world.field(object, "employees")), "items")].count);
                     double ceiling = std::max(0.0, (output_units * dict_number(world, output_recipe, "price") - payroll) / units);
                     buyer.limit = std::min(buyer.limit, ceiling);
                 }
@@ -366,8 +388,8 @@ void clear_local_goods(World& world, BankSettlement& banks, const Consumption& c
             buyer.limit = std::min({buyer.limit, world.actors.cash[buyer.actor] / buyer.quantity,
                                     market_base_bid_limit(reference, ratio, 0, false)});
         }
-        WorldMarketSettlement settlement(world, commodity_id(world, good), false, false, region, trade_sales, &banks);
-        auto cleared = clear_local_live(std::move(sellers), std::move(buyers), total_bids,
+        WorldMarketSettlement settlement(world, market.commodity, false, false, region, trade_sales, &banks);
+        auto cleared = clear_local_live(std::move(market.sellers), std::move(market.buyers), total_bids,
             [&](Row actor) { return std::max(0.0, world.actors.cash[actor]); },
             [&](const MarketFill& fill) {
                 double receipt = settlement.settle(fill, turn);
@@ -381,10 +403,8 @@ void clear_local_goods(World& world, BankSettlement& banks, const Consumption& c
         settlement.save();
         price.record(turn, cleared.units, cleared.paid);
         record_market_metrics(world, region, good, turn, total_bids, total_asks,
-                              cleared.units, cleared.units ? cleared.paid : reference,
-                              total_bids > 0 && total_asks > 0);
-        if (total_bids == 0 && total_asks == 0) price.decay();
-        else price.update(turn, ratio);
+                              cleared.units, cleared.units ? cleared.paid : reference);
+        price.update(turn, ratio);
         price.save();
     }
     clear_transport(world, results, order, region, turn, evidence);

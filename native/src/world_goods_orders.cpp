@@ -23,13 +23,16 @@ WorldGoodsOrders::WorldGoodsOrders(const World& world, Row row) : region(row) {
         goods.emplace(std::string(world.source.string(world.source.field(entry, "name"))),
                       world.source.integer(world.source.field(entry, "value")));
     }
-    Row entries = world.source.field(world.resolve(world.field(world.regions.objects.at(region), "recipes")), "items");
+    Row tile = world.regions.objects.at(region);
+    Row entries = world.source.field(world.resolve(world.field(tile, "recipes")), "items");
     for (uint32_t i = 0; i < world.source.nodes[entries].count; ++i) {
         Row pair = world.source.child(entries, i);
         auto name = name_of(world, world.source.child(pair, 0));
         recipes.emplace(name, world.source.child(pair, 1));
-        ordered_goods.push_back(name);
     }
+    Row catalogue = world.source.field(world.resolve(world.field(tile, "goods")), "items");
+    for (uint32_t i = 0; i < world.source.nodes[catalogue].count; ++i)
+        ordered_goods.push_back(name_of(world, world.source.child(catalogue, i)));
 }
 GoodsOrderInputs WorldGoodsOrders::inputs(const World& world, const Consumption& consumption, Row actor,
                                           std::string_view good, double price, double food_price,
