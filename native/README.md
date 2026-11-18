@@ -163,6 +163,11 @@ PYTHONPATH=. venv/bin/python scripts/compare_native_core.py --seed 4243 --instit
 PYTHONPATH=. venv/bin/python scripts/check_native_core_resume.py tmp/native-game/world.coc --output tmp/native-game/resume.json
 ```
 
+Use `scripts/compare_native_core.py --local-market` or `--market-trade` to
+compare those profiles against Python. Market reports include demand, supply,
+sales, paid prices and journal totals. The command writes the report and returns
+a failure status when the comparison finds a mismatch.
+
 `CoreLoop::step` owns the clock, persistent columns, shared cash registry, RNG
 streams, provincial schedule and mechanism state. It runs the always-on opening
 harvest/pantry declaration, seasonal water allocation, charity donations,
