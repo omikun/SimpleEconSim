@@ -160,7 +160,7 @@ void record_public_food_sale(World& world, uint64_t turn, Row seller, std::optio
     record_economic_event(world, world.regions.objects[world.actors.regions[seller]], sale);
 }
 
-void record_export_purchase(World& world, const MarketFill& fill, Row good, uint64_t sale_id) {
+void record_export_purchase(World& world, const MarketFill& fill, Row good, uint64_t sale_id, int64_t quantity) {
     auto& snapshot = world.source;
     Row buyer = world.actors.objects[fill.buyer];
     Row market = world.regions.objects[world.actors.regions[fill.buyer]];
@@ -169,7 +169,7 @@ void record_export_purchase(World& world, const MarketFill& fill, Row good, uint
         {"tile", name}, {"id", snapshot.add_integer(sale_id)},
     });
     Row row = economic_event_detail(world, {
-        {"good", good}, {"quantity", snapshot.add_integer(fill.quantity)}, {"unit_cost", snapshot.add_number(fill.unit_price)},
+        {"good", good}, {"quantity", snapshot.add_integer(quantity)}, {"unit_cost", snapshot.add_number(fill.unit_price)},
         {"acquisition_event", link}, {"source_region", name}, {"source_seller_id", snapshot.add_integer(fill.seller_id)},
         {"source_currency", world.attribute(market, "home_currency")},
         {"parent_shipment_id", lot_field(world, fill.import_lot, "shipment_id")},

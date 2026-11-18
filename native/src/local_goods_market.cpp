@@ -210,6 +210,25 @@ void clear_transport(World& world, MarketResults& results, const ActorOrder& ord
 }
 }
 
+double market_foreign_sale_value(const World& world, Row region, Row actor, std::string_view good) {
+    Row tile = world.regions.objects[region];
+    Row destination = trader_destination(world, actor, tile);
+    if (destination == missing) return 0;
+    Row recipe = recipe_for_tile(world, destination, good);
+    if (recipe == missing) return 0;
+    return dict_number(world, recipe, "price") * destination_fx_rate(world, tile, destination) *
+        destination_trade_fee(world, destination, actor);
+}
+
+double market_resale_limit(const World& world, Row region, Row actor, std::string_view good) {
+    if (trader_destination(world, actor, world.regions.objects[region]) == missing)
+        return std::numeric_limits<double>::infinity();
+    Row transport = recipe_for(world, region, "transport");
+    double freight = transport == missing ? 0 : dict_number(world, transport, "price") /
+        std::max(1.0, dict_number(world, transport, "capacity", 10));
+    return std::max(0.0, market_foreign_sale_value(world, region, actor, good) - freight);
+}
+
 void clear_local_goods(World& world, BankSettlement& banks, const Consumption& consumption,
                        const Nutrition& nutrition, const ActorOrder& order,
                        MarketResults& results, Row region, uint64_t turn,
@@ -262,7 +281,6 @@ void clear_local_goods(World& world, BankSettlement& banks, const Consumption& c
             if (deposit > 0 && cash_left < reference * desired) {
                 double withdrawal = std::min(deposit, reference * desired - cash_left);
                 banks.withdraw(world, bank, object, withdrawal);
-                cash_left += withdrawal;
             }
             bool trader = world.flag(object, "is_trader");
             GoodsOrderInputs inputs{};
@@ -297,8 +315,6 @@ void clear_local_goods(World& world, BankSettlement& banks, const Consumption& c
                     (destination == missing || foreign_net > (reference + freight) * (1 + margin))) {
                     bid = integer_quantity(std::min(space, std::floor(spendable / reference)));
                 }
-                offer = integer_quantity(wallet_good(world, actor, "inventory_export", id));
-                if (destination != missing && reference <= foreign_net * destination_trade_fee(world, destination, object)) offer = 0;
             } else {
                 inputs = rules.inputs(world, consumption, actor, good, reference, food_price,
                                       cash_left, desired);
@@ -365,7 +381,8 @@ void clear_local_goods(World& world, BankSettlement& banks, const Consumption& c
         settlement.save();
         price.record(turn, cleared.units, cleared.paid);
         record_market_metrics(world, region, good, turn, total_bids, total_asks,
-                              cleared.units, cleared.units ? cleared.paid : reference);
+                              cleared.units, cleared.units ? cleared.paid : reference,
+                              total_bids > 0 && total_asks > 0);
         if (total_bids == 0 && total_asks == 0) price.decay();
         else price.update(turn, ratio);
         price.save();

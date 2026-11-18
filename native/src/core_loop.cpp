@@ -99,29 +99,35 @@ void CoreLoop::step(RecordWriter& evidence) {
                 continue;
             }
             cache.reset();
-            std::unique_ptr<WorldMarketSettlement> market_settlement;
             std::unique_ptr<WorldMarketPrice> market_price;
+            std::vector<int64_t> food_bids;
+            std::vector<double> food_before_first_auction;
             int64_t local_food_bought = 0;
             int64_t food_market_bids = 0, food_market_asks = 0, public_food_bought = 0;
             double food_market_paid = 0, food_market_reference = 0;
             wealth.clear_region(world, region);
             histories.begin_region(world, banks, order, region);
-            institutions.release_granary(world, nutrition, region, turn);
             if (meal_market_preview) {
-                market_settlement = std::make_unique<WorldMarketSettlement>(world, food_good, true, true, region,
-                                                                           &trade_market_sales, &banks);
                 prepare_market_finance(world, banks, order, households, nutrition, consumption, region, turn,
                                        opening.costs[region], &evidence, &market_results, &market_sales);
                 wealth.refresh_loan_principles(world, region);
-                clear_local_goods(world, banks, consumption, nutrition, order, market_results,
-                                  region, turn, &evidence, &trade_market_sales);
                 market_price = std::make_unique<WorldMarketPrice>(world, region, "food");
                 food_market_reference = market_price->displayed();
                 auto orders = generate_meal_orders(world, order, households, nutrition, *market_farms,
-                                                   banks, region, market_price->displayed(), food_good);
-                for (const auto& row : orders.buyers) food_market_bids += row.quantity;
+                    banks, region, food_market_reference, food_good, FoodAuction::BeforePayroll);
+                Row first_actor = world.regions.actor_offsets[region];
+                food_bids.resize(world.regions.actor_offsets[region + 1] - first_actor);
+                food_before_first_auction.resize(food_bids.size());
+                for (const auto& bid : orders.buyers) {
+                    food_bids[bid.actor - first_actor] = bid.quantity;
+                    food_before_first_auction[bid.actor - first_actor] = nutrition.food_units(world, bid.actor);
+                }
                 for (const auto& row : orders.sellers) food_market_asks += row.quantity;
-                auto sale = clear_meal_orders(world, std::move(orders), *market_settlement, &evidence, turn, &market_results);
+                WorldMarketSettlement settlement(world, food_good, true, false, region, &trade_market_sales, &banks);
+                auto sale = clear_meal_orders(world, std::move(orders), settlement, &evidence, turn, &market_results);
+                for (Row i = 0; i < food_bids.size(); ++i) if (food_bids[i] > 0)
+                    food_before_first_auction[i] = std::max(0.0,
+                        nutrition.food_units(world, first_actor + i) - food_before_first_auction[i]);
                 local_food_bought = sale.units;
                 food_market_paid = sale.paid;
                 auto public_orders = institutions.food_market_orders(world, banks, region, 16,
@@ -177,11 +183,45 @@ void CoreLoop::step(RecordWriter& evidence) {
                 }
                 institutions.deposit_market_cash(world, banks, region);
                 market_price->record(turn, sale.units, sale.paid);
-                market_settlement->save();
+                settlement.save();
+                clear_local_goods(world, banks, consumption, nutrition, order, market_results,
+                                  region, turn, &evidence, &trade_market_sales);
+            }
+            work.prepare(world, nutrition, occupation, order, region, turn);
+            institutions.release_granary(world, nutrition, region, turn);
+            if (trade_routes) trade_routes->post_exports(region, turn, &market_results);
+            if (meal_market_preview) {
+                // The meal auction happens after income and dispatch, before residents eat.
+                auto orders = generate_meal_orders(world, order, households, nutrition, *market_farms,
+                                                  banks, region, food_market_reference, food_good);
+                Row first_actor = world.regions.actor_offsets[region];
+                for (const auto& bid : orders.buyers) {
+                    Row i = bid.actor - first_actor;
+                    food_bids[i] = std::max(food_bids[i], bid.quantity + int64_t(food_before_first_auction[i]));
+                }
+                for (int64_t bid : food_bids) food_market_bids += bid;
+                int64_t late_asks = 0;
+                for (const auto& row : orders.sellers) if (!row.imported) late_asks += row.quantity;
+                food_market_asks = std::max(food_market_asks, late_asks);
+                WorldMarketSettlement settlement(world, food_good, true, true, region, &trade_market_sales, &banks);
+                auto sale = clear_meal_orders(world, std::move(orders), settlement, &evidence, turn, &market_results);
+                local_food_bought += sale.units;
+                food_market_paid += sale.paid;
+                market_price->record(turn, sale.units, sale.paid);
+                double ratio = food_market_asks > 0 ? double(food_market_bids) / food_market_asks
+                                                    : food_market_bids > 0 ? 5.0 : 1.0;
+                if (food_market_asks == 0 && food_market_bids == 0) market_price->decay();
+                else market_price->update(turn, ratio);
+                market_price->save();
+                settlement.save();
+                record_market_metrics(world, region, "food", turn, food_market_bids,
+                                      food_market_asks, local_food_bought + public_food_bought,
+                                      local_food_bought ? food_market_paid : food_market_reference,
+                                      true, local_food_bought);
+                world.set_attribute(world.regions.objects[region], "_food_after_payroll_turn", world.source.add_integer(turn));
+                world.set_attribute(world.regions.objects[region], "food_after_payroll_units", world.source.add_integer(sale.units));
             }
             histories.capture_deltas(world, banks, region);
-            work.prepare(world, nutrition, occupation, order, region, turn);
-            if (trade_routes) trade_routes->post_exports(region, turn, &market_results);
             if (turn % 10 == 0) {
                 for (auto i = world.regions.actor_offsets[region]; i < world.regions.actor_offsets[region + 1]; ++i) {
                     Row actor = order.rows[i];
@@ -211,33 +251,6 @@ void CoreLoop::step(RecordWriter& evidence) {
             institutions.distribute_welfare(world, nutrition, order, region);
             emit_flows(evidence);
             households.rebuild(world, region, turn);
-            if (meal_market_preview) {
-                // Python runs a second food-only market after consumption and
-                // payroll. Rebuild orders from the now-current household food
-                // and wallets, then merge its paid sample into this turn's
-                // market observation before updating the reference price.
-                auto orders = generate_meal_orders(world, order, households, nutrition, *market_farms,
-                                                   banks, region, market_price->displayed(), food_good);
-                if (trade_routes)
-                    market_settlement = std::make_unique<WorldMarketSettlement>(world, food_good, true, true,
-                        region, &trade_market_sales, &banks);
-                for (const auto& row : orders.buyers) food_market_bids += row.quantity;
-                for (const auto& row : orders.sellers) food_market_asks += row.quantity;
-                auto sale = clear_meal_orders(world, std::move(orders), *market_settlement, &evidence,
-                                              turn, &market_results);
-                local_food_bought += sale.units;
-                food_market_paid += sale.paid;
-                market_price->record(turn, sale.units, sale.paid);
-                double ratio = food_market_asks > 0 ? double(food_market_bids) / food_market_asks
-                                                    : food_market_bids > 0 ? 5.0 : 1.0;
-                market_price->update(turn, ratio);
-                market_price->save();
-                market_settlement->save();
-                record_market_metrics(world, region, "food", turn, food_market_bids,
-                                      food_market_asks, local_food_bought + public_food_bought,
-                                      local_food_bought ? food_market_paid : food_market_reference,
-                                      true, local_food_bought);
-            }
             histories.sample(world, nutrition, banks, order, opening, social, region, turn);
             if (meal_market_preview) histories.set_food_purchased(world, region, local_food_bought);
         }

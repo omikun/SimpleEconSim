@@ -1,8 +1,11 @@
 #include "meal_orders.hpp"
+#include "local_goods_market.hpp"
 #include "market_food.hpp"
 #include "market_quotes.hpp"
+#include "python_floor_divide.hpp"
 #include <algorithm>
 #include <cmath>
+#include <limits>
 #include <stdexcept>
 #include <unordered_map>
 
@@ -24,7 +27,7 @@ double recipe_number(const World& world, Row recipe, std::string_view key, doubl
 MealOrders generate_meal_orders(World& world, const ActorOrder& order,
                                 const Households& households, const Nutrition& nutrition,
                                 const FarmMarketView& farms, BankSettlement& banks,
-                                Row region, double reference, uint32_t food_good) {
+                                Row region, double reference, uint32_t food_good, FoodAuction phase) {
     if (!std::isfinite(reference) || reference <= 0) throw std::runtime_error("Invalid food reference price");
     Row tile = world.regions.objects.at(region), bank = world.regions.banks.at(region);
     if (bank == missing) throw std::runtime_error("Food market requires a regional bank");
@@ -43,11 +46,19 @@ MealOrders generate_meal_orders(World& world, const ActorOrder& order,
     double lower = number(world, tile, "ASK_URGENCY_MIN", .7);
     double upper = number(world, tile, "ASK_URGENCY_MAX", 1.8);
     MealOrders result;
+    bool early = phase == FoodAuction::BeforePayroll;
+    result.first_actor = world.regions.actor_offsets[region];
+    result.food_good = food_good;
+    if (early && food_good != missing)
+        result.trader_food_targets.resize(world.regions.actor_offsets[region + 1] - result.first_actor);
     for (auto i = world.regions.actor_offsets[region]; i < world.regions.actor_offsets[region + 1]; ++i) {
         Row actor = order.rows[i], object = world.actors.objects[actor];
-        if (!world.actors.alive[actor] || world.flag(object, "military_unit_id") || world.flag(object, "is_government")) continue;
+        if (!world.actors.alive[actor] || world.flag(object, "military_unit_id")) continue;
+        bool government = world.flag(object, "is_government");
+        if (government && !early) continue;
         bool company = world.flag(object, "is_corporation"), trader = world.flag(object, "is_trader");
-        if (company && world.flag(object, "business_closed")) continue;
+        bool closed = world.flag(object, "business_closed");
+        if (company && closed && !early) continue;
         std::string output(good_name(world, world.field(object, "output")));
         auto found = by_good.find(output);
         Row recipe = found == by_good.end() ? missing : found->second;
@@ -58,26 +69,35 @@ MealOrders generate_meal_orders(World& world, const ActorOrder& order,
         double seed = farms.seed_gap(actor);
         double independent_inputs = seed + (source.is_null(employer) && food_input ? 2 * std::max(0.0, input_units) : 0);
         double stock = nutrition.food_units(world, actor), quantity = 0, protected_food = 0;
+        double ceiling = std::numeric_limits<double>::infinity();
+        double budget = world.actors.cash[actor];
+        auto fund = [&](double desired_cash) {
+            double withdrawal = std::min(banks.deposit_balance(bank, object), std::max(0.0, desired_cash - budget));
+            if (withdrawal > 0) banks.withdraw(world, bank, object, withdrawal);
+        };
+        if (early) {
+            budget = number(world, object, "remainingCash", budget);
+            fund(16 * reference);
+        }
+        if (government) {
+            if (source.is_null(employer) && stock >= 1)
+                result.sellers.push_back({actor, world.actors.ids[actor], int64_t(stock), std::max(.05, reference)});
+            continue;
+        }
         if (!company) {
             auto demand = households.demand(world, nutrition, actor, farms.reserve_turns(actor));
-            double cash_before = world.actors.cash[actor];
-            world.set_attribute(object, "remainingCash", source.add_number(cash_before));
-            if (!trader) {
-                double withdrawal = std::min(banks.deposit_balance(bank, object),
-                                             std::max(0.0, reference * 1.75 * demand.desired - cash_before));
-                if (withdrawal > 0) banks.withdraw(world, bank, object, withdrawal);
-            }
-            double cash = world.actors.cash[actor];
-            if (trader) {
-                double unit_budget = std::min(std::max(0.0, cash), reference * 1.75);
-                quantity = unit_budget > 0 ? std::min(std::ceil(demand.desired),
-                    std::floor(std::max(0.0, cash) / unit_budget)) : 0;
-            } else quantity = household_food_bid(demand, independent_inputs, reference, cash, true).quantity;
-            if (quantity > 0) {
-                double limit = trader ? std::min(reference * 1.75, std::max(0.0, cash) / quantity) :
-                    std::min(market_base_bid_limit(reference, 2, nutrition.hunger(actor), true),
-                             std::max(0.0, cash) / quantity);
-                result.buyers.push_back({actor, world.actors.ids[actor], int64_t(quantity), limit, cash});
+            if (early) {
+                auto meal = households.demand(world, nutrition, actor, 0);
+                quantity = production_food_bid(meal, stock, independent_inputs, reference, budget);
+                if (trader && quantity > 0) {
+                    ceiling = market_resale_limit(world, region, object, "food");
+                    if (!result.trader_food_targets.empty())
+                        result.trader_food_targets[actor - result.first_actor] = demand.target;
+                }
+            } else {
+                world.set_attribute(object, "remainingCash", source.add_number(budget));
+                fund(reference * 1.75 * demand.desired);
+                quantity = household_food_bid(demand, independent_inputs, reference, world.actors.cash[actor], true).quantity;
             }
             protected_food = protected_household_food(demand, stock, independent_inputs);
         } else {
@@ -96,8 +116,27 @@ MealOrders generate_meal_orders(World& world, const ActorOrder& order,
                 ++workers; if (store) meals += nutrition.appetite(w);
             }
             protected_food = std::ceil(inputs + meals + std::max(0.0, number(world, object, "contracted_food_units")) * workers + seed);
+            if (early) {
+                quantity = std::min(std::max(0.0, protected_food - stock),
+                    python_floor_divide(std::max(0.0, budget), reference * 1.75));
+                double output_units = recipe == missing ? 0 : recipe_number(recipe, "production");
+                if (food_input && input_units > 0 && output_units > 0) {
+                    double payroll = std::max(0.0, number(world, object, "wage") * source.nodes[employees].count);
+                    ceiling = std::max(0.0, (output_units * recipe_number(recipe, "price") - payroll) / input_units);
+                }
+            }
+        }
+        if (closed) quantity = 0;
+        int64_t bid = static_cast<int64_t>(quantity);
+        if (bid > 0) {
+            if (early) {
+                double reserved = std::min(std::max(0.0, budget), bid * reference * 1.75);
+                world.set_attribute(object, "remainingCash", source.add_number(budget - reserved));
+            }
+            result.buyers.push_back({actor, world.actors.ids[actor], bid, ceiling, world.actors.cash[actor]});
         }
         if (trader) {
+            if (early || bid > 0 || reference <= market_foreign_sale_value(world, region, object, "food")) continue;
             Row wallet = source.field(world.resolve(world.field(object, "inventory_export")), "items");
             Row goods = source.field(source.root, "goods");
             double export_food = 0;
@@ -113,19 +152,28 @@ MealOrders generate_meal_orders(World& world, const ActorOrder& order,
             continue;
         }
         double offered = food_surplus(stock, protected_food);
-        if (offered > 0 && quantity == 0) {
+        if (offered > 0 && (early || bid == 0)) {
             double limit = output == "food" ? market_ask_terms(reference, stock, max_inventory,
-                nutrition.hunger(actor), lower, upper).price : reference;
+                nutrition.hunger(actor), lower, upper).price : early ? std::max(.05, reference) : reference;
             result.sellers.push_back({actor, world.actors.ids[actor], int64_t(offered), limit});
         }
     }
-    if (food_good != UINT32_MAX) {
+    if (food_good != missing && (!early || world.regional_trade_enabled)) {
         try {
             auto imports = delivered_import_orders(world, order, tile, food_good, "food", reference);
             result.sellers.insert(result.sellers.end(), imports.begin(), imports.end());
         } catch (const std::exception& error) {
             throw std::runtime_error("Food import order generation failed: " + std::string(error.what()));
         }
+    }
+    int64_t asks = 0, bids = 0;
+    for (const auto& seller : result.sellers) asks += seller.quantity;
+    for (const auto& buyer : result.buyers) bids += buyer.quantity;
+    double ratio = early ? (asks > 0 ? static_cast<double>(bids) / asks : bids > 0 ? 5 : 1) : 2;
+    for (auto& buyer : result.buyers) {
+        bool person = !world.flag(world.actors.objects[buyer.actor], "is_corporation");
+        double ceiling = market_base_bid_limit(reference, ratio, nutrition.hunger(buyer.actor), person);
+        buyer.limit = std::min({buyer.limit, ceiling, std::max(0.0, buyer.available_cash) / buyer.quantity});
     }
     return result;
 }
@@ -199,7 +247,12 @@ MarketClearResult clear_meal_orders(World& world, MealOrders orders,
             double buyer_before = world.actors.cash[fill.buyer];
             double seller_before = world.actors.cash[fill.seller];
             double receipt;
-            try { receipt = settlement.settle(fill, turn); }
+            double keep = 0;
+            if (!orders.trader_food_targets.empty()) {
+                double target = orders.trader_food_targets[fill.buyer - orders.first_actor];
+                keep = target - world.actors.inventory[world.actors.inventory_offsets[fill.buyer] + orders.food_good];
+            }
+            try { receipt = settlement.settle(fill, turn, keep); }
             catch (const std::exception& error) {
                 throw std::runtime_error("Food fill settlement failed for buyer " +
                     std::to_string(fill.buyer_id) + " seller " + std::to_string(fill.seller_id) +

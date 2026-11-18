@@ -9,11 +9,19 @@
 #include "market_imports.hpp"
 
 namespace coc {
-struct MealOrders { std::vector<MarketBuyOrder> buyers; std::vector<MarketSellOrder> sellers; };
+enum class FoodAuction { BeforePayroll, AfterPayroll };
+struct MealOrders {
+    std::vector<MarketBuyOrder> buyers;
+    std::vector<MarketSellOrder> sellers;
+    std::vector<double> trader_food_targets;
+    Row first_actor = missing;
+    uint32_t food_good = missing;
+};
 MealOrders generate_meal_orders(World& world, const ActorOrder& order,
                                 const Households& households, const Nutrition& nutrition,
                                 const FarmMarketView& farms, BankSettlement& banks,
-                                Row region, double reference, uint32_t food_good = missing);
+                                Row region, double reference, uint32_t food_good = missing,
+                                FoodAuction phase = FoodAuction::AfterPayroll);
 double public_food_surplus(const World& world, const Households& households,
                            const Nutrition& nutrition, const FarmMarketView& farms, Row actor);
 MarketClearResult clear_meal_orders(World& world, MealOrders orders,
