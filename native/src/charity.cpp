@@ -26,11 +26,10 @@ Charity::Charity(World& world, const TurnSchedule& schedule) {
                 Row log = world.field(value, "log");
                 institution.collected = source.numeric(world.dictionary(log, "donations_collected"));
                 Row recipes = source.field(world.resolve(world.field(value, "recipes")), "items");
-                institution.price = 1;
                 for (uint32_t i = 0; i < source.nodes[recipes].count; ++i) {
                     Row entry = source.child(recipes, i);
                     if (source.string(source.field(source.child(entry, 0), "name")) == "food")
-                        institution.price = source.numeric(world.dictionary(source.child(entry, 1), "price"));
+                        institution.price_cell = world.dictionary(source.child(entry, 1), "price");
                 }
             }
         }
@@ -59,9 +58,11 @@ void Charity::collect(World& world, BankSettlement& banks, Wealth& wealth, Nutri
         }
     }
     double liquid = banks.liquid_cash(world, institution.bank, institution.agent) + banks.deposit_balance(institution.bank, institution.agent);
-    bool emergency = liquid < institution.price * institution.cash_threshold;
+    double price = institution.price_cell == missing ? 1 : world.source.numeric(institution.price_cell);
+    bool emergency = liquid < price * institution.cash_threshold;
     institution.target = std::max<uint64_t>(1, institution.hungry / 3) * 1.5;
-    if (food.charitable_stock(institution.regions) + liquid / institution.price >= institution.target) return;
+    world.set_attribute(institution.object, "_food_target", world.source.add_number(institution.target));
+    if (food.charitable_stock(institution.regions) + liquid / price >= institution.target) return;
     double donated = 0;
     auto transfer = [&](Row actor, double amount) {
         world.actors.cash[actor] -= amount;
@@ -99,7 +100,6 @@ void Charity::save(World& world) const {
     for (const auto& institution : institutions) {
         if (institution.object == missing) continue;
         world.dictionary_put(world.field(institution.object, "log"), "donations_collected", world.source.add_number(institution.collected));
-        world.set_attribute(institution.object, "_food_target", world.source.add_number(institution.target));
         Row hungry = world.source.add_number(0); world.source.set_integer(hungry, institution.hungry);
         world.set_attribute(institution.object, "_hungry_count", hungry);
     }

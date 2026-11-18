@@ -1,5 +1,6 @@
 #include "trade_routes.hpp"
 #include "economic_ledger.hpp"
+#include "institution_food.hpp"
 #include "market_results.hpp"
 #include <algorithm>
 #include <cmath>
@@ -51,7 +52,8 @@ Row good_property(const World& world, Row good, std::string_view key) {
 }
 }
 
-TradeRoutes::TradeRoutes(World& state) : world(state) {
+TradeRoutes::TradeRoutes(World& state, Funds& accounts, InstitutionFood& public_food)
+    : world(state), funds(accounts), institutions(public_food) {
     Row list = world.source.field(world.source.root, "goods");
     Row values = world.source.nodes[list].tag == 'l' ? list : items(world, list);
     for (uint32_t i = 0; i < world.source.nodes[values].count; ++i) {
@@ -856,8 +858,8 @@ void TradeRoutes::post_exports(Row region_index, uint64_t turn, MarketResults* r
             double capacity = std::max(1.0, numeric_or(world, transport_recipe, "capacity", 10));
             freight_unit = std::max(0.0, price / capacity);
         }
-        Row institutions = world.field(region, "_institutions");
-        Row gov = field_or_attribute(world, institutions, "gov");
+        Row local_institutions = world.field(region, "_institutions");
+        Row gov = field_or_attribute(world, local_institutions, "gov");
         Row carrier = gov == missing || world.source.is_null(gov) ? missing :
             field_or_attribute(world, gov, "agent");
         carrier = carrier == missing || world.source.is_null(carrier) ? missing : world.resolve(carrier);
@@ -952,9 +954,7 @@ void TradeRoutes::post_exports(Row region_index, uint64_t turn, MarketResults* r
                         export_quantity = static_cast<int64_t>(quantity * food_fraction);
                         int64_t retained = quantity - export_quantity;
                         remove_export_stock(retained);
-                        Row granary = field_or_attribute(world, region, "granary_stock");
-                        double current = granary == missing ? 0 : world.source.numeric(granary);
-                        world.set_attribute(region, "granary_stock", world.source.add_number(current + retained));
+                        institutions.retain_export_food(region_index, retained);
                         export_quantity = std::min(permitted_quantity, export_quantity);
                     }
                 } else export_quantity = permitted_quantity;
@@ -994,20 +994,11 @@ void TradeRoutes::post_exports(Row region_index, uint64_t turn, MarketResults* r
                 world.source.append_child(pending, entry);
                 if (freight > 0) {
                     double total = freight * export_quantity;
-                    world.actors.cash[actor] -= total;
-                    world.actors.cash_floating[actor] = 1;
+                    funds.change(funds.bind(trader), -total);
                     world.source.set_number(world.field(trader, "cash"), world.actors.cash[actor]);
-
-                    Row carrier_cash = world.field(carrier, "cash");
-                    auto carrier_row = actor_rows.find(carrier);
-                    if (carrier_row == actor_rows.end()) {
-                        world.source.set_number(carrier_cash, world.source.numeric(carrier_cash) + total);
-                    } else {
-                        Row recipient = carrier_row->second;
-                        world.actors.cash[recipient] += total;
-                        world.actors.cash_floating[recipient] = 1;
-                        world.source.set_number(carrier_cash, world.actors.cash[recipient]);
-                    }
+                    Row carrier_account = funds.bind(carrier);
+                    funds.change(carrier_account, total);
+                    world.source.set_number(world.field(carrier, "cash"), funds.cash(carrier_account));
                     EconomicEvent event{};
                     event.kind = "freight";
                     event.turn = turn;

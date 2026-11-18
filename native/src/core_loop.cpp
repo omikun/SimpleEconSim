@@ -48,7 +48,7 @@ CoreLoop::CoreLoop(World& state, bool market_preview) : world(state), random(wor
         }
     }
     if (world.regional_trade_enabled) {
-        try { trade_routes = std::make_unique<TradeRoutes>(world); }
+        try { trade_routes = std::make_unique<TradeRoutes>(world, funds, institutions); }
         catch (const std::exception& error) {
             throw std::runtime_error("Native route setup failed: " + std::string(error.what()));
         }
@@ -69,12 +69,6 @@ void CoreLoop::step(RecordWriter& evidence) {
     households.prepare(world, turn);
     farms.initialize(world, turn, water);
     std::unique_ptr<FarmMarketView> market_farms;
-    std::unique_ptr<WorldMarketSettlement> market_settlement;
-    std::unique_ptr<WorldMarketPrice> market_price;
-    int64_t food_market_bids = 0, food_market_asks = 0;
-    double food_market_paid = 0;
-    double food_market_reference = 0;
-    int64_t public_food_bought = 0;
     if (meal_market_preview) {
         farms.save(world);
         market_farms = std::make_unique<FarmMarketView>(world, farms, turn);
@@ -101,7 +95,11 @@ void CoreLoop::step(RecordWriter& evidence) {
                 continue;
             }
             cache.reset();
+            std::unique_ptr<WorldMarketSettlement> market_settlement;
+            std::unique_ptr<WorldMarketPrice> market_price;
             int64_t local_food_bought = 0;
+            int64_t food_market_bids = 0, food_market_asks = 0, public_food_bought = 0;
+            double food_market_paid = 0, food_market_reference = 0;
             wealth.clear_region(world, region);
             histories.begin_region(world, banks, order, region);
             institutions.release_granary(world, nutrition, region, turn);
@@ -135,7 +133,8 @@ void CoreLoop::step(RecordWriter& evidence) {
                     world.source.numeric(world.dictionary_find(food_recipe, "maxinv"));
                 struct FoodSeller { Row actor; double ask; };
                 std::vector<FoodSeller> sellers;
-                for (Row actor = world.regions.actor_offsets[region]; actor < world.regions.actor_offsets[region + 1]; ++actor) {
+                for (Row member = world.regions.actor_offsets[region]; member < world.regions.actor_offsets[region + 1]; ++member) {
+                    Row actor = order.rows[member];
                     double surplus = public_food_surplus(world, households, nutrition, *market_farms, actor);
                     if (surplus <= 0) continue;
                     Row object = world.actors.objects[actor];

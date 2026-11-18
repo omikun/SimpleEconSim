@@ -88,8 +88,6 @@ InstitutionFood::InstitutionFood(World& world, Funds& accounts) : funds(accounts
             region.charity_object = region.charity;
             region.charity_object = world.resolve(world.field(charity, "agent"));
             region.charity_account = funds.bind(region.charity_object);
-            Row target = world.attribute(charity, "_food_target");
-            region.charity_target = target == missing || source.is_null(target) ? 50 : source.numeric(target);
             bind_site(world, charity, region.name);
             region.charitable_food = located(world, charity, region.name);
             region.charity_site_present = site_present(world, charity, region.name);
@@ -103,7 +101,7 @@ InstitutionFood::InstitutionFood(World& world, Funds& accounts) : funds(accounts
         for (uint32_t i = 0; i < source.nodes[recipes].count; ++i) {
             Row pair = source.child(recipes, i);
             if (source.string(source.field(source.child(pair, 0), "name")) == "food")
-                region.price = source.numeric(world.dictionary(source.child(pair, 1), "price"));
+                region.price_cell = world.dictionary(source.child(pair, 1), "price");
         }
         regions.push_back(region);
     }
@@ -152,8 +150,12 @@ std::vector<PublicFoodOrder> InstitutionFood::food_market_orders(World& world, B
         uint64_t buyer_id = world.source.integer(world.field(object, "id"));
         orders.push_back({account, object, buyer_id, quantity, charity});
     };
-    order_for(region.charity_account, region.charity_object, region.charitable_food,
-              region.charity_target, 50, true);
+    if (region.charity != missing) {
+        Row target = world.attribute(region.charity, "_food_target");
+        double charity_target = target == missing || world.source.is_null(target) ? 50 : world.source.numeric(target);
+        order_for(region.charity_account, region.charity_object, region.charitable_food,
+                  charity_target, 50, true);
+    }
     double emergency_target = 0;
     if (region.emergency) {
         Row target = world.attribute(region.government, "emergency_meal_target");
@@ -226,6 +228,9 @@ void InstitutionFood::release_granary(World&, Nutrition&, Row row, uint64_t turn
     if (released > 0) flows.push_back({"granary_release", row, missing, released});
 
 }
+void InstitutionFood::retain_export_food(Row row, int64_t quantity) {
+    regions.at(row).granary += quantity;
+}
 void InstitutionFood::provide_aid(World& world, Nutrition& nutrition, const ActorOrder& order,
                                   Random& random, Row row, uint64_t turn) {
     auto& region = regions[row];
@@ -244,8 +249,9 @@ void InstitutionFood::provide_aid(World& world, Nutrition& nutrition, const Acto
         flows.push_back({"child_food_aid", row, actor, 1});
     }
     if (region.food > 0 && !selected.empty()) {
-        double excess_cash = std::max(0.0, funds.cash(region.treasury) - region.reserve_target * region.price);
-        double surplus = region.food + excess_cash / std::max(0.01, region.price);
+        double price = region.price_cell == missing ? 1 : world.source.numeric(region.price_cell);
+        double excess_cash = std::max(0.0, funds.cash(region.treasury) - region.reserve_target * price);
+        double surplus = region.food + excess_cash / std::max(0.01, price);
         double capacity = std::max(1.0, selected.size() * region.max_coverage);
         double coverage = region.min_coverage + (region.max_coverage - region.min_coverage) * (1 - std::exp(-surplus / capacity));
         double requested = std::max(1.0, std::floor(selected.size() * coverage));
@@ -281,7 +287,8 @@ void InstitutionFood::provide_aid(World& world, Nutrition& nutrition, const Acto
 void InstitutionFood::distribute_welfare(World& world, Nutrition& nutrition, const ActorOrder& order, Row row) {
     auto& region = regions[row];
     if (region.government == missing) return;
-    double excess = std::max(0.0, funds.cash(region.treasury) - region.reserve_target * region.price * 2);
+    double price = region.price_cell == missing ? 1 : world.source.numeric(region.price_cell);
+    double excess = std::max(0.0, funds.cash(region.treasury) - region.reserve_target * price * 2);
     if (excess <= 0) return;
     selected.clear();
     for (auto i = world.regions.actor_offsets[row]; i < world.regions.actor_offsets[row + 1]; ++i) {
