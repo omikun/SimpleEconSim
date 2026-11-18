@@ -235,6 +235,8 @@ std::vector<LocalGoodsOrders> prepare_local_goods(World& world, BankSettlement& 
     double food_price = number(world, tile, "food_price", 1);
     double lower = number(world, tile, "ASK_URGENCY_MIN", .7);
     double upper = number(world, tile, "ASK_URGENCY_MAX", 1.8);
+    const auto transit_stock = in_transit_inventory(world, region);
+    const auto first_stock = world.actors.inventory_offsets[world.regions.actor_offsets[region]];
     std::vector<LocalGoodsOrders> markets;
     std::vector<std::string> names{"wood", "furniture"};
     for (const auto& name : rules.market_goods())
@@ -304,9 +306,11 @@ std::vector<LocalGoodsOrders> prepare_local_goods(World& world, BankSettlement& 
                         std::max(1.0, dict_number(world, transport, "capacity", 10));
                 }
                 double max_inventory = dict_number(world, current_recipe, "maxinv", 10);
-                double holding = world.actors.inventory[world.actors.inventory_offsets[actor] + commodity] +
+                auto stock_cell = world.actors.inventory_offsets[actor] + commodity;
+                double holding = world.actors.inventory[stock_cell] +
                                  wallet_good(world, actor, "inventory_export", commodity) +
                                  wallet_good(world, actor, "inventory_foreign", commodity);
+                if (!transit_stock.empty()) holding += transit_stock[stock_cell - first_stock];
                 double space = std::max(0.0, max_inventory - holding);
                 double spendable = std::max(0.0, cash_left - number(world, tile, "cost_of_living") * 5);
                 double margin = number(world, tile, "IMPORT_MARGIN_MIN", .05);

@@ -49,6 +49,25 @@ def concession_state(value):
     return value
 
 
+def seed_in_transit_inventory(tiles):
+    from goods import Goods
+
+    source = next(tile for tile in tiles if tile.trader_agents
+                  and any(not route.dst.wilderness for route in tile.routes.values()))
+    route = next(route for route in source.routes.values() if not route.dst.wilderness)
+    trader = source.trader_agents[0]
+    trader.cash = 1000.0
+    trader.trade_good = Goods.wood
+    trader.destination_region = route.dst
+    trader.inv_set(Goods.wood, 0)
+    route.dst.recipes[Goods.wood]['price'] = 12.0
+    capacity = int(source.recipes[Goods.wood]['maxinv'])
+    trader.inventory_export[Goods.wood] = capacity
+    route.post(trader, Goods.wood, capacity, unit_cost=1.0)
+    route.deliver_pending()
+    assert route.holdings_of(trader)[Goods.wood] == capacity
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--seed', type=int, default=4243)
@@ -57,6 +76,7 @@ def main():
     parser.add_argument('--empty-settlement', action='store_true', help='Leave a settled province seat empty while retaining its external treasury.')
     parser.add_argument('--observations', action='store_true', help='Seed nonzero frozen health, work, faction and history state.')
     parser.add_argument('--charters', action='store_true', help='Exercise charter petitions, bid restrictions and route leakage.')
+    parser.add_argument('--cargo', action='store_true', help='Exercise local bids with a trader at in-transit capacity.')
     market_profile = parser.add_mutually_exclusive_group()
     market_profile.add_argument('--local-market', action='store_true', help='Enable the local market only.')
     market_profile.add_argument('--market-trade', action='store_true', help='Enable local markets, regional trade and FX.')
@@ -74,6 +94,8 @@ def main():
                        topology='hex', gameplay_profile=profile, trace_enabled=False)
     if args.charters:
         seed_market_charters(server.tiles, args.market_trade)
+    if args.cargo:
+        seed_in_transit_inventory(server.tiles)
     if args.empty_settlement:
         empty = next(tile for tile in server.tiles if not tile.wilderness)
         empty.agents = []
@@ -287,6 +309,7 @@ def main():
                   empty_settlement_fixture=args.empty_settlement, native=json.loads(native.stdout),
                   observations_fixture=args.observations,
                   charters_fixture=args.charters,
+                  cargo_fixture=args.cargo,
                   python_seconds=python_seconds, compared_domain_fields_equal=not counts,
                   domain_comparisons=checked, executable_sha256=hashlib.sha256(args.executable.read_bytes()).hexdigest(),
                   python_rng_equal=rng_equal, mismatch_counts=counts, first_mismatches=mismatches,
