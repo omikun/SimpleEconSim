@@ -18,7 +18,7 @@ public:
     WorldMarketSettlement(World& world, uint32_t good, bool is_food, bool consumption = false,
                           Row market_region = missing, TradeMarketSales* trade_sales = nullptr,
                           BankSettlement* bank_accounts = nullptr);
-    double settle(const MarketFill& fill, std::optional<uint64_t> turn = {});
+    double settle(const MarketFill& fill, std::optional<uint64_t> turn = {}, double food_for_home = 0);
     void save();
 private:
     World& world;

@@ -120,8 +120,9 @@ uses the Python authority during migration.
 ## Integrated core preview
 
 `meal-market-preview INPUT OUTPUT TURNS [SAVE_INTERVAL]` is an explicit
-local-market diagnostic inside the existing core turn. It runs active domestic
-nonfood goods, then household food auctions before and after meals. It writes
+local-market diagnostic inside the existing core turn. The first food auction
+funds production inputs. The second clears household meal orders after income
+and dispatch, before residents eat. It writes
 sales, paid-price observations, and a provisional consecutive loss clock.
 Recent profitability and wage-earner outlooks can be assessed after the loss
 window; independent producer and corporate outlooks still require their full

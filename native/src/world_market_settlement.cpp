@@ -80,7 +80,7 @@ WorldMarketSettlement::WorldMarketSettlement(World& state, uint32_t commodity, b
     changed.resize(costs.size()); changed_export.resize(costs.size()); changed_foreign.resize(costs.size());
     changed_parked.resize(costs.size()); changed_food.resize(costs.size());
 }
-double WorldMarketSettlement::settle(const MarketFill& fill, std::optional<uint64_t> turn) {
+double WorldMarketSettlement::settle(const MarketFill& fill, std::optional<uint64_t> turn, double food_for_home) {
     if (fill.buyer >= costs.size() || fill.seller >= costs.size() || fill.buyer == fill.seller ||
         world.actors.ids[fill.buyer] != fill.buyer_id || world.actors.ids[fill.seller] != fill.seller_id ||
         (!fill.imported && world.actors.regions[fill.buyer] != world.actors.regions[fill.seller]))
@@ -98,6 +98,16 @@ double WorldMarketSettlement::settle(const MarketFill& fill, std::optional<uint6
     double& buyer_cash = world.actors.cash[fill.buyer];
     double& seller_cash = world.actors.cash[fill.seller];
     double next_basis = detail::new_basis(buyer_cash, seller_cash, buyer_stock, seller_stock, costs[fill.buyer], fill);
+    double local_quantity = fill.quantity;
+    if (buyer_export)
+        local_quantity = is_food ? std::clamp(food_for_home, 0.0, double(fill.quantity)) : 0;
+    double export_quantity = fill.quantity - local_quantity;
+    if (buyer_export && is_food) {
+        next_basis = costs[fill.buyer];
+        if (export_quantity > 0)
+            next_basis = ((buyer_stock + local_quantity) * next_basis + export_quantity * fill.unit_price) /
+                (buyer_stock + fill.quantity);
+    }
     double amount = fill.quantity * fill.unit_price;
     buyer_cash -= amount;
     bool foreign_import = fill.imported && market_region != missing;
@@ -171,8 +181,8 @@ double WorldMarketSettlement::settle(const MarketFill& fill, std::optional<uint6
             trade_sales->record(world.regions.objects[market_region], world.source.string(source_name),
                                 good, fill.quantity, amount);
     }
-    if (buyer_export) { exports[fill.buyer] += fill.quantity; changed_export[fill.buyer] = true; }
-    else buyer_stock += fill.quantity;
+    buyer_stock += local_quantity;
+    if (export_quantity > 0) { exports[fill.buyer] += export_quantity; changed_export[fill.buyer] = true; }
     seller_stock -= fill.quantity;
     Row acquisitions = missing;
     if (fill.imported) {
@@ -200,7 +210,7 @@ double WorldMarketSettlement::settle(const MarketFill& fill, std::optional<uint6
     }
     else if (seller_export) changed_export[fill.seller] = true;
     world.actors.cash_floating[fill.buyer] = true;
-    if (is_food) { food_purchased[fill.buyer] += fill.quantity; changed_food[fill.buyer] = true; }
+    if (is_food && !buyer_export) { food_purchased[fill.buyer] += fill.quantity; changed_food[fill.buyer] = true; }
     if (turn) {
         if (consumption && journal_purpose == missing) {
             journal_purpose = world.source.add_collection('o', {});
@@ -208,7 +218,8 @@ double WorldMarketSettlement::settle(const MarketFill& fill, std::optional<uint6
             world.source.put(journal_purpose, "name", world.source.add_text("CONSUMPTION"));
         }
         uint64_t sale_id = record_market_sale(world, *turn, fill, good_name, journal_purpose, payment, acquisitions);
-        if (buyer_export) record_export_purchase(world, fill, good_name, sale_id);
+        if (export_quantity >= 1)
+            record_export_purchase(world, fill, good_name, sale_id, static_cast<int64_t>(export_quantity));
     }
     return fill.imported ? seller_proceeds : payment.cash;
 }
