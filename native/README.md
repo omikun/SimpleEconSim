@@ -57,7 +57,8 @@ central config at build time.
 The importer recognizes `isolate:local_market` and the `market_trade` execution
 profile. `market_trade` enables only local markets, regional trade and forex in
 the shared gameplay config. `meal-market-preview` uses the profile to run the
-native local-market turn and route shipment lifecycle.
+native local-market turn, route shipment lifecycle and bank-backed FX desk
+cycle.
 
 The cold graph uses contiguous node, edge and text arenas. Mutable simulation
 columns start with region-ordered actor IDs, cash, alive state, employer rows,
@@ -126,13 +127,14 @@ production forecasts. Domestic nonfood trader orders, trader food purchases,
 the local transport service auction, charity/government food purchases, and
 already-delivered same- and cross-currency cargo sales are included. Imported
 sales credit foreign wallets and split tariff proceeds; trader route quotes use
-bilateral FX desk rates and destination fees. Route execution, FX desk
-convertibility, arrival-linked shipment costs, and complete Python order
-provenance remain unported, so this does not establish Python market parity. The
-`market_trade` exports enable route advancement, pending shipment loading,
-arrival into active or parked foreign inventory, and post-market export
-dispatch. Currency desk cycling and the full provenance/accounting event stream
-are still incomplete, so this is not yet Python market parity.
+bilateral FX desk rates and destination fees. The route lifecycle advances
+shipments, settles delivered active or parked cargo, and dispatches exports.
+The FX cycle replenishes trader working capital, matches retained desk orders,
+uses bank reserves and FX pools for residual conversions, repatriates trader
+balances, and converts resident foreign wallets. FX reserve-pressure quote
+updates, route-charter enforcement, complete Python order provenance and the
+full provenance/accounting event stream remain unported, so this does not yet
+establish Python market parity.
 
 ```sh
 tmp/native-game/coc-native core-preview tmp/native-game/world.coc tmp/native-game/turn32.coc 32
