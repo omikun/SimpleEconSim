@@ -11,16 +11,42 @@ process-wide setting until its own migration.
 
 import os
 import json
+import re
 import tempfile
 from dataclasses import asdict, dataclass, fields, replace
+from pathlib import Path
 from typing import Literal
 
 TopologyType = Literal["voronoi", "hex"]
 
+
+def _load_gameplay_schema():
+    constants, switches = {}, []
+    for line in Path(__file__).with_name('gameplay_schema.inc').read_text(encoding='ascii').splitlines():
+        line = line.partition('//')[0].strip()
+        if not line:
+            continue
+        constant = re.fullmatch(r'COC_CONSTANT\(([A-Z_]+),\s*[a-z_]+,\s*(\d+)\)', line)
+        if constant:
+            name, value = constant.groups()
+            if name in constants:
+                raise ValueError(f'Duplicate gameplay constant: {name}')
+            constants[name] = int(value)
+            continue
+        switch = re.fullmatch(r'COC_FLAG\(([a-z_]+)\)', line)
+        if switch and switch[1] not in switches:
+            switches.append(switch[1])
+            continue
+        raise ValueError(f'Invalid or duplicate gameplay schema entry: {line}')
+    return constants, tuple(switches)
+
+
+_SCHEMA_CONSTANTS, _GAMEPLAY_SWITCHES = _load_gameplay_schema()
+
 # Shared bank policy, not search limits or actor financial state.
-MAX_UNPROFITABLE_BORROW_TURNS = 20
-PROFITABILITY_LOOKBACK_TURNS = 3
-BANK_LOAN_PAYMENTS = 100
+MAX_UNPROFITABLE_BORROW_TURNS = _SCHEMA_CONSTANTS["MAX_UNPROFITABLE_BORROW_TURNS"]
+PROFITABILITY_LOOKBACK_TURNS = _SCHEMA_CONSTANTS["PROFITABILITY_LOOKBACK_TURNS"]
+BANK_LOAN_PAYMENTS = _SCHEMA_CONSTANTS["BANK_LOAN_PAYMENTS"]
 
 
 @dataclass(frozen=True, slots=True)
@@ -84,52 +110,8 @@ class GameplayFlags:
     feature switches and remain on their owning objects.
     """
 
-    nation_ai: bool = True
-    construction_projects: bool = True
-    private_technology_adoption: bool = True
-    wage_quotes: bool = True
-    trade_epidemic_spread: bool = True
-    migration: bool = True
-    frontier_claims: bool = True
-    regime: bool = True
-    military: bool = True
-    wars: bool = True
-    diplomacy: bool = True
-    innovation: bool = True
-    popular_resistance: bool = True
-    imperialism: bool = True
-    sovereign_bonds: bool = True
-    scenario_progression: bool = True
-    workhouse: bool = True
-    elite_planning: bool = True
-    career_mobility: bool = True
-    workplace_resistance: bool = True
-    foraging: bool = True
-    wilderness: bool = True
-    feudal_tribute: bool = True
-    abundance: bool = True
-    national_food_logistics: bool = True
-    food_spoilage: bool = True
-    food_relief: bool = True
-    household_food: bool = True
-    taxation: bool = True
-    profits: bool = True
-    household_lifecycle: bool = True
-    local_market: bool = True
-    labor_market: bool = True
-    wages: bool = True
-    production: bool = True
-    independent_input_requests: bool = True
-    forex: bool = True
-    regional_trade: bool = True
-    land_rent: bool = True
-    crop_credit: bool = True
-    crop_share_tenancy: bool = True
-    alienation: bool = True
-    pollution: bool = True
-    disease: bool = True
-    factions: bool = True
-    unrest: bool = True
+    __annotations__ = dict.fromkeys(_GAMEPLAY_SWITCHES, bool)
+    locals().update(dict.fromkeys(_GAMEPLAY_SWITCHES, True))
 
     def __post_init__(self):
         invalid = [field.name for field in fields(self)
@@ -141,7 +123,7 @@ class GameplayFlags:
         return asdict(self)
 
 
-GAMEPLAY_FLAGS_VERSION = 3
+GAMEPLAY_FLAGS_VERSION = _SCHEMA_CONSTANTS["GAMEPLAY_FLAGS_VERSION"]
 FULL_GAMEPLAY_FLAGS = GameplayFlags()
 GAMEPLAY_FLAG_NAMES = frozenset(field.name for field in fields(GameplayFlags))
 GAMEPLAY_FLAG_DEPENDENCIES = {
