@@ -90,6 +90,14 @@ def seed_emergency_food(tiles, levy=False):
     farmer.inv_set(Goods.food, 120)
 
 
+def seed_storage_overflow(tiles):
+    from goods import Goods
+
+    trader = next(agent for tile in tiles for agent in tile.agents if agent.is_trader)
+    trader.inv_set(Goods.food, 500)
+    trader.inv_set(Goods.prepared_food, 500)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--seed', type=int, default=4243)
@@ -101,6 +109,7 @@ def main():
     parser.add_argument('--cargo', action='store_true', help='Exercise local bids with a trader at in-transit capacity.')
     parser.add_argument('--emergency-food', action='store_true', help='Exercise emergency public food procurement, levy and aid.')
     parser.add_argument('--emergency-food-levy', action='store_true', help='Exercise emergency food levies and granary releases.')
+    parser.add_argument('--storage-overflow', action='store_true', help='Exercise food and prepared-food storage limits.')
     market_profile = parser.add_mutually_exclusive_group()
     market_profile.add_argument('--local-market', action='store_true', help='Enable the local market only.')
     market_profile.add_argument('--market-trade', action='store_true', help='Enable local markets, regional trade and FX.')
@@ -124,6 +133,8 @@ def main():
         seed_emergency_food(server.tiles)
     if args.emergency_food_levy:
         seed_emergency_food(server.tiles, levy=True)
+    if args.storage_overflow:
+        seed_storage_overflow(server.tiles)
     if args.empty_settlement:
         empty = next(tile for tile in server.tiles if not tile.wilderness)
         empty.agents = []
@@ -340,6 +351,7 @@ def main():
                   cargo_fixture=args.cargo,
                   emergency_food_fixture=args.emergency_food,
                   emergency_food_levy_fixture=args.emergency_food_levy,
+                  storage_overflow_fixture=args.storage_overflow,
                   python_seconds=python_seconds, compared_domain_fields_equal=not counts,
                   domain_comparisons=checked, executable_sha256=hashlib.sha256(args.executable.read_bytes()).hexdigest(),
                   python_rng_equal=rng_equal, mismatch_counts=counts, first_mismatches=mismatches,

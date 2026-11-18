@@ -127,9 +127,9 @@ void CoreLoop::step(RecordWriter& evidence) {
     water.allocate(turn);
     households.prepare(world, turn);
     farms.initialize(world, turn, water);
+    farms.save(world);
     std::unique_ptr<FarmMarketView> market_farms;
     if (meal_market_preview || institutions.any_emergency_policy()) {
-        farms.save(world);
         market_farms = std::make_unique<FarmMarketView>(world, farms, turn);
     }
     if (meal_market_preview) {
@@ -297,7 +297,7 @@ void CoreLoop::step(RecordWriter& evidence) {
             institutions.distribute_welfare(world, nutrition, order, region, turn);
             emit_flows(evidence);
             households.rebuild(world, region, turn);
-            institutions.enforce_storage(world, region, turn);
+            institutions.enforce_storage(world, households, nutrition, region, turn);
             histories.sample(world, nutrition, banks, order, opening, social, region, turn);
             if (meal_market_preview) histories.set_food_purchased(world, region, local_food_bought);
         }

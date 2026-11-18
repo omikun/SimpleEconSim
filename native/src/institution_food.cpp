@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <cmath>
 #include <stdexcept>
+#include <tuple>
 #include <unordered_map>
 
 namespace coc {
@@ -45,7 +46,8 @@ void bind_site(World& world, Row owner, const std::string& site) {
     save_stock(world, owner, site, units);
 }
 void record_storage_loss(World& world, Row region, uint64_t turn, std::string source,
-                         double quantity, double before, double after, double capacity) {
+                         std::string_view good, std::string_view reason,
+                         double quantity, double capacity) {
     Row tile = world.regions.objects[region];
     Row accounts = world.attribute(tile, "food_accounts");
     if (accounts == missing || world.source.is_null(accounts)) {
@@ -64,13 +66,11 @@ void record_storage_loss(World& world, Row region, uint64_t turn, std::string so
     world.dictionary_put(event, "id", world.source.add_text(region_name + ":food:" + std::to_string(next)));
     world.dictionary_put(event, "turn", world.source.add_integer(turn));
     world.dictionary_put(event, "kind", world.source.add_text("storage_loss"));
-    world.dictionary_put(event, "good", world.source.add_text("food"));
+    world.dictionary_put(event, "good", world.source.add_text(good));
     world.dictionary_put(event, "units", world.source.add_number(quantity));
     world.dictionary_put(event, "source", world.source.add_text(source));
     world.dictionary_put(event, "destination", world.source.add_null());
-    world.dictionary_put(event, "source_before", world.source.add_number(before));
-    world.dictionary_put(event, "source_after", world.source.add_number(after));
-    world.dictionary_put(event, "reason", world.source.add_text("institutional_storage_overflow"));
+    world.dictionary_put(event, "reason", world.source.add_text(reason));
     world.dictionary_put(event, "capacity", world.source.add_number(capacity));
     world.dictionary_put(event, "trace_event_id", world.source.add_null());
     world.source.append_child(world.source.field(world.resolve(world.dictionary(accounts, "events")), "items"), event);
@@ -83,12 +83,13 @@ bool site_present(const World& world, Row owner, const std::string& site) {
 InstitutionFood::InstitutionFood(World& world, Funds& accounts) : funds(accounts) {
     auto& source = world.source;
     Row goods = source.field(source.root, "goods");
-    food_good = UINT32_MAX;
+    food_good = prepared_good = UINT32_MAX;
     for (uint32_t i = 0; i < source.nodes[goods].count; ++i) {
         Row item = source.child(goods, i);
         if (source.string(source.field(item, "name")) == "food") food_good = source.integer(source.field(item, "value"));
+        if (source.string(source.field(item, "name")) == "prepared_food") prepared_good = source.integer(source.field(item, "value"));
     }
-    if (food_good == UINT32_MAX) throw std::runtime_error("Missing public food commodity");
+    if (food_good == UINT32_MAX || prepared_good == UINT32_MAX) throw std::runtime_error("Missing public food commodity");
     for (Row row = 0; row < world.regions.objects.size(); ++row) {
         Row object = world.regions.objects[row];
         Region region{};
@@ -348,33 +349,95 @@ void InstitutionFood::release_emergency_food(World& world, Nutrition& nutrition,
     world.dictionary_put(status, "reason", world.source.add_text(reason));
     world.set_attribute(tile, "granary_release_status", status);
 }
-void InstitutionFood::enforce_storage(World& world, Row row, uint64_t turn) {
+void InstitutionFood::enforce_storage(World& world, const Households& households, const Nutrition& nutrition,
+                                      Row row, uint64_t turn) {
     auto& region = regions[row];
     std::string region_name(world.source.string(world.field(world.regions.objects[row], "name")));
-    auto consume = [&](double& stock, bool& present, std::string source, double capacity) {
+    auto consume_institution = [&](double& stock, bool& present, std::string source, double capacity) {
         double quantity = std::max(0.0, stock - capacity);
         quantity = std::llround(quantity * 1000) / 1000.0;
         if (quantity <= 0) return;
-        double before = stock;
         stock = std::max(0.0, stock - quantity);
         present = true;
-        record_storage_loss(world, row, turn, std::move(source), quantity, before, stock, capacity);
+        record_storage_loss(world, row, turn, std::move(source), "food", "institutional_storage_overflow",
+                            quantity, capacity);
     };
+    std::unordered_map<uint64_t, double> person_farm_storage, operator_farm_storage, private_granaries;
+    Row tile = world.regions.objects[row];
+    Row farms = world.attribute(tile, "farms");
+    if (farms != missing && !world.source.is_null(farms)) {
+        Row items = world.source.field(world.resolve(farms), "items");
+        for (uint32_t i = 0; i < world.source.nodes[items].count; ++i) {
+            Row farm = world.source.child(world.source.child(items, i), 1);
+            uint64_t owner = world.source.integer(world.dictionary(farm, "operator_id"));
+            double farm_food = world.source.numeric(world.dictionary(farm, "food_milli")) / 1000.0;
+            double capacity = std::max(0.0, world.source.numeric(world.dictionary(farm, "storage_capacity")) - farm_food);
+            operator_farm_storage[owner] += capacity;
+            Row employer = world.dictionary_find(farm, "employer_id");
+            if (employer == missing || world.source.is_null(employer)) person_farm_storage[owner] += capacity;
+        }
+    }
+    Row buildings = world.attribute(tile, "buildings");
+    if (buildings != missing && !world.source.is_null(buildings)) {
+        Row items = world.source.field(world.resolve(buildings), "items");
+        for (uint32_t i = 0; i < world.source.nodes[items].count; ++i) {
+            Row building = world.resolve(world.source.child(items, i));
+            if (world.source.string(world.field(building, "name")) != "granary") continue;
+            Row owner = world.attribute(building, "private_owner_id");
+            if (owner == missing || world.source.is_null(owner)) continue;
+            Row efficiency = world.attribute(building, "operational_efficiency");
+            if (efficiency != missing && !world.source.is_null(efficiency))
+                private_granaries[world.source.integer(owner)] += 1200 * std::max(0.0, world.source.numeric(efficiency));
+        }
+    }
+    const Row begin = world.regions.actor_offsets[row], end = world.regions.actor_offsets[row + 1];
+    for (Row actor = begin; actor < end; ++actor) {
+        Row object = world.actors.objects[actor];
+        bool trader = world.flag(object, "is_trader"), government = world.flag(object, "is_government");
+        bool corporation = world.flag(object, "is_corporation");
+        double basic = 0;
+        uint64_t operator_id = world.actors.ids[actor];
+        if (trader) {
+            Row max_inventory = world.attribute(object, "max_inventory");
+            basic = std::max(80.0, max_inventory == missing || world.source.is_null(max_inventory)
+                                      ? 80.0 : world.source.numeric(max_inventory));
+        } else if (government) {
+            basic = region.granary_capacity;
+        } else if (corporation) {
+            Row employees = world.source.field(world.resolve(world.field(object, "employees")), "items");
+            basic = std::max(20.0, double(world.source.nodes[employees].count) * 16.0);
+            Row owner = world.attribute(object, "owner");
+            operator_id = owner == missing || world.source.is_null(owner)
+                ? 0 : world.source.integer(world.field(world.resolve(owner), "id"));
+        } else if (world.actors.alive[actor]) {
+            basic = households.demand(world, nutrition, actor, 0).ordinary * 3;
+        }
+        double food_capacity = government || trader ? basic : std::max(0.0, basic + private_granaries[world.actors.ids[actor]] +
+            (corporation ? operator_farm_storage[operator_id] : person_farm_storage[operator_id]));
+        double prepared_capacity = std::max(8.0, basic);
+        for (const auto [good, capacity, name] : {std::tuple{food_good, food_capacity, std::string_view("food")},
+                                                  std::tuple{prepared_good, prepared_capacity, std::string_view("prepared_food")}}) {
+            auto& stock = world.actors.inventory[world.actors.inventory_offsets[actor] + good];
+            double excess = std::llround(std::max(0.0, stock - capacity) * 1000) / 1000.0;
+            if (excess <= 0) continue;
+            stock = std::max(0.0, stock - excess);
+            record_storage_loss(world, row, turn, std::to_string(world.actors.ids[actor]), name,
+                                "uncovered_storage_overflow", excess, capacity);
+        }
+    }
     if (region.government != missing) {
-        consume(region.food, region.food_site_present,
-                region_name + ":institution:" + std::to_string(region.treasury_id), region.granary_capacity);
+        consume_institution(region.food, region.food_site_present,
+                            region_name + ":institution:" + std::to_string(region.treasury_id), region.granary_capacity);
     }
     if (region.charity != missing) {
-        consume(region.charitable_food, region.charity_site_present,
-                region_name + ":institution:" + std::to_string(region.charity_id), region.granary_capacity);
+        consume_institution(region.charitable_food, region.charity_site_present,
+                            region_name + ":institution:" + std::to_string(region.charity_id), region.granary_capacity);
     }
-    double quantity = std::max(0.0, region.granary - region.granary_capacity);
-    quantity = std::llround(quantity * 1000) / 1000.0;
+    double quantity = std::llround(std::max(0.0, region.granary - region.granary_capacity) * 1000) / 1000.0;
     if (quantity > 0) {
-        double before = region.granary;
         region.granary = std::max(0.0, region.granary - quantity);
-        record_storage_loss(world, row, turn, region_name + ":public:reserve",
-                            quantity, before, region.granary, region.granary_capacity);
+        record_storage_loss(world, row, turn, region_name + ":public:reserve", "food",
+                            "granary_storage_overflow", quantity, region.granary_capacity);
     }
 }
 bool InstitutionFood::any_emergency_policy() const {
