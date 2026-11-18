@@ -35,10 +35,10 @@ WorldMarketPrice::WorldMarketPrice(World& state, Row row, std::string_view name)
     Row recipes = world.field(tile, "recipes");
     recipe = enum_value(world, recipes, name, &good_key);
     reference_cell = enum_value(world, world.field(tile, "_price_ref"), name);
-    if (recipe == missing || reference_cell == missing) throw std::runtime_error("Missing market price binding");
+    if (recipe == missing) throw std::runtime_error("Missing market price recipe");
     displayed_cell = world.dictionary(recipe, "price");
-    reference_value = world.source.numeric(reference_cell);
     displayed_value = world.source.numeric(displayed_cell);
+    reference_value = reference_cell == missing ? displayed_value : world.source.numeric(reference_cell);
     maximum = dict_number(world, recipe, "maxinv", 10);
     input_units = dict_number(world, recipe, "numInput", 0);
     output_units = dict_number(world, recipe, "production", 0);
@@ -85,6 +85,7 @@ void WorldMarketPrice::record(int64_t turn, double units, double paid) {
     dirty_samples = true;
 }
 double WorldMarketPrice::update(int64_t turn, double demand_ratio) {
+    if (reference_cell == missing) throw std::runtime_error("Missing internal reference for market price update");
     OrderedArithmetic inventory;
     uint64_t producers = 0;
     for (Row actor = world.regions.actor_offsets[region]; actor < world.regions.actor_offsets[region + 1]; ++actor) {
@@ -114,7 +115,7 @@ double WorldMarketPrice::decay() {
 }
 void WorldMarketPrice::save() {
     if (dirty_price) {
-        world.source.set_number(reference_cell, reference_value);
+        if (reference_cell != missing) world.source.set_number(reference_cell, reference_value);
         world.source.set_number(displayed_cell, displayed_value);
         dirty_price = false;
     }

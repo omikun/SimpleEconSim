@@ -6,14 +6,16 @@
 namespace coc {
 namespace {
 Row object_property(const World& world, Row object, std::string_view key) {
+    if (object == missing || world.source.is_null(object)) return missing;
     object = world.resolve(object);
     if (world.source.nodes[object].tag != 'o') return missing;
     Row direct = world.source.find(object, key);
     if (direct != missing) return direct;
     Row fields = world.source.find(object, "fields");
-    return fields == missing ? missing : world.source.find(fields, key);
+    return fields == missing ? missing : world.attribute(object, key);
 }
 Row value(const World& world, Row object, std::string_view key) {
+    if (object == missing || world.source.is_null(object)) return missing;
     Row direct = object_property(world, object, key);
     if (direct != missing) return direct;
     object = world.resolve(object);
@@ -129,7 +131,7 @@ double import_ask(const World& world, Row destination, Row source, Row trader, R
     double statutory = 0, drawback = 0;
     Row institutions = value(world, destination, "_institutions");
     Row government = value(world, institutions, "gov");
-    if (government != missing && world.flag(government, "import_tariff_enabled")) {
+    if (government != missing && !world.source.is_null(government) && world.flag(government, "import_tariff_enabled")) {
         statutory = std::max(0.0, number_value(world, government, "import_tariff_rate"));
         if (world.flag(government, "import_drawback_enabled"))
             drawback = std::clamp(number_value(world, government, "import_drawback_rate"), 0.0, 1.0);
@@ -155,66 +157,68 @@ std::vector<MarketSellOrder> delivered_import_orders(const World& world, const A
     Row destination_name = world.attribute(destination, "name");
     std::string_view destination_text = destination_name == missing ? std::string_view{} :
         world.source.string(destination_name);
-    for (Row actor : order.rows) {
-        Row trader = world.actors.objects[actor];
-        if (!world.actors.alive[actor] || !world.flag(trader, "is_trader")) continue;
-        Row assigned = value(world, trader, "destination_region");
-        bool active_destination = assigned != missing && !world.source.is_null(assigned) &&
-                                  world.resolve(assigned) == destination;
-        Row source = world.actors.regions[actor];
-        source = world.regions.objects[source];
-        Row neighbors = value(world, destination, "neighbors");
-        if (neighbors != missing && world.dictionary_find(neighbors,
+    Row neighbors = value(world, destination, "neighbors");
+    if (neighbors == missing || world.source.is_null(neighbors)) return result;
+    for (Row region = 0; region < world.regions.objects.size(); ++region) {
+        Row source = world.regions.objects[region];
+        if (source == destination || world.dictionary_find(neighbors,
                 string_value(world, source, "name")) == missing) continue;
-        std::vector<std::pair<int64_t, bool>> pools;
-        if (active_destination) {
-            Row foreign = sequence(world, value(world, trader, "inventory_foreign"));
-            if (foreign != missing && good < world.source.nodes[foreign].count) {
-                int64_t stock = static_cast<int64_t>(world.source.numeric(world.source.child(foreign, good)));
-                if (stock > 0) pools.push_back({stock, false});
+        for (Row member = world.regions.actor_offsets[region]; member < world.regions.actor_offsets[region + 1]; ++member) {
+            Row actor = order.rows[member], trader = world.actors.objects[actor];
+            if (!world.actors.alive[actor] || !world.flag(trader, "is_trader")) continue;
+            Row assigned = value(world, trader, "destination_region");
+            bool active_destination = assigned != missing && !world.source.is_null(assigned) &&
+                                      world.resolve(assigned) == destination;
+            std::vector<std::pair<int64_t, bool>> pools;
+            if (active_destination) {
+                Row foreign = sequence(world, value(world, trader, "inventory_foreign"));
+                if (foreign != missing && good < world.source.nodes[foreign].count) {
+                    int64_t stock = static_cast<int64_t>(world.source.numeric(world.source.child(foreign, good)));
+                    if (stock > 0) pools.push_back({stock, false});
+                }
             }
-        }
-        Row parked_map = value(world, trader, "parked_foreign");
-        if (parked_map != missing && !world.source.is_null(parked_map)) {
-            Row bucket = world.dictionary_find(parked_map, destination_text);
-            Row parked_items = bucket == missing ? missing : sequence(world, bucket);
-            if (parked_items != missing && good < world.source.nodes[parked_items].count) {
-                int64_t stock = static_cast<int64_t>(world.source.numeric(world.source.child(parked_items, good)));
-                if (stock > 0) pools.push_back({stock, true});
+            Row parked_map = value(world, trader, "parked_foreign");
+            if (parked_map != missing && !world.source.is_null(parked_map)) {
+                Row bucket = world.dictionary_find(parked_map, destination_text);
+                Row parked_items = bucket == missing ? missing : sequence(world, bucket);
+                if (parked_items != missing && good < world.source.nodes[parked_items].count) {
+                    int64_t stock = static_cast<int64_t>(world.source.numeric(world.source.child(parked_items, good)));
+                    if (stock > 0) pools.push_back({stock, true});
+                }
             }
-        }
-        if (pools.empty()) continue;
-        Row lots = sequence(world, value(world, trader, "import_lots"));
-        for (const auto& pool : pools) {
-            int64_t remaining = pool.first;
-            if (lots != missing) {
-                for (uint32_t i = 0; i < world.source.nodes[lots].count && remaining > 0; ++i) {
-                    Row lot = world.resolve(world.source.child(lots, i));
-                    if (string_value(world, lot, "good") != name ||
-                        string_value(world, lot, "destination") != destination_text ||
-                        bool_value(world, lot, "parked") != pool.second) continue;
-                    int64_t quantity = std::min<int64_t>(remaining,
-                        static_cast<int64_t>(number_value(world, lot, "quantity")));
-                    if (quantity <= 0) continue;
+            if (pools.empty()) continue;
+            Row lots = sequence(world, value(world, trader, "import_lots"));
+            for (const auto& pool : pools) {
+                int64_t remaining = pool.first;
+                if (lots != missing) {
+                    for (uint32_t i = 0; i < world.source.nodes[lots].count && remaining > 0; ++i) {
+                        Row lot = world.resolve(world.source.child(lots, i));
+                        if (string_value(world, lot, "good") != name ||
+                            string_value(world, lot, "destination") != destination_text ||
+                            bool_value(world, lot, "parked") != pool.second) continue;
+                        int64_t quantity = std::min<int64_t>(remaining,
+                            static_cast<int64_t>(number_value(world, lot, "quantity")));
+                        if (quantity <= 0) continue;
+                        double ask = 0;
+                        try { ask = import_ask(world, destination, source, trader, lot, good, name, reference); }
+                        catch (const std::exception& error) {
+                            throw std::runtime_error("Import quote failed for trader " +
+                                std::to_string(world.actors.ids[actor]) + ": " + error.what());
+                        }
+                        result.push_back({actor, world.actors.ids[actor], quantity, ask, true, false, lot, pool.second});
+                        remaining -= quantity;
+                    }
+                }
+                if (remaining > 0) {
                     double ask = 0;
-                    try { ask = import_ask(world, destination, source, trader, lot, good, name, reference); }
+                    try { ask = import_ask(world, destination, source, trader, missing, good, name, reference); }
                     catch (const std::exception& error) {
-                        throw std::runtime_error("Import quote failed for trader " +
+                        throw std::runtime_error("Unlinked import quote failed for trader " +
                             std::to_string(world.actors.ids[actor]) + ": " + error.what());
                     }
-                    result.push_back({actor, world.actors.ids[actor], quantity, ask, true, false, lot, pool.second});
-                    remaining -= quantity;
+                    result.push_back({actor, world.actors.ids[actor], remaining, ask, true, false,
+                                      missing, pool.second});
                 }
-            }
-            if (remaining > 0) {
-                double ask = 0;
-                try { ask = import_ask(world, destination, source, trader, missing, good, name, reference); }
-                catch (const std::exception& error) {
-                    throw std::runtime_error("Unlinked import quote failed for trader " +
-                        std::to_string(world.actors.ids[actor]) + ": " + error.what());
-                }
-                result.push_back({actor, world.actors.ids[actor], remaining, ask, true, false,
-                                  missing, pool.second});
             }
         }
     }
