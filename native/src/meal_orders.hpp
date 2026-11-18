@@ -25,7 +25,11 @@ MealOrders generate_meal_orders(World& world, const ActorOrder& order,
 void quote_meal_bids(const World& world, const Nutrition& nutrition, MealOrders& orders,
                      double reference, FoodAuction phase);
 double public_food_surplus(const World& world, const Households& households,
-                           const Nutrition& nutrition, const FarmMarketView& farms, Row actor);
+                           const Nutrition& nutrition, const FarmMarketView& farms, Row actor,
+                           bool emergency = false);
+double protected_food_target(const World& world, const Households& households,
+                             const Nutrition& nutrition, const FarmMarketView& farms, Row actor,
+                             bool emergency = false);
 MarketClearResult clear_meal_orders(World& world, MealOrders orders,
                                    WorldMarketSettlement& settlement,
                                    RecordWriter* evidence = nullptr, uint64_t turn = 0,

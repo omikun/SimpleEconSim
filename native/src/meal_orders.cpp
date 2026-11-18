@@ -184,11 +184,10 @@ void quote_meal_bids(const World& world, const Nutrition& nutrition, MealOrders&
         if (!early) buyer.limit = std::min(buyer.limit, std::max(0.0, buyer.available_cash) / buyer.quantity);
     }
 }
-double public_food_surplus(const World& world, const Households& households,
-                           const Nutrition& nutrition, const FarmMarketView& farms, Row actor) {
+double protected_food_target(const World& world, const Households& households,
+                             const Nutrition& nutrition, const FarmMarketView& farms, Row actor,
+                             bool emergency) {
     Row object = world.actors.objects.at(actor), region = world.actors.regions[actor];
-    if (!world.actors.alive[actor] || world.flag(object, "is_government") ||
-        world.flag(object, "is_trader")) return 0;
     double stock = nutrition.food_units(world, actor);
     double protected_food = 0;
     if (world.flag(object, "is_corporation")) {
@@ -220,7 +219,7 @@ double public_food_surplus(const World& world, const Households& households,
             std::max(0.0, number(world, object, "contracted_food_units")) * world.source.nodes[employees].count +
             farms.seed_gap(actor));
     } else {
-        double reserve = farms.reserve_turns(actor);
+        double reserve = emergency ? 0 : farms.reserve_turns(actor);
         auto demand = households.demand(world, nutrition, actor, reserve);
         double independent = farms.seed_gap(actor);
         Row recipe = world.field(world.regions.objects[region], "recipes");
@@ -238,7 +237,17 @@ double public_food_surplus(const World& world, const Households& households,
         double other_food = demand.available - std::max(0.0, stock);
         protected_food = std::max(0.0, demand.target + independent - other_food);
     }
-    return std::max(0.0, std::floor(stock - protected_food));
+    return std::max(0.0, protected_food);
+}
+double public_food_surplus(const World& world, const Households& households,
+                           const Nutrition& nutrition, const FarmMarketView& farms, Row actor,
+                           bool emergency) {
+    Row object = world.actors.objects.at(actor);
+    if (!world.actors.alive[actor] || world.flag(object, "is_government") ||
+        world.flag(object, "is_trader")) return 0;
+    double stock = nutrition.food_units(world, actor);
+    return std::max(0.0, std::floor(stock - protected_food_target(world, households, nutrition, farms,
+                                                                  actor, emergency)));
 }
 MarketClearResult clear_meal_orders(World& world, MealOrders orders,
                                    WorldMarketSettlement& settlement,
