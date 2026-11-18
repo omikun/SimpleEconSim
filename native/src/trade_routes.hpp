@@ -14,6 +14,11 @@ public:
     void settle_away_trader_food(uint64_t turn, RecordWriter& evidence);
     void post_exports(uint64_t turn);
 private:
+    struct AcquisitionBatch {
+        std::vector<Row> links;
+        int64_t known_quantity = 0;
+        double weighted_cost = 0;
+    };
     World& world;
     std::vector<Row> goods;
     std::unordered_map<Row, Row> actor_rows;
@@ -26,6 +31,7 @@ private:
     void load_pending(Row route);
     void arrive(Row route, Row shipment);
     void post_parked(Row route, Row trader, Row good, int64_t quantity);
+    AcquisitionBatch take_acquisitions(Row trader, std::string_view good, int64_t quantity);
     double home_value(Row trader, Row region, Row good) const;
     void set_list(Row object, std::string_view key, const std::vector<Row>& rows);
 };

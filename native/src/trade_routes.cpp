@@ -410,6 +410,59 @@ void TradeRoutes::post_parked(Row route, Row trader, Row good, int64_t quantity)
     world.source.replace_children(pending, pending_rows);
 }
 
+TradeRoutes::AcquisitionBatch TradeRoutes::take_acquisitions(Row trader,
+        std::string_view good, int64_t quantity) {
+    AcquisitionBatch batch;
+    Row acquisition_rows = items(world, field_or_attribute(world, trader, "trade_acquisition_lots"));
+    std::vector<Row> remaining_rows;
+    int64_t remaining = quantity;
+    double known_value = 0;
+    if (acquisition_rows != missing) {
+        for (uint32_t i = 0; i < world.source.nodes[acquisition_rows].count; ++i) {
+            Row link = world.resolve(world.source.child(acquisition_rows, i));
+            if (text_or_empty(world, field_or_attribute(world, link, "good")) != good) {
+                remaining_rows.push_back(world.source.child(acquisition_rows, i));
+                continue;
+            }
+            int64_t available = static_cast<int64_t>(numeric_or(world, link, "quantity", 0));
+            int64_t take = std::min(std::max<int64_t>(0, available), remaining);
+            if (take > 0) {
+                std::vector<std::pair<Row, Row>> fields;
+                Row raw = world.resolve(link);
+                Row pairs = world.source.field(raw, "items");
+                for (uint32_t j = 0; j < world.source.nodes[pairs].count; ++j) {
+                    Row pair = world.source.child(pairs, j);
+                    Row key = world.source.child(pair, 0);
+                    if (world.source.string(key) == "quantity") continue;
+                    fields.emplace_back(key, world.source.child(pair, 1));
+                }
+                fields.emplace_back(world.source.add_text("quantity"), world.source.add_integer(take));
+                batch.links.push_back(world.new_dictionary(fields));
+                Row cost = field_or_attribute(world, link, "unit_cost");
+                Row event = field_or_attribute(world, link, "acquisition_event");
+                if (cost != missing && !world.source.is_null(cost) &&
+                    event != missing && !world.source.is_null(event)) {
+                    batch.known_quantity += take;
+                    known_value += take * world.source.numeric(cost);
+                }
+                remaining -= take;
+            }
+            if (available > take) {
+                world.dictionary_put(link, "quantity", world.source.add_integer(available - take));
+                remaining_rows.push_back(world.source.child(acquisition_rows, i));
+            }
+        }
+    }
+    if (remaining > 0) {
+        batch.links.push_back(world.new_dictionary({
+            {world.source.add_text("quantity"), world.source.add_integer(remaining)},
+            {world.source.add_text("status"), world.source.add_text("unlinked_legacy_cargo")}}));
+    }
+    if (batch.known_quantity > 0) batch.weighted_cost = known_value / batch.known_quantity;
+    set_list(trader, "trade_acquisition_lots", remaining_rows);
+    return batch;
+}
+
 void TradeRoutes::resolve_parked() {
     for (Row destination : world.regions.objects) {
         const auto destination_name = text_or_empty(world, world.attribute(destination, "name"));
@@ -693,12 +746,20 @@ void TradeRoutes::post_exports(uint64_t turn) {
                 world.source.set_number(cell, world.source.numeric(cell) - export_quantity);
                 double unit_cost = costs != missing && index < world.source.nodes[costs].count ?
                     world.source.numeric(world.source.child(costs, index)) : 0;
+                AcquisitionBatch acquisition_batch = take_acquisitions(trader, good_name, export_quantity);
+                std::string_view cost_status = unit_cost > 0 ? "trader_cost_basis" : "unknown_cost_basis";
+                if (acquisition_batch.known_quantity == export_quantity && acquisition_batch.known_quantity > 0) {
+                    unit_cost = acquisition_batch.weighted_cost;
+                    cost_status = "market_purchase_linked";
+                } else if (acquisition_batch.known_quantity > 0) {
+                    cost_status = "partially_linked_market_purchases";
+                }
                 std::vector<Row> history{route_name};
-                Row acquisitions = world.new_list({});
+                Row acquisitions = world.new_list(acquisition_batch.links);
                 Row entry = world.new_list({world.reference(trader), good,
                     world.source.add_integer(export_quantity), region_name, shipment_id,
                     world.source.add_number(unit_cost), world.source.add_number(freight), currency,
-                    shipment_id, region_name, world.source.add_text(unit_cost > 0 ? "trader_cost_basis" : "unknown_cost_basis"),
+                    shipment_id, region_name, world.source.add_text(cost_status),
                     world.new_list(history), acquisitions});
                 posted.push_back(entry);
             }
