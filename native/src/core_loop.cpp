@@ -112,7 +112,7 @@ void CoreLoop::step(RecordWriter& evidence) {
                 market_price = std::make_unique<WorldMarketPrice>(world, region, "food");
                 food_market_reference = market_price->displayed();
                 auto orders = generate_meal_orders(world, order, households, nutrition, *market_farms,
-                                                   banks, region, market_price->displayed());
+                                                   banks, region, market_price->displayed(), food_good);
                 for (const auto& row : orders.buyers) food_market_bids += row.quantity;
                 for (const auto& row : orders.sellers) food_market_asks += row.quantity;
                 auto sale = clear_meal_orders(world, std::move(orders), *market_settlement, &evidence, turn, &market_results, &market_sales);
@@ -207,7 +207,7 @@ void CoreLoop::step(RecordWriter& evidence) {
                 // and wallets, then merge its paid sample into this turn's
                 // market observation before updating the reference price.
                 auto orders = generate_meal_orders(world, order, households, nutrition, *market_farms,
-                                                   banks, region, market_price->displayed());
+                                                   banks, region, market_price->displayed(), food_good);
                 for (const auto& row : orders.buyers) food_market_bids += row.quantity;
                 for (const auto& row : orders.sellers) food_market_asks += row.quantity;
                 auto sale = clear_meal_orders(world, std::move(orders), *market_settlement, &evidence,

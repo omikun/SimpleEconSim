@@ -127,6 +127,15 @@ void WorldMarketSettlement::settle(const MarketFill& fill) {
     if (buyer_export) { exports[fill.buyer] += fill.quantity; changed_export[fill.buyer] = true; }
     else buyer_stock += fill.quantity;
     seller_stock -= fill.quantity;
+    if (fill.imported && fill.import_lot != missing) {
+        Row quantity = world.dictionary_find(fill.import_lot, "quantity");
+        if (quantity != missing) {
+            double left = std::max(0.0, world.source.numeric(quantity) - fill.quantity);
+            if (world.source.nodes[quantity].tag == 'i')
+                world.source.set_integer(quantity, static_cast<int64_t>(left));
+            else world.source.set_number(quantity, left);
+        }
+    }
     costs[fill.buyer] = next_basis;
     changed[fill.buyer] = true;
     if (!seller_trader) changed[fill.seller] = true;

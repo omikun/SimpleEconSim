@@ -6,11 +6,13 @@ namespace coc {
 struct MarketSellOrder {
     Row actor; uint64_t actor_id; int64_t quantity; double limit;
     bool imported = false, export_stock = false;
+    Row import_lot = missing;
 };
 struct MarketBuyOrder { Row actor; uint64_t actor_id; int64_t quantity; double limit, available_cash; };
 struct MarketFill {
     Row buyer, seller; uint64_t buyer_id, seller_id; int64_t quantity; double unit_price;
     bool imported = false, export_stock = false;
+    Row import_lot = missing;
 };
 struct MarketClearResult { std::vector<MarketFill> fills; int64_t units = 0; double paid = 0; };
 
