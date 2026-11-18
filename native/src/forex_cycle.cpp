@@ -9,7 +9,9 @@ Row items(World& world, Row row) {
     if (row == missing || world.source.is_null(row)) return missing;
     row = world.resolve(row);
     if (world.source.nodes[row].tag == 'l') return row;
-    return world.source.field(row, "items");
+    Row values = world.source.find(row, "items");
+    if (values != missing) return values;
+    return world.source.find(row, "tuple");
 }
 std::string_view text(const World& world, Row row) {
     return row == missing || world.source.is_null(row) ? std::string_view{} : world.source.string(row);
@@ -110,6 +112,60 @@ double ForexCycle::buy_fx(Row bank, Row actor, std::string_view currency,
     world.actors.cash[actor_row] -= home;
     write_number(actor, "cash", world.actors.cash[actor_row]);
     return amount;
+}
+
+void ForexCycle::update_quotes(uint64_t) {
+    for (size_t region_index = 0; region_index < world.regions.objects.size(); ++region_index) {
+        Row region = world.regions.objects[region_index];
+        Row neighbors = get(region, "neighbors");
+        Row desks = get(region, "forex_desks");
+        Row entries = items(world, desks);
+        if (entries == missing || world.source.nodes[entries].tag != 'l') continue;
+        Row bank_index = world.regions.banks[region_index];
+        Row bank = bank_index == missing ? missing : world.bank_objects[bank_index];
+        for (uint32_t i = 0; i < world.source.nodes[entries].count; ++i) {
+            Row pair = world.source.child(entries, i);
+            Row partner_name = world.resolve(world.source.child(pair, 0));
+            Row partner = missing;
+            if (neighbors != missing && world.dictionary_find(neighbors, text(world, partner_name)) == missing)
+                continue;
+            for (Row candidate : world.regions.objects)
+                if (text(world, get(candidate, "name")) == text(world, partner_name)) {
+                    partner = candidate;
+                    break;
+                }
+            if (partner == missing) continue;
+            Row desk = world.resolve(world.source.child(pair, 1));
+            double mid = number(desk, "mid", 1);
+            double target_reserves = number(desk, "target_reserves", 2500);
+            Row reserves_map = bank == missing ? missing : get(bank, "foreign_reserves");
+            std::string_view currency = text(world, get(desk, "other"));
+            Row reserve_row = reserves_map == missing ? missing : world.dictionary_find(reserves_map, currency);
+            double reserves = reserve_row == missing || world.source.is_null(reserve_row) ? 0 :
+                              world.source.numeric(reserve_row);
+            double ratio = target_reserves > 0 ? reserves / target_reserves : 1;
+            double next_mid = mid;
+            double ppp = std::max(.1, number(partner, "cost_of_living", .1)) /
+                         std::max(.1, number(region, "cost_of_living", .1));
+            write_number(desk, "ppp_target", ppp);
+            double speed = number(desk, "adj_speed", .05);
+            double pressure = std::clamp(speed * (1 / std::max(.05, ratio) - 1), -.02, .02);
+            double ppp_gap = std::log(ppp / std::max(.01, mid));
+            next_mid = mid * std::exp(pressure) * std::exp(.005 * ppp_gap);
+            Row band = items(world, get(desk, "band"));
+            double lower = .4, upper = 2.5;
+            if (band != missing && world.source.nodes[band].count >= 2) {
+                lower = world.source.numeric(world.source.child(band, 0));
+                upper = world.source.numeric(world.source.child(band, 1));
+            }
+            next_mid = std::clamp(next_mid, lower, upper);
+            write_number(desk, "mid", next_mid);
+            Row legacy_destination = get(region, "destination_region");
+            if (legacy_destination != missing && !world.source.is_null(legacy_destination) &&
+                world.resolve(legacy_destination) == partner)
+                write_number(region, "exchange_rate", next_mid);
+        }
+    }
 }
 
 void ForexCycle::cycle_desk(Row region, Row desk, std::string_view other, uint64_t) {

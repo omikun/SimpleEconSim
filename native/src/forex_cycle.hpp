@@ -8,6 +8,7 @@ class ForexCycle {
 public:
     explicit ForexCycle(World& world);
     void settle(uint64_t turn);
+    void update_quotes(uint64_t turn);
 private:
     World& world;
     std::unordered_map<Row, Row> actor_rows;

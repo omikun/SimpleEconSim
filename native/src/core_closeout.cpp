@@ -40,15 +40,10 @@ CoreCloseout::CoreCloseout(World& world, const TurnSchedule& schedule) {
             if (world.dictionary_find(neighbors, name) == missing) continue;
             Row desk = world.dictionary_find(exchanges, name);
             if (desk == missing || source.is_null(desk)) continue;
-            double reserves = 0;
             Row bank = world.field(world.field(region, "_institutions"), "bank");
-            if (!source.is_null(bank)) {
-                Row book = world.field(bank, "foreign_reserves");
-                Row balance = world.dictionary_find(book, source.string(world.field(desk, "other")));
-                if (balance != missing) reserves = source.numeric(balance);
-            }
             desks.push_back({source.field(world.resolve(world.field(desk, "log")), "items"),
-                             source.numeric(world.field(desk, "mid")), reserves});
+                             desk, source.is_null(bank) ? missing : world.resolve(bank),
+                             world.field(desk, "other")});
         }
     }
 }
@@ -66,9 +61,16 @@ void CoreCloseout::seal_group(World& world, size_t group, uint64_t turn) {
 }
 void CoreCloseout::advance_world(World& world, uint64_t turn) {
     for (const auto& desk : desks) {
+        const double mid = world.source.numeric(world.field(desk.desk, "mid"));
+        double reserves = 0;
+        if (desk.bank != missing) {
+            Row book = world.field(desk.bank, "foreign_reserves");
+            Row balance = world.dictionary_find(book, world.source.string(desk.other_currency));
+            if (balance != missing) reserves = world.source.numeric(balance);
+        }
         Row sample = world.source.add_collection('o', {});
         world.source.put(sample, "tuple", world.source.add_collection('l', {world.source.add_integer(turn),
-            world.source.add_number(desk.mid), world.source.add_number(desk.reserves)}));
+            world.source.add_number(mid), world.source.add_number(reserves)}));
         world.source.append_child(desk.history, sample);
     }
 }
