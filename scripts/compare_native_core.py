@@ -96,6 +96,15 @@ def seed_storage_overflow(tiles):
     trader = next(agent for tile in tiles for agent in tile.agents if agent.is_trader)
     trader.inv_set(Goods.food, 500)
     trader.inv_set(Goods.prepared_food, 500)
+    person = next(agent for tile in tiles for agent in tile.agents
+                  if agent.alive and not agent.is_trader and not agent.is_corporation
+                  and not agent.is_government and not agent.is_native_child and agent.output != Goods.food)
+    person.inv_set(Goods.food, 500)
+    person.inv_set(Goods.prepared_food, 500)
+    company = next(agent for tile in tiles for agent in tile.agents
+                   if agent.alive and agent.is_corporation)
+    company.inv_set(Goods.food, 10000)
+    company.inv_set(Goods.prepared_food, 10000)
 
 
 def main():
