@@ -4,6 +4,7 @@
 #include "market_metrics.hpp"
 #include "market_quotes.hpp"
 #include "market_settlement.hpp"
+#include "market_imports.hpp"
 #include "world_goods_orders.hpp"
 #include "world_market_price.hpp"
 #include <algorithm>
@@ -59,17 +60,6 @@ double wallet_good(const World& world, Row actor, std::string_view wallet, uint3
     if (field == missing || world.source.is_null(field)) return 0;
     Row values = world.source.field(world.resolve(field), "items");
     return good < world.source.nodes[values].count ? world.source.numeric(world.source.child(values, good)) : 0;
-}
-bool is_neighbor(const World& world, Row tile, Row other) {
-    Row neighbors = world.field(tile, "neighbors");
-    if (neighbors == missing || world.source.is_null(neighbors)) return false;
-    Row items = world.source.field(world.resolve(neighbors), "items");
-    auto other_name = name_of(world, world.field(other, "name"));
-    for (uint32_t i = 0; i < world.source.nodes[items].count; ++i) {
-        Row key = world.source.child(world.source.child(items, i), 0);
-        if (name_of(world, key) == other_name) return true;
-    }
-    return false;
 }
 Row trader_destination(const World& world, Row object, Row tile) {
     Row destination = world.attribute(object, "destination_region");
@@ -332,49 +322,12 @@ void clear_local_goods(World& world, BankSettlement& banks, const Consumption& c
                 sellers.push_back({actor, world.actors.ids[actor], offer, ask});
             }
         }
-        // Cargo already delivered to this tile joins the same price-sorted
-        // local auction as household and producer stock. Cross-currency cargo
-        // is left for the full FX/tariff settlement layer.
-        Row local_currency = world.attribute(tile, "home_currency");
-        for (Row actor = 0; actor < world.actors.ids.size(); ++actor) {
-            if (!world.actors.alive[actor] || !world.flag(world.actors.objects[actor], "is_trader") ||
-                world.actors.regions[actor] == region) continue;
-            Row object = world.actors.objects[actor];
-            Row destination = trader_destination(world, object, tile);
-            if (destination != tile || !is_neighbor(world, tile,
-                    world.regions.objects[world.actors.regions[actor]])) continue;
-            Row home_currency = world.attribute(object, "home_currency");
-            if (local_currency == missing || home_currency == missing) continue;
-            uint32_t id = commodity_id(world, good);
-            int64_t quantity = integer_quantity(wallet_good(world, actor, "inventory_foreign", id));
-            if (quantity <= 0) continue;
-            Row basis = world.source.field(world.resolve(world.field(object, "cost_basis")), "items");
-            double source_cost = id < world.source.nodes[basis].count
-                ? world.source.numeric(world.source.child(basis, id)) : 0;
-            Row source_tile = world.regions.objects[world.actors.regions[actor]];
-            Row source_recipe = recipe_for_tile(world, source_tile, good);
-            double source_reference = source_recipe == missing ? reference :
-                dict_number(world, source_recipe, "price", reference);
-            double landed_cost = std::max(.05, source_cost > 0 ? source_cost : source_reference) *
-                destination_fx_rate(world, source_tile, tile);
-            Row transport_recipe = recipe_for(world, region, "transport");
-            if (transport_recipe != missing) landed_cost += dict_number(world, transport_recipe, "price") /
-                std::max(1.0, dict_number(world, transport_recipe, "capacity", 10));
-            double effective_tariff = 0;
-            Row institutions = world.field(tile, "_institutions");
-            Row government = world.attribute(institutions, "gov");
-            if (name_of(world, local_currency) != name_of(world, home_currency) &&
-                government != missing && !world.source.is_null(government) &&
-                world.flag(government, "import_tariff_enabled")) {
-                double tariff = std::max(0.0, number(world, government, "import_tariff_rate"));
-                double drawback = world.flag(government, "import_drawback_enabled")
-                    ? std::clamp(number(world, government, "import_drawback_rate"), 0.0, 1.0) : 0;
-                effective_tariff = tariff * (1 - drawback);
-            }
-            double ask = landed_cost / std::max(.05, 1 - effective_tariff) *
-                (1 + number(world, tile, "IMPORT_MARGIN_MIN", .05));
-            total_asks += quantity;
-            sellers.push_back({actor, world.actors.ids[actor], quantity, ask, true});
+        auto imports = delivered_import_orders(world, tile, commodity_id(world, good), good, reference);
+        for (const auto& imported : imports) {
+            if (imported.quantity > INT64_MAX - total_asks)
+                throw std::runtime_error("Imported market ask total overflow");
+            total_asks += imported.quantity;
+            sellers.push_back(imported);
         }
         double ratio = total_asks > 0 ? double(total_bids) / total_asks : total_bids > 0 ? 5.0 : 1.0;
         for (auto& buyer : buyers) {
