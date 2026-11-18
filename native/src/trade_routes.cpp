@@ -70,6 +70,16 @@ Row TradeRoutes::good_named(std::string_view name) const {
     return missing;
 }
 
+Row TradeRoutes::shipment_good(Row good) {
+    auto [item, inserted] = shipment_goods.try_emplace(good, missing);
+    if (inserted) {
+        item->second = world.source.add_collection('o', {});
+        world.source.put(item->second, "enum", world.source.add_text("goods.Goods"));
+        world.source.put(item->second, "name", good_property(world, good, "name"));
+    }
+    return item->second;
+}
+
 Row TradeRoutes::good_object(Row region, std::string_view name) const {
     Row recipes = items(world, field_or_attribute(world, region, "recipes"));
     if (recipes == missing) return missing;
@@ -300,11 +310,14 @@ void TradeRoutes::open_turn() {
 }
 
 void TradeRoutes::advance(Row route) {
+    set_list(route, "delivered_this_turn", {});
+    set_list(route, "parked_this_turn", {});
     Row transit_ref = field_or_attribute(world, route, "in_transit");
     Row transit = items(world, transit_ref);
     if (transit == missing) return;
     bool frozen = world.flag(route, "is_blocked_by_strike") || world.flag(route, "is_blockaded") ||
                   world.flag(route, "is_quarantined");
+    if (frozen) return;
     std::vector<Row> keep;
     const uint32_t count = world.source.nodes[transit].count;
     keep.reserve(count);
@@ -313,9 +326,13 @@ void TradeRoutes::advance(Row route) {
         Row fields = world.source.field(shipment, "items");
         if (world.source.nodes[fields].count < 4) throw std::runtime_error("Malformed route shipment");
         Row turns = world.source.child(fields, 3);
-        if (!frozen) world.source.set_integer(turns, static_cast<int64_t>(world.source.integer(turns)) - 1);
-        if (!frozen && static_cast<int64_t>(world.source.integer(turns)) <= 0) arrive(route, shipment);
-        else keep.push_back(world.source.child(transit, i));
+        int64_t remaining = static_cast<int64_t>(world.source.numeric(turns)) - 1;
+        if (remaining <= 0) {
+            arrive(route, shipment);
+        } else {
+            world.source.set_integer(turns, remaining);
+            keep.push_back(world.source.child(transit, i));
+        }
     }
     world.source.replace_children(transit, keep);
 }
@@ -326,24 +343,22 @@ void TradeRoutes::arrive(Row route, Row shipment) {
     Row good = world.resolve(world.source.child(parts, 1));
     Row quantity = world.source.child(parts, 2);
     Row destination = world.resolve(field_or_attribute(world, route, "dst"));
-    auto trader_it = actor_rows.find(trader);
-    if (trader_it == actor_rows.end()) throw std::runtime_error("Route trader is outside the world");
-    Row index = good_property(world, good, "value");
-    uint64_t good_index = world.source.integer(index);
+    Row commodity = good_property(world, good, "value") != missing ? good :
+        good_named(text_or_empty(world, good_property(world, good, "name")));
+    if (commodity == missing) throw std::runtime_error("Unknown route shipment commodity");
+    uint64_t good_index = world.source.integer(good_property(world, commodity, "value"));
     Row dest_name = world.attribute(destination, "name");
     Row trader_destination = field_or_attribute(world, trader, "destination_region");
     bool active = trader_destination != missing && !world.source.is_null(trader_destination) &&
                   world.resolve(trader_destination) == destination;
-    Row lots = field_or_attribute(world, trader, "import_lots");
-    std::vector<Row> lot_rows;
-    Row lot_items = items(world, lots);
-    if (lot_items != missing)
-        for (uint32_t i = 0; i < world.source.nodes[lot_items].count; ++i)
-            lot_rows.push_back(world.source.child(lot_items, i));
     if (active) {
         Row foreign = items(world, field_or_attribute(world, trader, "inventory_foreign"));
         Row cell = world.source.child(foreign, good_index);
-        world.source.set_number(cell, world.source.numeric(cell) + world.source.numeric(quantity));
+        if (world.source.nodes[cell].tag == 'i') {
+            world.source.set_integer(cell, world.source.integer(cell) + world.source.integer(quantity));
+        } else {
+            world.source.set_number(cell, world.source.numeric(cell) + world.source.numeric(quantity));
+        }
     } else {
         Row parked = field_or_attribute(world, trader, "parked_foreign");
         if (parked == missing || world.source.is_null(parked)) {
@@ -362,13 +377,27 @@ void TradeRoutes::arrive(Row route, Row shipment) {
         world.source.set_integer(cell, static_cast<int64_t>(world.source.integer(cell) +
                                                               world.source.integer(quantity)));
     }
+    Row receipt = world.source.add_collection('o', {});
+    world.source.put(receipt, "tuple", world.source.add_collection('l', {
+        world.reference(trader), shipment_good(commodity), quantity}));
+    Row deliveries = field_or_attribute(world, route, active ? "delivered_this_turn" : "parked_this_turn");
+    world.source.append_child(items(world, deliveries), receipt);
+
+    Row shipment_id = world.source.nodes[parts].count > 5 ? world.source.child(parts, 5) : missing;
+    if (shipment_id == missing || world.source.is_null(shipment_id)) return;
+    Row lots = field_or_attribute(world, trader, "import_lots");
+    if (lots == missing || world.source.is_null(lots)) {
+        lots = world.new_list({});
+        world.set_attribute(trader, "import_lots", lots);
+    }
+    Row lot_items = items(world, lots);
     Row lot = world.new_dictionary();
     auto copy_field = [&](std::string_view name, size_t index, Row fallback) {
         Row value = world.source.nodes[parts].count > index ? world.source.child(parts, index) : fallback;
         world.dictionary_put(lot, name, value);
     };
-    copy_field("shipment_id", 5, world.source.add_null());
-    copy_field("source_shipment_id", 9, world.source.add_null());
+    world.dictionary_put(lot, "shipment_id", shipment_id);
+    copy_field("source_shipment_id", 9, shipment_id);
     world.dictionary_put(lot, "good", world.source.add_text(text_or_empty(world, good_property(world, good, "name"))));
     world.dictionary_put(lot, "destination",
                          world.source.add_text(std::string(text_or_empty(world, dest_name))));
@@ -376,19 +405,24 @@ void TradeRoutes::arrive(Row route, Row shipment) {
     copy_field("unit_cost", 6, world.source.add_null());
     copy_field("freight_per_unit", 7, world.source.add_number(0));
     copy_field("source_currency", 8, world.source.add_null());
-    copy_field("source_region", 10, world.source.add_null());
-    copy_field("source_cost_status", 11, world.source.add_text("unknown_cost_basis"));
-    copy_field("route_history", 12, world.source.add_collection('l', {}));
-    copy_field("source_acquisitions", 13, world.source.add_collection('l', {}));
+    Row source = world.resolve(field_or_attribute(world, route, "src"));
+    copy_field("source_region", 10, world.attribute(source, "name"));
+    Row unit_cost = world.dictionary_find(lot, "unit_cost");
+    bool cost_known = !world.source.is_null(unit_cost) && world.source.numeric(unit_cost) != 0;
+    copy_field("source_cost_status", 11,
+               world.source.add_text(cost_known ? "trader_cost_basis" : "unknown_cost_basis"));
+    Row history = world.source.nodes[parts].count > 12 ? items(world, world.source.child(parts, 12)) : missing;
+    world.dictionary_put(lot, "route_history", history == missing || !world.source.nodes[history].count ?
+        world.new_list({world.attribute(route, "name")}) : world.source.child(parts, 12));
+    Row acquisitions = world.source.nodes[parts].count > 13 ? world.source.child(parts, 13) : missing;
+    world.dictionary_put(lot, "source_acquisitions", acquisitions == missing || world.source.is_null(acquisitions) ?
+        world.new_list({}) : acquisitions);
     world.dictionary_put(lot, "parked", world.source.add_boolean(!active));
-    lot_rows.push_back(lot);
-    if (lot_rows.size() > 500) lot_rows.erase(lot_rows.begin(), lot_rows.begin() + (lot_rows.size() - 500));
-    set_list(trader, "import_lots", lot_rows);
+    world.source.append_child(lot_items, lot);
+    if (world.source.nodes[lot_items].count > 500) world.source.drop_first_child(lot_items);
 }
 
 void TradeRoutes::load_pending(Row route) {
-    if (world.flag(route, "is_blocked_by_strike") || world.flag(route, "is_blockaded") ||
-        world.flag(route, "is_quarantined")) return;
     Row pending_ref = field_or_attribute(world, route, "pending");
     Row transit_ref = field_or_attribute(world, route, "in_transit");
     Row pending = items(world, pending_ref), transit = items(world, transit_ref);
@@ -396,22 +430,20 @@ void TradeRoutes::load_pending(Row route) {
     uint64_t depth = world.source.nodes[transit].count;
     int64_t base = static_cast<int64_t>(numeric_or(world, route, "base_delay", 1));
     int64_t capacity = std::max<int64_t>(1, static_cast<int64_t>(numeric_or(world, route, "capacity_per_unit", 10)));
-    std::vector<Row> arrivals;
+    Row source = world.resolve(field_or_attribute(world, route, "src"));
     for (uint32_t i = 0; i < world.source.nodes[pending].count; ++i) {
         Row posted = world.resolve(world.source.child(pending, i));
         Row values = world.source.field(posted, "items");
         std::vector<Row> entry;
         for (uint32_t j = 0; j < world.source.nodes[values].count; ++j)
             entry.push_back(world.source.child(values, j));
-        while (entry.size() < 5) entry.push_back(world.source.add_null());
+        if (entry.size() < 3) throw std::runtime_error("Malformed pending route shipment");
+        if (entry.size() == 3) entry.push_back(world.attribute(source, "name"));
         int64_t delay = base + static_cast<int64_t>(depth / capacity);
         entry.insert(entry.begin() + 3, world.source.add_integer(delay));
-        arrivals.push_back(world.new_list(entry));
+        world.source.append_child(transit, world.new_list(entry));
         ++depth;
     }
-    for (uint32_t i = 0; i < world.source.nodes[transit].count; ++i)
-        arrivals.push_back(world.source.child(transit, i));
-    world.source.replace_children(transit, arrivals);
     world.source.replace_children(pending, {});
 }
 
@@ -451,8 +483,8 @@ void TradeRoutes::post_parked(Row route, Row trader, Row good, int64_t quantity)
         world.flag(route, "is_quarantined")) return;
     Row source = world.resolve(field_or_attribute(world, route, "src"));
     Row source_name = world.attribute(source, "name");
-    const auto source_text = text_or_empty(world, source_name);
-    const auto good_name = text_or_empty(world, good_property(world, good, "name"));
+    const std::string source_text(text_or_empty(world, source_name));
+    const std::string good_name(text_or_empty(world, good_property(world, good, "name")));
     Row parked = field_or_attribute(world, trader, "parked_foreign");
     Row bucket = parked == missing ? missing : world.dictionary_find(parked, source_text);
     if (bucket == missing || world.source.is_null(bucket)) return;
@@ -550,12 +582,13 @@ void TradeRoutes::post_parked(Row route, Row trader, Row good, int64_t quantity)
         Row unit_cost = field_or_attribute(world, lot, "unit_cost");
         Row freight = field_or_attribute(world, lot, "freight_per_unit");
         Row currency = field_or_attribute(world, lot, "source_currency");
-        additions.push_back(world.new_list({world.reference(trader), good,
+        additions.push_back(world.new_list({world.reference(trader), shipment_good(good),
             world.source.add_integer(moved), source_name, shipment_id,
             unit_cost == missing ? world.source.add_null() : unit_cost,
             freight == missing ? world.source.add_number(0) : freight,
             currency == missing ? world.source.add_null() : currency,
-            original_id, source_region, cost_status, world.new_list(history_rows),
+            original_id == missing ? world.source.add_null() : original_id,
+            source_region, cost_status, world.new_list(history_rows),
             world.new_list(consumed_links)}));
         remaining -= moved;
     }
@@ -565,7 +598,7 @@ void TradeRoutes::post_parked(Row route, Row trader, Row good, int64_t quantity)
         Row link = world.new_dictionary({
             {world.source.add_text("quantity"), world.source.add_integer(remaining)},
             {world.source.add_text("status"), status}});
-        additions.push_back(world.new_list({world.reference(trader), good,
+        additions.push_back(world.new_list({world.reference(trader), shipment_good(good),
             world.source.add_integer(remaining), source_name, shipment_id,
             world.source.add_null(), world.source.add_number(0),
             field_or_attribute(world, source, "home_currency"),
@@ -922,7 +955,7 @@ void TradeRoutes::post_exports(uint64_t turn) {
                 }
                 std::vector<Row> history{route_name};
                 Row acquisitions = world.new_list(acquisition_batch.links);
-                Row entry = world.new_list({world.reference(trader), good,
+                Row entry = world.new_list({world.reference(trader), shipment_good(good),
                     world.source.add_integer(export_quantity), region_name, shipment_id,
                     world.source.add_number(unit_cost), world.source.add_number(freight), currency,
                     shipment_id, region_name, world.source.add_text(cost_status),
