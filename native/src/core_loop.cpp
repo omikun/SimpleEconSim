@@ -48,12 +48,12 @@ CoreLoop::CoreLoop(World& state, bool market_preview) : world(state), random(wor
         }
     }
     if (world.regional_trade_enabled) {
-        try { trade_routes = std::make_unique<TradeRoutes>(world, funds, institutions); }
+        try { trade_routes = std::make_unique<TradeRoutes>(world, funds, institutions, order); }
         catch (const std::exception& error) {
             throw std::runtime_error("Native route setup failed: " + std::string(error.what()));
         }
     }
-    if (world.forex_enabled) forex_cycle = std::make_unique<ForexCycle>(world);
+    if (world.forex_enabled) forex_cycle = std::make_unique<ForexCycle>(world, order);
     for (Row region : world.regions.objects) settled.push_back(!world.flag(region, "wilderness"));
     for (const auto& group : schedule.groups) if (group.province != missing)
         for (Row region : group.regions) settled[region] = true;
@@ -109,7 +109,7 @@ void CoreLoop::step(RecordWriter& evidence) {
                 prepare_market_finance(world, banks, order, households, nutrition, consumption, region, turn,
                                        opening.costs[region], &evidence, &market_results, &market_sales);
                 wealth.refresh_loan_principles(world, region);
-                clear_local_goods(world, banks, consumption, nutrition, market_results,
+                clear_local_goods(world, banks, consumption, nutrition, order, market_results,
                                   market_sales, region, turn, &evidence, &trade_market_sales);
                 market_price = std::make_unique<WorldMarketPrice>(world, region, "food");
                 food_market_reference = market_price->displayed();

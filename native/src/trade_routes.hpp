@@ -4,6 +4,7 @@
 #include <unordered_map>
 
 namespace coc {
+class ActorOrder;
 class MarketResults;
 class Funds;
 class InstitutionFood;
@@ -11,7 +12,7 @@ class InstitutionFood;
 // post_exports_to_route. All persistent state stays in the imported graph.
 class TradeRoutes {
 public:
-    TradeRoutes(World& world, Funds& funds, InstitutionFood& institutions);
+    TradeRoutes(World& world, Funds& funds, InstitutionFood& institutions, const ActorOrder& order);
     void open_turn();
     void repoint_traders();
     void resolve_parked(uint64_t turn);
@@ -34,6 +35,7 @@ private:
     World& world;
     Funds& funds;
     InstitutionFood& institutions;
+    const ActorOrder& actor_order;
     std::vector<Row> goods;
     std::unordered_map<Row, Row> shipment_goods;
     std::unordered_map<Row, Row> actor_rows;

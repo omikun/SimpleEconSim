@@ -3,7 +3,8 @@
 #include <string_view>
 
 namespace coc {
-std::vector<MarketSellOrder> delivered_import_orders(const World& world, Row destination,
+class ActorOrder;
+std::vector<MarketSellOrder> delivered_import_orders(const World& world, const ActorOrder& order, Row destination,
                                                       uint32_t good, std::string_view name,
                                                       double reference);
 }
