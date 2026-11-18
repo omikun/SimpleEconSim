@@ -22,7 +22,8 @@ public:
                       double policy_limit, uint64_t turn, Row region = missing);
     double loan_due(World& world, Row borrower) const;
     double loan_interest_due(World& world, Row borrower) const;
-    double repay_loans(World& world, Row bank, Row borrower, double* interest_paid = nullptr);
+    double repay_loans(World& world, Row bank, Row borrower, double* interest_paid = nullptr,
+                       Row region = missing, uint64_t turn = 0);
     double service_public_debt(World& world, Row bank, Row borrower, Row region, uint64_t turn);
 private:
     struct Deposit { Row account, object; uint64_t actor_id; double balance; };
@@ -39,7 +40,7 @@ private:
     Funds& funds;
     std::vector<Bank> banks;
     Deposit& account(World& world, Row bank, Row object);
-    double apply_loan_payment(World& world, Row bank, Row loan, double amount);
+    void apply_loan_payment(World& world, Row bank, Row loan, double amount);
     std::vector<InterestPayment> payments;
     void settle_interest(World& world, Row bank, const std::vector<Row>& members);
 };

@@ -254,7 +254,7 @@ void CoreLoop::step(RecordWriter& evidence) {
                              << ",\"eaten\":" << meal->eaten << ",\"deficit_after\":" << meal->deficit_after << "}\n";
                 occupation.enter(world, actor, turn, evidence);
             }
-            institutions.distribute_welfare(world, nutrition, order, region);
+            institutions.distribute_welfare(world, nutrition, order, region, turn);
             emit_flows(evidence);
             households.rebuild(world, region, turn);
             histories.sample(world, nutrition, banks, order, opening, social, region, turn);
