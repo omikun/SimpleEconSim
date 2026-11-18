@@ -10,6 +10,45 @@
 #include <unordered_map>
 
 namespace coc {
+double CoreLoop::buy_public_food(Row region, double price, const FarmMarketView& market_farms,
+                                const std::vector<int64_t>& seller_asks, RecordWriter& evidence) {
+    constexpr double desired = 16;
+    Row first_actor = world.regions.actor_offsets[region];
+    Row end_actor = world.regions.actor_offsets[region + 1];
+    Row bank = world.regions.banks[region];
+    std::vector<Row> sellers(order.rows.begin() + first_actor, order.rows.begin() + end_actor);
+    std::stable_sort(sellers.begin(), sellers.end(), [&](Row a, Row b) {
+        return seller_asks[a - first_actor] > seller_asks[b - first_actor];
+    });
+    double total = 0;
+    for (bool charity : {true, false}) {
+        if (auto bid = institutions.food_market_order(world, banks, region, desired, price, charity)) {
+            double remaining = bid->quantity;
+            double cash = banks.liquid_cash(world, bank, bid->object);
+            for (Row seller : sellers) {
+                if (remaining <= 0 || cash < price) break;
+                double available = public_food_surplus(world, households, nutrition, market_farms, seller);
+                double bought = std::min({remaining, available, std::floor(cash / price)});
+                if (bought <= 0) continue;
+                double receipt = bought * price;
+                institutions.settle_food_purchase(world, region, *bid, seller, bought, price);
+                market_results.public_income(seller, receipt);
+                record_public_food_sale(world, turn, seller, charity ? std::nullopt : std::optional{bid->buyer_id},
+                                        food_name, bought, price, false);
+                cash -= receipt;
+                remaining -= bought;
+                total += bought;
+                evidence << "{\"turn\":" << turn << ",\"kind\":\"public_food_purchase\",\"region\":"
+                         << region << ",\"buyer_id\":" << bid->buyer_id << ",\"seller_id\":"
+                         << world.actors.ids[seller] << ",\"quantity\":" << bought
+                         << ",\"unit_price\":" << price << ",\"paid\":" << receipt << "}\n";
+            }
+        }
+        institutions.deposit_market_cash(world, banks, region, charity);
+    }
+    return total;
+}
+
 CoreLoop::CoreLoop(World& state, bool market_preview) : world(state), random(world), cache(world, random),
     opening(world), nutrition(world), consumption(world), order(world), schedule(world),
     funds(world), banks(world, funds), institutions(world, funds), water(world), farms(world), households(world), wealth(world), charity(world, schedule), occupation(world),
@@ -102,7 +141,8 @@ void CoreLoop::step(RecordWriter& evidence) {
             std::vector<int64_t> food_bids;
             std::vector<double> food_before_first_auction;
             int64_t local_food_bought = 0;
-            int64_t food_market_bids = 0, food_market_asks = 0, public_food_bought = 0;
+            int64_t food_market_bids = 0, food_market_asks = 0;
+            double public_food_bought = 0;
             double food_market_paid = 0, food_market_reference = 0;
             wealth.clear_region(world, region);
             histories.begin_region(world, banks, order, region);
@@ -134,43 +174,8 @@ void CoreLoop::step(RecordWriter& evidence) {
                         nutrition.food_units(world, first_actor + i) - food_before_first_auction[i]);
                 local_food_bought = sale.units;
                 food_market_paid = sale.paid;
-                auto public_orders = institutions.food_market_orders(world, banks, region, 16,
-                                                                      food_market_reference, turn);
-                std::vector<Row> sellers;
-                for (Row member = world.regions.actor_offsets[region]; member < world.regions.actor_offsets[region + 1]; ++member) {
-                    Row actor = order.rows[member];
-                    if (public_food_surplus(world, households, nutrition, *market_farms, actor) > 0)
-                        sellers.push_back(actor);
-                }
-                std::stable_sort(sellers.begin(), sellers.end(), [&](Row a, Row b) {
-                    return public_seller_order[a - first_actor] > public_seller_order[b - first_actor];
-                });
-                for (const auto& public_order : public_orders) {
-                    int64_t remaining = public_order.quantity;
-                    double public_cash = banks.liquid_cash(world, world.regions.banks[region], public_order.object);
-                    for (Row seller : sellers) {
-                        if (!remaining) break;
-                        int64_t available = int64_t(public_food_surplus(world, households, nutrition, *market_farms, seller));
-                        int64_t affordable = food_market_reference > 0 ? int64_t(std::max(0.0, public_cash) / food_market_reference) : 0;
-                        int64_t bought = std::min({remaining, available, affordable});
-                        if (bought <= 0) continue;
-                        double receipt = bought * food_market_reference;
-                        institutions.settle_food_purchase(world, region, public_order, seller,
-                                                          bought, food_market_reference);
-                        public_cash -= receipt;
-                        market_results.public_income(seller, receipt);
-                        record_public_food_sale(world, turn, seller,
-                            public_order.charity ? std::nullopt : std::optional{public_order.buyer_id},
-                            food_name, bought, food_market_reference, false);
-                        public_food_bought += bought;
-                        remaining -= bought;
-                        evidence << "{\"turn\":" << turn << ",\"kind\":\"public_food_purchase\",\"region\":"
-                            << region << ",\"buyer_id\":" << public_order.buyer_id << ",\"seller_id\":"
-                            << world.actors.ids[seller] << ",\"quantity\":" << bought
-                            << ",\"unit_price\":" << food_market_reference << ",\"paid\":" << receipt << "}\n";
-                    }
-                }
-                institutions.deposit_market_cash(world, banks, region);
+                public_food_bought = buy_public_food(region, food_market_reference, *market_farms,
+                                                       public_seller_order, evidence);
                 market_price->record(turn, sale.units, sale.paid);
                 settlement.save();
                 clear_local_goods(world, banks, order, market_results,

@@ -3,11 +3,12 @@
 #include "ordering.hpp"
 #include "funds.hpp"
 #include "bank_settlement.hpp"
+#include <optional>
 #include <unordered_map>
 
 namespace coc {
 struct PublicFlow { const char* kind; Row region, actor; double units; };
-struct PublicFoodOrder { Row account; Row object; uint64_t buyer_id; int64_t quantity; bool charity; };
+struct PublicFoodOrder { Row account; Row object; uint64_t buyer_id; double quantity; bool charity; };
 class InstitutionFood {
 public:
     InstitutionFood(World& world, Funds& funds);
@@ -16,11 +17,11 @@ public:
     void provide_aid(World& world, Nutrition& nutrition, const ActorOrder& order,
                      Random& random, Row region, uint64_t turn);
     void distribute_welfare(World& world, Nutrition& nutrition, const ActorOrder& order, Row region);
-    std::vector<PublicFoodOrder> food_market_orders(World& world, BankSettlement& banks, Row region,
-                                                     int64_t desired, double price, uint64_t turn);
+    std::optional<PublicFoodOrder> food_market_order(World& world, BankSettlement& banks, Row region,
+                                                     double desired, double price, bool charity);
     void settle_food_purchase(World& world, size_t region, const PublicFoodOrder& order,
-                              Row seller, int64_t quantity, double price);
-    void deposit_market_cash(World& world, BankSettlement& banks, Row region);
+                              Row seller, double quantity, double price);
+    void deposit_market_cash(World& world, BankSettlement& banks, Row region, bool charity);
     void save(World& world);
     double charitable_stock(const std::vector<Row>& regions) const;
     std::vector<PublicFlow> flows;
@@ -34,7 +35,7 @@ private:
         uint32_t child_age = 0, phase_offset = 0;
         bool emergency = false;
         bool food_site_present = false, charity_site_present = false;
-        uint64_t charity_distributed = 0, charity_purchased = 0;
+        uint64_t charity_distributed = 0;
     };
     Funds& funds;
     std::vector<Region> regions;

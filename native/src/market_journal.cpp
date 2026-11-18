@@ -141,7 +141,7 @@ uint64_t record_market_sale(World& world, uint64_t turn, const MarketFill& fill,
 }
 
 void record_public_food_sale(World& world, uint64_t turn, Row seller, std::optional<uint64_t> buyer,
-                             Row good, int64_t quantity, double price, bool emergency) {
+                             Row good, double quantity, double price, bool emergency) {
     auto& snapshot = world.source;
     EconomicEvent sale{};
     sale.kind = "spot_sale";
