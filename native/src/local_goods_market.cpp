@@ -129,7 +129,7 @@ Row enum_cell(World& world, Row dictionary, std::string_view name) {
     }
     return missing;
 }
-void clear_transport(World& world, MarketResults& results, MarketSales& sales, const ActorOrder& order,
+void clear_transport(World& world, MarketResults& results, const ActorOrder& order,
                      Row region, uint64_t turn, RecordWriter* evidence) {
     Row tile = world.regions.objects[region], recipe = recipe_for(world, region, "transport");
     if (recipe == missing) return;
@@ -195,11 +195,9 @@ void clear_transport(World& world, MarketResults& results, MarketSales& sales, c
     auto cleared = clear_local_live(std::move(sellers), std::move(buyers), bids_total,
         [&](Row actor) { return std::max(0.0, world.actors.cash[actor]); },
         [&](const MarketFill& fill) {
-            double before_cash = world.actors.cash[fill.seller];
-            settlement.settle(fill);
-            sales.record(region, turn, "transport", fill.buyer_id, fill.quantity);
+            double receipt = settlement.settle(fill, turn);
             results.sale(world, fill.buyer, fill.seller, fill.quantity * fill.unit_price,
-                         world.actors.cash[fill.seller] - before_cash, true);
+                         receipt, true);
             if (evidence) *evidence << "{\"turn\":" << turn << ",\"kind\":\"market_sale\",\"region\":"
                 << region << ",\"good\":\"transport\",\"purpose\":\"transport\",\"buyer_id\":"
                 << fill.buyer_id << ",\"seller_id\":" << fill.seller_id << ",\"quantity\":" << fill.quantity
@@ -214,7 +212,7 @@ void clear_transport(World& world, MarketResults& results, MarketSales& sales, c
 
 void clear_local_goods(World& world, BankSettlement& banks, const Consumption& consumption,
                        const Nutrition& nutrition, const ActorOrder& order,
-                       MarketResults& results, MarketSales& sales, Row region, uint64_t turn,
+                       MarketResults& results, Row region, uint64_t turn,
                        RecordWriter* evidence, TradeMarketSales* trade_sales) {
     Row tile = world.regions.objects.at(region), bank = world.regions.banks.at(region);
     if (bank == missing) throw std::runtime_error("Local goods market requires a bank");
@@ -352,17 +350,13 @@ void clear_local_goods(World& world, BankSettlement& banks, const Consumption& c
             buyer.limit = std::min({buyer.limit, world.actors.cash[buyer.actor] / buyer.quantity,
                                     market_base_bid_limit(reference, ratio, 0, false)});
         }
-        WorldMarketSettlement settlement(world, commodity_id(world, good), false, false, region, trade_sales);
+        WorldMarketSettlement settlement(world, commodity_id(world, good), false, false, region, trade_sales, &banks);
         auto cleared = clear_local_live(std::move(sellers), std::move(buyers), total_bids,
             [&](Row actor) { return std::max(0.0, world.actors.cash[actor]); },
             [&](const MarketFill& fill) {
-                double before = world.actors.cash[fill.seller];
-                settlement.settle(fill);
-                sales.record(region, turn, good, fill.buyer_id, fill.quantity);
+                double receipt = settlement.settle(fill, turn);
                 results.sale(world, fill.buyer, fill.seller, fill.quantity * fill.unit_price,
-                             fill.imported ? settlement.seller_receipt(fill.seller)
-                                           : world.actors.cash[fill.seller] - before,
-                             true, fill.imported);
+                             receipt, true, fill.imported);
                 if (evidence) *evidence << "{\"turn\":" << turn << ",\"kind\":\"market_sale\",\"region\":"
                     << region << ",\"good\":\"" << good << "\",\"purpose\":\"local_goods\",\"buyer_id\":"
                     << fill.buyer_id << ",\"seller_id\":" << fill.seller_id << ",\"quantity\":" << fill.quantity
@@ -376,6 +370,6 @@ void clear_local_goods(World& world, BankSettlement& banks, const Consumption& c
         else price.update(turn, ratio);
         price.save();
     }
-    clear_transport(world, results, sales, order, region, turn, evidence);
+    clear_transport(world, results, order, region, turn, evidence);
 }
 }

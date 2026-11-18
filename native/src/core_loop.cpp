@@ -1,5 +1,6 @@
 #include "core_loop.hpp"
 #include "market_finance.hpp"
+#include "market_journal.hpp"
 #include "local_goods_market.hpp"
 #include "market_metrics.hpp"
 #include "market_quotes.hpp"
@@ -20,8 +21,11 @@ CoreLoop::CoreLoop(World& state, bool market_preview) : world(state), random(wor
         Row goods = world.source.field(world.source.root, "goods");
         for (uint32_t i = 0; i < world.source.nodes[goods].count; ++i) {
             Row item = world.source.child(goods, i);
-            if (world.source.string(world.source.field(item, "name")) == "food")
+            Row name = world.source.field(item, "name");
+            if (world.source.string(name) == "food") {
                 food_good = world.source.integer(world.source.field(item, "value"));
+                food_name = name;
+            }
         }
         if (food_good == UINT32_MAX) throw std::runtime_error("Missing market food commodity");
     }
@@ -105,19 +109,19 @@ void CoreLoop::step(RecordWriter& evidence) {
             institutions.release_granary(world, nutrition, region, turn);
             if (meal_market_preview) {
                 market_settlement = std::make_unique<WorldMarketSettlement>(world, food_good, true, true, region,
-                                                                           &trade_market_sales);
+                                                                           &trade_market_sales, &banks);
                 prepare_market_finance(world, banks, order, households, nutrition, consumption, region, turn,
                                        opening.costs[region], &evidence, &market_results, &market_sales);
                 wealth.refresh_loan_principles(world, region);
                 clear_local_goods(world, banks, consumption, nutrition, order, market_results,
-                                  market_sales, region, turn, &evidence, &trade_market_sales);
+                                  region, turn, &evidence, &trade_market_sales);
                 market_price = std::make_unique<WorldMarketPrice>(world, region, "food");
                 food_market_reference = market_price->displayed();
                 auto orders = generate_meal_orders(world, order, households, nutrition, *market_farms,
                                                    banks, region, market_price->displayed(), food_good);
                 for (const auto& row : orders.buyers) food_market_bids += row.quantity;
                 for (const auto& row : orders.sellers) food_market_asks += row.quantity;
-                auto sale = clear_meal_orders(world, std::move(orders), *market_settlement, &evidence, turn, &market_results, &market_sales);
+                auto sale = clear_meal_orders(world, std::move(orders), *market_settlement, &evidence, turn, &market_results);
                 local_food_bought = sale.units;
                 food_market_paid = sale.paid;
                 auto public_orders = institutions.food_market_orders(world, banks, region, 16,
@@ -160,7 +164,9 @@ void CoreLoop::step(RecordWriter& evidence) {
                                                           bought, food_market_reference);
                         public_cash -= receipt;
                         market_results.public_income(seller.actor, receipt);
-                        market_sales.record(region, turn, "food", public_order.buyer_id, bought);
+                        record_public_food_sale(world, turn, seller.actor,
+                            public_order.charity ? std::nullopt : std::optional{public_order.buyer_id},
+                            food_name, bought, food_market_reference, false);
                         public_food_bought += bought;
                         remaining -= bought;
                         evidence << "{\"turn\":" << turn << ",\"kind\":\"public_food_purchase\",\"region\":"
@@ -212,10 +218,13 @@ void CoreLoop::step(RecordWriter& evidence) {
                 // market observation before updating the reference price.
                 auto orders = generate_meal_orders(world, order, households, nutrition, *market_farms,
                                                    banks, region, market_price->displayed(), food_good);
+                if (trade_routes)
+                    market_settlement = std::make_unique<WorldMarketSettlement>(world, food_good, true, true,
+                        region, &trade_market_sales, &banks);
                 for (const auto& row : orders.buyers) food_market_bids += row.quantity;
                 for (const auto& row : orders.sellers) food_market_asks += row.quantity;
                 auto sale = clear_meal_orders(world, std::move(orders), *market_settlement, &evidence,
-                                              turn, &market_results, &market_sales);
+                                              turn, &market_results);
                 local_food_bought += sale.units;
                 food_market_paid += sale.paid;
                 market_price->record(turn, sale.units, sale.paid);
@@ -266,7 +275,7 @@ void CoreLoop::step(RecordWriter& evidence) {
     if (forex_cycle) forex_cycle->update_quotes(turn);
     histories.close_world(world);
     closeout.advance_world(world, turn);
-    if (meal_market_preview) market_sales.save(world, turn);
+    if (meal_market_preview) market_sales.refresh(world, turn);
     actor_trace.save(world, banks, nutrition, work, turn, evidence);
     evidence << "{\"turn\":" << turn << ",\"kind\":\"native_turn_completed\"}\n";
     // Financing can add per-actor attributes at any turn. Materialize each

@@ -15,6 +15,7 @@
 #include "work_allocation.hpp"
 #include "actor_turn_trace.hpp"
 #include "meal_orders.hpp"
+#include "market_sales.hpp"
 #include "world_market_price.hpp"
 #include "trade_routes.hpp"
 #include "trade_market_sales.hpp"
@@ -61,6 +62,7 @@ private:
     std::unique_ptr<ForexCycle> forex_cycle;
     bool meal_market_preview;
     uint32_t food_good = UINT32_MAX;
+    Row food_name = missing;
     std::vector<uint8_t> settled, update_multiplier;
     std::vector<Row> group_members;
     void emit_flows(RecordWriter& evidence);

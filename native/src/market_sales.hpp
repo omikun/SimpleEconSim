@@ -1,5 +1,6 @@
 #pragma once
 #include "bank_settlement.hpp"
+#include <optional>
 #include <string>
 
 namespace coc {
@@ -8,12 +9,11 @@ struct FundedSales { double units, budget; };
 class MarketSales {
 public:
     explicit MarketSales(const World& world);
-    void record(Row region, uint64_t turn, std::string_view good, uint64_t buyer, double quantity);
+    void refresh(const World& world, uint64_t turn);
     FundedSales funded(const World& world, const BankSettlement& banks, Row region,
                        Row seller, std::string_view good, uint64_t turn, double price) const;
-    void save(World& world, uint64_t turn);
 private:
-    struct Sale { uint64_t turn, buyer; std::string good; double quantity; bool native; };
+    struct Sale { uint64_t turn; std::optional<uint64_t> buyer; std::string good; double quantity; };
     std::vector<std::vector<Sale>> regions;
 };
 }

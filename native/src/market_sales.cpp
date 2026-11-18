@@ -1,12 +1,17 @@
 #include "market_sales.hpp"
 #include "ordered_arithmetic.hpp"
-#include <algorithm>
 #include <unordered_map>
 
 namespace coc {
 MarketSales::MarketSales(const World& world) : regions(world.regions.objects.size()) {
+    refresh(world, world.source.integer(world.source.field(world.source.root, "turn")));
+}
+void MarketSales::refresh(const World& world, uint64_t turn) {
     for (Row region = 0; region < regions.size(); ++region) {
+        regions[region].clear();
         Row tile = world.regions.objects[region];
+        // Earlier native checkpoints stored the recent purchases in a separate
+        // list. Read it for the remainder of the forecast window after reload.
         for (auto field : {"economic_events", "native_market_sales"}) {
             bool native = std::string_view(field) == "native_market_sales";
             Row list = world.attribute(tile, field);
@@ -21,16 +26,17 @@ MarketSales::MarketSales(const World& world) : regions(world.regions.objects.siz
                 Row buyer = world.dictionary_find(entry, native ? "buyer" : "payer_id");
                 Row good = world.dictionary_find(entry, "good"), at = world.dictionary_find(entry, "turn");
                 Row qty = world.dictionary_find(entry, "quantity");
-                if (buyer == missing || world.source.is_null(buyer) || good == missing || world.source.is_null(good) ||
-                    at == missing || qty == missing || world.source.numeric(at) < 0) continue;
-                regions[region].push_back({world.source.integer(at), world.source.integer(buyer),
-                    std::string(world.source.string(good)), world.source.numeric(qty), native});
+                if (good == missing || world.source.is_null(good) || at == missing || qty == missing ||
+                    world.source.numeric(at) < 0) continue;
+                uint64_t sale_turn = world.source.integer(at);
+                if (sale_turn < turn && turn - sale_turn >= 4) continue;
+                std::optional<uint64_t> buyer_id;
+                if (buyer != missing && !world.source.is_null(buyer)) buyer_id = world.source.integer(buyer);
+                regions[region].push_back({sale_turn, buyer_id, std::string(world.source.string(good)),
+                                           world.source.numeric(qty)});
             }
         }
     }
-}
-void MarketSales::record(Row region, uint64_t turn, std::string_view good, uint64_t buyer, double quantity) {
-    regions.at(region).push_back({turn, buyer, std::string(good), quantity, true});
 }
 FundedSales MarketSales::funded(const World& world, const BankSettlement& banks, Row region,
                                 Row seller, std::string_view good, uint64_t turn, double price) const {
@@ -42,7 +48,7 @@ FundedSales MarketSales::funded(const World& world, const BankSettlement& banks,
     if (!found) return {0, 0};
     std::unordered_map<uint64_t, double> quantities;
     for (const auto& sale : sales)
-        if (sale.good == good && sale.turn == latest) quantities[sale.buyer] += sale.quantity;
+        if (sale.good == good && sale.turn == latest && sale.buyer) quantities[*sale.buyer] += sale.quantity;
     OrderedArithmetic units, budget;
     Row bank = world.regions.banks[region];
     // IDs are integer keys in Python's order-independent buyer set; the
@@ -55,24 +61,5 @@ FundedSales MarketSales::funded(const World& world, const BankSettlement& banks,
         if (price > 0) units.add(std::min(found_buyer->second, std::max(0.0, cash) / price), true);
     }
     return {units.value(), budget.value()};
-}
-void MarketSales::save(World& world, uint64_t turn) {
-    for (Row region = 0; region < regions.size(); ++region) {
-        auto& sales = regions[region];
-        sales.erase(std::remove_if(sales.begin(), sales.end(), [&](const auto& row) {
-            return row.turn < turn && turn - row.turn > 4;
-        }), sales.end());
-        std::vector<Row> rows;
-        for (const auto& sale : sales) if (sale.native) {
-            Row item = world.new_dictionary();
-            world.dictionary_put(item, "turn", world.source.add_integer(sale.turn));
-            world.dictionary_put(item, "buyer", world.source.add_integer(sale.buyer));
-            world.dictionary_put(item, "good", world.source.add_text(sale.good));
-            world.dictionary_put(item, "quantity", world.source.add_number(sale.quantity));
-            rows.push_back(item);
-        }
-        if (!rows.empty() || world.attribute(world.regions.objects[region], "native_market_sales") != missing)
-            world.set_attribute(world.regions.objects[region], "native_market_sales", world.new_list(rows));
-    }
 }
 }
