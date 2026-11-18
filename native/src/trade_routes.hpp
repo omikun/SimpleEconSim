@@ -9,7 +9,7 @@ class TradeRoutes {
 public:
     explicit TradeRoutes(World& world);
     void open_turn();
-    void post_exports();
+    void post_exports(uint64_t turn);
 private:
     World& world;
     std::vector<Row> goods;
