@@ -239,7 +239,10 @@ void CoreLoop::step(RecordWriter& evidence) {
         closeout.seal_group(world, group_index, turn);
     }
     if (trade_routes) {
-        try { trade_routes->post_exports(turn); }
+        try {
+            trade_routes->resolve_parked();
+            trade_routes->post_exports(turn);
+        }
         catch (const std::exception& error) {
             throw std::runtime_error("Native route dispatch failed: " + std::string(error.what()));
         }

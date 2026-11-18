@@ -9,6 +9,7 @@ class TradeRoutes {
 public:
     explicit TradeRoutes(World& world);
     void open_turn();
+    void resolve_parked();
     void post_exports(uint64_t turn);
 private:
     World& world;
@@ -22,6 +23,8 @@ private:
     void advance(Row route);
     void load_pending(Row route);
     void arrive(Row route, Row shipment);
+    void post_parked(Row route, Row trader, Row good, int64_t quantity);
+    double home_value(Row trader, Row region, Row good) const;
     void set_list(Row object, std::string_view key, const std::vector<Row>& rows);
 };
 }
