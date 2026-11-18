@@ -1,8 +1,10 @@
 #pragma once
 #include "market_clearing.hpp"
 #include "trade_market_sales.hpp"
+#include <optional>
 
 namespace coc {
+class BankSettlement;
 // Columns describe one good in one market, indexed by actor row.
 struct MarketInventory {
     std::vector<double> cash, stock, cost_basis;
@@ -14,19 +16,22 @@ void settle_local_fill(MarketInventory& inventory, const MarketFill& fill);
 class WorldMarketSettlement {
 public:
     WorldMarketSettlement(World& world, uint32_t good, bool is_food, bool consumption = false,
-                          Row market_region = missing, TradeMarketSales* trade_sales = nullptr);
-    void settle(const MarketFill& fill);
-    double seller_receipt(Row seller) const { return settled_receipts.at(seller); }
+                          Row market_region = missing, TradeMarketSales* trade_sales = nullptr,
+                          BankSettlement* bank_accounts = nullptr);
+    double settle(const MarketFill& fill, std::optional<uint64_t> turn = {});
     void save();
 private:
     World& world;
     uint32_t good;
     bool is_food;
     bool consumption;
+    bool transport = false;
+    Row good_name = missing, journal_purpose = missing;
     Row market_region;
     TradeMarketSales* trade_sales;
+    BankSettlement* bank_accounts;
     std::vector<Row> stock_cells, export_cells, foreign_cells, parked_cells, cost_cells;
-    std::vector<double> costs, exports, foreign, parked, food_purchased, settled_receipts;
+    std::vector<double> costs, exports, foreign, parked, food_purchased;
     std::vector<uint8_t> changed, changed_export, changed_foreign, changed_parked, changed_food;
 };
 }

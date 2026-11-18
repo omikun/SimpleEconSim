@@ -1,4 +1,6 @@
 #include "market_settlement.hpp"
+#include "bank_settlement.hpp"
+#include "market_journal.hpp"
 #include "market_settlement_math.hpp"
 #include <cmath>
 #include <stdexcept>
@@ -27,9 +29,18 @@ double repatriate_rate(const World& world, Row source, Row destination) {
 }
 
 WorldMarketSettlement::WorldMarketSettlement(World& state, uint32_t commodity, bool food, bool is_consumption,
-                                               Row active_market_region, TradeMarketSales* market_trade_sales)
+                                               Row active_market_region, TradeMarketSales* market_trade_sales,
+                                               BankSettlement* accounts)
     : world(state), good(commodity), is_food(food), consumption(is_consumption),
-      market_region(active_market_region), trade_sales(market_trade_sales) {
+      market_region(active_market_region), trade_sales(market_trade_sales), bank_accounts(accounts) {
+    Row goods = world.source.field(world.source.root, "goods");
+    for (uint32_t i = 0; i < world.source.nodes[goods].count; ++i) {
+        Row entry = world.source.child(goods, i);
+        if (world.source.integer(world.source.field(entry, "value")) != good) continue;
+        good_name = world.source.field(entry, "name");
+        transport = world.source.string(good_name) == "transport";
+        break;
+    }
     for (Row actor = 0; actor < world.actors.ids.size(); ++actor) {
         Row object = world.actors.objects[actor];
         Row stock = world.source.field(world.resolve(world.field(object, "inventory")), "items");
@@ -66,32 +77,24 @@ WorldMarketSettlement::WorldMarketSettlement(World& state, uint32_t commodity, b
         Row purchased = world.attribute(object, "food_purchased");
         food_purchased.push_back(purchased == missing ? 0 : world.source.numeric(purchased));
     }
-    settled_receipts.resize(costs.size());
     changed.resize(costs.size()); changed_export.resize(costs.size()); changed_foreign.resize(costs.size());
     changed_parked.resize(costs.size()); changed_food.resize(costs.size());
 }
-void WorldMarketSettlement::settle(const MarketFill& fill) {
+double WorldMarketSettlement::settle(const MarketFill& fill, std::optional<uint64_t> turn) {
     if (fill.buyer >= costs.size() || fill.seller >= costs.size() || fill.buyer == fill.seller ||
         world.actors.ids[fill.buyer] != fill.buyer_id || world.actors.ids[fill.seller] != fill.seller_id ||
         (!fill.imported && world.actors.regions[fill.buyer] != world.actors.regions[fill.seller]))
         throw std::runtime_error("Invalid local market actor identity");
     bool buyer_trader = world.flag(world.actors.objects[fill.buyer], "is_trader");
     bool seller_trader = world.flag(world.actors.objects[fill.seller], "is_trader");
-    bool transport = false;
-    Row goods = world.source.field(world.source.root, "goods");
-    for (uint32_t i = 0; i < world.source.nodes[goods].count; ++i) {
-        Row entry = world.source.child(goods, i);
-        if (world.source.integer(world.source.field(entry, "value")) == good)
-            transport = world.source.string(world.source.field(entry, "name")) == "transport";
-    }
     bool buyer_export = buyer_trader && !consumption && !transport;
+    bool seller_export = !fill.imported && (fill.export_stock || (seller_trader && !consumption && !transport));
     auto buyer_cell = world.actors.inventory_offsets[fill.buyer] + good;
     auto seller_cell = world.actors.inventory_offsets[fill.seller] + good;
     double& buyer_stock = world.actors.inventory[buyer_cell];
     double& seller_stock = fill.imported ?
         (fill.import_parked ? parked[fill.seller] : foreign[fill.seller]) :
-        (fill.export_stock || (seller_trader && !consumption))
-            ? exports[fill.seller] : world.actors.inventory[seller_cell];
+        seller_export ? exports[fill.seller] : world.actors.inventory[seller_cell];
     double& buyer_cash = world.actors.cash[fill.buyer];
     double& seller_cash = world.actors.cash[fill.seller];
     double next_basis = detail::new_basis(buyer_cash, seller_cash, buyer_stock, seller_stock, costs[fill.buyer], fill);
@@ -105,6 +108,7 @@ void WorldMarketSettlement::settle(const MarketFill& fill) {
     bool cross_currency = foreign_import && !seller_currency.empty() && !market_currency.empty() &&
         seller_currency != market_currency;
     double seller_proceeds = amount;
+    SalePayment payment;
     if (cross_currency) {
         Row wallets = world.attribute(seller_object, "wallets");
         if (wallets == missing || world.source.is_null(wallets)) {
@@ -121,27 +125,44 @@ void WorldMarketSettlement::settle(const MarketFill& fill) {
             if (world.flag(government, "import_drawback_enabled"))
                 drawback = std::clamp(attribute_number(world, government, "import_drawback_rate"), 0.0, 1.0);
         }
-        double tariff = amount * std::min(1.0, statutory);
-        double proceeds = amount - tariff + tariff * drawback;
-        if (balance == missing) world.dictionary_put(wallets, market_currency, world.source.add_number(proceeds));
-        else world.source.set_number(balance, world.source.numeric(balance) + proceeds);
-        double public_receipt = tariff * (1 - drawback);
+        payment.tariff = amount * std::min(1.0, statutory);
+        payment.rebate = payment.tariff * drawback;
+        double proceeds = amount - payment.tariff + payment.rebate;
+        double before = balance == missing ? 0 : world.source.numeric(balance);
+        double after = before + proceeds;
+        if (balance == missing) world.dictionary_put(wallets, market_currency, world.source.add_number(after));
+        else world.source.set_number(balance, after);
+        payment.wallet = after - before;
+        double public_receipt = payment.tariff - payment.rebate;
         if (public_receipt > 0 && government != missing && !world.source.is_null(government)) {
             Row public_agent = world.resolve(world.field(government, "agent"));
-            for (Row actor = 0; actor < world.actors.objects.size(); ++actor) if (world.actors.objects[actor] == public_agent) {
-                world.actors.cash[actor] += public_receipt;
-                world.actors.cash_floating[actor] = 1;
-                world.source.set_number(world.field(public_agent, "cash"), world.actors.cash[actor]);
-                break;
+            Row cash_cell = world.field(public_agent, "cash");
+            if (bank_accounts) {
+                Row bank = world.regions.banks[market_region];
+                double cash_before = bank_accounts->liquid_cash(world, bank, public_agent);
+                bank_accounts->change_cash(world, bank, public_agent, public_receipt);
+                double cash_after = bank_accounts->liquid_cash(world, bank, public_agent);
+                world.source.set_number(cash_cell, cash_after);
+                payment.government = cash_after - cash_before;
+            } else {
+                for (Row actor = 0; actor < world.actors.objects.size(); ++actor) if (world.actors.objects[actor] == public_agent) {
+                    double cash_before = world.actors.cash[actor];
+                    world.actors.cash[actor] += public_receipt;
+                    world.actors.cash_floating[actor] = 1;
+                    world.source.set_number(cash_cell, world.actors.cash[actor]);
+                    payment.government = world.actors.cash[actor] - cash_before;
+                    break;
+                }
             }
         }
         seller_proceeds = proceeds / std::max(.05, repatriate_rate(
             world, world.regions.objects[world.actors.regions[fill.seller]], market_tile));
     } else {
+        double cash_before = seller_cash;
         seller_cash += amount;
+        payment.cash = seller_cash - cash_before;
         world.actors.cash_floating[fill.seller] = 1;
     }
-    settled_receipts[fill.seller] = seller_proceeds;
     if (fill.imported && trade_sales != nullptr && market_region != missing) {
         Row source_name = world.attribute(seller_object, "home_region");
         if ((source_name == missing || world.source.is_null(source_name)) && fill.import_lot != missing)
@@ -153,6 +174,14 @@ void WorldMarketSettlement::settle(const MarketFill& fill) {
     if (buyer_export) { exports[fill.buyer] += fill.quantity; changed_export[fill.buyer] = true; }
     else buyer_stock += fill.quantity;
     seller_stock -= fill.quantity;
+    Row acquisitions = missing;
+    if (fill.imported) {
+        Row links = fill.import_lot == missing ? missing : world.dictionary_find(fill.import_lot, "source_acquisitions");
+        acquisitions = world.new_list(take_acquisition_rows(world, links, fill.quantity));
+    } else if (seller_export) {
+        Row links = world.attribute(seller_object, "trade_acquisition_lots");
+        take_acquisition_rows(world, links, fill.quantity, good_name);
+    }
     if (fill.imported && fill.import_lot != missing) {
         Row quantity = world.dictionary_find(fill.import_lot, "quantity");
         if (quantity != missing) {
@@ -164,14 +193,24 @@ void WorldMarketSettlement::settle(const MarketFill& fill) {
     }
     costs[fill.buyer] = next_basis;
     changed[fill.buyer] = true;
-    if (!seller_trader) changed[fill.seller] = true;
+    if (!fill.imported && !seller_export) changed[fill.seller] = true;
     if (fill.imported) {
         if (fill.import_parked) changed_parked[fill.seller] = true;
         else changed_foreign[fill.seller] = true;
     }
-    else if (fill.export_stock || (seller_trader && !consumption)) changed_export[fill.seller] = true;
+    else if (seller_export) changed_export[fill.seller] = true;
     world.actors.cash_floating[fill.buyer] = true;
     if (is_food) { food_purchased[fill.buyer] += fill.quantity; changed_food[fill.buyer] = true; }
+    if (turn) {
+        if (consumption && journal_purpose == missing) {
+            journal_purpose = world.source.add_collection('o', {});
+            world.source.put(journal_purpose, "enum", world.source.add_text("market_order_purpose.OrderPurpose"));
+            world.source.put(journal_purpose, "name", world.source.add_text("CONSUMPTION"));
+        }
+        uint64_t sale_id = record_market_sale(world, *turn, fill, good_name, journal_purpose, payment, acquisitions);
+        if (buyer_export) record_export_purchase(world, fill, good_name, sale_id);
+    }
+    return fill.imported ? seller_proceeds : payment.cash;
 }
 void WorldMarketSettlement::save() {
     for (Row actor = 0; actor < costs.size(); ++actor) if (changed[actor]) {

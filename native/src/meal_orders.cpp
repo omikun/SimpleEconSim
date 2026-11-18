@@ -187,8 +187,7 @@ double public_food_surplus(const World& world, const Households& households,
 }
 MarketClearResult clear_meal_orders(World& world, MealOrders orders,
                                    WorldMarketSettlement& settlement,
-                                   RecordWriter* evidence, uint64_t turn, MarketResults* results,
-                                   MarketSales* sales) {
+                                   RecordWriter* evidence, uint64_t turn, MarketResults* results) {
     int64_t total_bids = 0;
     for (const auto& order : orders.buyers) {
         if (order.quantity > INT64_MAX - total_bids) throw std::runtime_error("Food market bid total overflow");
@@ -199,21 +198,17 @@ MarketClearResult clear_meal_orders(World& world, MealOrders orders,
         [&](const MarketFill& fill) {
             double buyer_before = world.actors.cash[fill.buyer];
             double seller_before = world.actors.cash[fill.seller];
-            try { settlement.settle(fill); }
+            double receipt;
+            try { receipt = settlement.settle(fill, turn); }
             catch (const std::exception& error) {
                 throw std::runtime_error("Food fill settlement failed for buyer " +
                     std::to_string(fill.buyer_id) + " seller " + std::to_string(fill.seller_id) +
                     " imported=" + std::to_string(fill.imported) + ": " + error.what());
             }
             try {
-                if (sales) sales->record(world.actors.regions[fill.buyer], turn, "food", fill.buyer_id, fill.quantity);
-            } catch (const std::exception& error) {
-                throw std::runtime_error("Food market sales record failed: " + std::string(error.what()));
-            }
-            try {
                 if (results) results->sale(world, fill.buyer, fill.seller,
                                            fill.quantity * fill.unit_price,
-                                           settlement.seller_receipt(fill.seller), false, fill.imported);
+                                           receipt, false, fill.imported);
             } catch (const std::exception& error) {
                 throw std::runtime_error("Food market results failed: " + std::string(error.what()));
             }

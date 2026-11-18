@@ -6,7 +6,6 @@
 #include "market_settlement.hpp"
 #include "trace_writer.hpp"
 #include "market_results.hpp"
-#include "market_sales.hpp"
 #include "market_imports.hpp"
 
 namespace coc {
@@ -20,5 +19,5 @@ double public_food_surplus(const World& world, const Households& households,
 MarketClearResult clear_meal_orders(World& world, MealOrders orders,
                                    WorldMarketSettlement& settlement,
                                    RecordWriter* evidence = nullptr, uint64_t turn = 0,
-                                   MarketResults* results = nullptr, MarketSales* sales = nullptr);
+                                   MarketResults* results = nullptr);
 }
