@@ -23,8 +23,8 @@ private:
     bool is_food;
     bool consumption;
     Row market_region;
-    std::vector<Row> stock_cells, export_cells, foreign_cells, cost_cells;
-    std::vector<double> costs, exports, foreign, food_purchased, settled_receipts;
-    std::vector<uint8_t> changed, changed_export, changed_foreign, changed_food;
+    std::vector<Row> stock_cells, export_cells, foreign_cells, parked_cells, cost_cells;
+    std::vector<double> costs, exports, foreign, parked, food_purchased, settled_receipts;
+    std::vector<uint8_t> changed, changed_export, changed_foreign, changed_parked, changed_food;
 };
 }

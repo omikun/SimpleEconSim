@@ -45,13 +45,30 @@ WorldMarketSettlement::WorldMarketSettlement(World& state, uint32_t commodity, b
         exports.push_back(world.source.numeric(export_cells.back()));
         foreign_cells.push_back(world.source.child(foreign_stock, good));
         foreign.push_back(world.source.numeric(foreign_cells.back()));
+        Row parked_cell = missing;
+        double parked_quantity = 0;
+        Row parked_map = world.attribute(object, "parked_foreign");
+        if (market_region != missing && parked_map != missing && !world.source.is_null(parked_map)) {
+            Row market_name = world.attribute(world.regions.objects[market_region], "name");
+            Row bucket = world.dictionary_find(parked_map, world.source.string(market_name));
+            if (bucket != missing) {
+                Row values = world.source.field(world.resolve(bucket), "items");
+                if (good < world.source.nodes[values].count) {
+                    parked_cell = world.source.child(values, good);
+                    parked_quantity = world.source.numeric(parked_cell);
+                }
+            }
+        }
+        parked_cells.push_back(parked_cell);
+        parked.push_back(parked_quantity);
         cost_cells.push_back(world.source.child(basis, good));
         costs.push_back(world.source.numeric(cost_cells.back()));
         Row purchased = world.attribute(object, "food_purchased");
         food_purchased.push_back(purchased == missing ? 0 : world.source.numeric(purchased));
     }
     settled_receipts.resize(costs.size());
-    changed.resize(costs.size()); changed_export.resize(costs.size()); changed_foreign.resize(costs.size()); changed_food.resize(costs.size());
+    changed.resize(costs.size()); changed_export.resize(costs.size()); changed_foreign.resize(costs.size());
+    changed_parked.resize(costs.size()); changed_food.resize(costs.size());
 }
 void WorldMarketSettlement::settle(const MarketFill& fill) {
     if (fill.buyer >= costs.size() || fill.seller >= costs.size() || fill.buyer == fill.seller ||
@@ -71,7 +88,8 @@ void WorldMarketSettlement::settle(const MarketFill& fill) {
     auto buyer_cell = world.actors.inventory_offsets[fill.buyer] + good;
     auto seller_cell = world.actors.inventory_offsets[fill.seller] + good;
     double& buyer_stock = world.actors.inventory[buyer_cell];
-    double& seller_stock = fill.imported ? foreign[fill.seller] :
+    double& seller_stock = fill.imported ?
+        (fill.import_parked ? parked[fill.seller] : foreign[fill.seller]) :
         (fill.export_stock || (seller_trader && !consumption))
             ? exports[fill.seller] : world.actors.inventory[seller_cell];
     double& buyer_cash = world.actors.cash[fill.buyer];
@@ -139,7 +157,10 @@ void WorldMarketSettlement::settle(const MarketFill& fill) {
     costs[fill.buyer] = next_basis;
     changed[fill.buyer] = true;
     if (!seller_trader) changed[fill.seller] = true;
-    if (fill.imported) changed_foreign[fill.seller] = true;
+    if (fill.imported) {
+        if (fill.import_parked) changed_parked[fill.seller] = true;
+        else changed_foreign[fill.seller] = true;
+    }
     else if (fill.export_stock || (seller_trader && !consumption)) changed_export[fill.seller] = true;
     world.actors.cash_floating[fill.buyer] = true;
     if (is_food) { food_purchased[fill.buyer] += fill.quantity; changed_food[fill.buyer] = true; }
@@ -156,5 +177,7 @@ void WorldMarketSettlement::save() {
         world.source.set_number(export_cells[actor], exports[actor]);
     for (Row actor = 0; actor < costs.size(); ++actor) if (changed_foreign[actor])
         world.source.set_number(foreign_cells[actor], foreign[actor]);
+    for (Row actor = 0; actor < costs.size(); ++actor) if (changed_parked[actor] && parked_cells[actor] != missing)
+        world.source.set_number(parked_cells[actor], parked[actor]);
 }
 }
