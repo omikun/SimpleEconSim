@@ -52,6 +52,7 @@ CoreLoop::CoreLoop(World& state, bool market_preview) : world(state), random(wor
             throw std::runtime_error("Native route setup failed: " + std::string(error.what()));
         }
     }
+    if (world.forex_enabled) forex_cycle = std::make_unique<ForexCycle>(world);
     for (Row region : world.regions.objects) settled.push_back(!world.flag(region, "wilderness"));
     for (const auto& group : schedule.groups) if (group.province != missing)
         for (Row region : group.regions) settled[region] = true;
@@ -241,6 +242,12 @@ void CoreLoop::step(RecordWriter& evidence) {
         try { trade_routes->post_exports(); }
         catch (const std::exception& error) {
             throw std::runtime_error("Native route dispatch failed: " + std::string(error.what()));
+        }
+    }
+    if (forex_cycle) {
+        try { forex_cycle->settle(turn); }
+        catch (const std::exception& error) {
+            throw std::runtime_error("Native FX settlement failed: " + std::string(error.what()));
         }
     }
     // Cross-region import sales may pay a trader whose source tile was

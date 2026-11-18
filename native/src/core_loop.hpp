@@ -17,6 +17,7 @@
 #include "meal_orders.hpp"
 #include "world_market_price.hpp"
 #include "trade_routes.hpp"
+#include "forex_cycle.hpp"
 #include <memory>
 
 namespace coc {
@@ -55,6 +56,7 @@ private:
     MarketResults market_results;
     MarketSales market_sales;
     std::unique_ptr<TradeRoutes> trade_routes;
+    std::unique_ptr<ForexCycle> forex_cycle;
     bool meal_market_preview;
     uint32_t food_good = UINT32_MAX;
     std::vector<uint8_t> settled, update_multiplier;
