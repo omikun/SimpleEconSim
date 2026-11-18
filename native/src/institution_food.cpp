@@ -1,4 +1,5 @@
 #include "institution_food.hpp"
+#include "economic_ledger.hpp"
 #include "python_floor_divide.hpp"
 #include <algorithm>
 #include <cmath>
@@ -268,11 +269,15 @@ void InstitutionFood::provide_aid(World& world, Nutrition& nutrition, const Acto
         flows.push_back({"charity_food_aid", row, actor, 1});
     }
 }
-void InstitutionFood::distribute_welfare(World& world, Nutrition& nutrition, const ActorOrder& order, Row row) {
+void InstitutionFood::distribute_welfare(World& world, Nutrition& nutrition, const ActorOrder& order,
+                                         Row row, uint64_t turn) {
     auto& region = regions[row];
     if (region.government == missing) return;
-    double price = world.source.numeric(world.field(world.regions.objects[row], "food_price"));
-    double excess = std::max(0.0, funds.cash(region.treasury) - region.reserve_target * price * 2);
+    Row tile = world.regions.objects[row];
+    auto& source = world.source;
+    double price = source.numeric(world.field(tile, "food_price"));
+    double reserve = region.reserve_target * price * 2;
+    double excess = std::max(0.0, funds.cash(region.treasury) - reserve);
     if (excess <= 0) return;
     selected.clear();
     for (auto i = world.regions.actor_offsets[row]; i < world.regions.actor_offsets[row + 1]; ++i) {
@@ -288,6 +293,25 @@ void InstitutionFood::distribute_welfare(World& world, Nutrition& nutrition, con
         flows.push_back({"welfare_payment", row, actor, amount});
     }
     funds.change(region.treasury, -total);
+    uint64_t treasury_id = source.integer(world.field(region.treasury_object, "id"));
+    Row currency = world.attribute(tile, "home_currency");
+    if (currency == missing || source.is_null(currency) || source.string(currency).empty())
+        currency = source.add_text("local_currency");
+    std::string operation_prefix = "public-benefit:" + region.name + ":" + std::to_string(turn) +
+                                   ":welfare_payment:" + std::to_string(treasury_id) + ":";
+    for (Row actor : selected) {
+        uint64_t recipient = world.actors.ids[actor];
+        EconomicEvent event{"welfare_payment", turn, treasury_id, recipient};
+        event.amount = amount;
+        event.currency = currency;
+        event.source = source.add_text(operation_prefix + std::to_string(recipient));
+        event.detail = economic_event_detail(world, {
+            {"minimum_reserve", source.add_number(reserve)},
+            {"eligible_starving", source.add_integer(selected.size())},
+            {"government", world.field(region.government, "name")},
+        });
+        record_economic_event(world, tile, event);
+    }
 }
 void InstitutionFood::save(World& world) {
     std::unordered_map<Row, uint64_t> distributed;

@@ -76,7 +76,7 @@ void prepare_market_finance(World& world, BankSettlement& banks, const ActorOrde
         if (!world.actors.alive[actor] || world.flag(object, "military_unit_id")) continue;
         fund(actor, banks.loan_due(world, object));
         double interest = 0;
-        double repayment = banks.repay_loans(world, bank, object, &interest);
+        double repayment = banks.repay_loans(world, bank, object, &interest, region, turn);
         if (results) results->expense(actor, interest);
         if (repayment > 0 && evidence) *evidence << "{\"turn\":" << turn << ",\"kind\":\"bank_loan_repayment\",\"actor_id\":"
                                                  << world.actors.ids[actor] << ",\"amount\":" << repayment << "}\n";

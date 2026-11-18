@@ -17,7 +17,7 @@ public:
     void retain_export_food(Row region, int64_t quantity);
     void provide_aid(World& world, Nutrition& nutrition, const ActorOrder& order,
                      Random& random, Row region, uint64_t turn);
-    void distribute_welfare(World& world, Nutrition& nutrition, const ActorOrder& order, Row region);
+    void distribute_welfare(World& world, Nutrition& nutrition, const ActorOrder& order, Row region, uint64_t turn);
     std::optional<PublicFoodOrder> food_market_order(World& world, BankSettlement& banks, Row region,
                                                      double desired, double price, bool charity);
     void settle_food_purchase(World& world, size_t region, const PublicFoodOrder& order,
