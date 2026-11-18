@@ -166,17 +166,23 @@ MealOrders generate_meal_orders(World& world, const ActorOrder& order,
             throw std::runtime_error("Food import order generation failed: " + std::string(error.what()));
         }
     }
+    if (!early) quote_meal_bids(world, nutrition, result, reference, phase);
+    return result;
+}
+
+void quote_meal_bids(const World& world, const Nutrition& nutrition, MealOrders& orders,
+                     double reference, FoodAuction phase) {
+    bool early = phase == FoodAuction::BeforePayroll;
     int64_t asks = 0, bids = 0;
-    for (const auto& seller : result.sellers) asks += seller.quantity;
-    for (const auto& buyer : result.buyers) bids += buyer.quantity;
+    for (const auto& seller : orders.sellers) asks += seller.quantity;
+    for (const auto& buyer : orders.buyers) bids += buyer.quantity;
     double ratio = early ? (asks > 0 ? static_cast<double>(bids) / asks : bids > 0 ? 5 : 1) : 2;
-    for (auto& buyer : result.buyers) {
+    for (auto& buyer : orders.buyers) {
         bool person = !world.flag(world.actors.objects[buyer.actor], "is_corporation");
         double ceiling = market_base_bid_limit(reference, ratio, nutrition.hunger(buyer.actor), person);
         buyer.limit = std::min(buyer.limit, ceiling);
         if (!early) buyer.limit = std::min(buyer.limit, std::max(0.0, buyer.available_cash) / buyer.quantity);
     }
-    return result;
 }
 double public_food_surplus(const World& world, const Households& households,
                            const Nutrition& nutrition, const FarmMarketView& farms, Row actor) {

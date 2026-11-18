@@ -2,6 +2,7 @@
 #include "economic_ledger.hpp"
 #include "institution_food.hpp"
 #include "market_results.hpp"
+#include "market_concessions.hpp"
 #include <algorithm>
 #include <cmath>
 #include <limits>
@@ -901,50 +902,7 @@ void TradeRoutes::post_exports(Row region_index, uint64_t turn, MarketResults* r
                         world.source.set_number(cell, world.source.numeric(cell) - units);
                     }
                 };
-                int64_t permitted_quantity = quantity;
-                Row charter_values = items(world, field_or_attribute(world, region, "market_charters"));
-                Row selected_charter = missing;
-                if (charter_values != missing) {
-                    for (uint32_t c = 0; c < world.source.nodes[charter_values].count; ++c) {
-                        Row charter = world.resolve(world.source.child(charter_values, c));
-                        Row charter_good = field_or_attribute(world, charter, "good");
-                        if (text_or_empty(world, field_or_attribute(world, charter, "status")) != "active" ||
-                            text_or_empty(world, field_or_attribute(world, charter, "type")) != "exclusive_route" ||
-                            charter_good == missing || static_cast<uint64_t>(world.source.integer(charter_good)) != index ||
-                            static_cast<int64_t>(numeric_or(world, charter, "start_turn", 0)) > static_cast<int64_t>(turn) ||
-                            static_cast<int64_t>(numeric_or(world, charter, "expiry_turn", 0)) <= static_cast<int64_t>(turn))
-                            continue;
-                        if (selected_charter == missing) selected_charter = charter;
-                        else {
-                            Row candidate_id = field_or_attribute(world, charter, "id");
-                            Row selected_id = field_or_attribute(world, selected_charter, "id");
-                            bool earlier = false;
-                            if (candidate_id != missing && selected_id != missing &&
-                                world.source.nodes[candidate_id].tag == world.source.nodes[selected_id].tag) {
-                                if (world.source.nodes[candidate_id].tag == 's')
-                                    earlier = world.source.string(candidate_id) < world.source.string(selected_id);
-                                else earlier = world.source.numeric(candidate_id) < world.source.numeric(selected_id);
-                            }
-                            if (earlier) selected_charter = charter;
-                        }
-                    }
-                }
-                if (selected_charter != missing) {
-                    Row sponsor = field_or_attribute(world, selected_charter, "sponsor_id");
-                    uint64_t sponsor_id = sponsor == missing ? UINT64_MAX : world.source.integer(sponsor);
-                    Row owner = field_or_attribute(world, trader, "owner");
-                    auto owner_row = owner == missing || world.source.is_null(owner) ? actor_rows.end() :
-                                     actor_rows.find(world.resolve(owner));
-                    bool authorized = world.actors.ids[actor] == sponsor_id ||
-                        (owner_row != actor_rows.end() && world.actors.ids[owner_row->second] == sponsor_id);
-                    if (!authorized) {
-                        double enforcement = std::clamp(numeric_or(world, selected_charter, "enforcement", .65), 0.0, 1.0);
-                        permitted_quantity = static_cast<int64_t>(quantity * (1.0 - enforcement));
-                        double opposition = numeric_or(world, selected_charter, "opposition", 0.0) +
-                                            std::max(1.0, double(quantity - permitted_quantity) / 3.0);
-                        world.dictionary_put(selected_charter, "opposition", world.source.add_number(opposition));
-                    }
-                }
+                int64_t permitted_quantity = charter_export_quantity(world, region, trader, index, quantity, turn);
                 int64_t export_quantity = quantity;
                 if (good == food) {
                     if (food_fraction < 1) {

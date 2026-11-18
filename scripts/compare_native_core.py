@@ -11,6 +11,44 @@ from collections import deque
 from native_snapshot import execution_state, read_snapshot, write_snapshot
 
 
+def seed_market_charters(tiles, regional_trade):
+    from goods import Goods
+    from market_concessions import submit_concession_petition
+
+    towns = [tile for tile in tiles if not tile.wilderness
+             and sum(a.output == Goods.furniture for a in tile.agents) >= 2]
+    buying, processing, shipping = towns[:3]
+    for town, kind in ((buying, 'exclusive_buying'), (processing, 'exclusive_processing')):
+        sponsor, rival = [a for a in town.agents if a.output == Goods.furniture][:2]
+        if kind == 'exclusive_processing':
+            sponsor.is_corporation = rival.is_corporation = True
+        for actor in (sponsor, rival):
+            actor.cash = max(50, actor.cash)
+        seller = next(a for a in town.agents if a.output == Goods.wood)
+        seller.inv_add(Goods.wood, 40)
+        petition = submit_concession_petition(sponsor, town, Goods.wood, kind, 1, 3, 0)
+        petition['player_decision'] = 'approve'
+    sponsor = next(a for a in buying.agents if a.output == Goods.furniture)
+    pending = submit_concession_petition(sponsor, buying, Goods.food, 'exclusive_buying', 1, 3, 0)
+    pending['player_review'] = True
+    submit_concession_petition(sponsor, buying, Goods.furniture, 'exclusive_buying', 1, 3, 0)
+    if regional_trade:
+        trader = shipping.trader_agents[0]
+        trader.inventory_export[Goods.wood] = 10
+        shipping.market_charters.append(dict(id=1, good=Goods.wood.value, type='exclusive_route',
+            sponsor_id=shipping.gov.agent.id, start_turn=1, expiry_turn=3, status='active', enforcement=.65))
+
+
+def concession_state(value):
+    if isinstance(value, list):
+        return [concession_state(item) for item in value]
+    if isinstance(value, dict):
+        # These trace handles are omitted by the canonical snapshot export.
+        return {key: concession_state(item) for key, item in value.items()
+                if key not in ('petition_event_id', 'planner_decision_event_ids')}
+    return value
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--seed', type=int, default=4243)
@@ -18,6 +56,7 @@ def main():
     parser.add_argument('--institutions', action='store_true', help='Exercise resident loans, interest and stocked charities.')
     parser.add_argument('--empty-settlement', action='store_true', help='Leave a settled province seat empty while retaining its external treasury.')
     parser.add_argument('--observations', action='store_true', help='Seed nonzero frozen health, work, faction and history state.')
+    parser.add_argument('--charters', action='store_true', help='Exercise charter petitions, bid restrictions and route leakage.')
     market_profile = parser.add_mutually_exclusive_group()
     market_profile.add_argument('--local-market', action='store_true', help='Enable the local market only.')
     market_profile.add_argument('--market-trade', action='store_true', help='Enable local markets, regional trade and FX.')
@@ -33,6 +72,8 @@ def main():
     market_enabled = profile != 'core'
     server = SimServer(seed=args.seed, terrain_seed=args.seed, nation_seed=args.seed,
                        topology='hex', gameplay_profile=profile, trace_enabled=False)
+    if args.charters:
+        seed_market_charters(server.tiles, args.market_trade)
     if args.empty_settlement:
         empty = next(tile for tile in server.tiles if not tile.wilderness)
         empty.agents = []
@@ -203,6 +244,9 @@ def main():
                 compare(f'{tile.name}:{name}', getattr(tile, name, {}), decode(native_tile.get(name, {})))
             compare(f'{tile.name}:market_ledger_totals', market_totals(getattr(tile, 'economic_events', [])),
                     market_totals(decode(native_tile.get('economic_events', []))))
+        for name in ('market_charters', 'concession_petitions', 'concession_events'):
+            compare(f'{tile.name}:{name}', concession_state(getattr(tile, name, [])),
+                    concession_state(decode(native_tile.get(name, []))))
         if not tile.wilderness:
             compare(f'{tile.name}:work_allocations', tile.work_allocations, decode(native_tile['work_allocations']))
             for name in ('workhouse_inmates_log', 'dead_pop', 'dead_starved_population', 'infant_fatalities_log'):
@@ -242,6 +286,7 @@ def main():
     report = dict(seed=args.seed, turns=args.turns, profile=profile, institutions_fixture=args.institutions,
                   empty_settlement_fixture=args.empty_settlement, native=json.loads(native.stdout),
                   observations_fixture=args.observations,
+                  charters_fixture=args.charters,
                   python_seconds=python_seconds, compared_domain_fields_equal=not counts,
                   domain_comparisons=checked, executable_sha256=hashlib.sha256(args.executable.read_bytes()).hexdigest(),
                   python_rng_equal=rng_equal, mismatch_counts=counts, first_mismatches=mismatches,

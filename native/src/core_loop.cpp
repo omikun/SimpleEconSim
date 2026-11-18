@@ -1,5 +1,6 @@
 #include "core_loop.hpp"
 #include "market_finance.hpp"
+#include "market_concessions.hpp"
 #include "market_journal.hpp"
 #include "local_goods_market.hpp"
 #include "market_metrics.hpp"
@@ -143,6 +144,7 @@ void CoreLoop::step(RecordWriter& evidence) {
             }
             cache.reset();
             opening.publish_prices(world, region);
+            decide_market_concessions(world, funds, region, turn);
             if (trade_routes) trade_routes->repoint_traders(region);
             std::unique_ptr<WorldMarketPrice> market_price;
             std::vector<int64_t> food_bids;
@@ -164,6 +166,10 @@ void CoreLoop::step(RecordWriter& evidence) {
                 auto orders = generate_meal_orders(world, order, households, nutrition, *market_farms,
                     banks, region, food_market_reference, food_good, FoodAuction::BeforePayroll, turn);
                 auto goods_orders = prepare_local_goods(world, banks, consumption, nutrition, order, region, turn);
+                filter_market_bids(world, region, food_good, food_market_reference, turn, orders.buyers);
+                for (auto& market : goods_orders)
+                    market.bids -= filter_market_bids(world, region, market.commodity, market.reference, turn, market.buyers);
+                quote_meal_bids(world, nutrition, orders, food_market_reference, FoodAuction::BeforePayroll);
                 Row first_actor = world.regions.actor_offsets[region];
                 food_bids.resize(world.regions.actor_offsets[region + 1] - first_actor);
                 food_before_first_auction.resize(food_bids.size());
