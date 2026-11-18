@@ -178,8 +178,6 @@ void ForexCycle::cycle_desk(Row region, Row desk, std::string_view other, uint64
     const double spread = number(desk, "spread", .02);
     const double buy_rate = mid * (1 - spread / 2);
     const double sell_rate = mid * (1 + spread / 2);
-    const std::string_view home = text(world, get(region, "home_currency"));
-    (void)home;
 
     // Python desks retain orders between turns. Replenish trader working
     // capital, clear existing crossing book orders, then use bank reserves
@@ -187,6 +185,10 @@ void ForexCycle::cycle_desk(Row region, Row desk, std::string_view other, uint64
     struct Order { Row object, actor; bool bid; double qty, rate; };
     std::vector<Order> book;
     Row book_row = get(desk, "book");
+    if (book_row == missing || world.source.is_null(book_row)) {
+        book_row = world.new_list({});
+        set(desk, "book", book_row);
+    }
     Row book_items = items(world, book_row);
     if (book_items != missing) for (uint32_t i = 0; i < world.source.nodes[book_items].count; ++i) {
         Row order = world.source.child(book_items, i);
@@ -199,6 +201,18 @@ void ForexCycle::cycle_desk(Row region, Row desk, std::string_view other, uint64
     }
     const auto begin = world.regions.actor_offsets[region_index];
     const auto end = world.regions.actor_offsets[region_index + 1];
+    for (Row row = begin; row < end; ++row) {
+        Row actor = world.actors.objects[row];
+        if (!world.flag(actor, "is_trader") ||
+            text(world, get(actor, "home_region")) != text(world, get(region, "name"))) continue;
+        const double balance = wallet(actor, other);
+        if (balance <= 0) continue;
+        Row order = world.new_dictionary({{world.source.add_text("kind"), world.source.add_text("ask")},
+            {world.source.add_text("trader"), world.reference(actor)},
+            {world.source.add_text("qty"), world.source.add_number(balance)},
+            {world.source.add_text("rate"), world.source.add_number(buy_rate)}});
+        book.push_back({order, actor, false, balance, buy_rate});
+    }
     for (Row row = begin; row < end; ++row) {
         Row actor = world.actors.objects[row];
         if (!world.flag(actor, "is_trader") || text(world, get(actor, "home_region")) != text(world, get(region, "name"))) continue;
@@ -313,7 +327,9 @@ void ForexCycle::settle(uint64_t turn) {
             if (desk != missing && !world.source.is_null(desk))
                 cycle_desk(region, desk, text(world, get(desk, "other")), turn);
         }
-        convert_resident_wallets(region, bank, turn);
+        Row owner_nation = get(region, "owner_nation");
+        if (owner_nation != missing && !world.source.is_null(owner_nation))
+            convert_resident_wallets(region, bank, turn);
     }
 }
 }
