@@ -12,7 +12,7 @@ public:
     void advance_world(World& world, uint64_t turn);
 private:
     struct Government { Row object, history; std::array<double, 3> pending; };
-    struct Desk { Row history; double mid, reserves; };
+    struct Desk { Row history, desk, bank, other_currency; };
     std::vector<Government> governments;
     std::vector<Row> group_governments;
     std::vector<Desk> desks;
