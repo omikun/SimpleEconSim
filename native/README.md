@@ -3,14 +3,16 @@
 The migration loads a `core` world into a C++17 library and executable.
 `roundtrip` verifies importing; `core-preview` exercises the integrated turn
 loop while the remaining bookkeeping and game-event schemas are ported.
-Build artifacts go in `tmp/native-game`. The executable
-links the C++ standard library and `libcoc-world.a`. Python prepares the starting
+Build artifacts go in `tmp/native-game`. The native build uses a C++17 compiler,
+an archiver and zlib. Python and C++ share the definitions for gameplay flags
+and bank policy in `core/gameplay_schema.inc`. Python prepares the starting
 snapshot and checks the result.
 
-From the repository root, using the project's interpreter:
+From the repository root, build the executable and then create and check a
+reference snapshot with the project's interpreter:
 
 ```sh
-venv/bin/python native/build.py
+native/build.sh
 PYTHONPATH=. venv/bin/python scripts/export_native_world.py --seed 4243 --output tmp/native-game/world.coc
 PYTHONPATH=. venv/bin/python scripts/check_native_world.py tmp/native-game/world.coc --output tmp/native-game/import-proof.json
 ```
