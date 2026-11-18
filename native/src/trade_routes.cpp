@@ -794,9 +794,11 @@ void TradeRoutes::post_exports(uint64_t turn) {
             double capacity = std::max(1.0, numeric_or(world, transport_recipe, "capacity", 10));
             freight_unit = std::max(0.0, price / capacity);
         }
-        Row gov = field_or_attribute(world, region, "gov");
+        Row institutions = world.field(region, "_institutions");
+        Row gov = field_or_attribute(world, institutions, "gov");
         Row carrier = gov == missing || world.source.is_null(gov) ? missing :
-            world.resolve(field_or_attribute(world, gov, "agent"));
+            field_or_attribute(world, gov, "agent");
+        carrier = carrier == missing || world.source.is_null(carrier) ? missing : world.resolve(carrier);
         auto begin = world.regions.actor_offsets[region_index];
         auto end = world.regions.actor_offsets[region_index + 1];
         for (Row actor = begin; actor < end; ++actor) {
@@ -821,18 +823,23 @@ void TradeRoutes::post_exports(uint64_t turn) {
                 world.set_attribute(route, "pending", pending_ref);
             }
             Row pending = items(world, pending_ref);
-            std::vector<Row> posted;
-            for (uint32_t i = 0; i < world.source.nodes[pending].count; ++i)
-                posted.push_back(world.source.child(pending, i));
             Row route_name = world.attribute(route, "name");
             for (Row good : goods) {
-                auto good_name = text_or_empty(world, good_property(world, good, "name"));
+                std::string good_name(text_or_empty(world, good_property(world, good, "name")));
                 if (good_name.empty() || good_name == "none" || good_name == "gov" || good_name == "transport") continue;
                 uint64_t index = world.source.integer(good_property(world, good, "value"));
                 if (index >= world.source.nodes[exports].count) continue;
                 Row cell = world.source.child(exports, index);
                 int64_t quantity = static_cast<int64_t>(world.source.numeric(cell));
                 if (quantity <= 0) continue;
+                auto remove_export_stock = [&](int64_t units) {
+                    if (world.source.nodes[cell].tag == 'i') {
+                        auto stock = static_cast<int64_t>(world.source.integer(cell));
+                        world.source.set_integer(cell, stock - units);
+                    } else {
+                        world.source.set_number(cell, world.source.numeric(cell) - units);
+                    }
+                };
                 int64_t permitted_quantity = quantity;
                 Row charter_values = items(world, field_or_attribute(world, region, "market_charters"));
                 Row selected_charter = missing;
@@ -878,16 +885,22 @@ void TradeRoutes::post_exports(uint64_t turn) {
                     }
                 }
                 int64_t export_quantity = quantity;
-                if (food != missing && world.resolve(good) == food && food_fraction < 1) {
-                    export_quantity = static_cast<int64_t>(quantity * food_fraction);
-                    world.source.set_integer(cell, quantity - export_quantity);
-                    if (export_quantity < quantity) {
+                if (good == food) {
+                    if (food_fraction < 1) {
+                        export_quantity = static_cast<int64_t>(quantity * food_fraction);
+                        int64_t retained = quantity - export_quantity;
+                        remove_export_stock(retained);
                         Row granary = field_or_attribute(world, region, "granary_stock");
                         double current = granary == missing ? 0 : world.source.numeric(granary);
-                        world.set_attribute(region, "granary_stock", world.source.add_number(current + quantity - export_quantity));
+                        world.set_attribute(region, "granary_stock", world.source.add_number(current + retained));
+                        export_quantity = std::min(permitted_quantity, export_quantity);
                     }
-                    export_quantity = std::min(permitted_quantity, export_quantity);
                 } else export_quantity = permitted_quantity;
+                double freight = carrier != missing && freight_unit > 0 ? freight_unit : 0;
+                if (freight > 0) {
+                    double affordable = std::max(0.0, world.actors.cash[actor]) / freight;
+                    if (affordable < export_quantity) export_quantity = static_cast<int64_t>(affordable);
+                }
                 if (export_quantity <= 0) continue;
                 bool frozen = world.flag(route, "is_blocked_by_strike") || world.flag(route, "is_blockaded") ||
                               world.flag(route, "is_quarantined");
@@ -896,23 +909,7 @@ void TradeRoutes::post_exports(uint64_t turn) {
                 uint64_t next_id = next_id_row == missing ? 1 : world.source.integer(next_id_row);
                 Row shipment_id = world.source.add_text(std::string(text_or_empty(world, route_name)) + ":" + std::to_string(next_id));
                 world.set_attribute(route, "_next_shipment_id", world.source.add_integer(static_cast<int64_t>(next_id + 1)));
-                double freight = carrier != missing && freight_unit > 0 ? freight_unit : 0;
-                if (freight > 0) {
-                    export_quantity = std::min<int64_t>(export_quantity,
-                        static_cast<int64_t>(std::max(0.0, world.actors.cash[actor]) / freight));
-                    if (export_quantity <= 0) continue;
-                    double total = freight * export_quantity;
-                    world.actors.cash[actor] -= total;
-                    world.actors.cash_floating[actor] = 1;
-                    auto carrier_row = actor_rows.find(carrier);
-                    if (carrier_row != actor_rows.end()) {
-                        world.actors.cash[carrier_row->second] += total;
-                        world.actors.cash_floating[carrier_row->second] = 1;
-                        world.source.set_number(world.field(carrier, "cash"), world.actors.cash[carrier_row->second]);
-                    }
-                    world.source.set_number(world.field(trader, "cash"), world.actors.cash[actor]);
-                }
-                world.source.set_number(cell, world.source.numeric(cell) - export_quantity);
+                remove_export_stock(export_quantity);
                 double unit_cost = costs != missing && index < world.source.nodes[costs].count ?
                     world.source.numeric(world.source.child(costs, index)) : 0;
                 AcquisitionBatch acquisition_batch = take_acquisitions(trader, good_name, export_quantity);
@@ -930,9 +927,25 @@ void TradeRoutes::post_exports(uint64_t turn) {
                     world.source.add_number(unit_cost), world.source.add_number(freight), currency,
                     shipment_id, region_name, world.source.add_text(cost_status),
                     world.new_list(history), acquisitions});
-                posted.push_back(entry);
+                world.source.append_child(pending, entry);
+                if (freight > 0) {
+                    double total = freight * export_quantity;
+                    world.actors.cash[actor] -= total;
+                    world.actors.cash_floating[actor] = 1;
+                    world.source.set_number(world.field(trader, "cash"), world.actors.cash[actor]);
+
+                    Row carrier_cash = world.field(carrier, "cash");
+                    auto carrier_row = actor_rows.find(carrier);
+                    if (carrier_row == actor_rows.end()) {
+                        world.source.set_number(carrier_cash, world.source.numeric(carrier_cash) + total);
+                    } else {
+                        Row recipient = carrier_row->second;
+                        world.actors.cash[recipient] += total;
+                        world.actors.cash_floating[recipient] = 1;
+                        world.source.set_number(carrier_cash, world.actors.cash[recipient]);
+                    }
+                }
             }
-            world.source.replace_children(pending, posted);
         }
     } catch (const std::exception& error) {
         throw std::runtime_error("Native route export phase failed in region " +
