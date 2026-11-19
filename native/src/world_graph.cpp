@@ -71,6 +71,65 @@ Row World::new_instance(std::string_view type, Row fields) {
     source.put(object, "fields", fields);
     return register_object(object);
 }
+Row World::clone_mutable(Row value, size_t depth) {
+    if (depth > 64) throw std::runtime_error("Object graph too deep to clone");
+    switch (source.nodes.at(value).tag) {
+    case 'i': return source.add_integer(std::stoll(std::string(source.string(value))));
+    case 'd': return source.add_number(source.numeric(value));
+    case 't': return source.add_boolean(true);
+    case 'f': return source.add_boolean(false);
+    case 'n': return source.add_null();
+    case 's': return source.add_text(source.string(value));
+    case 'o': break;
+    default: return value;
+    }
+    Row object = resolve(value);
+    Row type = source.find(object, "type");
+    if (type == missing) return value;
+    auto name = source.string(type);
+    if (name == "food_inventory.FoodInventory") {
+        Row items = source.field(object, "items");
+        std::vector<Row> copy;
+        copy.reserve(source.nodes[items].count);
+        for (uint32_t i = 0; i < source.nodes[items].count; ++i)
+            copy.push_back(clone_mutable(source.child(items, i), depth + 1));
+        Row clone = source.add_collection('o', {});
+        source.put(clone, "type", source.add_text(name));
+        source.put(clone, "items", source.add_collection('l', copy));
+        return register_object(clone);
+    }
+    if (name == "builtins.list") {
+        Row items = source.field(object, "items");
+        std::vector<Row> copy;
+        copy.reserve(source.nodes[items].count);
+        for (uint32_t i = 0; i < source.nodes[items].count; ++i)
+            copy.push_back(clone_mutable(source.child(items, i), depth + 1));
+        return new_list(copy);
+    }
+    if (name == "builtins.dict" || name == "collections.defaultdict") {
+        Row items = source.field(object, "items");
+        std::vector<std::pair<Row, Row>> copy;
+        copy.reserve(source.nodes[items].count);
+        for (uint32_t i = 0; i < source.nodes[items].count; ++i) {
+            Row entry = source.child(items, i);
+            copy.emplace_back(clone_mutable(source.child(entry, 0), depth + 1),
+                              clone_mutable(source.child(entry, 1), depth + 1));
+        }
+        return new_dictionary(copy);
+    }
+    return value;
+}
+Row World::clone_instance(Row object) {
+    object = resolve(object);
+    Row original_fields = source.field(object, "fields");
+    Row fields = source.add_collection('o', {});
+    for (uint32_t i = 0; i < source.nodes[original_fields].count; i += 2) {
+        Row key = source.child(original_fields, i);
+        Row value = source.child(original_fields, i + 1);
+        source.put(fields, source.string(key), clone_mutable(value));
+    }
+    return new_instance(source.string(source.field(object, "type")), fields);
+}
 Row World::new_dictionary() {
     Row reference = new_list({});
     Row object = resolve(reference);

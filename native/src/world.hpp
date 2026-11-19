@@ -43,6 +43,7 @@ public:
     Row new_dictionary(const std::vector<std::pair<Row, Row>>& entries);
     Row reference(Row object);
     Row new_instance(std::string_view type, Row fields);
+    Row clone_instance(Row object);
     Row dictionary_find(Row object, std::string_view key) const;
     void dictionary_put(Row object, std::string_view key, Row value);
     void dictionary_erase(Row object, std::string_view key);
@@ -55,6 +56,7 @@ private:
     std::vector<Row> objects;
     void validate();
     void index();
+    Row clone_mutable(Row value, size_t depth = 0);
     Row register_object(Row object);
 };
 }
