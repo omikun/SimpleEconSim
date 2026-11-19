@@ -16,19 +16,9 @@ Wealth::Wealth(World& world) {
         goods.emplace(source.string(source.field(entry, "name")), id);
         if (prices.size() <= id) prices.resize(id + 1, 0);
     }
-    Row globals = source.field(world.resolve(world.dictionary(world.graph_root(), "globals")), "items");
-    Row recipes = missing;
-    for (uint32_t i = 0; i < source.nodes[globals].count; ++i) {
-        Row entry = source.child(globals, i);
-        Row key = source.child(entry, 0);
-        if (source.nodes[key].tag != 'o') continue;
-        Row tuple = source.find(key, "tuple");
-        if (tuple != missing && source.nodes[tuple].count == 3
-                && source.string(source.child(tuple, 0)) == "econsim_states"
-                && source.string(source.child(tuple, 2)) == "recipes") recipes = source.child(entry, 1);
-    }
-    if (recipes == missing) throw std::runtime_error("Missing wealth valuation recipe table");
-    Row entries = source.field(world.resolve(recipes), "items");
+    if (world.regions.objects.empty()) throw std::runtime_error("Cannot value wealth without a region");
+    Row recipes = world.resolve(world.field(world.regions.objects.front(), "recipes"));
+    Row entries = source.field(recipes, "items");
     for (uint32_t i = 0; i < source.nodes[entries].count; ++i) {
         Row pair = source.child(entries, i);
         auto good = goods.at(std::string(source.string(source.field(source.child(pair, 0), "name"))));

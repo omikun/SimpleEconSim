@@ -41,7 +41,8 @@ void World::validate() {
     require(source.integer(source.field(source.root, "gameplay_flags_version")) == gameplay_version,
             "Unsupported gameplay flags version");
     auto profile = source.string(source.field(source.root, "profile"));
-    require(profile == "core" || profile == "isolate:local_market" || profile == "market_trade",
+    require(profile == "core" || profile == "isolate:local_market" || profile == "market_trade"
+            || profile == "isolate:production",
             "Unsupported native gameplay profile");
     source.integer(source.field(source.root, "turn"));
     Row flags = source.field(source.root, "flags");
@@ -54,6 +55,7 @@ void World::validate() {
         require(tag == 't' || tag == 'f', "Invalid gameplay flag value");
         bool active = tag == 't';
         bool expected = profile == "isolate:local_market" && name == "local_market";
+        if (profile == "isolate:production") expected = name == "production";
         if (profile == "market_trade")
             expected = name == "local_market" || name == "regional_trade" || name == "forex";
         require(active == expected,
@@ -62,6 +64,7 @@ void World::validate() {
     local_market_enabled = profile == "isolate:local_market" || profile == "market_trade";
     regional_trade_enabled = profile == "market_trade";
     forex_enabled = profile == "market_trade";
+    production_enabled = profile == "isolate:production";
     Row graph = source.field(source.field(source.root, "state"), "graph");
     Row list = source.field(graph, "objects");
     require(source.nodes[list].tag == 'l', "Expected object table");

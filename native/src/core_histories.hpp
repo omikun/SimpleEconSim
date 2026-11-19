@@ -21,12 +21,14 @@ public:
                            int64_t quantity, double value);
     void set_trade_values(Row region, double exports, double imports);
     void set_food_purchased(World& world, Row region, int64_t units);
+    void set_production(Row region, uint32_t good, double units);
 private:
     struct Constant { Row items; double value; bool floating; };
     struct Good {
         uint32_t id;
         Row population, hungry, cash, inventory, per_capita, gini, price, production, gdp;
         Row recipe;
+        double production_this_turn = 0;
     };
     struct Region {
         bool active;

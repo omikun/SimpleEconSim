@@ -27,6 +27,7 @@ public:
     bool local_market_enabled = false;
     bool regional_trade_enabled = false;
     bool forex_enabled = false;
+    bool production_enabled = false;
     Actors actors;
     Regions regions;
     std::vector<Row> bank_objects;
