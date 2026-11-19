@@ -16,9 +16,13 @@ void boolean(World& world, Row dict, std::string_view key, bool value) {
     world.dictionary_put(dict, key, row);
 }
 }
-void FarmOpening::save(World& world) const {
+void FarmOpening::save(World& world) {
     for (Row region = 0; region < world.regions.objects.size(); ++region) {
-        if (preinitialized[region]) continue;
+        if (saved[region]) continue;
+        if (preinitialized[region]) {
+            saved[region] = true;
+            continue;
+        }
         Row book = world.new_dictionary();
         Row reservations = world.new_dictionary();
         for (const auto& farm : farms) {
@@ -78,6 +82,7 @@ void FarmOpening::save(World& world) const {
         boolean(world, feasibility, "balanced_mode_requires_postharvest_phase", !balanced[region] || phase == 7 || phase == 8 || phase == 9);
         world.dictionary_put(initialization, "feasibility", feasibility);
         world.set_attribute(object, "food_initialization", initialization);
+        saved[region] = true;
     }
 }
 }

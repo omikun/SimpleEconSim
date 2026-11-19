@@ -102,7 +102,7 @@ void CoreHistories::sample_goods(World& world, Nutrition& nutrition, const Actor
         const double price = good.recipe == missing ? 0 :
             world.source.numeric(world.dictionary(good.recipe, "price"));
         append(world, good.price, price);
-        append(world, good.production, good.production_this_turn, false);
+        append(world, good.production, good.production_this_turn);
         const double nominal_output = good.gdp == missing ? 0 : good.production_this_turn * price;
         region.gdp_this_turn += nominal_output;
         append(world, good.gdp, nominal_output);

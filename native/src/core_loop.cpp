@@ -63,7 +63,7 @@ double CoreLoop::buy_public_food(Row region, double price, const FarmMarketView&
 
 CoreLoop::CoreLoop(World& state, bool market_preview) : world(state), random(world), cache(world, random),
     opening(world), nutrition(world), consumption(world), order(world), schedule(world),
-    funds(world), banks(world, funds), institutions(world, funds), water(world), farms(world), households(world), wealth(world), charity(world, schedule), occupation(world),
+    funds(world), banks(world, funds), institutions(world, funds), water(world), farms(world), crops(world), households(world), wealth(world), charity(world, schedule), occupation(world),
     social(world), histories(world, schedule), closeout(world, schedule), work(world), actor_trace(world), market_results(world), market_sales(world),
     trade_market_sales(world),
     meal_market_preview(market_preview) {
@@ -229,9 +229,22 @@ void CoreLoop::step(RecordWriter& evidence) {
                 clear_local_goods(world, banks, order, market_results,
                                   region, turn, std::move(goods_orders), &evidence, &trade_market_sales);
             }
+            if (world.production_enabled) {
+                try { crops.begin_region(world, farms, water, region, turn); }
+                catch (const std::exception& error) {
+                    throw std::runtime_error("Crop setup failed at turn " + std::to_string(turn)
+                        + " region " + std::to_string(region) + ": " + error.what());
+                }
+            }
             work.prepare(world, nutrition, occupation, order, region, turn);
-            if (world.production_enabled)
+            if (world.production_enabled) {
+                try { crops.produce_region(world, water, work, histories, region, turn, evidence); }
+                catch (const std::exception& error) {
+                    throw std::runtime_error("Crop production failed at turn " + std::to_string(turn)
+                        + " region " + std::to_string(region) + ": " + error.what());
+                }
                 produce_independent_goods(world, cache, order, work, histories, region, turn, evidence);
+            }
             institutions.release_granary(world, nutrition, region, turn);
             if (trade_routes) trade_routes->post_exports(region, turn, &market_results);
             if (meal_market_preview) {

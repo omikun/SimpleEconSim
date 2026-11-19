@@ -1,45 +1,9 @@
 #include "work_allocation.hpp"
+#include "farm_rules.hpp"
 #include <algorithm>
-#include <cmath>
 #include <string_view>
 
 namespace coc {
-namespace {
-double work_productivity(const World& world, Row region, Row producer, uint32_t phase) {
-    Row buildings = world.attribute(world.regions.objects[region], "buildings");
-    if (buildings == missing || world.source.is_null(buildings)) return 1;
-    Row items = world.source.field(world.resolve(buildings), "items");
-    const uint64_t producer_id = world.actors.ids[producer];
-    double result = 1;
-    for (uint32_t i = 0; i < world.source.nodes[items].count; ++i) {
-        Row building = world.resolve(world.source.child(items, i));
-        Row name_row = world.attribute(building, "name");
-        if (name_row == missing || world.source.is_null(name_row)) continue;
-        std::string_view name = world.source.string(name_row);
-        if (name.size() > 10 && name.substr(name.size() - 10) == "_prototype")
-            name = name.substr(0, name.size() - 10);
-        const bool boosts = name == "seed_drills" ? phase < 6 :
-                            name == "mechanized_harvesting" ? phase < 8 : false;
-        if (!boosts) continue;
-        Row owner = world.attribute(building, "private_owner_id");
-        if (owner != missing && !world.source.is_null(owner)
-                && world.source.integer(owner) != producer_id) continue;
-        Row bonuses = world.attribute(building, "production_bonuses");
-        if (bonuses == missing || world.source.is_null(bonuses)) continue;
-        Row bonus_items = world.source.field(world.resolve(bonuses), "items");
-        for (uint32_t j = 0; j < world.source.nodes[bonus_items].count; ++j) {
-            Row entry = world.source.child(bonus_items, j);
-            Row good = world.source.child(entry, 0);
-            if (world.source.nodes[good].tag != 'o') continue;
-            Row good_name = world.attribute(world.resolve(good), "name");
-            if (good_name != missing && world.source.string(good_name) == "food")
-                result *= std::max(1.0, world.source.numeric(world.source.child(entry, 1)));
-        }
-    }
-    return result;
-}
-}
-
 WorkAllocation::WorkAllocation(const World& world) {
     auto& source = world.source;
     auto scalar = [&](Row object, std::string_view name, double fallback = 0) {
@@ -83,6 +47,14 @@ WorkAllocation::WorkAllocation(const World& world) {
     farm_assignments.resize(human.size());
     for (Row region = 0; region < rows.size(); ++region)
         rows[region].reserve(world.regions.actor_offsets[region + 1] - world.regions.actor_offsets[region]);
+}
+double WorkAllocation::farm_hours(Row region, Row farm_key) const {
+    double total = 0;
+    for (Row actor : rows.at(region)) {
+        auto found = farm_assignments[actor].find(farm_key);
+        if (found != farm_assignments[actor].end()) total += found->second;
+    }
+    return total;
 }
 void WorkAllocation::prepare(const World& world, const Nutrition& nutrition, const OccupationEntry& occupation,
                               const ActorOrder& order, Row region, uint64_t turn) {
@@ -148,7 +120,7 @@ void WorkAllocation::prepare(const World& world, const Nutrition& nutrition, con
             const Row producer = employer_row == missing ? operator_row : employer_row;
             needs.push_back({key, operator_row, employer_row,
                              world.source.numeric(area) * work_per_area
-                                / work_productivity(world, region, producer, phase)});
+                                / crop_work_productivity(world, region, producer, phase)});
         }
     }
     for (Row actor : eligible) {

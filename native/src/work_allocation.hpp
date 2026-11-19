@@ -16,6 +16,7 @@ public:
     double available_hours(Row actor) const { return available[actor]; }
     double engineering_hours(Row actor) const { return engineering[actor]; }
     double main_hours(Row actor) const { return main_work[actor]; }
+    double farm_hours(Row region, Row farm_key) const;
 private:
     std::vector<double> birth, founding_age, health, engineering_share, travel, workday;
     std::vector<uint64_t> engineering_turn, arrival_turn;
