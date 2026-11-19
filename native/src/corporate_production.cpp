@@ -120,15 +120,16 @@ void produce_corporation_actor(World& world, RandomCache& random, const WorkAllo
             if (random.uniform() < chance) ++successful_slots;
         if (!successful_slots) return;
         const double inputs_used = input_count * successful_slots;
-        if (input_count > 0) world.actors.inventory[begin + input_good] -= inputs_used;
         double units = static_cast<int64_t>(successful_slots * per_slot);
         if (output == "prepared_food" && input_count > 0) units = std::min(units, inputs_used);
         if (units <= 0) {
             evidence << "{\"turn\":" << turn << ",\"kind\":\"corporation_production_zero\",\"actor_id\":"
                      << world.actors.ids[firm_row] << ",\"successful_slots\":" << successful_slots
-                     << ",\"production_per_slot\":" << per_slot << ",\"inputs_used\":" << inputs_used << "}\n";
+                     << ",\"production_per_slot\":" << per_slot
+                     << ",\"inputs_not_consumed\":" << inputs_used << "}\n";
             return;
         }
+        if (input_count > 0) world.actors.inventory[begin + input_good] -= inputs_used;
         world.actors.inventory[begin + good] += units;
         histories.set_production(region, good, units);
         evidence << "{\"turn\":" << turn << ",\"kind\":\"corporation_production\",\"actor_id\":"
