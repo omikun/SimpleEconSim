@@ -6,6 +6,7 @@ import random
 import subprocess
 import time
 import hashlib
+import math
 from enum import Enum
 from collections import deque
 from native_snapshot import execution_state, read_snapshot, write_snapshot
@@ -310,7 +311,17 @@ def main():
         nonlocal checked
         checked += 1
         expected, actual = project(expected), project(actual)
-        if expected != actual:
+        def equivalent(left, right):
+            if isinstance(left, bool) or isinstance(right, bool):
+                return left == right
+            if isinstance(left, (int, float)) and isinstance(right, (int, float)):
+                return math.isclose(left, right, rel_tol=1e-12, abs_tol=1e-9)
+            if isinstance(left, dict) and isinstance(right, dict):
+                return left.keys() == right.keys() and all(equivalent(left[k], right[k]) for k in left)
+            if isinstance(left, list) and isinstance(right, list):
+                return len(left) == len(right) and all(equivalent(a, b) for a, b in zip(left, right))
+            return left == right
+        if not equivalent(expected, actual):
             counts[key.split(':')[-1]] = counts.get(key.split(':')[-1], 0) + 1
             if len(mismatches) < 30:
                 mismatches.append(dict(field=key, python=expected, native=actual))

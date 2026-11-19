@@ -341,9 +341,11 @@ void CoreLoop::step(RecordWriter& evidence) {
                     Row capacity_row = world.attribute(world.regions.objects[region], "max_agents");
                     double capacity = capacity_row == missing ? 400 : world.source.numeric(capacity_row);
                     bool starved = false;
+                    double inheritance_income = 0;
                     if (mortality.attempt(region, actor, turn, opening.costs[region], end - begin,
-                                          capacity, &starved)) {
+                                          capacity, &starved, &inheritance_income)) {
                         histories.record_death(region, starved);
+                        closeout.record_inheritance(region, inheritance_income);
                         evidence << "{\"turn\":" << turn << ",\"kind\":\"death\",\"actor_id\":"
                                  << world.actors.ids[actor] << "}\n";
                     }

@@ -4,6 +4,7 @@
 namespace coc {
 CoreCloseout::CoreCloseout(World& world, const TurnSchedule& schedule) {
     auto& source = world.source;
+    region_governments.resize(world.regions.objects.size(), missing);
     std::unordered_map<Row, Row> by_government;
     for (const auto& group : schedule.groups) {
         Row object = missing;
@@ -26,6 +27,7 @@ CoreCloseout::CoreCloseout(World& world, const TurnSchedule& schedule) {
             }
             governments.push_back(government);
         }
+        for (Row region : group.regions) region_governments[region] = inserted.first->second;
         group_governments.push_back(inserted.first->second);
     }
     // Server pair_orders use global tile order on both axes. The core profile
@@ -46,6 +48,11 @@ CoreCloseout::CoreCloseout(World& world, const TurnSchedule& schedule) {
                              world.field(desk, "other")});
         }
     }
+}
+void CoreCloseout::record_inheritance(Row region, double amount) {
+    if (amount <= 0 || region >= region_governments.size()) return;
+    Row government = region_governments[region];
+    if (government != missing) governments.at(government).pending[2] += amount;
 }
 void CoreCloseout::seal_group(World& world, size_t group, uint64_t turn) {
     Row index = group_governments.at(group);

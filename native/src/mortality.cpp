@@ -1,6 +1,7 @@
 #include "mortality.hpp"
 #include <algorithm>
 #include <cmath>
+#include <deque>
 
 namespace coc {
 namespace {
@@ -26,6 +27,125 @@ bool last_of_profession(World& world, Row region, Row actor_row, std::string_vie
     }
     return true;
 }
+double settle_estate(World& world, BankSettlement& banks, Row region, Row actor_row, uint64_t turn) {
+    auto& source = world.source;
+    Row deceased = world.actors.objects[actor_row];
+    const Row bank = world.regions.banks[region];
+    std::vector<Row> heirs;
+    std::deque<Row> pending;
+    Row descendants = world.attribute(deceased, "descendants");
+    auto append_descendants = [&](Row person) {
+        Row list = world.attribute(person, "descendants");
+        if (list == missing || source.is_null(list)) return;
+        Row items = source.field(world.resolve(list), "items");
+        for (uint32_t i = 0; i < source.nodes[items].count; ++i)
+            pending.push_back(source.child(items, i));
+    };
+    if (descendants != missing && !source.is_null(descendants)) {
+        Row items = source.field(world.resolve(descendants), "items");
+        for (uint32_t i = 0; i < source.nodes[items].count; ++i)
+            pending.push_back(source.child(items, i));
+    }
+    std::vector<uint64_t> seen;
+    while (!pending.empty()) {
+        Row reference = pending.front(); pending.pop_front();
+        Row person = world.resolve(reference);
+        Row id_cell = world.field(person, "id");
+        uint64_t id = source.integer(id_cell);
+        if (std::find(seen.begin(), seen.end(), id) != seen.end()) continue;
+        seen.push_back(id);
+        for (Row row = 0; row < world.actors.objects.size(); ++row)
+            if (world.actors.objects[row] == person && world.actors.alive[row]) {
+                heirs.push_back(row);
+                break;
+            }
+        append_descendants(person);
+    }
+
+    double estate_cash = std::max(0.0, world.actors.cash[actor_row]);
+    const double deposit = banks.deposit_balance(bank, deceased);
+    if (deposit > 0) estate_cash += banks.withdraw(world, bank, deceased, deposit,
+        {region, turn, "estate_deposit_distribution"});
+    if (!heirs.empty()) {
+        const double share = std::floor(estate_cash / heirs.size());
+        const double remainder = estate_cash - share * heirs.size();
+        for (size_t i = 0; i < heirs.size(); ++i) {
+            Row heir = heirs[i];
+            world.actors.cash[heir] += share + (i == 0 ? remainder : 0);
+            world.actors.cash_floating[heir] = true;
+        }
+    } else {
+        Row institution = world.field(world.regions.objects[region], "_institutions");
+        Row government = world.field(institution, "gov");
+        double government_receipt = 0;
+        if (!source.is_null(government)) {
+            Row gov_agent = world.resolve(world.field(world.resolve(government), "agent"));
+            double probate = 0;
+            Row rate = world.attribute(world.resolve(government), "probate_fee_rate");
+            if (rate != missing && !source.is_null(rate)) probate = source.numeric(rate);
+            government_receipt = estate_cash * std::clamp(probate, 0.0, 1.0);
+            banks.change_cash(world, bank, gov_agent, government_receipt);
+            Row charity = world.field(institution, "charity");
+            if (source.is_null(charity)) {
+                double remainder = estate_cash * (1 - std::clamp(probate, 0.0, 1.0));
+                banks.change_cash(world, bank, gov_agent, remainder);
+                government_receipt += remainder;
+            }
+            else banks.change_cash(world, bank, world.resolve(world.field(world.resolve(charity), "agent")),
+                                   estate_cash * (1 - std::clamp(probate, 0.0, 1.0)));
+        }
+        world.actors.cash[actor_row] = 0;
+        world.actors.cash_floating[actor_row] = true;
+        const uint32_t begin = world.actors.inventory_offsets[actor_row];
+        const uint32_t end = world.actors.inventory_offsets[actor_row + 1];
+        if (!source.is_null(government)) {
+            Row institution = world.field(world.regions.objects[region], "_institutions");
+            Row gov = world.resolve(world.field(world.resolve(world.field(institution, "gov")), "agent"));
+            for (Row row = 0; row < world.actors.objects.size(); ++row) if (world.actors.objects[row] == gov) {
+                const uint32_t gov_begin = world.actors.inventory_offsets[row];
+                for (uint32_t good = 0; good < end - begin; ++good)
+                    world.actors.inventory[gov_begin + good] += world.actors.inventory[begin + good];
+                break;
+            }
+        }
+        for (uint32_t good = 0; good < end - begin; ++good) world.actors.inventory[begin + good] = 0;
+        return government_receipt;
+    }
+    world.actors.cash[actor_row] = 0;
+    world.actors.cash_floating[actor_row] = true;
+
+    const uint32_t begin = world.actors.inventory_offsets[actor_row];
+    const uint32_t end = world.actors.inventory_offsets[actor_row + 1];
+    for (uint32_t good = 0; good < end - begin; ++good) {
+        double amount = world.actors.inventory[begin + good];
+        if (amount <= 0) continue;
+        if (!heirs.empty()) {
+            std::vector<Row> recipients;
+            for (Row heir : heirs) {
+                Row output = world.field(world.actors.objects[heir], "output");
+                Row schema = source.field(source.root, "goods");
+                for (uint32_t j = 0; j < source.nodes[schema].count; ++j) {
+                    Row entry = source.child(schema, j);
+                    if (source.string(source.field(entry, "name")) == good_name(world, output)
+                            && source.integer(source.field(entry, "value")) == good) {
+                        recipients.push_back(heir);
+                        break;
+                    }
+                }
+            }
+            if (recipients.empty()) recipients = heirs;
+            const double share = std::floor(amount / recipients.size());
+            const double remainder = amount - share * recipients.size();
+            for (size_t i = 0; i < recipients.size(); ++i) {
+                Row heir = recipients[i];
+                const uint32_t cell = world.actors.inventory_offsets[heir] + good;
+                world.actors.inventory[cell] += share + (i == 0 ? remainder : 0);
+            }
+        }
+        world.actors.inventory[begin + good] = 0;
+    }
+    return 0;
+}
 }
 
 Mortality::Mortality(World& state, RandomCache& random_cache, Nutrition& nutrition_state,
@@ -34,8 +154,10 @@ Mortality::Mortality(World& state, RandomCache& random_cache, Nutrition& nutriti
 
 bool Mortality::attempt(Row region, Row actor_row, uint64_t turn,
                         double cost_of_living, size_t current_population,
-                        double carrying_capacity, bool* died_of_starvation) {
+                        double carrying_capacity, bool* died_of_starvation,
+                        double* government_inheritance) {
     if (died_of_starvation) *died_of_starvation = false;
+    if (government_inheritance) *government_inheritance = 0;
     if (!world.actors.alive[actor_row]) return false;
     Row object = world.actors.objects[actor_row];
     world.set_attribute(object, "died_of_starvation", world.source.add_boolean(false));
@@ -96,6 +218,8 @@ bool Mortality::attempt(Row region, Row actor_row, uint64_t turn,
         world.set_attribute(object, "died_of_starvation", world.source.add_boolean(true));
         if (died_of_starvation) *died_of_starvation = true;
     }
+    double receipt = settle_estate(world, banks, region, actor_row, turn);
+    if (government_inheritance) *government_inheritance = receipt;
     return true;
 }
 }

@@ -126,7 +126,9 @@ void CoreHistories::sample_goods(World& world, Nutrition& nutrition, const Actor
                 continue;
             }
             if (output[actor] == good.id && nutrition.hunger(actor) > 0) ++hungry;
-            if (!trader[actor] && !governing && output[actor] != good.id) per_capita.add(world.actors.inventory[offset + good.id]);
+            if (!trader[actor] && world.actors.alive[actor] && !governing
+                    && output[actor] != good.id)
+                per_capita.add(world.actors.inventory[offset + good.id]);
             if (trader[actor] || !world.actors.alive[actor] || output[actor] != good.id) continue;
             if (corporate[actor] || !governing) cash += world.actors.cash[actor];
             if (!governing) inventory += world.actors.inventory[offset + good.id];

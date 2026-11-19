@@ -624,7 +624,8 @@ void InstitutionFood::distribute_welfare(World& world, Nutrition& nutrition, con
     selected.clear();
     for (auto i = world.regions.actor_offsets[row]; i < world.regions.actor_offsets[row + 1]; ++i) {
         Row actor = order.rows[i];
-        if (nutrition.hunger(actor) > 0 && !corporations[actor]) selected.push_back(actor);
+        if (world.actors.alive[actor] && nutrition.hunger(actor) > 0 && !corporations[actor])
+            selected.push_back(actor);
     }
     if (selected.empty()) return;
     double amount = excess / selected.size(), total = 0;
