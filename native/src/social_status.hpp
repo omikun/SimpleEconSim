@@ -7,6 +7,7 @@ class SocialStatus {
 public:
     explicit SocialStatus(const World& world);
     void update(const World& world, Row region);
+    void mark_trader_exited(Row actor) { flags.at(actor) &= ~Trader; }
     void save(World& world) const;
     Row distribution(World& world, const ActorOrder& order, Row region) const;
     double commons(Row region) const { return commons_access.at(region); }

@@ -22,6 +22,7 @@ public:
     void set_trade_values(Row region, double exports, double imports);
     void set_food_purchased(World& world, Row region, int64_t units);
     void set_production(Row region, uint32_t good, double units);
+    void mark_trader_exited(Row actor) { trader.at(actor) = false; }
 private:
     struct Constant { Row items; double value; bool floating; };
     struct Good {
