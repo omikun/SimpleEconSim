@@ -37,11 +37,12 @@ double effort(World& world, Row worker, Row firm, uint64_t firm_id, double main_
     }
     hours = std::clamp(hours, 0.0, 16.0);
     pace = std::clamp(pace, .25, 2.0);
-    const double fatigue = std::clamp(scalar(world, worker, "work_fatigue"), 0.0, 4.0);
+    const double stored_fatigue = scalar(world, worker, "work_fatigue");
+    const double fatigue = std::clamp(stored_fatigue, 0.0, 4.0);
     const double pace_factor = std::min(1.25, pace) + std::max(0.0, pace - 1.25) * .15;
     const double result = shift_multiplier(hours) * pace_factor * std::max(.4, 1 - fatigue * .20)
                         * std::max(0.0, main_work);
-    const double next_fatigue = std::max(0.0, fatigue + std::max(0.0, hours - 8) * .025
+    const double next_fatigue = std::max(0.0, stored_fatigue + std::max(0.0, hours - 8) * .025
                                         + std::max(0.0, pace - 1) * .20 - .05);
     world.set_attribute(worker, "work_fatigue", world.source.add_number(next_fatigue));
     world.set_attribute(worker, "workplace_accident",
