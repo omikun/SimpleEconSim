@@ -44,6 +44,14 @@ double recipe_number(World& world, Row recipe, std::string_view key, double fall
     Row value = world.dictionary_find(recipe, key);
     return value == missing || world.source.is_null(value) ? fallback : world.source.numeric(value);
 }
+double tenure_factor(World& world, Row actor, std::string_view output, uint64_t turn) {
+    auto current = enum_name(world, world.field(actor, "output"));
+    if (current != output) return 1;
+    Row switched = world.attribute(actor, "last_career_switch");
+    double last = switched == missing || world.source.is_null(switched)
+        ? 0 : world.source.numeric(switched);
+    return 1 + std::min(.20, .02 * std::max(0.0, double(turn) - last));
+}
 bool recipe_flag(World& world, Row recipe, std::string_view key) {
     Row value = world.dictionary_find(recipe, key);
     return value != missing && world.source.nodes[value].tag == 't';
@@ -102,14 +110,16 @@ void produce_independent_goods(World& world, RandomCache& random, const ActorOrd
         if (draw >= chance) continue;
         if (input_count > 0) world.actors.inventory[begin + input_good] -= input_count;
         const double terrain = terrain_factor(world, region, output);
-        double units = std::nearbyint(base_output * terrain);
+        const double tenure = tenure_factor(world, object, output, turn);
+        double units = std::nearbyint(base_output * terrain * tenure);
         if (output == "prepared_food" && input_count > 0) units = std::min(units, input_count);
         if (units <= 0) continue;
         world.actors.inventory[output_cell] += units;
         histories.set_production(region, good, units);
         evidence << "{\"turn\":" << turn << ",\"kind\":\"independent_production\",\"actor_id\":"
                  << world.actors.ids[actor] << ",\"good\":\"" << output << "\",\"units\":" << units
-                 << ",\"draw\":" << draw << ",\"probability\":" << chance << "}\n";
+                 << ",\"draw\":" << draw << ",\"probability\":" << chance
+                 << ",\"tenure_multiplier\":" << tenure << "}\n";
     }
 }
 }
