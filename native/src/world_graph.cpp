@@ -166,6 +166,10 @@ Row World::object_of_type(std::string_view type) const {
     if (match == missing) throw std::runtime_error("Missing singleton type");
     return match;
 }
+Row World::actor_object(uint64_t id) const {
+    auto found = actor_objects_by_id.find(id);
+    return found == actor_objects_by_id.end() ? missing : found->second;
+}
 Row World::graph_root() const {
     return source.field(source.field(source.field(source.root, "state"), "graph"), "root");
 }

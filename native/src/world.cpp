@@ -74,7 +74,11 @@ void World::validate() {
     for (uint32_t i = 0; i < source.nodes[list].count; ++i) {
         Row object = source.child(list, i);
         require(source.integer(source.field(object, "id")) == i, "Invalid object table identity");
-        source.string(source.field(object, "type"));
+        auto type = source.string(source.field(object, "type"));
+        if (type == "agent.Agent") {
+            Row id = source.field(source.field(object, "fields"), "id");
+            actor_objects_by_id.emplace(source.integer(id), object);
+        }
         objects.push_back(object);
     }
     // References can be forward or cyclic. Validate only after the table exists.

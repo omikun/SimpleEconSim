@@ -109,6 +109,57 @@ FarmOpening::FarmOpening(World& world) : food(commodity(world, "food")) {
         profession.push_back(commodity(world, name));
     }
 }
+void FarmOpening::settle_succession(World& world) {
+    auto& source = world.source;
+    std::unordered_map<uint64_t, Row> actors;
+    for (Row row = 0; row < world.actors.ids.size(); ++row)
+        actors.emplace(world.actors.ids[row], row);
+    for (Row region = 0; region < world.regions.objects.size(); ++region) {
+        Row tile = world.regions.objects[region];
+        Row farms = world.attribute(tile, "farms");
+        if (farms == missing || source.is_null(farms)) continue;
+        Row entries = source.field(world.resolve(farms), "items");
+        for (uint32_t i = 0; i < source.nodes[entries].count; ++i) {
+            Row pair = source.child(entries, i);
+            Row farm = source.child(pair, 1);
+            uint64_t operator_id = source.integer(world.dictionary(farm, "operator_id"));
+            auto operator_row = actors.find(operator_id);
+            if (operator_row != actors.end() && world.actors.alive[operator_row->second]) continue;
+            Row former = operator_row == actors.end()
+                ? world.actor_object(operator_id)
+                : world.actors.objects[operator_row->second];
+            if (former == missing) continue;
+            uint64_t successor_id = UINT64_MAX;
+            for (Row actor = 0; actor < world.actors.ids.size(); ++actor) {
+                Row object = world.actors.objects[actor];
+                if (!world.actors.alive[actor] || world.flag(object, "is_corporation")
+                        || world.flag(object, "is_government")) continue;
+                Row parent = world.attribute(object, "parent");
+                if (parent == missing || source.is_null(parent) || world.resolve(parent) != former) continue;
+                successor_id = std::min(successor_id, world.actors.ids[actor]);
+            }
+            if (successor_id == UINT64_MAX) {
+                std::string plot_id(source.string(world.dictionary(farm, "plot_id")));
+                Row tenure = world.field(tile, "tenure");
+                Row plot_list = source.field(world.resolve(world.field(tenure, "plots")), "items");
+                for (uint32_t j = 0; j < source.nodes[plot_list].count; ++j) {
+                    Row plot = world.resolve(source.child(plot_list, j));
+                    Row id = world.field(plot, "plot_id");
+                    if (source.string(id) != plot_id) continue;
+                    uint64_t lord_id = source.integer(world.field(plot, "lord_id"));
+                    auto lord = actors.find(lord_id);
+                    if (lord != actors.end() && world.actors.alive[lord->second]) {
+                        successor_id = lord_id;
+                    }
+                    break;
+                }
+            }
+            if (successor_id == UINT64_MAX) continue;
+            world.dictionary_put(farm, "operator_id", source.add_integer(int64_t(successor_id)));
+            world.dictionary_put(farm, "employer_id", source.add_null());
+        }
+    }
+}
 bool FarmOpening::can_operate(const World& world, Row actor, Row region, std::string_view id) const {
     std::string context = "actor state";
     try {
