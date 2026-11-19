@@ -11,6 +11,44 @@ from collections import deque
 from native_snapshot import execution_state, read_snapshot, write_snapshot
 
 
+def seed_corporate_workshop(tiles, shift_hours):
+    from goods import Goods
+
+    candidates = [tile for tile in tiles if not tile.wilderness and Goods.furniture in tile.recipes]
+    for tile in candidates:
+        workers = [agent for agent in tile.agents
+                   if agent.alive and not agent.is_government and not agent.is_corporation
+                   and not agent.is_trader and not agent.is_native_child
+                   and agent.output not in (Goods.food, Goods.gov, Goods.none)
+                   and getattr(agent, 'employer', None) is None]
+        firms = [agent for agent in tile.agents
+                 if agent.output == Goods.furniture and not agent.is_government and not agent.is_trader]
+        if len(workers) < 3 or not firms:
+            continue
+
+        firm = firms[0]
+        selected = workers[:3]
+        firm.is_corporation = True
+        firm.company_name = 'Parity Furniture Works'
+        firm.employees = list(selected)
+        firm.output = Goods.furniture
+        firm.shift_hours = shift_hours
+        firm.machinery_level = 1.0
+        firm.broken_machinery = 0.0
+        firm.cash = 1000.0
+        firm.inv_set(Goods.wood, 500)
+        firm.inv_set(Goods.furniture, 0)
+        firm.business_closed = False
+        for worker in selected:
+            worker.employer = firm
+            worker.work_fatigue = 0.0
+            worker.is_striking = False
+            worker.in_revolt = False
+        tile._native_corp_fixture = {'firm': firm.id, 'workers': [worker.id for worker in selected]}
+        return
+    raise AssertionError('Could not seed corporate workshop')
+
+
 def seed_market_charters(tiles, regional_trade):
     from goods import Goods
     from market_concessions import submit_concession_petition
@@ -122,18 +160,29 @@ def main():
     market_profile = parser.add_mutually_exclusive_group()
     market_profile.add_argument('--local-market', action='store_true', help='Enable the local market only.')
     market_profile.add_argument('--market-trade', action='store_true', help='Enable local markets, regional trade and FX.')
+    market_profile.add_argument('--production', action='store_true', help='Enable production and seed a corporate workshop.')
+    parser.add_argument('--corporate-shift-hours', type=float, default=8.0,
+                        help='Set the workshop shift length; requires --production.')
     parser.add_argument('--executable', type=Path, default=Path('tmp/native-game/coc-native'))
     parser.add_argument('--output', type=Path, required=True)
     args = parser.parse_args()
+    if args.corporate_shift_hours <= 0:
+        parser.error('--corporate-shift-hours must be positive')
+    if args.corporate_shift_hours != 8.0 and not args.production:
+        parser.error('--corporate-shift-hours requires --production')
     from sim_server.sim_server import SimServer
     from simulation_semantics import canonical_state
-    from world_config import GAMEPLAY_FLAGS_VERSION
+    from world_config import GAMEPLAY_FLAGS_VERSION, resolve_gameplay_flags
     from goods import Goods
     from check_native_trace import check
-    profile = 'market_trade' if args.market_trade else 'isolate:local_market' if args.local_market else 'core'
-    market_enabled = profile != 'core'
+    profile = ('market_trade' if args.market_trade else 'isolate:local_market' if args.local_market
+               else 'isolate:production' if args.production else 'core')
+    market_enabled = profile in ('isolate:local_market', 'market_trade')
     server = SimServer(seed=args.seed, terrain_seed=args.seed, nation_seed=args.seed,
-                       topology='hex', gameplay_profile=profile, trace_enabled=False)
+                       topology='hex', gameplay_profile=profile,
+                       gameplay_flags=resolve_gameplay_flags(profile=profile), trace_enabled=False)
+    if args.production:
+        seed_corporate_workshop(server.tiles, args.corporate_shift_hours)
     if args.charters:
         seed_market_charters(server.tiles, args.market_trade)
     if args.cargo:
@@ -249,6 +298,10 @@ def main():
                          '_start_cash', '_start_deposits', '_delta_cash', '_delta_deposits'):
                 compare(f'{actor.id}:{name}', getattr(actor, name), row[name])
             compare(f'{actor.id}:social_class', actor.social_class, row['social_class'])
+            if getattr(actor, 'is_corporation', False):
+                for name in ('machinery_level', 'broken_machinery', 'surplus_value_extracted',
+                             'rate_of_exploitation', 'is_corporation', 'alive', 'last_reproduction'):
+                    compare(f'{actor.id}:{name}', getattr(actor, name, None), row.get(name))
             for wallet in ('inventory', 'inventory_foreign', 'inventory_export'):
                 compare(f'{actor.id}:{wallet}', list(getattr(actor, wallet)), objects[row[wallet]['ref']]['items'])
     def decode(value):
@@ -361,6 +414,8 @@ def main():
                   emergency_food_fixture=args.emergency_food,
                   emergency_food_levy_fixture=args.emergency_food_levy,
                   storage_overflow_fixture=args.storage_overflow,
+                  corporate_workshop_fixture=args.production,
+                  corporate_shift_hours=args.corporate_shift_hours if args.production else None,
                   python_seconds=python_seconds, compared_domain_fields_equal=not counts,
                   domain_comparisons=checked, executable_sha256=hashlib.sha256(args.executable.read_bytes()).hexdigest(),
                   python_rng_equal=rng_equal, mismatch_counts=counts, first_mismatches=mismatches,
