@@ -290,6 +290,30 @@ def main():
             counts[key.split(':')[-1]] = counts.get(key.split(':')[-1], 0) + 1
             if len(mismatches) < 30:
                 mismatches.append(dict(field=key, python=expected, native=actual))
+
+    def actor_id(value):
+        if value is None or value == {'enum': 'NoneType', 'name': 'None'}:
+            return None
+        if isinstance(value, dict) and set(value) == {'ref'}:
+            return objects[value['ref']]['fields']['id']
+        return None
+
+    def employee_ids(value):
+        rows = objects[value['ref']]['items']
+        return [actor_id(item) for item in rows]
+
+    def extra_field(row, name):
+        if name in row:
+            return row[name]
+        extra = row.get('_extra_attrs')
+        if not isinstance(extra, dict) or 'ref' not in extra:
+            return None
+        entries = objects[extra['ref']]['items']
+        for key, value in entries:
+            if key == name:
+                return value
+        return None
+
     for tile in server.tiles:
         for actor in tile.agents:
             row = fields[actor.id]
@@ -300,8 +324,16 @@ def main():
             compare(f'{actor.id}:social_class', actor.social_class, row['social_class'])
             if getattr(actor, 'is_corporation', False):
                 for name in ('machinery_level', 'broken_machinery', 'surplus_value_extracted',
-                             'rate_of_exploitation', 'is_corporation', 'alive', 'last_reproduction'):
+                             'rate_of_exploitation', 'is_corporation', 'alive', 'last_reproduction',
+                             'shift_hours', 'wage', 'safety_investment'):
                     compare(f'{actor.id}:{name}', getattr(actor, name, None), row.get(name))
+                actual_employees = employee_ids(row['employees'])
+                compare(f'{actor.id}:employees', [worker.id for worker in actor.employees], actual_employees)
+            if getattr(actor, 'employer', None) is not None:
+                compare(f'{actor.id}:employer', actor.employer.id, actor_id(row.get('employer')))
+            if hasattr(actor, 'work_fatigue'):
+                compare(f'{actor.id}:work_fatigue', actor.work_fatigue,
+                        extra_field(row, 'work_fatigue'))
             for wallet in ('inventory', 'inventory_foreign', 'inventory_export'):
                 compare(f'{actor.id}:{wallet}', list(getattr(actor, wallet)), objects[row[wallet]['ref']]['items'])
     def decode(value):
