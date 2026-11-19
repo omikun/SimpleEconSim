@@ -157,10 +157,12 @@ def main():
     parser.add_argument('--emergency-food', action='store_true', help='Exercise emergency public food procurement, levy and aid.')
     parser.add_argument('--emergency-food-levy', action='store_true', help='Exercise emergency food levies and granary releases.')
     parser.add_argument('--storage-overflow', action='store_true', help='Exercise food and prepared-food storage limits.')
-    market_profile = parser.add_mutually_exclusive_group()
-    market_profile.add_argument('--local-market', action='store_true', help='Enable the local market only.')
-    market_profile.add_argument('--market-trade', action='store_true', help='Enable local markets, regional trade and FX.')
-    market_profile.add_argument('--production', action='store_true', help='Enable production and seed a corporate workshop.')
+    native_profile = parser.add_mutually_exclusive_group()
+    native_profile.add_argument('--local-market', action='store_true', help='Enable the local market only.')
+    native_profile.add_argument('--market-trade', action='store_true', help='Enable local markets, regional trade and FX.')
+    native_profile.add_argument('--production', action='store_true', help='Enable production and seed a corporate workshop.')
+    native_profile.add_argument('--household-lifecycle', action='store_true',
+                                help='Run the isolated household lifecycle profile for population parity.')
     parser.add_argument('--corporate-shift-hours', type=float, default=8.0,
                         help='Set the workshop shift length; requires --production.')
     parser.add_argument('--executable', type=Path, default=Path('tmp/native-game/coc-native'))
@@ -176,11 +178,29 @@ def main():
     from goods import Goods
     from check_native_trace import check
     profile = ('market_trade' if args.market_trade else 'isolate:local_market' if args.local_market
-               else 'isolate:production' if args.production else 'core')
+               else 'isolate:production' if args.production else
+               'isolate:household_lifecycle' if args.household_lifecycle else 'core')
     market_enabled = profile in ('isolate:local_market', 'market_trade')
     server = SimServer(seed=args.seed, terrain_seed=args.seed, nation_seed=args.seed,
                        topology='hex', gameplay_profile=profile,
                        gameplay_flags=resolve_gameplay_flags(profile=profile), trace_enabled=False)
+    lifecycle_template = None
+    if args.household_lifecycle:
+        from agent import Agent, _agentid_counter
+        counter = _agentid_counter[0]
+        lifecycle_template = Agent(0)
+        _agentid_counter[0] = counter
+        lifecycle_template.id = 0
+        for tile in server.tiles:
+            if tile.wilderness:
+                continue
+            for person in tile.agents:
+                if person.is_government or person.is_corporation:
+                    continue
+                person.inv_set(Goods.food, 400)
+                person.energy_reserve_kcal = 160000.0
+                person.calorie_deficit_kcal = 0.0
+                person.hungry_steps = 0.0
     if args.production:
         seed_corporate_workshop(server.tiles, args.corporate_shift_hours)
     if args.charters:
@@ -239,6 +259,10 @@ def main():
                 tile.bank.Deposit(person, min(person.cash, 20.0))
     def state_at(turn):
         extra = {'turn': turn}
+        if lifecycle_template is not None:
+            extra['native_agent_template'] = lifecycle_template
+            from agent import _agentid_counter
+            extra['native_agent_id_counter'] = _agentid_counter[0]
         if args.market_trade:
             extra.update(currencies=server.currencies, pair_orders=server.pair_orders,
                          nation_history=server._nation_history)
@@ -316,7 +340,10 @@ def main():
 
     for tile in server.tiles:
         for actor in tile.agents:
-            row = fields[actor.id]
+            row = fields.get(actor.id)
+            if row is None:
+                compare(f'{actor.id}:actor_presence', True, False)
+                continue
             for name in ('cash', 'hungry_steps', 'energy_reserve_kcal', 'calorie_deficit_kcal',
                          'last_calories_eaten', 'consumption_multiplier', 'last_career_switch', 'livelihood_started_turn',
                          '_start_cash', '_start_deposits', '_delta_cash', '_delta_deposits'):
@@ -436,7 +463,10 @@ def main():
             compare(f'{tile.name}:{destination}:forex_log', desk.log, decode(native_desk['log']))
     for tile in server.tiles:
         for actor in tile.agents:
-            compare(f'{actor.id}:primary_livelihood', getattr(actor.primary_livelihood, 'name', None), decode(fields[actor.id]['primary_livelihood']))
+            row = fields.get(actor.id)
+            if row is not None:
+                compare(f'{actor.id}:output', getattr(actor.output, 'name', None), decode(row['output']))
+                compare(f'{actor.id}:primary_livelihood', getattr(actor.primary_livelihood, 'name', None), decode(row['primary_livelihood']))
     saved = root['python_rng']['tuple']
     rng_equal = (saved[0], tuple(saved[1]['tuple']), saved[2]) == random.getstate()
     trace = check(str(target) + '.records.jsonl')

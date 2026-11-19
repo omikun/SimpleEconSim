@@ -70,6 +70,21 @@ Water::Water(World& world) {
         }
         for (auto& right : region.rights) right.plot = remap[right.plot];
         region.plots = std::move(ordered_plots);
+        // CoreLoop is rebuilt after population changes. Preserve the latest
+        // saved allocations until the next turn recalculates them; otherwise
+        // the final save after a rebuild overwrites valid water with zeros.
+        Row saved_allocations = world.attribute(object, "water_allocations");
+        if (saved_allocations != missing && !source.is_null(saved_allocations)) {
+            Row entries = source.field(world.resolve(saved_allocations), "items");
+            for (uint32_t i = 0; i < source.nodes[entries].count; ++i) {
+                Row entry = source.child(entries, i);
+                std::string_view id = source.string(source.child(entry, 0));
+                auto plot = std::find_if(region.plots.begin(), region.plots.end(),
+                    [&](const Plot& candidate) { return candidate.id == id; });
+                if (plot != region.plots.end())
+                    plot->units = source.numeric(source.child(entry, 1));
+            }
+        }
         regions.push_back(std::move(region));
     }
 }

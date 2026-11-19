@@ -65,10 +65,12 @@ double CoreLoop::buy_public_food(Row region, double price, const FarmMarketView&
 
 CoreLoop::CoreLoop(World& state, bool market_preview) : world(state), random(world), cache(world, random),
     opening(world), nutrition(world), consumption(world), order(world), schedule(world),
-    funds(world), banks(world, funds), institutions(world, funds), water(world), farms(world), crops(world), households(world), wealth(world), charity(world, schedule), occupation(world),
+    funds(world), banks(world, funds), institutions(world, funds), water(world), farms(world), crops(world), households(world), wealth(world),
+    reproduction(world, random, cache, nutrition, funds, banks, wealth),
+    mortality(world, cache, nutrition, banks, wealth), charity(world, schedule), occupation(world),
     social(world), histories(world, schedule), closeout(world, schedule), work(world), actor_trace(world), market_results(world), market_sales(world),
     trade_market_sales(world),
-    meal_market_preview(market_preview) {
+    meal_market_preview(market_preview), household_lifecycle_enabled(world.household_lifecycle_enabled) {
     if (meal_market_preview) {
         Row goods = world.source.field(world.source.root, "goods");
         for (uint32_t i = 0; i < world.source.nodes[goods].count; ++i) {
@@ -302,6 +304,7 @@ void CoreLoop::step(RecordWriter& evidence) {
             cache.reset();
             auto begin = world.regions.actor_offsets[region];
             auto end = world.regions.actor_offsets[region + 1];
+            size_t next_agents_count = 0;
             for (auto i = begin; i < end; ++i) {
                 Row actor = order.rows[i];
                 for (const auto& use : consumption.consume_nonfood(world, actor, cache)) {
@@ -312,6 +315,40 @@ void CoreLoop::step(RecordWriter& evidence) {
                     evidence << "{\"turn\":" << turn << ",\"kind\":\"meal\",\"actor_id\":" << meal->actor_id
                              << ",\"eaten\":" << meal->eaten << ",\"deficit_after\":" << meal->deficit_after << "}\n";
                 occupation.enter(world, actor, turn, evidence);
+                Row object = world.actors.objects[actor];
+                if (household_lifecycle_enabled && world.actors.alive[actor]
+                        && !world.flag(object, "is_corporation")
+                        && !world.flag(object, "is_government")
+                        && !world.flag(object, "military_unit_id")) {
+                    Row newborn = missing;
+                    try {
+                        newborn = reproduction.attempt(region, object, actor, turn,
+                                                       opening.costs[region], next_agents_count);
+                    } catch (const std::exception& error) {
+                        throw std::runtime_error("Birth path failed at turn " + std::to_string(turn)
+                            + " region " + std::to_string(region) + " actor "
+                            + std::to_string(world.actors.ids[actor]) + ": " + error.what());
+                    }
+                    if (newborn != missing) {
+                        order.record_birth(world, actor, newborn);
+                        households.record_birth(region, actor, newborn);
+                        histories.record_birth(world, region, newborn);
+                        ++next_agents_count;
+                        evidence << "{\"turn\":" << turn << ",\"kind\":\"birth\",\"parent_id\":"
+                                 << world.actors.ids[actor] << ",\"agent_id\":"
+                                 << world.source.integer(world.field(world.resolve(newborn), "id")) << "}\n";
+                    }
+                    Row capacity_row = world.attribute(world.regions.objects[region], "max_agents");
+                    double capacity = capacity_row == missing ? 400 : world.source.numeric(capacity_row);
+                    bool starved = false;
+                    if (mortality.attempt(region, actor, turn, opening.costs[region], end - begin,
+                                          capacity, &starved)) {
+                        histories.record_death(region, starved);
+                        evidence << "{\"turn\":" << turn << ",\"kind\":\"death\",\"actor_id\":"
+                                 << world.actors.ids[actor] << "}\n";
+                    }
+                }
+                if (world.actors.alive[actor]) ++next_agents_count;
             }
             institutions.distribute_welfare(world, nutrition, order, region, turn);
             emit_flows(evidence);

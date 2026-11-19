@@ -73,6 +73,9 @@ CoreHistories::CoreHistories(World& world, const TurnSchedule& schedule) {
         region.tenure = bind("tenure_log");
         region.shifts = bind("avg_shift_hours_log");
         region.infants = bind("infant_fatalities_log");
+        region.dead_population = bind("dead_pop");
+        region.dead_starved_population = bind("dead_starved_population");
+        region.cumulative_starved_deaths = last(world, region.dead_starved_population);
         Row pending_infants = world.attribute(object, "infant_fatalities_this_turn");
         if (pending_infants != missing) region.pending_infants = source.integer(pending_infants);
         region.faction_support = bind("faction_support_log"); region.faction_grievance = bind("faction_grievance_log");
@@ -118,8 +121,6 @@ CoreHistories::CoreHistories(World& world, const TurnSchedule& schedule) {
             for (auto actor = world.regions.actor_offsets[row]; actor < world.regions.actor_offsets[row + 1]; ++actor)
                 if (world.actors.alive[actor] && world.flag(world.actors.objects[actor], "in_workhouse")) ++confined;
             constant("workhouse_inmates_log", confined, false);
-            constant("dead_pop", 0, false);
-            constant("dead_starved_population", last(world, bind("dead_starved_population")), false);
         }
         Row goods = source.field(world.resolve(world.field(object, "goods")), "items");
         Row recipes = source.field(world.resolve(world.field(object, "recipes")), "items");

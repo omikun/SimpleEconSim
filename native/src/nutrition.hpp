@@ -20,9 +20,21 @@ public:
     void save(World& world) const;
     double hunger(Row actor) const { return columns[Hunger][actor]; }
     double reserve(Row actor) const { return columns[EnergyReserve][actor]; }
+    double deficit(Row actor) const { return columns[Deficit][actor]; }
+    double baseline_need(Row actor) const { return columns[BaselineNeed][actor]; }
+    double deficit_fraction(Row actor) const {
+        const double reserve_value = std::max(0.0, columns[EnergyReserve][actor]);
+        const double effective_need = std::max(1.0, columns[BaselineNeed][actor])
+            * (0.65 + 0.35 * std::min(1.0, reserve_value / 40000.0));
+        return std::clamp(columns[Deficit][actor] / effective_need, 0.0, 1.0);
+    }
     double appetite(Row actor) const;
     double basic(Row actor) const;
     double food_units(const World& world, Row actor) const { return world.actors.inventory[world.actors.inventory_offsets[actor] + food]; }
+    void consume_food(World& world, Row actor, double amount) {
+        auto cell = world.actors.inventory_offsets[actor] + food;
+        world.actors.inventory[cell] = std::max(0.0, world.actors.inventory[cell] - amount);
+    }
     double prepared_units(const World& world, Row actor) const { return world.actors.inventory[world.actors.inventory_offsets[actor] + prepared]; }
     double calories_eaten(Row actor) const { return eaten_units[actor] * 500.0; }
     void set_need(Row actor, double value) { columns[BaselineNeed][actor] = value; }

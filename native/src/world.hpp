@@ -28,6 +28,7 @@ public:
     bool regional_trade_enabled = false;
     bool forex_enabled = false;
     bool production_enabled = false;
+    bool household_lifecycle_enabled = false;
     bool actor_table_dirty = false;
     Actors actors;
     Regions regions;
