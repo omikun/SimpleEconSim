@@ -1,62 +1,11 @@
 #include "production.hpp"
+#include "corporate_production.hpp"
+#include "production_helpers.hpp"
 #include <algorithm>
 #include <cmath>
 
 namespace coc {
-namespace {
-std::string_view enum_name(World& world, Row value) {
-    value = world.resolve(value);
-    if (world.source.nodes[value].tag != 'o') return {};
-    Row name = world.source.find(value, "name");
-    if (name == missing) return {};
-    return world.source.string(name);
-}
-Row enum_id(World& world, std::string_view name) {
-    Row goods = world.source.field(world.source.root, "goods");
-    for (uint32_t i = 0; i < world.source.nodes[goods].count; ++i) {
-        Row entry = world.source.child(goods, i);
-        if (world.source.string(world.source.field(entry, "name")) == name)
-            return world.source.integer(world.source.field(entry, "value"));
-    }
-    return missing;
-}
-Row recipe_for(World& world, Row region, std::string_view output) {
-    Row recipes = world.resolve(world.field(world.regions.objects[region], "recipes"));
-    Row entries = world.source.field(recipes, "items");
-    for (uint32_t i = 0; i < world.source.nodes[entries].count; ++i) {
-        Row pair = world.source.child(entries, i);
-        if (enum_name(world, world.source.child(pair, 0)) == output)
-            return world.source.child(pair, 1);
-    }
-    return missing;
-}
-double terrain_factor(World& world, Row region, std::string_view output) {
-    Row terrain = world.resolve(world.field(world.regions.objects[region], "terrain"));
-    Row entries = world.source.field(terrain, "items");
-    for (uint32_t i = 0; i < world.source.nodes[entries].count; ++i) {
-        Row pair = world.source.child(entries, i);
-        if (enum_name(world, world.source.child(pair, 0)) == output)
-            return world.source.numeric(world.source.child(pair, 1));
-    }
-    return 1;
-}
-double recipe_number(World& world, Row recipe, std::string_view key, double fallback = 0) {
-    Row value = world.dictionary_find(recipe, key);
-    return value == missing || world.source.is_null(value) ? fallback : world.source.numeric(value);
-}
-double tenure_factor(World& world, Row actor, std::string_view output, uint64_t turn) {
-    auto current = enum_name(world, world.field(actor, "output"));
-    if (current != output) return 1;
-    Row switched = world.attribute(actor, "last_career_switch");
-    double last = switched == missing || world.source.is_null(switched)
-        ? 0 : world.source.numeric(switched);
-    return 1 + std::min(.20, .02 * std::max(0.0, double(turn) - last));
-}
-bool recipe_flag(World& world, Row recipe, std::string_view key) {
-    Row value = world.dictionary_find(recipe, key);
-    return value != missing && world.source.nodes[value].tag == 't';
-}
-}
+using namespace production_detail;
 
 void produce_independent_goods(World& world, RandomCache& random, const ActorOrder& order,
                                const WorkAllocation& work, CoreHistories& histories,
@@ -74,11 +23,16 @@ void produce_independent_goods(World& world, RandomCache& random, const ActorOrd
     }
     for (auto i = first; i < last; ++i) {
         Row actor = order.rows[i], object = world.actors.objects[actor];
-        if (!world.actors.alive[actor] || world.flag(object, "is_corporation")
-                || world.flag(object, "is_government") || world.flag(object, "is_trader")
-                || world.flag(object, "is_striking") || world.flag(object, "in_revolt")
-                || world.actors.employers[actor] != missing
+        if (!world.actors.alive[actor] || world.flag(object, "is_government")
+                || world.flag(object, "is_trader") || world.flag(object, "business_closed")
                 || world.flag(object, "military_unit_id")) continue;
+        if (world.flag(object, "is_corporation")) {
+            produce_corporation_actor(world, random, work, histories, region, actor,
+                                      producer_count, turn, evidence);
+            continue;
+        }
+        if (world.flag(object, "is_striking") || world.flag(object, "in_revolt")
+                || world.actors.employers[actor] != missing) continue;
         const std::string_view output = enum_name(world, world.field(object, "output"));
         if (output.empty() || output == "food" || output == "gov" || output == "none") continue;
         const Row recipe = recipe_for(world, region, output);
