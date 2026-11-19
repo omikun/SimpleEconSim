@@ -99,11 +99,14 @@ void CoreHistories::sample_goods(World& world, Nutrition& nutrition, const Actor
         }
         double inequality = region.active && turn % 10 != 0 ? last(world, good.gini) : gini(world, scratch);
         append(world, good.gini, inequality);
-        append(world, good.price, good.recipe == missing ? 0 :
-               world.source.numeric(world.dictionary(good.recipe, "price")));
+        const double price = good.recipe == missing ? 0 :
+            world.source.numeric(world.dictionary(good.recipe, "price"));
+        append(world, good.price, price);
         append(world, good.production, good.production_this_turn, false);
+        const double nominal_output = good.gdp == missing ? 0 : good.production_this_turn * price;
+        region.gdp_this_turn += nominal_output;
+        append(world, good.gdp, nominal_output);
         good.production_this_turn = 0;
-        append(world, good.gdp, 0);
     }
 }
 void CoreHistories::sample(World& world, Nutrition& nutrition, BankSettlement& banks,
@@ -116,7 +119,8 @@ void CoreHistories::sample(World& world, Nutrition& nutrition, BankSettlement& b
     for (const auto& good : region.goods) population += last(world, good.population);
     append(world, region.population, population, false);
     append(world, region.living_cost, region.active ? opening.costs[row] : region.initial_cost);
-    append(world, region.gdp, 0);
+    append(world, region.gdp, region.gdp_this_turn);
+    region.gdp_this_turn = 0;
     append(world, region.shifts, region.average_shift);
     double equity = region.active ? banks.equity(region.bank) : 0;
     append(world, region.bank_cash, equity);

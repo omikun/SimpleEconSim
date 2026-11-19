@@ -37,7 +37,7 @@ private:
         Row social, unrest, disease, tax, forage, faction_support, faction_grievance, tenure, shifts, infants;
         Row source_counters[2], pending_trade[3], trade_flow;
         double trade_values[3]{};
-        double initial_cost, workday, average_shift = 8;
+        double initial_cost, workday, average_shift = 8, gdp_this_turn = 0;
         bool opened = false;
         uint64_t pending_infants = 0;
         std::vector<Good> goods;
