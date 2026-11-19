@@ -142,4 +142,18 @@ void World::index() {
         }
     }
 }
+void World::append_agent(Row region, Row agent) {
+    if (region >= regions.objects.size()) throw std::out_of_range("Invalid region row for new agent");
+    Row members = source.field(resolve(field(regions.objects[region], "agents")), "items");
+    source.append_child(members, reference(agent));
+    actor_table_dirty = true;
+}
+void World::rebuild_index() {
+    actors = Actors{};
+    regions = Regions{};
+    bank_objects.clear();
+    shared_bank_regions = 0;
+    index();
+    actor_table_dirty = false;
+}
 }

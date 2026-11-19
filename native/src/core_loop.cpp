@@ -88,14 +88,14 @@ CoreLoop::CoreLoop(World& state, bool market_preview) : world(state), random(wor
     if (previous != missing) {
         Row values = world.source.find(previous, "wealth_cache_by_id");
         if (values == missing) throw std::runtime_error("Unsupported prototype wealth-cache layout");
-        if (world.source.nodes[values].count != wealth.cached.size()) throw std::runtime_error("Wealth cache count mismatch");
         std::unordered_map<uint64_t, Row> rows;
         for (Row row = 0; row < world.actors.ids.size(); ++row) rows.emplace(world.actors.ids[row], row);
         std::vector<bool> assigned(rows.size());
-        for (Row i = 0; i < wealth.cached.size(); ++i) {
+        for (Row i = 0; i < world.source.nodes[values].count; ++i) {
             Row entry = world.source.child(values, i);
             auto found = rows.find(world.source.integer(world.source.child(entry, 0)));
-            if (found == rows.end() || assigned[found->second]) throw std::runtime_error("Invalid wealth-cache actor identity");
+            if (found == rows.end()) continue; // Removed actors leave probate references behind.
+            if (assigned[found->second]) throw std::runtime_error("Duplicate wealth-cache actor identity");
             Row value = world.source.child(entry, 1);
             wealth.cached[found->second] = world.source.is_null(value) ? std::numeric_limits<double>::quiet_NaN() : world.source.numeric(value);
             assigned[found->second] = true;

@@ -92,7 +92,10 @@ Row Snapshot::read(std::istream& input, unsigned depth) {
 
 Row Snapshot::child(Row row, size_t index) const {
     const auto& node = nodes.at(row);
-    require((node.tag == 'l' || node.tag == 'o') && index < node.count, "Invalid child index");
+    if ((node.tag != 'l' && node.tag != 'o') || index >= node.count)
+        throw std::runtime_error("Invalid child index row=" + std::to_string(row)
+            + " tag=" + std::string(1, node.tag) + " index=" + std::to_string(index)
+            + " count=" + std::to_string(node.count));
     return edges.at(node.start + index);
 }
 std::string_view Snapshot::string(Row row) const {

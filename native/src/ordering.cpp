@@ -23,8 +23,17 @@ void ActorOrder::save(World& world) const {
         auto end = world.regions.actor_offsets[region + 1];
         // Reuse the reference nodes rather than introducing new domain objects.
         std::vector<Row> reordered;
-        reordered.reserve(end - begin);
-        for (auto i = begin; i < end; ++i) reordered.push_back(references[rows[i]]);
+        const auto original_count = end - begin;
+        const auto current_count = world.source.nodes[items].count;
+        const auto appended_count = current_count > original_count ? current_count - original_count : 0;
+        reordered.reserve(original_count + appended_count);
+        for (auto i = begin; i < end; ++i) {
+            if (world.actors.alive[rows[i]]) reordered.push_back(references[rows[i]]);
+        }
+        // Population growth may append new actor references after this order
+        // cache was built. Preserve them until World rebuilds its actor rows.
+        for (uint32_t i = uint32_t(original_count); i < current_count; ++i)
+            reordered.push_back(world.source.child(items, i));
         world.source.replace_children(items, reordered);
     }
 }
