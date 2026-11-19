@@ -1,5 +1,6 @@
 #include "crop_production.hpp"
 #include "economic_ledger.hpp"
+#include "ordered_arithmetic.hpp"
 #include <algorithm>
 #include <cmath>
 #include <string>
@@ -231,13 +232,12 @@ void CropProduction::begin_region(World& world, const FarmOpening& opening, cons
     Row entries = world.source.field(world.resolve(book), "items");
     struct FarmRow { Row key, farm, actor, company; double area; std::string id, plot; };
     std::vector<FarmRow> operations;
-    double active_area = 0;
-    double ordinary_need = 0;
+    OrderedArithmetic active_area_sum, ordinary_need_sum;
     for (Row actor = world.regions.actor_offsets[region]; actor < world.regions.actor_offsets[region + 1]; ++actor) {
         if (!world.actors.alive[actor] || world.flag(world.actors.objects[actor], "is_corporation")
                 || world.flag(world.actors.objects[actor], "is_government")) continue;
         double need = world.source.numeric(world.field(world.actors.objects[actor], "calorie_need_kcal"));
-        ordinary_need += std::max(1.0, std::ceil(need / 500.0));
+        ordinary_need_sum.add(std::max(1.0, std::ceil(need / 500.0)), false);
     }
     for (uint32_t i = 0; i < world.source.nodes[entries].count; ++i) {
         context = "read farm row " + std::to_string(i);
@@ -263,9 +263,11 @@ void CropProduction::begin_region(World& world, const FarmOpening& opening, cons
         context = "read farm plot " + std::to_string(i);
         const std::string plot(world.source.string(world.dictionary(farm, "plot_id")));
         context = "check farm operation " + std::to_string(i);
-        if (opening.can_operate(world, owner, region, plot)) active_area += area;
+        if (opening.can_operate(world, owner, region, plot)) active_area_sum.add(area, true);
         operations.push_back({key, farm, owner, company, area, id, plot});
     }
+    const double active_area = active_area_sum.value();
+    const double ordinary_need = ordinary_need_sum.value();
     const double yield_per_area = std::max(.001, attribute(world, tile, "crop_yield_per_area", 120));
     const double until_harvest = phase == 6 ? 1 : ((6 + 10 - phase) % 10 ? (6 + 10 - phase) % 10 : 10);
     const bool sowing = phase < sow_end;
