@@ -10,6 +10,7 @@ Households::Households(const World& world) {
     auto& source = world.source;
     size_t count = world.actors.ids.size();
     families.resize(world.regions.objects.size());
+    newborns.resize(families.size());
     sorted_people.resize(families.size());
     group_by_person.resize(count, missing);
     leader_to_group.resize(count, missing);
@@ -89,6 +90,9 @@ void Households::prepare(const World& world, uint64_t turn) {
         needs_initialization[region] = false;
     }
 }
+void Households::record_birth(Row region, Row parent, Row newborn_reference) {
+    newborns.at(region).push_back({parent, newborn_reference});
+}
 void Households::rebuild(const World& world, Row region, uint64_t turn) {
     const auto& previous = families[region];
     const auto& people = sorted_people[region];
@@ -143,6 +147,12 @@ void Households::save(World& world, const ActorOrder& order) const {
                 members.push_back(world.source.add_integer(world.actors.ids[person]));
                 world.set_attribute(world.actors.objects[person], "household_id", world.source.add_text(id));
             }
+            for (const auto& newborn : newborns[region]) {
+                if (std::find(family.members.begin(), family.members.end(), newborn.parent) == family.members.end()) continue;
+                Row child = world.resolve(newborn.reference);
+                members.push_back(world.source.add_integer(world.source.integer(world.field(child, "id"))));
+                world.set_attribute(child, "household_id", world.source.add_text(id));
+            }
             world.dictionary_put(values, "members", world.new_list(members));
             world.dictionary_put(values, "created_turn", world.source.add_integer(family.created));
             world.dictionary_put(book, id, values);
@@ -152,6 +162,11 @@ void Households::save(World& world, const ActorOrder& order) const {
         for (auto i = world.regions.actor_offsets[region]; i < world.regions.actor_offsets[region + 1]; ++i) {
             Row person = order.rows[i];
             if (human[person]) people.emplace_back(world.source.add_integer(world.actors.ids[person]), world.reference(world.actors.objects[person]));
+        }
+        for (const auto& newborn : newborns[region]) {
+            Row child = world.resolve(newborn.reference);
+            auto id = world.source.integer(world.field(child, "id"));
+            people.emplace_back(world.source.add_integer(id), world.reference(child));
         }
         world.set_attribute(world.regions.objects[region], "household_people", world.new_dictionary(people));
     }

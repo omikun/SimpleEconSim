@@ -4,11 +4,16 @@
 namespace coc {
 ActorOrder::ActorOrder(World& world) : rows(world.actors.ids.size()) {
     std::iota(rows.begin(), rows.end(), 0);
+    births_by_parent.resize(rows.size());
     references.reserve(rows.size());
     for (Row object : world.regions.objects) {
         Row items = world.source.field(world.resolve(world.field(object, "agents")), "items");
         for (uint32_t i = 0; i < world.source.nodes[items].count; ++i) references.push_back(world.source.child(items, i));
     }
+}
+void ActorOrder::record_birth(World& world, Row parent, Row newborn_reference) {
+    births_by_parent.at(parent).push_back(newborn_reference);
+    world.actor_table_dirty = true;
 }
 void ActorOrder::shuffle_region(const World& world, Row region, Random& random) {
     auto begin = world.regions.actor_offsets[region];
@@ -28,6 +33,7 @@ void ActorOrder::save(World& world) const {
         const auto appended_count = current_count > original_count ? current_count - original_count : 0;
         reordered.reserve(original_count + appended_count);
         for (auto i = begin; i < end; ++i) {
+            for (Row newborn : births_by_parent.at(rows[i])) reordered.push_back(newborn);
             if (world.actors.alive[rows[i]]) reordered.push_back(references[rows[i]]);
         }
         // Population growth may append new actor references after this order

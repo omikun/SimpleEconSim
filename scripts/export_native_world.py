@@ -8,7 +8,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--seed', type=int, default=4243)
     parser.add_argument('--profile', choices=('core', 'isolate:local_market', 'market_trade',
-                                              'isolate:production'), default='core')
+                                              'isolate:production', 'isolate:household_lifecycle'), default='core')
     parser.add_argument('--output', type=Path, required=True)
     args = parser.parse_args()
     from sim_server.sim_server import SimServer
@@ -20,10 +20,19 @@ def main():
                        topology='hex', gameplay_profile=args.profile,
                        gameplay_flags=resolve_gameplay_flags(profile=args.profile),
                        trace_enabled=False)
-    state = canonical_state(server.tiles, server.nations, extra={
+    extra = {
         'turn': server.turn, 'currencies': server.currencies,
         'pair_orders': server.pair_orders,
-        'nation_history': server._nation_history})
+        'nation_history': server._nation_history}
+    if args.profile == 'isolate:household_lifecycle':
+        from agent import Agent, _agentid_counter
+        counter = _agentid_counter[0]
+        template = Agent(0)
+        _agentid_counter[0] = counter
+        template.id = 0
+        extra['native_agent_template'] = template
+        extra['native_agent_id_counter'] = counter
+    state = canonical_state(server.tiles, server.nations, extra=extra)
     envelope = dict(schema_version=1, gameplay_flags_version=GAMEPLAY_FLAGS_VERSION,
                     seed=args.seed, turn=server.turn, profile=args.profile,
                     flags=server.gameplay_flags.as_dict(),

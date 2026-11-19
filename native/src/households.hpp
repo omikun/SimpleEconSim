@@ -14,12 +14,15 @@ public:
     explicit Households(const World& world);
     void rebuild(const World& world, Row region, uint64_t turn);
     void prepare(const World& world, uint64_t turn);
+    void record_birth(Row region, Row parent, Row newborn_reference);
     void save(World& world, const ActorOrder& order) const;
     HouseholdDemand demand(const World& world, const Nutrition& nutrition,
                            Row person, double reserve_turns) const;
 private:
     struct Family { Row leader; uint64_t created; std::vector<Row> members; };
+    struct Newborn { Row parent; Row reference; };
     std::vector<std::vector<Family>> families;
+    std::vector<std::vector<Newborn>> newborns;
     std::vector<std::vector<Row>> sorted_people;
     std::vector<uint8_t> human, native_child;
     std::vector<double> birth;

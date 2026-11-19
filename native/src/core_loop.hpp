@@ -21,6 +21,8 @@
 #include "trade_routes.hpp"
 #include "trade_market_sales.hpp"
 #include "forex_cycle.hpp"
+#include "reproduction.hpp"
+#include "mortality.hpp"
 #include <memory>
 
 namespace coc {
@@ -50,6 +52,8 @@ private:
     CropProduction crops;
     Households households;
     Wealth wealth;
+    Reproduction reproduction;
+    Mortality mortality;
     Charity charity;
     OccupationEntry occupation;
     SocialStatus social;
@@ -63,6 +67,7 @@ private:
     std::unique_ptr<TradeRoutes> trade_routes;
     std::unique_ptr<ForexCycle> forex_cycle;
     bool meal_market_preview;
+    bool household_lifecycle_enabled;
     uint32_t food_good = UINT32_MAX;
     Row food_name = missing;
     std::vector<uint8_t> settled, update_multiplier;

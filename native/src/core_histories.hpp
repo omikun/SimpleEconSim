@@ -23,9 +23,18 @@ public:
     void set_food_purchased(World& world, Row region, int64_t units);
     void set_production(Row region, uint32_t good, double units);
     void add_firm_surplus(Row region, double surplus, double variable_capital);
+    void record_birth(World& world, Row region, Row newborn_reference);
+    void record_death(Row region, bool starved);
     void mark_trader_exited(Row actor) { trader.at(actor) = false; }
 private:
     struct Constant { Row items; double value; bool floating; };
+    struct Newborn {
+        uint32_t output;
+        double cash;
+        bool cash_floating;
+        std::vector<double> inventory;
+        std::string social_class;
+    };
     struct Good {
         uint32_t id;
         Row population, hungry, cash, inventory, per_capita, gini, price, production, gdp;
@@ -39,13 +48,16 @@ private:
         Row surplus_value, exploitation_rate;
         Row social, unrest, disease, tax, forage, faction_support, faction_grievance, tenure, shifts, infants;
         Row source_counters[2], pending_trade[3], trade_flow;
+        Row dead_population, dead_starved_population;
         double trade_values[3]{};
         double initial_cost, workday, average_shift = 8, gdp_this_turn = 0;
         double surplus_this_turn = 0, variable_capital_this_turn = 0;
         bool opened = false;
         uint64_t pending_infants = 0;
+        uint64_t deaths_this_turn = 0, starved_deaths_this_turn = 0, cumulative_starved_deaths = 0;
         std::vector<Good> goods;
         std::vector<Constant> constants;
+        std::vector<Newborn> newborns;
         std::vector<std::pair<std::string, double>> supports, grievances;
         std::vector<Row> bought;
     };
@@ -61,7 +73,8 @@ private:
     static Row good_list(World& world, Row object, std::string_view name, std::string_view good);
     static void append(World& world, Row list, double value, bool floating = true);
     static double last(const World& world, Row list, double fallback = 0);
-    double gini(World& world, std::vector<Row>& actors) const;
+    double gini(World& world, std::vector<Row>& actors,
+                const std::vector<std::pair<double, bool>>& extra_cash = {}) const;
     void sample_goods(World& world, Nutrition& nutrition, const ActorOrder& order, Region& region, Row row, uint64_t turn);
     void neutral_records(World& world, const ActorOrder& order, Region& region, Row row, uint64_t turn);
 };
