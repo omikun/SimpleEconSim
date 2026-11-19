@@ -28,6 +28,7 @@ public:
     bool regional_trade_enabled = false;
     bool forex_enabled = false;
     bool production_enabled = false;
+    bool actor_table_dirty = false;
     Actors actors;
     Regions regions;
     std::vector<Row> bank_objects;
@@ -48,6 +49,8 @@ public:
     Row attribute(Row object, std::string_view name) const;
     bool flag(Row object, std::string_view name) const;
     void set_attribute(Row object, std::string_view name, Row value);
+    void append_agent(Row region, Row agent);
+    void rebuild_index();
 private:
     std::vector<Row> objects;
     void validate();

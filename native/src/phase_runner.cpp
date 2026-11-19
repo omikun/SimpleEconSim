@@ -11,6 +11,7 @@
 #include <chrono>
 #include <fstream>
 #include <iomanip>
+#include <memory>
 #include <stdexcept>
 
 namespace coc {
@@ -26,14 +27,21 @@ PhaseResult run_phase(World& world, std::string_view name, uint32_t iterations,
             throw std::runtime_error("The local-market profile is import-only until native market settlement is integrated");
         if (name == "meal-market-preview" && !world.local_market_enabled)
             throw std::runtime_error("Meal market preview requires the local-market profile");
-        CoreLoop engine(world, name == "meal-market-preview");
+        auto engine = std::make_unique<CoreLoop>(world, name == "meal-market-preview");
+        uint64_t completed_random_words = 0;
         auto start = std::chrono::steady_clock::now();
         for (uint32_t i = 0; i < iterations; ++i) {
-            engine.step(output);
-            if (save_interval && (i + 1) % save_interval == 0) engine.save();
+            engine->step(output);
+            if (world.actor_table_dirty) {
+                engine->save();
+                completed_random_words += engine->random_words();
+                world.rebuild_index();
+                engine = std::make_unique<CoreLoop>(world, name == "meal-market-preview");
+            }
+            if (save_interval && (i + 1) % save_interval == 0) engine->save();
         }
-        engine.save();
-        result.random_words = engine.random_words();
+        engine->save();
+        result.random_words = completed_random_words + engine->random_words();
         output.close();
         result.seconds = std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count();
     } else if (name == "meals") {
