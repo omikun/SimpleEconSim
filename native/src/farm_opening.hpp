@@ -6,6 +6,7 @@ namespace coc {
 class FarmOpening {
 public:
     explicit FarmOpening(World& world);
+    void settle_succession(World& world);
     void initialize(World& world, uint64_t turn, const Water& water);
     void save(World& world);
     bool can_operate(const World& world, Row actor, Row region, std::string_view plot_id) const;

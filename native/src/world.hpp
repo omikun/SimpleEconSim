@@ -1,5 +1,6 @@
 #pragma once
 #include "snapshot.hpp"
+#include <unordered_map>
 #include <utility>
 
 namespace coc {
@@ -39,6 +40,7 @@ public:
     Row dictionary(Row object, std::string_view key) const;
     Row graph_root() const;
     Row object_of_type(std::string_view type) const;
+    Row actor_object(uint64_t id) const;
     Row new_list(const std::vector<Row>& values);
     Row new_dictionary();
     Row new_dictionary(const std::vector<std::pair<Row, Row>>& entries);
@@ -55,6 +57,7 @@ public:
     void rebuild_index();
 private:
     std::vector<Row> objects;
+    std::unordered_map<uint64_t, Row> actor_objects_by_id;
     void validate();
     void index();
     Row clone_mutable(Row value, size_t depth = 0);

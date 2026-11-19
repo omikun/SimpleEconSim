@@ -130,6 +130,7 @@ void CoreLoop::step(RecordWriter& evidence) {
     if (meal_market_preview) market_results.begin();
     if (trade_routes) trade_routes->open_turn();
     water.allocate(turn);
+    farms.settle_succession(world);
     households.prepare(world, turn);
     farms.initialize(world, turn, water);
     farms.save(world);
