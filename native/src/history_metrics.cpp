@@ -10,6 +10,12 @@ void CoreHistories::set_production(Row row, uint32_t good_id, double units) {
         if (good.id == good_id) { good.production_this_turn += units; return; }
 }
 
+void CoreHistories::add_firm_surplus(Row row, double surplus, double variable_capital) {
+    auto& region = regions.at(row);
+    region.surplus_this_turn += surplus;
+    region.variable_capital_this_turn += std::max(0.0, variable_capital);
+}
+
 void CoreHistories::set_food_purchased(World& world, Row row, int64_t units) {
     Row history = regions.at(row).source_counters[1];
     if (!world.source.nodes[history].count) throw std::runtime_error("Missing food purchased history sample");
@@ -121,6 +127,11 @@ void CoreHistories::sample(World& world, Nutrition& nutrition, BankSettlement& b
     append(world, region.living_cost, region.active ? opening.costs[row] : region.initial_cost);
     append(world, region.gdp, region.gdp_this_turn);
     region.gdp_this_turn = 0;
+    append(world, region.surplus_value, region.surplus_this_turn);
+    append(world, region.exploitation_rate, region.variable_capital_this_turn > 0
+        ? region.surplus_this_turn / region.variable_capital_this_turn : 0);
+    region.surplus_this_turn = 0;
+    region.variable_capital_this_turn = 0;
     append(world, region.shifts, region.average_shift);
     double equity = region.active ? banks.equity(region.bank) : 0;
     append(world, region.bank_cash, equity);

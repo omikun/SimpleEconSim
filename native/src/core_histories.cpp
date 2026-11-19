@@ -66,6 +66,7 @@ CoreHistories::CoreHistories(World& world, const TurnSchedule& schedule) {
         auto bind = [&](std::string_view name) { return list(world, object, name); };
         region.population = bind("total_population"); region.living_cost = bind("cost_of_living_log");
         region.gdp = bind("gdp_log"); region.total_cash = bind("total_cash_log"); region.bank_cash = bind("bank_cash_log");
+        region.surplus_value = bind("surplus_value_log"); region.exploitation_rate = bind("rate_of_exploitation_log");
         region.trader_cash = bind("trader_cash_log"); region.population_rate = bind("population_change_rate_log");
         region.social = bind("social_class_log"); region.unrest = bind("unrest_log"); region.disease = bind("disease_cases_log");
         region.tax = bind("tax_distribution_log"); region.forage = bind("forage_log");
@@ -100,7 +101,7 @@ CoreHistories::CoreHistories(World& world, const TurnSchedule& schedule) {
             region.constants.push_back({bind(name), value, floating});
         };
         region.trade_flow = bind("trade_flow_log");
-        for (auto name : {"surplus_value_log", "rate_of_exploitation_log", "protest_energy_log", "medical_spending_private_log", "medical_spending_public_log"}) constant(name, 0);
+        for (auto name : {"protest_energy_log", "medical_spending_private_log", "medical_spending_public_log"}) constant(name, 0);
         for (auto name : {"workplace_accidents_log", "sabotage_log", "untreated_cases_log"}) constant(name, 0, false);
         for (auto name : {"avg_alienation_log", "avg_health_attrition_log", "avg_consciousness_log", "strikers_log", "broken_machinery_log"})
             constant(name, region.active ? last(world, bind(name)) : 0);

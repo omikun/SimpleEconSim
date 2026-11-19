@@ -116,8 +116,13 @@ void produce_corporation_actor(World& world, RandomCache& random, const WorkAllo
                     / producer_count[good] / base);
         chance *= std::max(0.0, 1 - inventory / capacity);
         uint32_t successful_slots = 0;
-        for (uint32_t slot = 0; slot < active_slots; ++slot)
-            if (random.uniform() < chance) ++successful_slots;
+        std::vector<double> draws;
+        draws.reserve(active_slots);
+        for (uint32_t slot = 0; slot < active_slots; ++slot) {
+            const double draw = random.uniform();
+            draws.push_back(draw);
+            if (draw < chance) ++successful_slots;
+        }
         if (!successful_slots) return;
         const double inputs_used = input_count * successful_slots;
         double units = static_cast<int64_t>(successful_slots * per_slot);
@@ -132,9 +137,29 @@ void produce_corporation_actor(World& world, RandomCache& random, const WorkAllo
         if (input_count > 0) world.actors.inventory[begin + input_good] -= inputs_used;
         world.actors.inventory[begin + good] += units;
         histories.set_production(region, good, units);
+        const double output_price = recipe_number(world, recipe, "price", 1);
+        const Row input_recipe = input_count > 0
+            ? recipe_for(world, region, enum_name(world, input)) : missing;
+        const double input_price = input_recipe == missing ? 0
+            : recipe_number(world, input_recipe, "price", 1);
+        const double wage = scalar(world, firm, "wage", 1);
+        const double wages_paid = all_employees * wage;
+        const double safety_cost = scalar(world, firm, "safety_investment") * all_employees;
+        const double surplus = std::max(0.0, units * output_price - inputs_used * input_price
+                                        - wages_paid - safety_cost);
+        const double exploitation = wages_paid > 0 ? surplus / wages_paid : 0;
+        world.set_attribute(firm, "surplus_value_extracted", world.source.add_number(surplus));
+        world.set_attribute(firm, "rate_of_exploitation", world.source.add_number(exploitation));
+        histories.add_firm_surplus(region, surplus, wages_paid);
         evidence << "{\"turn\":" << turn << ",\"kind\":\"corporation_production\",\"actor_id\":"
                  << world.actors.ids[firm_row] << ",\"good\":\"" << output << "\",\"units\":" << units
                  << ",\"working_employees\":" << worker_count << ",\"active_slots\":" << active_slots
-                 << ",\"successful_slots\":" << successful_slots << ",\"probability\":" << chance << "}\n";
+                 << ",\"successful_slots\":" << successful_slots << ",\"probability\":" << chance
+                 << ",\"surplus_value\":" << surplus << ",\"draws\":[";
+        for (size_t i = 0; i < draws.size(); ++i) {
+            if (i) evidence << ',';
+            evidence << draws[i];
+        }
+        evidence << "]}\n";
 }
 }

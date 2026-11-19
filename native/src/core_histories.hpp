@@ -22,6 +22,7 @@ public:
     void set_trade_values(Row region, double exports, double imports);
     void set_food_purchased(World& world, Row region, int64_t units);
     void set_production(Row region, uint32_t good, double units);
+    void add_firm_surplus(Row region, double surplus, double variable_capital);
     void mark_trader_exited(Row actor) { trader.at(actor) = false; }
 private:
     struct Constant { Row items; double value; bool floating; };
@@ -35,10 +36,12 @@ private:
         bool active;
         Row object, bank, charity_account;
         Row population, living_cost, gdp, total_cash, bank_cash, trader_cash, population_rate;
+        Row surplus_value, exploitation_rate;
         Row social, unrest, disease, tax, forage, faction_support, faction_grievance, tenure, shifts, infants;
         Row source_counters[2], pending_trade[3], trade_flow;
         double trade_values[3]{};
         double initial_cost, workday, average_shift = 8, gdp_this_turn = 0;
+        double surplus_this_turn = 0, variable_capital_this_turn = 0;
         bool opened = false;
         uint64_t pending_infants = 0;
         std::vector<Good> goods;
