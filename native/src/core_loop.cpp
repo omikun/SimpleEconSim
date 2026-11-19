@@ -5,6 +5,7 @@
 #include "local_goods_market.hpp"
 #include "market_metrics.hpp"
 #include "production.hpp"
+#include "machinery_depreciation.hpp"
 #include "trader_lifecycle.hpp"
 #include <cmath>
 #include <algorithm>
@@ -239,6 +240,7 @@ void CoreLoop::step(RecordWriter& evidence) {
             }
             work.prepare(world, nutrition, occupation, order, region, turn);
             if (world.production_enabled) {
+                apply_machinery_depreciation(world, region, turn);
                 try { crops.produce_region(world, water, work, histories, region, turn, evidence); }
                 catch (const std::exception& error) {
                     throw std::runtime_error("Crop production failed at turn " + std::to_string(turn)
