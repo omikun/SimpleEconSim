@@ -5,6 +5,11 @@
 #include <stdexcept>
 
 namespace coc {
+void CoreHistories::set_production(Row row, uint32_t good_id, double units) {
+    for (auto& good : regions.at(row).goods)
+        if (good.id == good_id) { good.production_this_turn += units; return; }
+}
+
 void CoreHistories::set_food_purchased(World& world, Row row, int64_t units) {
     Row history = regions.at(row).source_counters[1];
     if (!world.source.nodes[history].count) throw std::runtime_error("Missing food purchased history sample");
@@ -56,7 +61,7 @@ double CoreHistories::gini(World& world, std::vector<Row>& actors) const {
 void CoreHistories::sample_goods(World& world, Nutrition& nutrition, const ActorOrder& order,
                                  Region& region, Row row, uint64_t turn) {
     auto begin = world.regions.actor_offsets[row], end = world.regions.actor_offsets[row + 1];
-    for (const auto& good : region.goods) {
+    for (auto& good : region.goods) {
         bool trading = good.id == UINT32_MAX;
         bool governing = !trading && good.id == gov;
         double cash = 0, inventory = 0;
@@ -96,7 +101,8 @@ void CoreHistories::sample_goods(World& world, Nutrition& nutrition, const Actor
         append(world, good.gini, inequality);
         append(world, good.price, good.recipe == missing ? 0 :
                world.source.numeric(world.dictionary(good.recipe, "price")));
-        append(world, good.production, 0, false);
+        append(world, good.production, good.production_this_turn, false);
+        good.production_this_turn = 0;
         append(world, good.gdp, 0);
     }
 }

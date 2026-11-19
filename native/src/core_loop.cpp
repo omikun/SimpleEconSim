@@ -4,6 +4,7 @@
 #include "market_journal.hpp"
 #include "local_goods_market.hpp"
 #include "market_metrics.hpp"
+#include "production.hpp"
 #include <cmath>
 #include <algorithm>
 #include <stdexcept>
@@ -229,6 +230,8 @@ void CoreLoop::step(RecordWriter& evidence) {
                                   region, turn, std::move(goods_orders), &evidence, &trade_market_sales);
             }
             work.prepare(world, nutrition, occupation, order, region, turn);
+            if (world.production_enabled)
+                produce_independent_goods(world, cache, order, work, histories, region, turn, evidence);
             institutions.release_granary(world, nutrition, region, turn);
             if (trade_routes) trade_routes->post_exports(region, turn, &market_results);
             if (meal_market_preview) {
