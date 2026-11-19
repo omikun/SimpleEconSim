@@ -1,10 +1,12 @@
 #include "random.hpp"
+#include <cmath>
 #include <stdexcept>
 
 namespace coc {
 Random::Random(World& world) {
     auto root = world.graph_root();
     auto tuple = world.source.field(world.dictionary(root, "python_rng"), "tuple");
+    serialized_rng_tuple = tuple;
     if (world.source.integer(world.source.child(tuple, 0)) != 3)
         throw std::runtime_error("Unsupported CPython RNG state version");
     serialized_state = world.source.field(world.source.child(tuple, 1), "tuple");
@@ -18,6 +20,11 @@ Random::Random(World& world) {
     auto cursor = world.source.integer(world.source.child(serialized_state, 624));
     if (cursor > 624) throw std::runtime_error("Invalid MT19937 cursor");
     index = cursor;
+    serialized_gaussian = world.source.child(tuple, 2);
+    if (!world.source.is_null(serialized_gaussian)) {
+        gaussian_next = world.source.numeric(serialized_gaussian);
+        has_gaussian_next = true;
+    }
 }
 void Random::twist() {
     for (size_t i = 0; i < state.size(); ++i) {
@@ -41,6 +48,19 @@ double Random::uniform() {
     uint32_t low = word() >> 6;
     return (high * 67108864.0 + low) / 9007199254740992.0;
 }
+double Random::gaussian() {
+    if (has_gaussian_next) {
+        has_gaussian_next = false;
+        return gaussian_next;
+    }
+    constexpr double two_pi = 6.283185307179586476925286766559;
+    const double angle = uniform() * two_pi;
+    const double radius = std::sqrt(-2.0 * std::log(1.0 - uniform()));
+    const double first = std::cos(angle) * radius;
+    gaussian_next = std::sin(angle) * radius;
+    has_gaussian_next = true;
+    return first;
+}
 uint32_t Random::below(uint32_t limit) {
     if (!limit) throw std::runtime_error("Empty random selection");
     unsigned bits = 0;
@@ -53,6 +73,15 @@ void Random::save(World& world) const {
     for (size_t i = 0; i < state.size(); ++i)
         world.source.set_integer(world.source.child(serialized_state, i), state[i]);
     world.source.set_integer(world.source.child(serialized_state, 624), index);
+    if (has_gaussian_next) {
+        if (world.source.is_null(serialized_gaussian))
+            serialized_gaussian = world.source.add_number(gaussian_next);
+        else
+            world.source.set_number(serialized_gaussian, gaussian_next);
+    } else if (!world.source.is_null(serialized_gaussian)) {
+        serialized_gaussian = world.source.add_null();
+    }
+    world.source.edges[world.source.nodes[serialized_rng_tuple].start + 2] = serialized_gaussian;
 }
 RandomCache::RandomCache(World& world, Random& generator) : random(generator) {
     object = world.object_of_type("random_cache.RandomCache");
