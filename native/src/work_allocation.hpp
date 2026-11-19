@@ -2,6 +2,7 @@
 #include "nutrition.hpp"
 #include "occupation.hpp"
 #include "ordering.hpp"
+#include <unordered_map>
 
 namespace coc {
 // One physical work budget per eligible person. The production-off path
@@ -20,6 +21,8 @@ private:
     std::vector<uint64_t> engineering_turn, arrival_turn;
     std::vector<uint8_t> human, child, excluded, withheld, has_primary, food_profession;
     std::vector<double> available, engineering, main_work, used;
+    std::vector<std::unordered_map<Row, double>> farm_assignments;
+    std::unordered_map<uint64_t, Row> actors_by_id;
     std::vector<uint8_t> assign_main;
     std::vector<std::vector<Row>> rows;
     std::vector<uint64_t> prepared_turns;
