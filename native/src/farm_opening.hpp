@@ -7,7 +7,7 @@ class FarmOpening {
 public:
     explicit FarmOpening(World& world);
     void initialize(World& world, uint64_t turn, const Water& water);
-    void save(World& world) const;
+    void save(World& world);
     bool can_operate(const World& world, Row actor, Row region, std::string_view plot_id) const;
     bool initialized = false;
 private:
@@ -23,6 +23,7 @@ private:
     struct Endowment { double before = 0, harvest = 0, pantry = 0, seed = 0, area = 0, private_bridge = 0, ordinary = 0, cycle = 0; };
     std::vector<Endowment> endowments;
     std::vector<uint8_t> preinitialized;
+    std::vector<uint8_t> saved;
     uint64_t opening_turn = 0;
     std::vector<Plot> plots;
     std::vector<double> field_access, areas;

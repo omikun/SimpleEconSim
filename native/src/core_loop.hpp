@@ -6,6 +6,7 @@
 #include "opening.hpp"
 #include "occupation.hpp"
 #include "farm_opening.hpp"
+#include "crop_production.hpp"
 #include "households.hpp"
 #include "water.hpp"
 #include "schedule.hpp"
@@ -46,6 +47,7 @@ private:
     InstitutionFood institutions;
     Water water;
     FarmOpening farms;
+    CropProduction crops;
     Households households;
     Wealth wealth;
     Charity charity;

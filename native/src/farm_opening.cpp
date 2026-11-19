@@ -40,6 +40,7 @@ FarmOpening::FarmOpening(World& world) : food(commodity(world, "food")) {
         areas.push_back(number(world, region, "agricultural_area", 0));
         endowments.push_back({});
         preinitialized.push_back(number(world, region, "food_economy_version", 0) == 2);
+        saved.push_back(false);
         soil.push_back(std::max(0.0, number(world, region, "soil_fertility", 1)));
         pollution.push_back(std::max(0.4, 1 - std::max(0.0, number(world, region, "pollution_water", 0) - 10) * 0.01));
         shock.push_back(number(world, region, "scenario_food_yield_modifier", 1));
@@ -109,6 +110,8 @@ FarmOpening::FarmOpening(World& world) : food(commodity(world, "food")) {
     }
 }
 bool FarmOpening::can_operate(const World& world, Row actor, Row region, std::string_view id) const {
+    std::string context = "actor state";
+    try {
     if (actor >= world.actors.ids.size()) return false;
     bool controlled = false;
     for (const auto& plot : plots) if (plot.region == region && plot.id == id) {
@@ -117,15 +120,15 @@ bool FarmOpening::can_operate(const World& world, Row actor, Row region, std::st
     }
     if (controlled) return true;
     Row object = world.actors.objects[actor];
-    Row employer = world.field(object, "employer");
-    if (!world.source.is_null(employer)) object = world.resolve(employer);
-    else if (world.flag(object, "is_native_child")) {
+    if (world.flag(object, "is_native_child")) {
+        context = "child livelihood";
         Row livelihood = world.attribute(object, "primary_livelihood");
         if (livelihood == missing || world.source.is_null(livelihood)) return false;
     }
-    Row output = world.field(object, "output");
-    return !world.source.is_null(output) &&
-           world.source.string(world.source.field(output, "name")) == "food" && field_access[actor] > 0;
+    return profession[actor] == food && field_access[actor] > 0;
+    } catch (const std::exception& error) {
+        throw std::runtime_error(context + ": " + error.what());
+    }
 }
 void FarmOpening::initialize(World& world, uint64_t turn, const Water& allocation) {
     if (initialized) return;
