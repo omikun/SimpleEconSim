@@ -358,6 +358,10 @@ def main():
             raise AssertionError('Unsupported domain projection ' + obj['type'])
         return {k: decode(v) for k, v in value.items()}
     native_regions = {obj['fields']['name']: obj['fields'] for obj in objects if obj['type'] == 'micro.region.core.Region'}
+    for tile in server.tiles:
+        native_tile = native_regions[tile.name]
+        compare(f'{tile.name}:agent_roster', [actor.id for actor in tile.agents],
+                decode(native_tile['agents']))
 
     def market_totals(events):
         totals = {}
