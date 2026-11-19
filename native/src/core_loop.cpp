@@ -5,6 +5,7 @@
 #include "local_goods_market.hpp"
 #include "market_metrics.hpp"
 #include "production.hpp"
+#include "trader_lifecycle.hpp"
 #include <cmath>
 #include <algorithm>
 #include <stdexcept>
@@ -313,6 +314,10 @@ void CoreLoop::step(RecordWriter& evidence) {
             institutions.distribute_welfare(world, nutrition, order, region, turn);
             emit_flows(evidence);
             households.rebuild(world, region, turn);
+            for (Row actor : process_trader_exits(world, region, turn)) {
+                histories.mark_trader_exited(actor);
+                social.mark_trader_exited(actor);
+            }
             institutions.enforce_storage(world, households, nutrition, region, turn);
             histories.sample(world, nutrition, banks, order, opening, social, region, turn);
             if (meal_market_preview) histories.set_food_purchased(world, region, local_food_bought);
