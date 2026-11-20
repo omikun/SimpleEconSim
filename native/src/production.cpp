@@ -16,7 +16,8 @@ void produce_independent_goods(World& world, RandomCache& random, const ActorOrd
     for (auto i = first; i < last; ++i) {
         Row actor = order.rows[i];
         if (!world.actors.alive[actor] || world.flag(world.actors.objects[actor], "is_trader")
-                || world.flag(world.actors.objects[actor], "is_government")) continue;
+                || world.flag(world.actors.objects[actor], "is_government")
+                || is_nonworking_native_child(world, world.actors.objects[actor], turn)) continue;
         const auto name = enum_name(world, world.field(world.actors.objects[actor], "output"));
         const Row good = enum_id(world, name);
         if (good != missing && good < producer_count.size()) ++producer_count[good];
@@ -25,7 +26,8 @@ void produce_independent_goods(World& world, RandomCache& random, const ActorOrd
         Row actor = order.rows[i], object = world.actors.objects[actor];
         if (!world.actors.alive[actor] || world.flag(object, "is_government")
                 || world.flag(object, "is_trader") || world.flag(object, "business_closed")
-                || world.flag(object, "military_unit_id")) continue;
+                || world.flag(object, "military_unit_id")
+                || is_nonworking_native_child(world, object, turn)) continue;
         if (world.flag(object, "is_corporation")) {
             produce_corporation_actor(world, random, work, histories, region, actor,
                                       producer_count, turn, evidence);
