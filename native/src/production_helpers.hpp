@@ -46,6 +46,11 @@ inline bool recipe_flag(World& world, Row recipe, std::string_view key) {
     Row value = world.dictionary_find(recipe, key);
     return value != missing && world.source.nodes[value].tag == 't';
 }
+inline bool is_nonworking_native_child(World& world, Row actor, uint64_t turn) {
+    if (!world.flag(actor, "is_native_child")) return false;
+    const Row born = world.field(actor, "birth_round");
+    return born != missing && double(turn) - world.source.numeric(born) < 14.0;
+}
 inline double tenure_factor(World& world, Row actor, std::string_view output, uint64_t turn) {
     if (enum_name(world, world.field(actor, "output")) != output) return 1;
     Row switched = world.attribute(actor, "last_career_switch");
