@@ -31,6 +31,7 @@ public:
     double prepare_emergency_meal_target(World& world, const Nutrition& nutrition, Row region);
     void settle_food_purchase(World& world, size_t region, const PublicFoodOrder& order,
                               Row seller, double quantity, double price);
+    void receive_charity_food(World& world, Row region, double quantity);
     void deposit_market_cash(World& world, BankSettlement& banks, Row region, bool charity, uint64_t turn);
     void settle_fiscal_reserve(World& world, BankSettlement& banks, Row region, uint64_t turn,
                                RecordWriter& evidence);

@@ -1,17 +1,21 @@
 #pragma once
 #include "world.hpp"
 #include "water.hpp"
+#include "ordering.hpp"
 
 namespace coc {
 class FarmOpening {
 public:
     explicit FarmOpening(World& world);
-    void settle_succession(World& world);
+    void settle_succession(World& world, const ActorOrder& order, uint64_t turn,
+                           Row region_filter = missing);
+    void ensure_operations(World& world, uint64_t turn);
     void initialize(World& world, uint64_t turn, const Water& water);
     void save(World& world);
     bool can_operate(const World& world, Row actor, Row region, std::string_view plot_id) const;
     bool initialized = false;
 private:
+    void append_actor_state(World& world);
     struct Plot {
         Row object, region;
         std::string id, tenure;

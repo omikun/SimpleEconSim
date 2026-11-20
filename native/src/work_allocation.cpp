@@ -1,5 +1,7 @@
 #include "work_allocation.hpp"
 #include "farm_rules.hpp"
+#include "economic_ledger.hpp"
+#include "production_helpers.hpp"
 #include <algorithm>
 #include <string_view>
 
@@ -17,6 +19,7 @@ WorkAllocation::WorkAllocation(const World& world) {
     for (Row object : world.regions.objects) workday.push_back(scalar(object, "workday_cap", 8));
     rows.resize(workday.size());
     prepared_turns.resize(workday.size(), UINT64_MAX);
+    farm_operators.resize(workday.size());
     for (Row actor = 0; actor < world.actors.ids.size(); ++actor) {
         actors_by_id.emplace(world.actors.ids[actor], actor);
         Row object = world.actors.objects[actor];
@@ -56,7 +59,7 @@ double WorkAllocation::farm_hours(Row region, Row farm_key) const {
     }
     return total;
 }
-void WorkAllocation::prepare(const World& world, const Nutrition& nutrition, const OccupationEntry& occupation,
+void WorkAllocation::prepare(World& world, Funds& funds, const Nutrition& nutrition, const OccupationEntry& occupation,
                               const ActorOrder& order, Row region, uint64_t turn) {
     rows[region].clear();
     prepared_turns[region] = turn;
@@ -87,9 +90,21 @@ void WorkAllocation::prepare(const World& world, const Nutrition& nutrition, con
         return world.actors.ids[a] < world.actors.ids[b];
     });
     struct FarmNeed { Row key; Row operator_row; Row employer_row; double requested; double supplied = 0; };
+    struct SeasonalOrder { size_t farm; Row payer; double rate; double quantity; Row record; double delivered = 0; };
     std::vector<FarmNeed> needs;
+    std::vector<SeasonalOrder> seasonal_orders;
     Row region_object = world.regions.objects[region];
     Row book = world.attribute(region_object, "farms");
+    farm_operators[region].clear();
+    if (book != missing && !world.source.is_null(book)) {
+        Row keys = world.source.field(world.resolve(book), "insertion_keys");
+        for (uint32_t i = 0; i < world.source.nodes[keys].count; ++i) {
+            Row key = world.source.child(keys, i);
+            Row farm = world.dictionary(book, world.source.string(key));
+            auto operator_row = actors_by_id.find(world.source.integer(world.dictionary(farm, "operator_id")));
+            if (operator_row != actors_by_id.end()) farm_operators[region][key] = operator_row->second;
+        }
+    }
     if (book != missing && world.production_enabled) {
         Row keys = world.source.field(world.resolve(book), "insertion_keys");
         uint64_t phase_offset = 0;
@@ -136,6 +151,87 @@ void WorkAllocation::prepare(const World& world, const Nutrition& nutrition, con
             used[actor] += supply;
             farm_assignments[actor][farm.key] += supply;
         }
+    }
+
+    if (world.production_enabled && !needs.empty()) {
+        const Row food_recipe = production_detail::recipe_for(world, region, "food");
+        const Row wood_recipe = production_detail::recipe_for(world, region, "wood");
+        const double food_price = production_detail::recipe_number(world, food_recipe, "price");
+        const double wood_price = production_detail::recipe_number(world, wood_recipe, "price");
+        const double rate = (4 * food_price + .5 * wood_price) * 10 / 4.5;
+        Row orders = world.attribute(region_object, "seasonal_work_orders");
+        if (orders == missing || world.source.is_null(orders)) {
+            orders = world.new_list({});
+            world.set_attribute(region_object, "seasonal_work_orders", orders);
+        }
+        Row order_items = world.source.field(world.resolve(orders), "items");
+        for (size_t i = 0; i < needs.size(); ++i) {
+            const auto& need = needs[i];
+            if (need.requested <= 0 || rate <= 0) continue;
+            const Row payer = need.employer_row == missing ? need.operator_row : need.employer_row;
+            double payroll = 0;
+            for (Row employee = 0; employee < world.actors.ids.size(); ++employee) {
+                if (!world.actors.alive[employee] || world.actors.employers[employee] != payer) continue;
+                Row wage = world.attribute(world.actors.objects[employee], "wage");
+                if (wage != missing && !world.source.is_null(wage))
+                    payroll += std::max(0.0, world.source.numeric(wage));
+            }
+            const Row payer_account = funds.bind(world.actors.objects[payer]);
+            const double available_cash = std::max(0.0, funds.cash(payer_account) - payroll);
+            if (available_cash <= 0) continue;
+            const double quantity = std::min(need.requested, available_cash / std::max(.01, rate));
+            if (quantity <= 0) continue;
+
+            Row farm = world.dictionary(book, world.source.string(need.key));
+            Row record = world.new_dictionary();
+            world.dictionary_put(record, "turn", world.source.add_integer(turn));
+            world.dictionary_put(record, "program_id", world.source.add_null());
+            world.dictionary_put(record, "farm_id", world.dictionary(farm, "id"));
+            world.dictionary_put(record, "payer_id", world.source.add_integer(world.actors.ids[payer]));
+            world.dictionary_put(record, "pay_rate", world.source.add_number(rate));
+            world.dictionary_put(record, "quantity", world.source.add_number(quantity));
+            world.dictionary_put(record, "delivered", world.source.add_number(0));
+            world.dictionary_put(record, "completed", world.source.add_boolean(false));
+            world.source.append_child(order_items, world.reference(record));
+            seasonal_orders.push_back({i, payer, rate, quantity, record, 0});
+        }
+    }
+
+    // Paid seasonal crop labor is offered after the operator and their staff
+    // have used the work allocated to their own farms.
+    for (auto& offer : seasonal_orders) {
+        auto& farm = needs[offer.farm];
+        double remaining = std::min(offer.quantity, std::max(0.0, farm.requested - farm.supplied));
+        for (Row actor : eligible) {
+            if (remaining <= 0) break;
+            if (world.actors.employers[actor] != missing || withheld[actor]) continue;
+            const double supplied = std::min(remaining, std::max(0.0, available[actor] - used[actor]));
+            if (supplied <= 0) continue;
+            remaining -= supplied;
+            farm.supplied += supplied;
+            used[actor] += supplied;
+            offer.delivered += supplied;
+            farm_assignments[actor][farm.key] += supplied;
+            const double payment = supplied * offer.rate;
+            funds.change(funds.bind(world.actors.objects[offer.payer]), -payment);
+            funds.change(funds.bind(world.actors.objects[actor]), payment);
+            EconomicEvent event{};
+            event.kind = "wage";
+            event.turn = turn;
+            event.payer = world.actors.ids[offer.payer];
+            event.recipient = world.actors.ids[actor];
+            event.amount = payment;
+            Row farm_record = world.dictionary(book, world.source.string(farm.key));
+            event.detail = economic_event_detail(world, {
+                {"activity", world.source.add_text("seasonal_farm_work")},
+                {"farm_id", world.dictionary(farm_record, "id")}
+            });
+            record_economic_event(world, region_object, event);
+        }
+        Row delivered = world.dictionary_find(offer.record, "delivered");
+        world.source.set_number(delivered, offer.delivered);
+        Row completed = world.dictionary_find(offer.record, "completed");
+        world.source.nodes[completed].tag = 't';
     }
     for (Row actor : eligible) {
         bool food = food_profession[actor];

@@ -27,11 +27,39 @@ bool last_of_profession(World& world, Row region, Row actor_row, std::string_vie
     }
     return true;
 }
-double settle_estate(World& world, BankSettlement& banks, Row region, Row actor_row, uint64_t turn) {
+uint32_t good_index(World& world, std::string_view name) {
+    Row goods = world.source.field(world.source.root, "goods");
+    for (uint32_t i = 0; i < world.source.nodes[goods].count; ++i) {
+        Row good = world.source.child(goods, i);
+        if (world.source.string(world.source.field(good, "name")) == name)
+            return world.source.integer(world.source.field(good, "value"));
+    }
+    return UINT32_MAX;
+}
+void cleanup_dead_employment(World& world, Row actor) {
+    Row object = world.actors.objects[actor];
+    Row employer = world.attribute(object, "employer");
+    if (employer == missing || world.source.is_null(employer)) return;
+    employer = world.resolve(employer);
+    Row employees = world.attribute(employer, "employees");
+    if (employees != missing && !world.source.is_null(employees)) {
+        Row items = world.source.field(world.resolve(employees), "items");
+        std::vector<Row> retained;
+        for (uint32_t i = 0; i < world.source.nodes[items].count; ++i) {
+            Row employee = world.source.child(items, i);
+            if (world.resolve(employee) != object) retained.push_back(employee);
+        }
+        world.source.replace_children(items, retained);
+    }
+    world.set_attribute(object, "employer", world.source.add_null());
+}
+double settle_estate(World& world, BankSettlement& banks, InstitutionFood& institutions,
+                     Row region, Row actor_row, uint64_t turn) {
     auto& source = world.source;
     Row deceased = world.actors.objects[actor_row];
     const Row bank = world.regions.banks[region];
-    std::vector<Row> heirs;
+    struct Heir { Row actor; Row person; };
+    std::vector<Heir> heirs;
     std::deque<Row> pending;
     Row descendants = world.attribute(deceased, "descendants");
     auto append_descendants = [&](Row person) {
@@ -54,11 +82,21 @@ double settle_estate(World& world, BankSettlement& banks, Row region, Row actor_
         uint64_t id = source.integer(id_cell);
         if (std::find(seen.begin(), seen.end(), id) != seen.end()) continue;
         seen.push_back(id);
+        bool indexed = false;
         for (Row row = 0; row < world.actors.objects.size(); ++row)
-            if (world.actors.objects[row] == person && world.actors.alive[row]) {
-                heirs.push_back(row);
+            if (world.actors.objects[row] == person) {
+                if (world.actors.alive[row]) heirs.push_back({row, person});
+                indexed = true;
                 break;
             }
+        // Births append to the graph during this turn, while the hot actor
+        // columns are rebuilt at the next phase boundary. They remain valid
+        // estate heirs even though they have no indexed actor row yet.
+        if (!indexed) {
+            Row alive = world.field(person, "alive");
+            if (alive != missing && world.source.nodes[alive].tag == 't')
+                heirs.push_back({missing, person});
+        }
         append_descendants(person);
     }
 
@@ -70,9 +108,15 @@ double settle_estate(World& world, BankSettlement& banks, Row region, Row actor_
         const double share = std::floor(estate_cash / heirs.size());
         const double remainder = estate_cash - share * heirs.size();
         for (size_t i = 0; i < heirs.size(); ++i) {
-            Row heir = heirs[i];
-            world.actors.cash[heir] += share + (i == 0 ? remainder : 0);
-            world.actors.cash_floating[heir] = true;
+            const auto& heir = heirs[i];
+            double amount = share + (i == 0 ? remainder : 0);
+            if (heir.actor != missing) {
+                world.actors.cash[heir.actor] += amount;
+                world.actors.cash_floating[heir.actor] = true;
+            } else {
+                world.set_attribute(heir.person, "cash",
+                    source.add_number(number(world, heir.person, "cash") + amount));
+            }
         }
     } else {
         Row institution = world.field(world.regions.objects[region], "_institutions");
@@ -98,17 +142,25 @@ double settle_estate(World& world, BankSettlement& banks, Row region, Row actor_
         world.actors.cash_floating[actor_row] = true;
         const uint32_t begin = world.actors.inventory_offsets[actor_row];
         const uint32_t end = world.actors.inventory_offsets[actor_row + 1];
-        if (!source.is_null(government)) {
-            Row institution = world.field(world.regions.objects[region], "_institutions");
-            Row gov = world.resolve(world.field(world.resolve(world.field(institution, "gov")), "agent"));
-            for (Row row = 0; row < world.actors.objects.size(); ++row) if (world.actors.objects[row] == gov) {
-                const uint32_t gov_begin = world.actors.inventory_offsets[row];
-                for (uint32_t good = 0; good < end - begin; ++good)
-                    world.actors.inventory[gov_begin + good] += world.actors.inventory[begin + good];
+        Row charity = world.field(institution, "charity");
+        Row gov_agent = missing;
+        if (!source.is_null(government))
+            gov_agent = world.resolve(world.field(world.resolve(government), "agent"));
+        Row gov_inventory = missing;
+        if (gov_agent != missing) for (Row row = 0; row < world.actors.objects.size(); ++row)
+            if (world.actors.objects[row] == gov_agent) {
+                gov_inventory = world.actors.inventory_offsets[row];
                 break;
             }
+        const auto food = good_index(world, "food");
+        for (uint32_t good = 0; good < end - begin; ++good) {
+            double amount = world.actors.inventory[begin + good];
+            if (amount > 0 && good == food && !source.is_null(charity))
+                institutions.receive_charity_food(world, region, amount);
+            else if (amount > 0 && gov_inventory != missing)
+                world.actors.inventory[gov_inventory + good] += amount;
+            world.actors.inventory[begin + good] = 0;
         }
-        for (uint32_t good = 0; good < end - begin; ++good) world.actors.inventory[begin + good] = 0;
         return government_receipt;
     }
     world.actors.cash[actor_row] = 0;
@@ -120,9 +172,9 @@ double settle_estate(World& world, BankSettlement& banks, Row region, Row actor_
         double amount = world.actors.inventory[begin + good];
         if (amount <= 0) continue;
         if (!heirs.empty()) {
-            std::vector<Row> recipients;
-            for (Row heir : heirs) {
-                Row output = world.field(world.actors.objects[heir], "output");
+            std::vector<Heir> recipients;
+            for (const auto& heir : heirs) {
+                Row output = world.field(heir.person, "output");
                 Row schema = source.field(source.root, "goods");
                 for (uint32_t j = 0; j < source.nodes[schema].count; ++j) {
                     Row entry = source.child(schema, j);
@@ -133,13 +185,27 @@ double settle_estate(World& world, BankSettlement& banks, Row region, Row actor_
                     }
                 }
             }
-            if (recipients.empty()) recipients = heirs;
+            if (recipients.empty()) {
+                recipients = heirs;
+            }
             const double share = std::floor(amount / recipients.size());
             const double remainder = amount - share * recipients.size();
             for (size_t i = 0; i < recipients.size(); ++i) {
-                Row heir = recipients[i];
-                const uint32_t cell = world.actors.inventory_offsets[heir] + good;
-                world.actors.inventory[cell] += share + (i == 0 ? remainder : 0);
+                const auto& heir = recipients[i];
+                double amount = share + (i == 0 ? remainder : 0);
+                if (heir.actor != missing) {
+                    const uint32_t cell = world.actors.inventory_offsets[heir.actor] + good;
+                    world.actors.inventory[cell] += amount;
+                } else {
+                    // A newborn can inherit before it is added to actor columns.
+                    Row inventory = world.field(heir.person, "inventory");
+                    Row items = world.source.field(world.resolve(inventory), "items");
+                    std::vector<Row> values;
+                    for (uint32_t j = 0; j < world.source.nodes[items].count; ++j)
+                        values.push_back(world.source.child(items, j));
+                    values[good] = source.add_number(source.numeric(values[good]) + amount);
+                    source.replace_children(items, values);
+                }
             }
         }
         world.actors.inventory[begin + good] = 0;
@@ -149,8 +215,9 @@ double settle_estate(World& world, BankSettlement& banks, Row region, Row actor_
 }
 
 Mortality::Mortality(World& state, RandomCache& random_cache, Nutrition& nutrition_state,
-                     BankSettlement& settlement, Wealth& values)
-    : world(state), random(random_cache), nutrition(nutrition_state), banks(settlement), wealth(values) {}
+                     BankSettlement& settlement, Wealth& values, InstitutionFood& institution_food)
+    : world(state), random(random_cache), nutrition(nutrition_state), banks(settlement), wealth(values),
+      institutions(institution_food) {}
 
 bool Mortality::attempt(Row region, Row actor_row, uint64_t turn,
                         double cost_of_living, size_t current_population,
@@ -218,7 +285,8 @@ bool Mortality::attempt(Row region, Row actor_row, uint64_t turn,
         world.set_attribute(object, "died_of_starvation", world.source.add_boolean(true));
         if (died_of_starvation) *died_of_starvation = true;
     }
-    double receipt = settle_estate(world, banks, region, actor_row, turn);
+    cleanup_dead_employment(world, actor_row);
+    double receipt = settle_estate(world, banks, institutions, region, actor_row, turn);
     if (government_inheritance) *government_inheritance = receipt;
     return true;
 }

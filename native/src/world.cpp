@@ -42,7 +42,8 @@ void World::validate() {
             "Unsupported gameplay flags version");
     auto profile = source.string(source.field(source.root, "profile"));
     require(profile == "core" || profile == "isolate:local_market" || profile == "market_trade"
-            || profile == "isolate:production" || profile == "isolate:household_lifecycle",
+            || profile == "isolate:production" || profile == "isolate:household_lifecycle"
+            || profile == "production_population",
             "Unsupported native gameplay profile");
     source.integer(source.field(source.root, "turn"));
     Row flags = source.field(source.root, "flags");
@@ -57,6 +58,8 @@ void World::validate() {
         bool expected = profile == "isolate:local_market" && name == "local_market";
         if (profile == "isolate:production") expected = name == "production";
         if (profile == "isolate:household_lifecycle") expected = name == "household_lifecycle";
+        if (profile == "production_population")
+            expected = name == "production" || name == "household_lifecycle";
         if (profile == "market_trade")
             expected = name == "local_market" || name == "regional_trade" || name == "forex";
         require(active == expected,
@@ -65,8 +68,8 @@ void World::validate() {
     local_market_enabled = profile == "isolate:local_market" || profile == "market_trade";
     regional_trade_enabled = profile == "market_trade";
     forex_enabled = profile == "market_trade";
-    production_enabled = profile == "isolate:production";
-    household_lifecycle_enabled = profile == "isolate:household_lifecycle";
+    production_enabled = profile == "isolate:production" || profile == "production_population";
+    household_lifecycle_enabled = profile == "isolate:household_lifecycle" || profile == "production_population";
     Row graph = source.field(source.field(source.root, "state"), "graph");
     Row list = source.field(graph, "objects");
     require(source.nodes[list].tag == 'l', "Expected object table");

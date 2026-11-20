@@ -356,7 +356,6 @@ void CropProduction::produce_region(World& world, const Water& water,
         const uint64_t operator_id = world.source.integer(world.dictionary(farm, "operator_id"));
         auto found_actor = actor_rows.find(operator_id);
         Row operator_row = found_actor == actor_rows.end() ? missing : found_actor->second;
-        if (operator_row == missing) continue;
         const double supplied = work.farm_hours(region, key);
         Row history = world.dictionary_find(farm, "work_history");
         if (history == missing || world.source.is_null(history)) {
@@ -369,8 +368,11 @@ void CropProduction::produce_region(World& world, const Water& water,
             world.dictionary_erase(history, world.source.string(world.source.child(history_keys, 0)));
         const double area = value(world, crop, "planted_area");
         Row employer = world.dictionary_find(farm, "employer_id");
-        Row producer = employer == missing || world.source.is_null(employer)
-            ? operator_row : actor_rows.at(world.source.integer(employer));
+        Row producer = operator_row;
+        if (employer != missing && !world.source.is_null(employer)) {
+            auto employer_row = actor_rows.find(world.source.integer(employer));
+            producer = employer_row == actor_rows.end() ? missing : employer_row->second;
+        }
         const double productivity = crop_work_productivity(world, region, producer, phase);
         if (label != "fallow") {
             std::string field = label + "_work";
@@ -405,22 +407,24 @@ void CropProduction::produce_region(World& world, const Water& water,
                 set_number(world, crop, "harvested", before_harvested + created);
                 set_number(world, farm, "harvest_total", value(world, farm, "harvest_total") + created);
                 reserve_seed(world, region, farm, value(world, farm, "area") * seed_per_area);
-                Row recipient = operating_company(world, operator_row);
-                Row recipient_row = recipient == missing ? operator_row
-                    : actor_rows.at(world.source.integer(world.field(recipient, "id")));
-                Account recipient_account{recipient_row, missing, std::to_string(world.actors.ids[recipient_row])};
-                transfer(world, region, turn, food, farm_account, recipient_account,
-                         balance(world, farm_account, food) - reserved(world, region, farm), "harvest_withdrawal");
-                EconomicEvent event{};
-                event.kind = "production";
-                event.turn = turn;
-                event.recipient = world.actors.ids[recipient_row];
-                event.good = food_name;
-                event.quantity = created;
-                record_economic_event(world, world.regions.objects[region], event);
+                if (operator_row != missing) {
+                    Row recipient = operating_company(world, operator_row);
+                    Row recipient_row = recipient == missing ? operator_row
+                        : actor_rows.at(world.source.integer(world.field(recipient, "id")));
+                    Account recipient_account{recipient_row, missing, std::to_string(world.actors.ids[recipient_row])};
+                    transfer(world, region, turn, food, farm_account, recipient_account,
+                             balance(world, farm_account, food) - reserved(world, region, farm), "harvest_withdrawal");
+                    EconomicEvent event{};
+                    event.kind = "production";
+                    event.turn = turn;
+                    event.recipient = world.actors.ids[recipient_row];
+                    event.good = food_name;
+                    event.quantity = created;
+                    record_economic_event(world, world.regions.objects[region], event);
+                }
                 histories.set_production(region, food, created);
                 evidence << "{\"turn\":" << turn << ",\"kind\":\"crop_harvest\",\"actor_id\":"
-                         << world.actors.ids[recipient_row] << ",\"farm_id\":\"" << id
+                         << (operator_row == missing ? operator_id : world.actors.ids[operator_row]) << ",\"farm_id\":\"" << id
                          << "\",\"units\":" << created << ",\"potential\":" << potential
                          << ",\"harvest_work\":" << value(world, crop, "harvest_work") << "}\n";
             }

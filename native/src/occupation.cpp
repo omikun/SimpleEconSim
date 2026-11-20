@@ -8,24 +8,31 @@ Row integer(World& world, uint64_t value) {
 }
 }
 OccupationEntry::OccupationEntry(World& world) {
-    for (Row row = 0; row < world.actors.objects.size(); ++row) {
-        Row actor = world.actors.objects[row];
-        auto output = std::string(world.source.string(world.source.field(world.field(actor, "output"), "name")));
-        outputs.push_back(output);
-        bool primary_missing = world.source.is_null(world.field(actor, "primary_livelihood"));
-        eligible.push_back(world.flag(actor, "alive") && !world.flag(actor, "is_corporation") && !world.flag(actor, "is_government")
-                           && !world.flag(actor, "military_unit_id") && primary_missing && output != "none" && output != "gov");
-        child.push_back(world.flag(actor, "is_native_child"));
-        birth.push_back(world.source.numeric(world.field(actor, "birth_round")));
-        Row age = world.attribute(actor, "founding_age_offset");
-        offset.push_back(age == missing ? 0 : world.source.numeric(age));
-        Row employer = world.actors.employers[row];
-        prior.push_back(employer == missing ? "none" : std::string(world.source.string(world.source.field(world.field(world.actors.objects[employer], "output"), "name"))));
-    }
-    entered.resize(eligible.size());
+    for (Row row = 0; row < world.actors.objects.size(); ++row) append_actor(world, row);
     events.reserve(eligible.size());
 }
+void OccupationEntry::append_actor(const World& world, Row row) {
+    Row actor = world.actors.objects[row];
+    Row output_value = world.resolve(world.field(actor, "output"));
+    auto output = std::string(world.source.string(world.source.field(output_value, "name")));
+    outputs.push_back(output);
+    bool primary_missing = world.source.is_null(world.field(actor, "primary_livelihood"));
+    eligible.push_back(world.flag(actor, "alive") && !world.flag(actor, "is_corporation") && !world.flag(actor, "is_government")
+                       && !world.flag(actor, "military_unit_id") && primary_missing && output != "none" && output != "gov");
+    child.push_back(world.flag(actor, "is_native_child"));
+    birth.push_back(world.source.numeric(world.field(actor, "birth_round")));
+    Row age = world.attribute(actor, "founding_age_offset");
+    offset.push_back(age == missing ? 0 : world.source.numeric(age));
+    Row employer = world.actors.employers[row];
+    if (employer == missing) prior.emplace_back("none");
+    else {
+        Row employer_output = world.resolve(world.field(world.actors.objects[employer], "output"));
+        prior.emplace_back(world.source.string(world.source.field(employer_output, "name")));
+    }
+    entered.push_back(0);
+}
 void OccupationEntry::enter(const World& world, Row actor, uint64_t turn, RecordWriter& evidence) {
+    while (eligible.size() <= actor) append_actor(world, eligible.size());
     if (!eligible[actor] || entered[actor]) return;
     double elapsed = std::max(0.0, turn - birth[actor]);
     double age = child[actor] ? elapsed : birth[actor] < 0 ? turn - birth[actor] : (offset[actor] > 0 ? offset[actor] : 22) + elapsed;

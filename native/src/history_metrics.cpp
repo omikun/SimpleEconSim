@@ -20,7 +20,7 @@ void CoreHistories::record_birth(World& world, Row row, Row newborn_reference) {
     auto& source = world.source;
     Row child = world.resolve(newborn_reference);
     Row output_value = world.field(child, "output");
-    auto output_name = source.string(source.field(output_value, "name"));
+    auto output_name = source.string(source.field(world.resolve(output_value), "name"));
     Row schema = source.field(source.root, "goods");
     uint32_t output_id = UINT32_MAX;
     for (uint32_t i = 0; i < source.nodes[schema].count; ++i) {
@@ -31,15 +31,7 @@ void CoreHistories::record_birth(World& world, Row row, Row newborn_reference) {
         }
     }
     if (output_id == UINT32_MAX) throw std::runtime_error("Unknown newborn output in history record");
-    Row inventory = source.field(world.resolve(world.field(child, "inventory")), "items");
-    Row cash = world.field(child, "cash");
-    Newborn newborn{output_id, source.numeric(cash), source.nodes[cash].tag == 'd', {}, {}};
-    newborn.inventory.reserve(source.nodes[inventory].count);
-    for (uint32_t i = 0; i < source.nodes[inventory].count; ++i)
-        newborn.inventory.push_back(source.numeric(source.child(inventory, i)));
-    Row social_class = world.attribute(child, "social_class");
-    if (social_class != missing && !source.is_null(social_class))
-        newborn.social_class = source.string(social_class);
+    Newborn newborn{child, output_id};
     regions.at(row).newborns.push_back(std::move(newborn));
 }
 void CoreHistories::record_death(Row row, bool starved) {
@@ -135,14 +127,18 @@ void CoreHistories::sample_goods(World& world, Nutrition& nutrition, const Actor
             if (!corporate[actor] && !governing) { ++population; scratch.push_back(actor); }
         }
         if (region.active && !trading) for (const auto& newborn : region.newborns) {
-            if (newborn.inventory.size() <= good.id) continue;
+            Row cash_cell = world.field(newborn.object, "cash");
+            Row inventory_items = world.source.field(world.resolve(world.field(newborn.object, "inventory")), "items");
+            if (world.source.nodes[inventory_items].count <= good.id) continue;
             if (newborn.output == good.id && !governing) {
                 ++population;
-                cash += newborn.cash;
-                inventory += newborn.inventory[good.id];
-                newborn_cash.emplace_back(newborn.cash, newborn.cash_floating);
+                double cash_now = world.source.numeric(cash_cell);
+                cash += cash_now;
+                inventory += world.source.numeric(world.source.child(inventory_items, good.id));
+                newborn_cash.emplace_back(cash_now, world.source.nodes[cash_cell].tag == 'd');
             }
-            if (!governing && newborn.output != good.id) per_capita.add(newborn.inventory[good.id]);
+            if (!governing && newborn.output != good.id)
+                per_capita.add(world.source.numeric(world.source.child(inventory_items, good.id)));
         }
         if (!region.active && good.id == food) population = end - begin;
         append(world, good.population, population, false);
@@ -198,7 +194,11 @@ void CoreHistories::sample(World& world, Nutrition& nutrition, BankSettlement& b
         if (trader[actor]) trader_cash.add(world.actors.cash[actor], world.actors.cash_floating[actor]);
         if (world.actors.alive[actor] && !corporate[actor] && !government[actor]) need += nutrition.basic(actor);
     }
-    for (const auto& newborn : region.newborns) cash.add(newborn.cash, std::floor(newborn.cash) != newborn.cash);
+    for (const auto& newborn : region.newborns) {
+        Row value = world.field(newborn.object, "cash");
+        double amount = world.source.numeric(value);
+        cash.add(amount, world.source.nodes[value].tag == 'd');
+    }
     double charity = region.charity_account == missing ? 0 : banks.liquid_cash(world, region.bank, region.charity_account);
     append(world, region.total_cash, region.active ? cash.value() + equity + charity : 0);
     append(world, region.trader_cash, region.active ? trader_cash.value() : 0);
@@ -212,10 +212,11 @@ void CoreHistories::sample(World& world, Nutrition& nutrition, BankSettlement& b
         world.set_attribute(region.object, "infant_fatalities_this_turn", world.source.add_integer(0));
         social.update(world, row);
         Row social_classes = social.distribution(world, order, row);
-        for (const auto& newborn : region.newborns) if (!newborn.social_class.empty()) {
-            Row count = world.dictionary_find(social_classes, newborn.social_class);
+        for (const auto& newborn : region.newborns) {
+            std::string_view newborn_class = social.update_newborn(world, row, newborn.object);
+            Row count = world.dictionary_find(social_classes, newborn_class);
             const uint64_t next = count == missing ? 1 : world.source.integer(count) + 1;
-            world.dictionary_put(social_classes, newborn.social_class, world.source.add_integer(int64_t(next)));
+            world.dictionary_put(social_classes, newborn_class, world.source.add_integer(int64_t(next)));
         }
         world.source.append_child(region.social, social_classes);
         world.set_attribute(region.object, "unrest_flag", world.source.add_boolean(false));

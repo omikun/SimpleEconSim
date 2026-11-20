@@ -30,8 +30,8 @@ double food_bonus(const World& world, Row building) {
 
 bool applies_to(const World& world, Row building, Row producer) {
     Row owner = world.attribute(building, "private_owner_id");
-    return owner == missing || world.source.is_null(owner)
-        || world.source.integer(owner) == world.actors.ids[producer];
+    if (owner == missing || world.source.is_null(owner)) return true;
+    return producer != missing && world.source.integer(owner) == world.actors.ids[producer];
 }
 
 double secular_yield(uint64_t turn) {

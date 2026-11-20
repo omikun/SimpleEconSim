@@ -164,6 +164,8 @@ def main():
     native_profile.add_argument('--production', action='store_true', help='Enable production and seed a corporate workshop.')
     native_profile.add_argument('--household-lifecycle', action='store_true',
                                 help='Run the isolated household lifecycle profile for population parity.')
+    native_profile.add_argument('--production-population', action='store_true',
+                                help='Run production and household lifecycle together for agent parity.')
     parser.add_argument('--corporate-shift-hours', type=float, default=8.0,
                         help='Set the workshop shift length; requires --production.')
     parser.add_argument('--executable', type=Path, default=Path('tmp/native-game/coc-native'))
@@ -171,22 +173,25 @@ def main():
     args = parser.parse_args()
     if args.corporate_shift_hours <= 0:
         parser.error('--corporate-shift-hours must be positive')
-    if args.corporate_shift_hours != 8.0 and not args.production:
-        parser.error('--corporate-shift-hours requires --production')
+    if args.corporate_shift_hours != 8.0 and not (args.production or args.production_population):
+        parser.error('--corporate-shift-hours requires --production or --production-population')
     from sim_server.sim_server import SimServer
     from simulation_semantics import canonical_state
     from world_config import GAMEPLAY_FLAGS_VERSION, resolve_gameplay_flags
     from goods import Goods
     from check_native_trace import check
     profile = ('market_trade' if args.market_trade else 'isolate:local_market' if args.local_market
-               else 'isolate:production' if args.production else
+               else 'production_population' if args.production_population else
+               'isolate:production' if args.production else
                'isolate:household_lifecycle' if args.household_lifecycle else 'core')
+    production_enabled = args.production or args.production_population
+    lifecycle_enabled = args.household_lifecycle or args.production_population
     market_enabled = profile in ('isolate:local_market', 'market_trade')
     server = SimServer(seed=args.seed, terrain_seed=args.seed, nation_seed=args.seed,
                        topology='hex', gameplay_profile=profile,
                        gameplay_flags=resolve_gameplay_flags(profile=profile), trace_enabled=False)
     lifecycle_template = None
-    if args.household_lifecycle:
+    if lifecycle_enabled:
         from agent import Agent, _agentid_counter
         counter = _agentid_counter[0]
         lifecycle_template = Agent(0)
@@ -202,7 +207,7 @@ def main():
                 person.energy_reserve_kcal = 160000.0
                 person.calorie_deficit_kcal = 0.0
                 person.hungry_steps = 0.0
-    if args.production:
+    if production_enabled:
         seed_corporate_workshop(server.tiles, args.corporate_shift_hours)
     if args.charters:
         seed_market_charters(server.tiles, args.market_trade)
@@ -491,8 +496,8 @@ def main():
                   emergency_food_fixture=args.emergency_food,
                   emergency_food_levy_fixture=args.emergency_food_levy,
                   storage_overflow_fixture=args.storage_overflow,
-                  corporate_workshop_fixture=args.production,
-                  corporate_shift_hours=args.corporate_shift_hours if args.production else None,
+                  corporate_workshop_fixture=production_enabled,
+                  corporate_shift_hours=args.corporate_shift_hours if production_enabled else None,
                   python_seconds=python_seconds, compared_domain_fields_equal=not counts,
                   domain_comparisons=checked, executable_sha256=hashlib.sha256(args.executable.read_bytes()).hexdigest(),
                   python_rng_equal=rng_equal, mismatch_counts=counts, first_mismatches=mismatches,

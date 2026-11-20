@@ -5,7 +5,7 @@ namespace coc {
 class Opening {
 public:
     explicit Opening(World& world);
-    void advance(const World& world, uint64_t turn);
+    void advance(World& world, uint64_t turn);
     void publish_prices(World& world, Row region) const;
     void save(World& world, const std::vector<uint8_t>* active_regions = nullptr,
               bool preserve_food_purchased = false) const;

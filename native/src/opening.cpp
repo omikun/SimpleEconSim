@@ -59,7 +59,7 @@ Opening::Opening(World& world) {
         }
     }
 }
-void Opening::advance(const World& world, uint64_t current_turn) {
+void Opening::advance(World& world, uint64_t current_turn) {
     turn = current_turn;
     double phase = (turn % 80) / 80.0;
     anomaly = 0.5 * std::sin(2.0 * std::acos(-1.0) * phase);
@@ -85,6 +85,8 @@ void Opening::advance(const World& world, uint64_t current_turn) {
     for (size_t i = 0; i < child_rows.size(); ++i) {
         double age = turn - birth_turns[i];
         dependent_needs[i].second = age < 5 ? 1000 : age < 14 ? 1500 : 2000;
+        world.set_attribute(world.actors.objects[child_rows[i]], "calorie_need_kcal",
+                            world.source.add_number(dependent_needs[i].second));
     }
 }
 void Opening::publish_prices(World& world, Row row) const {

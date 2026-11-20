@@ -253,6 +253,16 @@ void InstitutionFood::settle_food_purchase(World& world, size_t row, const Publi
         region.food_site_present = true;
     }
 }
+void InstitutionFood::receive_charity_food(World& world, Row row, double quantity) {
+    if (quantity <= 0) return;
+    auto& region = regions.at(row);
+    if (region.charity == missing) return;
+    region.charitable_food = std::round((region.charitable_food + quantity) * 1000) / 1000;
+    region.charity_site_present = true;
+    save_stock(world, region.charity, region.name, region.charitable_food);
+    Row purchased = world.dictionary(world.field(region.charity, "log"), "food_purchased");
+    world.source.set_number(purchased, world.source.numeric(purchased) + quantity);
+}
 void InstitutionFood::deposit_market_cash(World& world, BankSettlement& banks, Row row, bool charity, uint64_t turn) {
     const auto& region = regions.at(row);
     Row bank = world.regions.banks[row];
@@ -410,7 +420,7 @@ void InstitutionFood::enforce_storage(World& world, const Households& households
             operator_id = owner == missing || world.source.is_null(owner)
                 ? 0 : world.source.integer(world.field(world.resolve(owner), "id"));
         } else if (world.actors.alive[actor]) {
-            basic = households.demand(world, nutrition, actor, 0).ordinary * 3;
+            basic = households.storage_food_need(world, nutrition, actor, turn) * 3;
         }
         double food_capacity = government || trader ? basic : std::max(0.0, basic + private_granaries[world.actors.ids[actor]] +
             (corporation ? operator_farm_storage[operator_id] : person_farm_storage[operator_id]));
@@ -422,6 +432,34 @@ void InstitutionFood::enforce_storage(World& world, const Households& households
             if (excess <= 0) continue;
             stock = std::max(0.0, stock - excess);
             record_storage_loss(world, row, turn, std::to_string(world.actors.ids[actor]), name,
+                                "uncovered_storage_overflow", excess, capacity);
+        }
+    }
+    // Newborns are not part of the indexed actor columns until the turn
+    // boundary, but Python applies food storage limits after household
+    // rebuild. Apply the same limit to their graph inventory now.
+    for (const auto& [reference, guardian] : households.newborn_entries(row)) {
+        Row child = world.resolve(reference);
+        Row id_node = world.field(child, "id");
+        uint64_t id = world.source.integer(id_node);
+        Row need_node = world.attribute(child, "calorie_need_kcal");
+        double basic = guardian == missing
+            ? std::max(1.0, need_node == missing || world.source.is_null(need_node)
+                                ? 1000.0 : world.source.numeric(need_node)) / 500.0
+            : households.storage_food_need(world, nutrition, guardian, turn);
+        basic *= 3.0;
+        double food_capacity = std::max(0.0, basic + private_granaries[id] + person_farm_storage[id]);
+        double prepared_capacity = std::max(8.0, basic);
+        Row inventory = world.source.field(world.resolve(world.field(child, "inventory")), "items");
+        for (const auto [good, capacity, name] : {
+                 std::tuple{food_good, food_capacity, std::string_view("food")},
+                 std::tuple{prepared_good, prepared_capacity, std::string_view("prepared_food")}}) {
+            Row stock = world.source.child(inventory, good);
+            double amount = world.source.numeric(stock);
+            double excess = std::llround(std::max(0.0, amount - capacity) * 1000) / 1000.0;
+            if (excess <= 0) continue;
+            world.source.set_number(stock, std::max(0.0, amount - excess));
+            record_storage_loss(world, row, turn, std::to_string(id), name,
                                 "uncovered_storage_overflow", excess, capacity);
         }
     }
