@@ -15,6 +15,14 @@ void ActorOrder::record_birth(World& world, Row parent, Row newborn_reference) {
     births_by_parent.at(parent).push_back(newborn_reference);
     world.actor_table_dirty = true;
 }
+std::vector<Row> ActorOrder::pending_births(const World& world, Row region) const {
+    std::vector<Row> result;
+    const Row begin = world.regions.actor_offsets.at(region);
+    const Row end = world.regions.actor_offsets.at(region + 1);
+    for (Row parent = begin; parent < end; ++parent)
+        result.insert(result.end(), births_by_parent.at(parent).begin(), births_by_parent.at(parent).end());
+    return result;
+}
 void ActorOrder::shuffle_region(const World& world, Row region, Random& random) {
     auto begin = world.regions.actor_offsets[region];
     auto end = world.regions.actor_offsets[region + 1];

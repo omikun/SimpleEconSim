@@ -29,11 +29,8 @@ public:
 private:
     struct Constant { Row items; double value; bool floating; };
     struct Newborn {
+        Row object;
         uint32_t output;
-        double cash;
-        bool cash_floating;
-        std::vector<double> inventory;
-        std::string social_class;
     };
     struct Good {
         uint32_t id;

@@ -31,6 +31,78 @@ Row list_field(World& world, Row object, std::string_view name) {
     Row value = world.attribute(object, name);
     return value == missing || world.source.is_null(value) ? missing : list_items(world, value);
 }
+void inherit_customary_access(World& world, Row region, Row parent, Row child) {
+    auto& source = world.source;
+    const auto plot_id = world.attribute(parent, "assigned_plot_id");
+    if (plot_id == missing || source.is_null(plot_id)) return;
+
+    Row tenure = world.field(region, "tenure");
+    Row plots = source.field(world.resolve(world.field(tenure, "plots")), "items");
+    Row selected_plot = missing;
+    for (uint32_t i = 0; i < source.nodes[plots].count; ++i) {
+        Row plot = world.resolve(source.child(plots, i));
+        Row id = world.field(plot, "plot_id");
+        if (source.string(id) == source.string(plot_id)) { selected_plot = plot; break; }
+    }
+    if (selected_plot == missing || enum_name(world, world.field(selected_plot, "tenure")) == "ENCLOSED") return;
+
+    Row tenant_list = list_field(world, selected_plot, "tenant_ids");
+    if (tenant_list == missing) return;
+    auto parent_id = source.integer(world.field(parent, "id"));
+    auto child_id = source.integer(world.field(child, "id"));
+    bool parent_is_tenant = false, child_is_tenant = false;
+    for (uint32_t i = 0; i < source.nodes[tenant_list].count; ++i) {
+        auto id = source.integer(source.child(tenant_list, i));
+        parent_is_tenant |= id == parent_id;
+        child_is_tenant |= id == child_id;
+    }
+    if (!parent_is_tenant) return;
+
+    Row access = world.attribute(region, "access_rights");
+    if (access == missing || source.is_null(access)) return;
+    Row entries = source.field(world.resolve(access), "items");
+    Row parent_rights = missing, child_rights = missing;
+    for (uint32_t i = 0; i < source.nodes[entries].count; ++i) {
+        Row pair = source.child(entries, i), key = source.child(pair, 0);
+        if (source.nodes[key].tag != 'i') continue;
+        if (uint64_t(source.integer(key)) == parent_id) parent_rights = source.child(pair, 1);
+        if (uint64_t(source.integer(key)) == child_id) child_rights = source.child(pair, 1);
+    }
+    if (parent_rights == missing || source.is_null(parent_rights)) return;
+
+    Row inherited = world.new_list({});
+    Row source_rights = source.field(world.resolve(parent_rights), "items");
+    for (uint32_t i = 0; i < source.nodes[source_rights].count; ++i) {
+        Row right = source.child(source_rights, i);
+        Row right_plot = world.field(right, "plot_id");
+        Row usable = world.field(right, "usable_share");
+        if (right_plot == missing || source.string(right_plot) != source.string(plot_id)
+                || usable == missing || source.numeric(usable) <= 0) continue;
+        Row copy = world.resolve(world.clone_instance(right));
+        world.set_attribute(copy, "person_id", source.add_integer(int64_t(child_id)));
+        world.set_attribute(copy, "source", source.add_text("customary_inheritance"));
+        source.append_child(list_items(world, inherited), world.reference(copy));
+    }
+    if (source.nodes[list_items(world, inherited)].count == 0) return;
+
+    if (child_rights == missing) {
+        Row key = source.add_integer(int64_t(child_id));
+        Row map = world.resolve(access);
+        source.append_child(source.field(map, "items"), source.add_collection('l', {key, inherited}));
+        Row insertion_keys = source.field(map, "insertion_keys");
+        if (insertion_keys != missing) source.append_child(insertion_keys, key);
+    } else {
+        Row pair = missing;
+        for (uint32_t i = 0; i < source.nodes[entries].count; ++i) {
+            Row candidate = source.child(entries, i);
+            Row key = source.child(candidate, 0);
+            if (source.nodes[key].tag == 'i' && source.integer(key) == child_id) { pair = candidate; break; }
+        }
+        if (pair != missing) source.edges[source.nodes[pair].start + 1] = inherited;
+    }
+    if (!child_is_tenant) source.append_child(tenant_list, source.add_integer(int64_t(child_id)));
+    world.set_attribute(child, "assigned_plot_id", source.add_text(source.string(plot_id)));
+}
 }
 
 Reproduction::Reproduction(World& state, Random& generator, RandomCache& random_cache,
@@ -178,15 +250,36 @@ Row Reproduction::create_child(Row region, Row parent, Row parent_row, uint64_t 
 
     Row output = missing;
     stage = 4;
-    // The imported region goods list contains every commodity, including
-    // goods outside the reference lifecycle's profession choices. Treating
-    // every absent commodity as an extinct profession made newborns seed
-    // transport/textile roles when Python selects the demand/parent fallback.
-    Row demand = world.attribute(region_object, "most_demand");
-    if (demand == missing || world.source.is_null(demand)) demand = world.field(parent, "output");
-    output = demand;
-    if (enum_name(world, output) == "food" || cache.uniform() < .5)
-        output = world.field(parent, "output");
+    // Match handle_reproduction's first-empty-profession rule. Goods are
+    // visited in the canonical enum order, and Python counts every current
+    // region agent (including agents marked dead but not yet removed).
+    Row goods = world.attribute(region_object, "goods");
+    Row good_items = world.source.field(world.resolve(goods), "items");
+    const auto region_begin = world.regions.actor_offsets[region];
+    const auto region_end = world.regions.actor_offsets[region + 1];
+    for (uint32_t i = 0; i < world.source.nodes[good_items].count; ++i) {
+        Row good = world.source.child(good_items, i);
+        const auto name = enum_name(world, good);
+        if (name == "gov") continue;
+        bool present = false;
+        for (Row actor = region_begin; actor < region_end; ++actor) {
+            if (enum_name(world, world.field(world.actors.objects[actor], "output")) == name) {
+                present = true;
+                break;
+            }
+        }
+        if (!present) {
+            output = good;
+            break;
+        }
+    }
+    if (output == missing) {
+        Row demand = world.attribute(region_object, "most_demand");
+        if (demand == missing || world.source.is_null(demand)) demand = world.field(parent, "output");
+        output = demand;
+        if (enum_name(world, output) == "food" || cache.uniform() < .5)
+            output = world.field(parent, "output");
+    }
     const auto output_name = enum_name(world, output);
     Row recipes = world.attribute(region_object, "recipes");
     Row recipe = missing;
@@ -266,15 +359,12 @@ Row Reproduction::create_child(Row region, Row parent, Row parent_row, uint64_t 
                                                        : world.source.add_integer(int64_t(cash)));
     // initialize_agent deliberately leaves these unset for native children;
     // their livelihood starts when the career lifecycle later assigns one.
-    Row parent_class = world.attribute(parent, "social_class");
-    if (parent_class != missing && !world.source.is_null(parent_class))
-        world.set_attribute(child, "social_class", world.source.add_text(world.source.string(parent_class)));
-    else world.set_attribute(child, "social_class", world.source.add_text("serf"));
     if (wealth_value > cost_of_living * 4) {
         world.set_attribute(child, "_birth_parent_wealth", world.source.add_number(wealth_value));
         world.set_attribute(child, "_birth_protection_until",
                             world.source.add_integer(int64_t(turn + std::max(25.0, std::min(100.0, std::floor(cash))))));
     }
+    inherit_customary_access(world, region_object, parent, child);
     Row cached = world.attribute(parent, "_cached_wealth");
     if (cached != missing) world.set_attribute(parent, "_cached_wealth", world.source.add_null());
     if (id_counter != missing) world.source.set_integer(id_counter, int64_t(next_id));

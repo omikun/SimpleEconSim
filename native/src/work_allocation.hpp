@@ -2,6 +2,7 @@
 #include "nutrition.hpp"
 #include "occupation.hpp"
 #include "ordering.hpp"
+#include "funds.hpp"
 #include <unordered_map>
 
 namespace coc {
@@ -10,7 +11,7 @@ namespace coc {
 class WorkAllocation {
 public:
     explicit WorkAllocation(const World& world);
-    void prepare(const World& world, const Nutrition& nutrition, const OccupationEntry& occupation,
+    void prepare(World& world, Funds& funds, const Nutrition& nutrition, const OccupationEntry& occupation,
                  const ActorOrder& order, Row region, uint64_t turn);
     void save(World& world) const;
     double available_hours(Row actor) const { return available[actor]; }
@@ -23,6 +24,7 @@ private:
     std::vector<uint8_t> human, child, excluded, withheld, has_primary, food_profession;
     std::vector<double> available, engineering, main_work, used;
     std::vector<std::unordered_map<Row, double>> farm_assignments;
+    std::vector<std::unordered_map<Row, Row>> farm_operators;
     std::unordered_map<uint64_t, Row> actors_by_id;
     std::vector<uint8_t> assign_main;
     std::vector<std::vector<Row>> rows;

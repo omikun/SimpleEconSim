@@ -67,7 +67,7 @@ CoreLoop::CoreLoop(World& state, bool market_preview) : world(state), random(wor
     opening(world), nutrition(world), consumption(world), order(world), schedule(world),
     funds(world), banks(world, funds), institutions(world, funds), water(world), farms(world), crops(world), households(world), wealth(world),
     reproduction(world, random, cache, nutrition, funds, banks, wealth),
-    mortality(world, cache, nutrition, banks, wealth), charity(world, schedule), occupation(world),
+    mortality(world, cache, nutrition, banks, wealth, institutions), charity(world, schedule), occupation(world),
     social(world), histories(world, schedule), closeout(world, schedule), work(world), actor_trace(world), market_results(world), market_sales(world),
     trade_market_sales(world),
     meal_market_preview(market_preview), household_lifecycle_enabled(world.household_lifecycle_enabled) {
@@ -121,8 +121,11 @@ CoreLoop::CoreLoop(World& state, bool market_preview) : world(state), random(wor
 void CoreLoop::step(RecordWriter& evidence) {
     if (turn == uint64_t(INT64_MAX)) throw std::runtime_error("Native turn clock exhausted");
     ++turn;
-    for (Row region = 0; region < world.regions.objects.size(); ++region)
+    for (Row region = 0; region < world.regions.objects.size(); ++region) {
+        world.set_attribute(world.regions.objects[region], "labor_scheduler_last_turn",
+                            world.source.add_integer(int64_t(turn)));
         world.set_attribute(world.regions.objects[region], "emergency_grain_levy_units", world.source.add_integer(0));
+    }
     for (Row actor = 0; actor < world.actors.objects.size(); ++actor) {
         world.set_attribute(world.actors.objects[actor], "food_levied_this_turn", world.source.add_integer(0));
         world.set_attribute(world.actors.objects[actor], "food_levy_cap_this_turn", world.source.add_null());
@@ -130,10 +133,11 @@ void CoreLoop::step(RecordWriter& evidence) {
     if (meal_market_preview) market_results.begin();
     if (trade_routes) trade_routes->open_turn();
     water.allocate(turn);
-    farms.settle_succession(world);
+    farms.settle_succession(world, order, turn);
     households.prepare(world, turn);
     farms.initialize(world, turn, water);
     farms.save(world);
+    if (world.production_enabled) farms.ensure_operations(world, turn);
     std::unique_ptr<FarmMarketView> market_farms;
     if (meal_market_preview || institutions.any_emergency_policy()) {
         market_farms = std::make_unique<FarmMarketView>(world, farms, turn);
@@ -166,7 +170,6 @@ void CoreLoop::step(RecordWriter& evidence) {
                 histories.sample(world, nutrition, banks, order, opening, social, region, turn);
                 continue;
             }
-            cache.reset();
             opening.publish_prices(world, region);
             decide_market_concessions(world, funds, region, turn);
             if (trade_routes) trade_routes->repoint_traders(region);
@@ -241,7 +244,7 @@ void CoreLoop::step(RecordWriter& evidence) {
                         + " region " + std::to_string(region) + ": " + error.what());
                 }
             }
-            work.prepare(world, nutrition, occupation, order, region, turn);
+            work.prepare(world, funds, nutrition, occupation, order, region, turn);
             if (world.production_enabled) {
                 apply_machinery_depreciation(world, region, turn);
                 try { crops.produce_region(world, water, work, histories, region, turn, evidence); }
@@ -308,6 +311,13 @@ void CoreLoop::step(RecordWriter& evidence) {
             size_t next_agents_count = 0;
             for (auto i = begin; i < end; ++i) {
                 Row actor = order.rows[i];
+                if (!world.actors.alive[actor]) continue;
+                Row object = world.actors.objects[actor];
+                if (world.flag(object, "is_corporation") || world.flag(object, "is_government")
+                        || world.flag(object, "military_unit_id")) {
+                    ++next_agents_count;
+                    continue;
+                }
                 for (const auto& use : consumption.consume_nonfood(world, actor, cache)) {
                     evidence << "{\"turn\":" << turn << ",\"kind\":\"nonfood\",\"actor_id\":" << use.actor
                              << ",\"good\":" << use.good << ",\"before\":" << use.before << ",\"after\":" << use.after << "}\n";
@@ -316,11 +326,7 @@ void CoreLoop::step(RecordWriter& evidence) {
                     evidence << "{\"turn\":" << turn << ",\"kind\":\"meal\",\"actor_id\":" << meal->actor_id
                              << ",\"eaten\":" << meal->eaten << ",\"deficit_after\":" << meal->deficit_after << "}\n";
                 occupation.enter(world, actor, turn, evidence);
-                Row object = world.actors.objects[actor];
-                if (household_lifecycle_enabled && world.actors.alive[actor]
-                        && !world.flag(object, "is_corporation")
-                        && !world.flag(object, "is_government")
-                        && !world.flag(object, "military_unit_id")) {
+                if (household_lifecycle_enabled) {
                     Row newborn = missing;
                     try {
                         newborn = reproduction.attempt(region, object, actor, turn,
@@ -353,13 +359,15 @@ void CoreLoop::step(RecordWriter& evidence) {
                 }
                 if (world.actors.alive[actor]) ++next_agents_count;
             }
+            if (household_lifecycle_enabled) farms.settle_succession(world, order, turn, region);
             institutions.distribute_welfare(world, nutrition, order, region, turn);
             emit_flows(evidence);
-            households.rebuild(world, region, turn);
             for (Row actor : process_trader_exits(world, region, turn)) {
                 histories.mark_trader_exited(actor);
                 social.mark_trader_exited(actor);
             }
+            process_trader_conversions(world, order.rows, region, turn, next_agents_count, cache);
+            households.rebuild(world, region, turn);
             institutions.enforce_storage(world, households, nutrition, region, turn);
             histories.sample(world, nutrition, banks, order, opening, social, region, turn);
             if (meal_market_preview) histories.set_food_purchased(world, region, local_food_bought);

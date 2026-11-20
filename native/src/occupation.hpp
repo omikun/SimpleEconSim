@@ -11,6 +11,7 @@ public:
     bool entered_primary(Row actor) const { return entered.at(actor); }
 private:
     struct Entry { Row actor; uint64_t turn; std::string old_name, new_name; };
+    void append_actor(const World& world, Row actor);
     std::vector<uint8_t> eligible, child, entered;
     std::vector<double> birth, offset;
     std::vector<std::string> outputs, prior;

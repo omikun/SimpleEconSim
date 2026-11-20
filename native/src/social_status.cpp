@@ -50,21 +50,55 @@ SocialStatus::SocialStatus(const World& world) {
         commons_access.push_back(source.nodes[items].count ? std::min(1.0, feudal.value() + leasehold.value() * .5 + commons.value()) : 1);
     }
 }
+SocialStatus::Class SocialStatus::classify(const World& world, Row region, Row person,
+                                           double cash) const {
+    if (world.flag(person, "is_government"))
+        return world.flag(person, "is_lord") ? Lord : Artisan;
+    if (world.flag(person, "is_lord")) {
+        Row tenure = world.field(world.regions.objects[region], "tenure");
+        Row plots = world.field(world.resolve(tenure), "plots");
+        Row items = world.source.field(world.resolve(plots), "items");
+        bool enclosed = false, feudal = false;
+        const auto id = world.source.integer(world.field(person, "id"));
+        for (uint32_t i = 0; i < world.source.nodes[items].count; ++i) {
+            Row plot = world.source.child(items, i);
+            if (world.source.integer(world.field(plot, "lord_id")) != id) continue;
+            auto kind = world.source.string(world.source.field(world.field(plot, "tenure"), "name"));
+            enclosed |= kind == "ENCLOSED";
+            feudal |= kind == "FEUDAL";
+        }
+        if (enclosed) return Landlord;
+        if (feudal) return Lord;
+    }
+    if (world.flag(person, "is_corporation")) {
+        Row employees = world.source.field(world.resolve(world.field(person, "employees")), "items");
+        return world.source.nodes[employees].count ? Industrialist : Artisan;
+    }
+    Row company = world.attribute(person, "company_owned");
+    if (company != missing && !world.source.is_null(company)) return Industrialist;
+    Row employer = world.attribute(person, "employer");
+    if (employer != missing && !world.source.is_null(employer)) return Worker;
+    if (world.flag(person, "is_trader")) return Artisan;
+    Row plot = world.attribute(person, "assigned_plot_id");
+    Row memory = world.attribute(person, "memory");
+    Row eviction = memory == missing || world.source.is_null(memory)
+        ? missing : world.dictionary_find(memory, "mem_eviction");
+    double eviction_sum = 0;
+    if (eviction != missing && !world.source.is_null(eviction)) {
+        Row values = world.source.field(world.resolve(eviction), "items");
+        for (uint32_t i = 0; i < world.source.nodes[values].count; ++i)
+            eviction_sum += world.source.numeric(world.source.child(values, i));
+        if (world.source.nodes[values].count)
+            eviction_sum /= world.source.nodes[values].count;
+    }
+    if ((plot == missing || world.source.is_null(plot)) && eviction_sum > 0) return Dispossessed;
+    if (commons_access[region] > .5) return Serf;
+    return cash >= 5 ? Tenant : Dispossessed;
+}
 void SocialStatus::update(const World& world, Row region) {
     for (auto actor = world.regions.actor_offsets[region]; actor < world.regions.actor_offsets[region + 1]; ++actor) {
         if (!world.actors.alive[actor]) continue;
-        auto mask = flags[actor];
-        Class result = Artisan;
-        if (mask & Government) result = lords[actor] ? Lord : Artisan;
-        else if (lords[actor] && (mask & HoldsEnclosed)) result = Landlord;
-        else if (lords[actor] && (mask & HoldsFeudal)) result = Lord;
-        else if (mask & Corporation) result = mask & HasWorkers ? Industrialist : Artisan;
-        else if (mask & HasCompany) result = Industrialist;
-        else if (world.actors.employers[actor] != missing) result = Worker;
-        else if (mask & Trader) result = Artisan;
-        else if (mask & Evicted) result = Dispossessed;
-        else if (commons_access[region] > .5) result = Serf;
-        else result = world.actors.cash[actor] >= 5 ? Tenant : Dispossessed;
+        Class result = classify(world, region, world.actors.objects[actor], world.actors.cash[actor]);
         classes[actor] = result;
     }
 }
@@ -80,6 +114,13 @@ Row SocialStatus::distribution(World& world, const ActorOrder& order, Row region
     Row result = world.new_dictionary();
     for (auto value : insertion) world.dictionary_put(result, names[value], world.source.add_integer(counts[value]));
     return result;
+}
+std::string_view SocialStatus::update_newborn(World& world, Row region_row, Row person) const {
+    Row cash = world.field(person, "cash");
+    Class result = classify(world, region_row, person,
+        cash == missing ? 0 : world.source.numeric(cash));
+    world.set_attribute(person, "social_class", world.source.add_text(names[result]));
+    return names[result];
 }
 void SocialStatus::save(World& world) const {
     for (Row actor = 0; actor < classes.size(); ++actor)

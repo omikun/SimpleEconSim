@@ -70,6 +70,7 @@ HouseholdDemand Households::demand(const World& world, const Nutrition& nutritio
     const auto& family = families[region][group];
     OrderedArithmetic ordinary_sum, meal_sum, available_sum;
     for (Row member : family.members) {
+        if (!world.actors.alive[member]) continue;
         ordinary_sum.add(nutrition.basic(member), false);
         meal_sum.add(nutrition.appetite(member), true);
         Row emergency = world.attribute(world.actors.objects[member], "emergency_food_units");
@@ -84,6 +85,22 @@ HouseholdDemand Households::demand(const World& world, const Nutrition& nutritio
     return {std::max(0.0, meal - available), target, reserve_turns,
             dependent ? 0.0 : std::max(0.0, target - available), ordinary, available, dependent};
 }
+double Households::storage_food_need(const World& world, const Nutrition& nutrition, Row person, uint64_t turn) const {
+    double need = demand(world, nutrition, person, 0).ordinary;
+    Row region = world.actors.regions.at(person);
+    Row group = group_by_person.at(person);
+    if (group == missing || group >= families.at(region).size()) return need;
+    for (const auto& newborn : newborns.at(region)) {
+        if (newborn.guardian != families[region][group].leader) continue;
+        Row child = world.resolve(newborn.reference);
+        uint64_t age = turn - world.source.integer(world.field(child, "birth_round"));
+        Row child_need = world.attribute(child, "calorie_need_kcal");
+        need += child_need == missing || world.source.is_null(child_need)
+            ? (age < 5 ? 2 : age < 14 ? 3 : 4)
+            : std::max(1.0, world.source.numeric(child_need)) / 500.0;
+    }
+    return need;
+}
 void Households::prepare(const World& world, uint64_t turn) {
     for (Row region = 0; region < families.size(); ++region) if (needs_initialization[region]) {
         rebuild(world, region, turn);
@@ -91,7 +108,13 @@ void Households::prepare(const World& world, uint64_t turn) {
     }
 }
 void Households::record_birth(Row region, Row parent, Row newborn_reference) {
-    newborns.at(region).push_back({parent, newborn_reference});
+    newborns.at(region).push_back({parent, newborn_reference, missing});
+}
+std::vector<std::pair<Row, Row>> Households::newborn_entries(Row region) const {
+    std::vector<std::pair<Row, Row>> entries;
+    for (const auto& newborn : newborns.at(region))
+        entries.emplace_back(newborn.reference, newborn.guardian);
+    return entries;
 }
 void Households::rebuild(const World& world, Row region, uint64_t turn) {
     const auto& previous = families[region];
@@ -100,14 +123,17 @@ void Households::rebuild(const World& world, Row region, uint64_t turn) {
     next.reserve(previous.size());
     for (const auto& family : previous) created_by_leader[family.leader] = family.created;
     auto valid_guardian = [&](Row actor) {
-        return actor != missing && human[actor] && world.actors.regions[actor] == region && !child(actor, turn);
+        return actor != missing && human[actor] && world.actors.alive[actor]
+            && world.actors.regions[actor] == region && !child(actor, turn);
     };
     for (Row person : people) {
+        if (!human[person] || !world.actors.alive[person]) continue;
         Row guardian = missing;
         if (child(person, turn)) {
             Row parent = parents[person];
             // The direct parent check permits a young living parent too.
-            if (parent != missing && human[parent] && world.actors.regions[parent] == region) guardian = parent;
+            if (parent != missing && human[parent] && world.actors.alive[parent]
+                    && world.actors.regions[parent] == region) guardian = parent;
             Row old = group_by_person[person];
             if (guardian == missing && old != missing)
                 for (Row member : previous.at(old).members) if (valid_guardian(member)) { guardian = member; break; }
@@ -129,8 +155,48 @@ void Households::rebuild(const World& world, Row region, uint64_t turn) {
     for (Row person : people) group_by_person[person] = missing;
     for (Row index = 0; index < next.size(); ++index) {
         for (Row person : next[index].members) group_by_person[person] = index;
-        leader_to_group[next[index].leader] = missing;
     }
+    // Python's household rebuild assigns a newborn with a deceased parent to
+    // the lowest-ID living adult sibling, then to the parent's parent. Births
+    // are still graph-only until the next actor-table rebuild, so keep that
+    // guardian alongside the newborn reference.
+    for (auto& newborn : newborns[region]) {
+        Row guardian = missing;
+        if (newborn.parent != missing && human[newborn.parent]
+                && world.actors.alive[newborn.parent]
+                && world.actors.regions[newborn.parent] == region) {
+            guardian = newborn.parent;
+        } else if (newborn.parent != missing) {
+            Row parent_object = world.actors.objects[newborn.parent];
+            Row grandparent = world.field(parent_object, "parent");
+            Row grandparent_object = grandparent == missing || world.source.is_null(grandparent)
+                ? missing : world.resolve(grandparent);
+            const uint64_t parent_id = world.actors.ids[newborn.parent];
+            for (Row candidate : people) {
+                if (!valid_guardian(candidate)) continue;
+                const bool sibling = parents[candidate] != missing
+                    && world.actors.ids[parents[candidate]] == parent_id;
+                const bool aunt_or_uncle = grandparent_object != missing
+                    && world.actors.objects[candidate] == grandparent_object;
+                if (sibling || aunt_or_uncle) { guardian = candidate; break; }
+            }
+        }
+        newborn.guardian = guardian;
+        if (guardian != missing) {
+            Row group = leader_to_group[guardian];
+            if (group == missing) {
+                uint64_t created = created_by_leader[guardian] == UINT64_MAX
+                    ? turn : created_by_leader[guardian];
+                group = next.size();
+                next.push_back({guardian, created, {}});
+                leader_to_group[guardian] = group;
+            }
+            newborn.guardian = next[group].leader;
+        }
+    }
+    // Reset the temporary leader map entries used while grouping residents
+    // and assigning newborns.
+    for (const auto& family : next) leader_to_group[family.leader] = missing;
     for (const auto& family : previous) created_by_leader[family.leader] = UINT64_MAX;
     families[region] = std::move(next);
 }
@@ -148,13 +214,26 @@ void Households::save(World& world, const ActorOrder& order) const {
                 world.set_attribute(world.actors.objects[person], "household_id", world.source.add_text(id));
             }
             for (const auto& newborn : newborns[region]) {
-                if (std::find(family.members.begin(), family.members.end(), newborn.parent) == family.members.end()) continue;
+                if (newborn.guardian != family.leader) continue;
                 Row child = world.resolve(newborn.reference);
                 members.push_back(world.source.add_integer(world.source.integer(world.field(child, "id"))));
                 world.set_attribute(child, "household_id", world.source.add_text(id));
             }
             world.dictionary_put(values, "members", world.new_list(members));
             world.dictionary_put(values, "created_turn", world.source.add_integer(family.created));
+            world.dictionary_put(book, id, values);
+        }
+        for (const auto& newborn : newborns[region]) if (newborn.guardian == missing) {
+            Row child = world.resolve(newborn.reference);
+            uint64_t child_id = world.source.integer(world.field(child, "id"));
+            std::string id = std::to_string(child_id);
+            Row values = world.new_dictionary();
+            world.dictionary_put(values, "id", world.source.add_text(id));
+            world.dictionary_put(values, "buyer_id", world.source.add_integer(child_id));
+            world.dictionary_put(values, "members", world.new_list({world.source.add_integer(child_id)}));
+            world.dictionary_put(values, "created_turn", world.source.add_integer(
+                world.source.integer(world.field(child, "birth_round"))));
+            world.set_attribute(child, "household_id", world.source.add_text(id));
             world.dictionary_put(book, id, values);
         }
         world.set_attribute(world.regions.objects[region], "households", book);
