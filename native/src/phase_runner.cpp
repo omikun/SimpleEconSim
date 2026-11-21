@@ -27,7 +27,10 @@ PhaseResult run_phase(World& world, std::string_view name, uint32_t iterations,
             throw std::runtime_error("The local-market profile is import-only until native market settlement is integrated");
         if (name == "meal-market-preview" && !world.local_market_enabled)
             throw std::runtime_error("Meal market preview requires the local-market profile");
+        auto rebuild_start = std::chrono::steady_clock::now();
         auto engine = std::make_unique<CoreLoop>(world, name == "meal-market-preview");
+        result.engine_rebuild_seconds += std::chrono::duration<double>(
+            std::chrono::steady_clock::now() - rebuild_start).count();
         result.engine_rebuilds = 1;
         uint64_t completed_random_words = 0;
         auto start = std::chrono::steady_clock::now();
@@ -37,7 +40,10 @@ PhaseResult run_phase(World& world, std::string_view name, uint32_t iterations,
                 engine->save();
                 completed_random_words += engine->random_words();
                 world.rebuild_index();
+                rebuild_start = std::chrono::steady_clock::now();
                 engine = std::make_unique<CoreLoop>(world, name == "meal-market-preview");
+                result.engine_rebuild_seconds += std::chrono::duration<double>(
+                    std::chrono::steady_clock::now() - rebuild_start).count();
                 ++result.engine_rebuilds;
             }
             if (save_interval && (i + 1) % save_interval == 0) engine->save();

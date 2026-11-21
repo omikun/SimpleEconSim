@@ -85,6 +85,7 @@ int main(int argc, char** argv) {
                   << ",\"shared_bank_regions\":" << world.shared_bank_regions
                   << ",\"load_seconds\":" << seconds
                   << ",\"phase_seconds\":" << phase.seconds
+                  << ",\"engine_rebuild_seconds\":" << phase.engine_rebuild_seconds
                   << ",\"phase_iterations\":" << phase.iterations
                   << ",\"engine_rebuilds\":" << phase.engine_rebuilds
                   << ",\"phase_records\":" << phase.records
