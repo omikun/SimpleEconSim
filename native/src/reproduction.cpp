@@ -412,8 +412,7 @@ Row Reproduction::attempt(Row region, Row parent, Row parent_row, uint64_t turn,
     double draw = eligible ? cache.uniform() : 1.0;
     double parent_food = nutrition.food_units(world, parent_row);
     if (!eligible || draw >= probability || parent_food < 2) return missing;
-    Row cap = world.attribute(region_object, "max_agents");
-    double max_agents = cap == missing ? 0 : world.source.numeric(cap);
+    double max_agents = world.regions.max_agents[region];
     if (max_agents > 0 && world.regions.actor_offsets[region + 1] - world.regions.actor_offsets[region]
             + next_agents_count >= size_t(max_agents)) return missing;
     bool sewer = false;
