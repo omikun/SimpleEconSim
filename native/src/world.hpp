@@ -27,6 +27,8 @@ struct Actors {
 struct Regions {
     std::vector<Row> objects;
     std::vector<Row> banks;
+    // Roster positions index this list; values are stable actor slots.
+    std::vector<Row> actor_roster;
     std::vector<uint32_t> actor_offsets{0};
 };
 
