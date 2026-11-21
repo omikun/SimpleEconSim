@@ -456,6 +456,7 @@ void CoreLoop::save() {
     world.flush_actor_flags_to_graph();
     world.flush_actor_calorie_needs_to_graph();
     world.flush_actor_work_fatigue_to_graph();
+    world.flush_actor_remaining_cash_to_graph();
     world.flush_wallets_to_graph();
     world.flush_actor_trade_inventory_to_graph();
     world.flush_actor_inventory_to_graph();

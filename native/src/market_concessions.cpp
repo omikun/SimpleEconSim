@@ -247,8 +247,9 @@ int64_t filter_market_bids(World& world, Row region, uint32_t commodity, double 
         suppressed += released;
         bid.quantity = eligible;
         if (released) {
-            Row cash = world.attribute(buyer, "remainingCash");
-            world.source.set_number(cash, world.source.numeric(cash) + released * std::max(0.0, price));
+            const double cash = world.actor_remaining_cash(bid.actor, world.actors.cash[bid.actor]);
+            world.set_attribute(buyer, "remainingCash", world.source.add_number(
+                cash + released * std::max(0.0, price)));
         }
     }
     if (excluded) add_opposition(world, charter, suppressed);

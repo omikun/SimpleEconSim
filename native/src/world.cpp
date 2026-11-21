@@ -167,6 +167,12 @@ Row World::append_actor_columns(Row region, Row person) {
     const Row arrival_turn = attribute(person, "subsistence_arrival_turn");
     actors.subsistence_arrival_turn.push_back(arrival_turn == missing || source.is_null(arrival_turn)
         ? UINT64_MAX : source.integer(arrival_turn));
+    const Row remaining_cash = attribute(person, "remainingCash");
+    const bool has_remaining_cash = remaining_cash != missing && !source.is_null(remaining_cash);
+    actors.remaining_cash.push_back(has_remaining_cash ? source.numeric(remaining_cash) : 0);
+    actors.remaining_cash_cells.push_back(remaining_cash);
+    actors.remaining_cash_present.push_back(has_remaining_cash);
+    actors.remaining_cash_dirty.push_back(0);
     const Row alive = field(person, "alive");
     require(source.nodes[alive].tag == 't' || source.nodes[alive].tag == 'f', "Invalid alive flag");
     actors.alive.push_back(source.nodes[alive].tag == 't');

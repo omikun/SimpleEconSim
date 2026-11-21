@@ -33,6 +33,9 @@ struct Actors {
     std::vector<uint8_t> wage_present;
     std::vector<double> health_attrition, engineering_work_share, subsistence_travel_work;
     std::vector<uint64_t> engineering_work_turn, subsistence_arrival_turn;
+    std::vector<double> remaining_cash;
+    std::vector<Row> remaining_cash_cells;
+    std::vector<uint8_t> remaining_cash_present, remaining_cash_dirty;
     std::vector<uint8_t> alive;
     std::vector<uint8_t> military;
     std::vector<uint8_t> business_closed, in_workhouse;
@@ -106,6 +109,7 @@ public:
     void flush_actor_flags_to_graph();
     void flush_actor_calorie_needs_to_graph();
     void flush_actor_work_fatigue_to_graph();
+    void flush_actor_remaining_cash_to_graph();
     void flush_wallets_to_graph();
     void flush_actor_trade_inventory_to_graph();
     void mark_actor_trade_inventory_dirty(Row actor, uint32_t good, bool exported, bool floating = false);
@@ -132,6 +136,9 @@ public:
         return actors.wage_present.at(actor) ? actors.wage.at(actor) : fallback;
     }
     double actor_shift_hours(Row actor) const { return actors.shift_hours.at(actor); }
+    double actor_remaining_cash(Row actor, double fallback) const {
+        return actors.remaining_cash_present.at(actor) ? actors.remaining_cash.at(actor) : fallback;
+    }
     double wallet_balance(Row actor, std::string_view currency) const;
     const std::vector<Row>& wallet_order(Row actor) const;
     void set_wallet_balance(Row actor, std::string_view currency, double amount);
