@@ -39,12 +39,15 @@ private:
     std::vector<Row> goods;
     std::unordered_map<Row, Row> shipment_goods;
     std::vector<Row> routes;
+    std::unordered_map<Row, Row> region_by_object;
+    std::unordered_map<uint64_t, Row> route_by_pair;
     Row good_named(std::string_view name) const;
     Row shipment_good(Row good);
     Row good_object(Row region, std::string_view name) const;
     double edge_friction(Row source, Row destination, Row route) const;
     Row recipe_named(Row region, std::string_view name) const;
     int64_t funded_input_demand(Row region, std::string_view good, uint32_t commodity, double price) const;
+    Row indexed_route(Row region, Row destination) const;
     Row route_to(Row region, Row destination) const;
     void collect_routes();
     void advance(Row route);

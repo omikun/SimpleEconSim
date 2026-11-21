@@ -7,6 +7,7 @@
 #include <cmath>
 #include <limits>
 #include <stdexcept>
+#include <string>
 #include <unordered_set>
 
 namespace coc {
@@ -141,13 +142,24 @@ Row TradeRoutes::recipe_named(Row region, std::string_view name) const {
 }
 
 Row TradeRoutes::route_to(Row region, Row destination) const {
+    Row route = indexed_route(region, destination);
+    if (route != missing) return route;
     Row name = world.attribute(destination, "name");
     Row routes_map = field_or_attribute(world, region, "routes");
-    Row route = routes_map == missing || world.source.is_null(routes_map) ? missing :
+    route = routes_map == missing || world.source.is_null(routes_map) ? missing :
         world.dictionary_find(routes_map, text_or_empty(world, name));
     if (route != missing && !world.source.is_null(route)) return world.resolve(route);
     route = field_or_attribute(world, region, "route");
     return route == missing || world.source.is_null(route) ? missing : world.resolve(route);
+}
+
+Row TradeRoutes::indexed_route(Row region, Row destination) const {
+    auto source_row = region_by_object.find(world.resolve(region));
+    auto destination_row = region_by_object.find(world.resolve(destination));
+    if (source_row == region_by_object.end() || destination_row == region_by_object.end()) return missing;
+    const uint64_t key = (uint64_t(source_row->second) << 32) | destination_row->second;
+    auto found = route_by_pair.find(key);
+    return found == route_by_pair.end() ? missing : found->second;
 }
 
 int64_t TradeRoutes::funded_input_demand(Row region, std::string_view good, uint32_t commodity, double price) const {
@@ -198,9 +210,12 @@ void TradeRoutes::repoint_traders(Row source_index) {
         Row destination = world.resolve(destination_ref);
         auto dest_index = std::find(world.regions.objects.begin(), world.regions.objects.end(), destination);
         if (dest_index == world.regions.objects.end()) continue;
-        Row route = world.dictionary_find(routes_map, destination_name);
-        if (route == missing || world.source.is_null(route)) continue;
-        route = world.resolve(route);
+        Row route = indexed_route(source, destination);
+        if (route == missing) {
+            Row route_ref = world.dictionary_find(routes_map, destination_name);
+            if (route_ref == missing || world.source.is_null(route_ref)) continue;
+            route = world.resolve(route_ref);
+        }
         double friction = edge_friction(source, destination, route);
         if (!std::isfinite(friction)) continue;
         const double freight = freight_base * std::max(.2, friction);
@@ -267,12 +282,29 @@ void TradeRoutes::repoint_traders(Row source_index) {
 
 void TradeRoutes::collect_routes() {
     std::unordered_set<Row> seen;
-    for (Row region : world.regions.objects) {
+    std::unordered_map<std::string, Row> region_by_name;
+    region_by_object.reserve(world.regions.objects.size());
+    region_by_name.reserve(world.regions.objects.size());
+    for (Row index = 0; index < world.regions.objects.size(); ++index) {
+        Row region = world.regions.objects[index];
+        region_by_object.emplace(region, index);
+        region_by_name.emplace(std::string(text_or_empty(world, world.attribute(region, "name"))), index);
+    }
+    route_by_pair.reserve(world.regions.objects.size() * 3);
+    for (Row index = 0; index < world.regions.objects.size(); ++index) {
+        Row region = world.regions.objects[index];
         Row mapping = field_or_attribute(world, region, "routes");
         Row entries = items(world, mapping);
         if (entries != missing) {
             for (uint32_t i = 0; i < world.source.nodes[entries].count; ++i) {
-                Row route = world.resolve(world.source.child(world.source.child(entries, i), 1));
+                Row pair = world.source.child(entries, i);
+                Row destination_name = world.source.child(pair, 0);
+                Row route = world.resolve(world.source.child(pair, 1));
+                auto destination = region_by_name.find(std::string(world.source.string(destination_name)));
+                if (destination != region_by_name.end()) {
+                    const uint64_t key = (uint64_t(index) << 32) | destination->second;
+                    route_by_pair.emplace(key, route);
+                }
                 if (seen.insert(route).second) routes.push_back(route);
             }
         }
@@ -710,9 +742,12 @@ void TradeRoutes::resolve_parked(uint64_t turn) {
         for (const auto& [trader, source, target, stock] : cargo_by_region[i]) {
             const auto target_name = text_or_empty(world, world.attribute(target, "name"));
             if (world.dictionary_find(neighbors, target_name) == missing) continue;
-            Row route = world.dictionary_find(routes_map, target_name);
-            if (route == missing || world.source.is_null(route)) continue;
-            route = world.resolve(route);
+            Row route = indexed_route(destination, target);
+            if (route == missing) {
+                Row route_ref = world.dictionary_find(routes_map, target_name);
+                if (route_ref == missing || world.source.is_null(route_ref)) continue;
+                route = world.resolve(route_ref);
+            }
             Row costs = items(world, field_or_attribute(world, trader, "cost_basis"));
             for (Row good : goods) {
                 const auto name = text_or_empty(world, good_property(world, good, "name"));
