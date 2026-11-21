@@ -13,11 +13,12 @@ def main():
     args = parser.parse_args()
     from sim_server.sim_server import SimServer
     from simulation_semantics import canonical_state
-    from world_config import GAMEPLAY_FLAGS_VERSION
+    from world_config import GAMEPLAY_FLAGS_VERSION, resolve_gameplay_flags
     from goods import Goods
     from econsim_trade_money import Loan
     server = SimServer(seed=4243, terrain_seed=4243, nation_seed=4243,
-                       topology='hex', gameplay_profile='core', trace_enabled=False)
+                       topology='hex', gameplay_profile='core',
+                       gameplay_flags=resolve_gameplay_flags(profile='core'), trace_enabled=False)
     banks = []
     for tile in server.tiles:
         if tile.bank is not None and tile.bank not in banks:

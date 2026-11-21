@@ -17,7 +17,7 @@ public:
     const std::vector<InterestPayment>& pay_interest(World& world);
     const std::vector<InterestPayment>& pay_interest(World& world, Row bank, const std::vector<Row>& members,
                                                      BankPosting posting = {});
-    void save(World& world) const;
+    void save(World& world);
     double deposit_balance(Row bank, Row object) const;
     double accessible_deposits(Row bank, Row object) const;
     double liquid_cash(World& world, Row bank, Row object);
@@ -38,10 +38,10 @@ private:
     struct Deposit { Row account, object; uint64_t actor_id; double balance; };
     struct Loan {
         Row object, borrower, bank;
-        Row principal_cell, rate_cell, interest_paid_cell, principal_paid_cell, payments_cell;
         double principal, rate, interest_paid, principal_paid;
         uint64_t payments;
         bool borrower_active = true, bank_active = true;
+        bool dirty = false;
     };
     struct Bank {
         Row object;
@@ -58,13 +58,15 @@ private:
     Funds& funds;
     std::vector<Bank> banks;
     std::vector<Loan> loans;
-    std::unordered_map<Row, size_t> loan_by_object;
     std::unordered_map<Row, std::vector<size_t>> loans_by_borrower;
+    std::vector<Row> dirty_borrowers;
+    std::unordered_set<Row> dirty_borrower_set;
     Deposit& account(World& world, Row bank, Row object);
     double move_deposit(World& world, Row bank, Row object, double requested, bool withdrawal, BankPosting posting);
     void record_account_event(World& world, BankPosting posting, uint64_t actor, std::string_view kind,
                               bool withdrawal, double amount, Row detail) const;
-    void apply_loan_payment(World& world, Row bank, Row loan, double amount);
+    void apply_loan_payment(World& world, Row bank, size_t loan, double amount);
+    void mark_borrower_loans_dirty(Row borrower);
     std::vector<InterestPayment> payments;
     void settle_interest(World& world, Row bank, const std::vector<Row>& members, BankPosting posting);
 };

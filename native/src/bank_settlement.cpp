@@ -8,6 +8,7 @@
 namespace coc {
 BankSettlement::BankSettlement(World& world, Funds& accounts) : funds(accounts) {
     auto& source = world.source;
+    std::unordered_map<Row, size_t> loan_by_object;
     for (Row object : world.bank_objects) {
         Bank bank;
         bank.object = object;
@@ -30,15 +31,12 @@ BankSettlement::BankSettlement(World& world, Funds& accounts) : funds(accounts) 
             size_t loan_index = loans.size();
             if (!loan_by_object.emplace(loan_object, loan_index).second)
                 throw std::runtime_error("Duplicate bank loan object");
-            Loan loan{loan_object, borrower, object,
-                world.field(loan_object, "principle"), world.field(loan_object, "interest_rate"),
-                world.field(loan_object, "interest_paid"), world.field(loan_object, "principle_paid"),
-                world.field(loan_object, "num_payments"),
+            Loan loan{loan_object, borrower, Row(banks.size()),
                 source.numeric(world.field(loan_object, "principle")),
                 source.numeric(world.field(loan_object, "interest_rate")),
                 source.numeric(world.field(loan_object, "interest_paid")),
                 source.numeric(world.field(loan_object, "principle_paid")),
-                source.integer(world.field(loan_object, "num_payments"))};
+                source.integer(world.field(loan_object, "num_payments")), true, true, false};
             loans.push_back(loan);
             bank.loans.push_back(loan_index);
         }
@@ -82,12 +80,13 @@ BankSettlement::BankSettlement(World& world, Funds& accounts) : funds(accounts) 
             Row loan_object = world.resolve(source.child(items, i));
             auto found = loan_by_object.find(loan_object);
             if (found == loan_by_object.end()) throw std::runtime_error("Borrower loan missing from bank index");
-            auto& loan = loans[found->second];
+            const auto& loan = loans[found->second];
             if (loan.borrower != borrower) throw std::runtime_error("Loan borrower index mismatch");
-            loan.borrower_active = true;
             ordered_loans.push_back(found->second);
         }
     }
+    loan_by_object.clear();
+    loan_by_object.rehash(0);
     size_t count = 0;
     for (const auto& bank : banks) count += bank.deposits.size();
     payments.reserve(count);
@@ -218,8 +217,13 @@ double BankSettlement::withdraw(World& world, Row bank, Row object, double amoun
 void BankSettlement::deposit(World& world, Row bank, Row object, double amount, BankPosting posting) {
     move_deposit(world, bank, object, amount, false, posting);
 }
-void BankSettlement::save(World& world) const {
-    for (const auto& bank : banks) {
+void BankSettlement::mark_borrower_loans_dirty(Row borrower) {
+    if (dirty_borrower_set.insert(borrower).second) dirty_borrowers.push_back(borrower);
+}
+void BankSettlement::save(World& world) {
+    auto& source = world.source;
+    for (Row bank_row = 0; bank_row < banks.size(); ++bank_row) {
+        auto& bank = banks[bank_row];
         world.source.set_number(world.field(bank.object, "capital"), bank.capital);
         world.source.set_number(world.field(bank.object, "total_deposits"), bank.total_deposits);
         world.source.set_number(world.field(bank.object, "deposit_interest_rate"), bank.rate);
@@ -228,6 +232,31 @@ void BankSettlement::save(World& world) const {
             world.source.set_number(world.field(bank.object, "total_liabilities"), bank.liabilities);
         if (world.source.numeric(world.field(bank.object, "total_interest_earned")) != bank.total_interest_earned)
             world.source.set_number(world.field(bank.object, "total_interest_earned"), bank.total_interest_earned);
+        std::vector<Row> loan_references;
+        loan_references.reserve(bank.loans.size());
+        for (size_t loan_index : bank.loans) {
+            auto& loan = loans[loan_index];
+            if (!loan.bank_active) continue;
+            if (loan.object == missing) {
+                Row fields = source.add_collection('o', {});
+                source.put(fields, "bank", world.reference(world.bank_objects[bank_row]));
+                source.put(fields, "agent", world.reference(loan.borrower));
+                source.put(fields, "principle", source.add_number(loan.principal));
+                source.put(fields, "interest_rate", source.add_number(loan.rate));
+                source.put(fields, "interest_paid", loan.dirty ? source.add_number(loan.interest_paid) : source.add_integer(0));
+                source.put(fields, "principle_paid", loan.dirty ? source.add_number(loan.principal_paid) : source.add_integer(0));
+                source.put(fields, "num_payments", source.add_integer(int64_t(loan.payments)));
+                loan.object = world.resolve(world.new_instance("econsim_trade_money.Loan", fields));
+                loan.dirty = false;
+            } else if (loan.dirty) {
+                source.set_number(world.field(loan.object, "interest_paid"), loan.interest_paid);
+                source.set_number(world.field(loan.object, "principle_paid"), loan.principal_paid);
+                loan.dirty = false;
+            }
+            loan_references.push_back(world.reference(loan.object));
+        }
+        Row bank_loans = source.field(world.resolve(world.field(bank.object, "loans")), "items");
+        source.replace_children(bank_loans, loan_references);
         Row dictionary = world.field(bank.object, "deposits");
         Row items = world.source.field(world.resolve(dictionary), "items");
         Row keys = world.source.field(world.resolve(dictionary), "insertion_keys");
@@ -247,6 +276,23 @@ void BankSettlement::save(World& world) const {
             }
         }
     }
+    for (Row borrower : dirty_borrowers) {
+        std::vector<Row> active;
+        const auto found = loans_by_borrower.find(borrower);
+        if (found != loans_by_borrower.end()) {
+            active.reserve(found->second.size());
+            for (size_t loan_index : found->second) {
+                const auto& loan = loans[loan_index];
+                if (loan.borrower_active) {
+                    if (loan.object == missing) throw std::runtime_error("Active loan missing save-boundary object");
+                    active.push_back(world.reference(loan.object));
+                }
+            }
+        }
+        world.set_attribute(borrower, "loans", world.new_list(active));
+    }
+    dirty_borrowers.clear();
+    dirty_borrower_set.clear();
 }
 double BankSettlement::equity(Row row) const {
     if (row == missing) return 0;
