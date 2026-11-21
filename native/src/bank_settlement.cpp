@@ -304,4 +304,7 @@ double BankSettlement::equity(Row row) const {
     const auto& bank = banks.at(row);
     return bank.capital + bank.total_deposits - bank.liabilities;
 }
+double BankSettlement::loan_rate(Row row) const {
+    return banks.at(row).loan_rate;
+}
 }
