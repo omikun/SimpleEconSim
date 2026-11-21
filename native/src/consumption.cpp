@@ -5,7 +5,7 @@
 #include <unordered_map>
 
 namespace coc {
-Consumption::Consumption(World& world) {
+Consumption::Consumption(World& world) : world(world) {
     auto& source = world.source;
     auto commodity = [&](std::string_view name) {
         Row id = world.commodity_id(name);
@@ -33,8 +33,8 @@ void Consumption::append_actor(const World& world, Row actor) {
     if (output == missing || none == missing) throw std::runtime_error("Missing consumption recipe commodity");
     output_goods.push_back(output);
     uint32_t input_good = none;
-    multipliers.push_back(world.source.numeric(world.field(object, "consumption_multiplier")));
-    if (multipliers.back() < 0 || multipliers.back() > 1e6) throw std::runtime_error("Invalid consumption multiplier");
+    const double multiplier = world.actors.consumption_multiplier.at(actor);
+    if (multiplier < 0 || multiplier > 1e6) throw std::runtime_error("Invalid consumption multiplier");
     consumers.push_back(world.actors.alive[actor] && !world.flag(object, "is_corporation")
         && !world.flag(object, "is_government") && !world.flag(object, "military_unit_id"));
     Row region = world.regions.objects[world.actors.regions[actor]];
@@ -66,7 +66,7 @@ const std::vector<NonfoodUse>& Consumption::consume_nonfood(World& world, Row ac
         world.actors.inventory[start + good] -= amount;
         records.push_back({world.actors.ids[actor], good, before, world.actors.inventory[start + good]});
     };
-    auto multiplier = multipliers[actor];
+    auto multiplier = world.actors.consumption_multiplier[actor];
     if (multiplier > 1) {
         auto region = world.actors.regions[actor];
         for (uint32_t i = goods_offsets[region]; i < goods_offsets[region + 1]; ++i) {
@@ -82,10 +82,19 @@ const std::vector<NonfoodUse>& Consumption::consume_nonfood(World& world, Row ac
     if (world.actors.inventory[start + furniture] > 0 && output_goods[actor] != furniture && random.uniform() < 0.066) consume(furniture, 1);
     return records;
 }
-void Consumption::save(World& world) const {
+void Consumption::set_multiplier(Row actor, double value) {
+    if (actor >= world.actors.consumption_multiplier.size()) throw std::out_of_range("Invalid actor multiplier slot");
+    if (world.actors.consumption_multiplier[actor] == value) return;
+    world.actors.consumption_multiplier[actor] = value;
+    world.actors.consumption_multiplier_dirty[actor] = 1;
+}
+void Consumption::save(World& world) {
     for (Row actor = 0; actor < world.actors.ids.size(); ++actor) {
-        Row multiplier = world.field(world.actors.objects[actor], "consumption_multiplier");
-        if (world.source.numeric(multiplier) != multipliers[actor]) world.source.set_number(multiplier, multipliers[actor]);
+        if (world.actors.consumption_multiplier_dirty[actor]) {
+            world.source.set_number(world.actors.consumption_multiplier_cells[actor],
+                                    world.actors.consumption_multiplier[actor]);
+            world.actors.consumption_multiplier_dirty[actor] = 0;
+        }
         auto begin = world.actors.inventory_offsets[actor];
         auto end = world.actors.inventory_offsets[actor + 1];
         for (auto index = begin; index < end; ++index) {
