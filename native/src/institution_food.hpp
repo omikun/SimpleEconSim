@@ -5,6 +5,7 @@
 #include "bank_settlement.hpp"
 #include "households.hpp"
 #include "farm_market_view.hpp"
+#include "schedule.hpp"
 #include <optional>
 #include <unordered_map>
 
@@ -37,7 +38,7 @@ public:
     void settle_fiscal_reserve(World& world, BankSettlement& banks, Row region, uint64_t turn,
                                RecordWriter& evidence);
     void save(World& world);
-    double charitable_stock(const std::vector<Row>& regions) const;
+    double charitable_stock(const RegionRange& regions) const;
     std::vector<PublicFlow> flows;
 private:
     struct Region {
