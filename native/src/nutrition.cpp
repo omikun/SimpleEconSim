@@ -43,9 +43,6 @@ void Nutrition::append_actor(World& world, Row actor) {
         if (std::abs(value) > 1e12) throw std::runtime_error("Nutrition input outside supported range");
         columns[f].push_back(value);
     }
-    consumers.push_back(world.actors.alive[actor] && !world.flag(object, "is_corporation")
-                        && !world.flag(object, "is_government"));
-    if (world.flag(object, "military_unit_id")) consumers.back() = 0;
     const auto begin = world.actors.inventory_offsets[actor];
     if (begin + std::max(food, prepared) >= world.actors.inventory_offsets[actor + 1])
         throw std::runtime_error("Inventory shorter than goods schema");
@@ -85,7 +82,9 @@ const std::vector<Meal>& Nutrition::consume(World& world, uint64_t turn) {
     return records;
 }
 const Meal* Nutrition::consume_person(World& world, Row actor, uint64_t turn) {
-    if (!consumers[actor] || last_turn[actor] == turn) return nullptr;
+    if (!world.actors.alive[actor] || world.has_actor_role(actor, CorporationRole)
+        || world.has_actor_role(actor, GovernmentRole) || world.actors.military[actor]
+        || last_turn[actor] == turn) return nullptr;
     double baseline = world.actors.calorie_need_kcal[actor];
     double reserve_before = columns[EnergyReserve][actor];
     double reserve = std::max(0.0, reserve_before);
@@ -133,7 +132,7 @@ const Meal* Nutrition::consume_person(World& world, Row actor, uint64_t turn) {
 }
 void Nutrition::save(World& world) const {
     for (Row actor = 0; actor < world.actors.ids.size(); ++actor) {
-        if (!consumers[actor] || last_turn[actor] == UINT64_MAX) continue;
+        if (last_turn[actor] == UINT64_MAX) continue;
         for (size_t f = 0; f < NutritionCount; ++f) world.source.set_number(cells[f][actor], columns[f][actor]);
         Row turn = world.source.add_number(last_turn[actor]);
         world.source.set_integer(turn, last_turn[actor]);

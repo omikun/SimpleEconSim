@@ -46,7 +46,6 @@ private:
     std::array<std::vector<double>, NutritionCount> columns;
     std::array<std::vector<Row>, NutritionCount> cells;
     std::vector<Meal> records;
-    std::vector<uint8_t> consumers;
     std::vector<uint64_t> last_turn;
     std::vector<double> foreign_food, export_food;
     std::vector<double> eaten_units;
