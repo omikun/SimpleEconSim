@@ -377,6 +377,9 @@ void World::index() {
         regions.crop_yield_per_area.push_back(region_number("crop_yield_per_area", 120));
         regions.scenario_food_yield_modifier.push_back(region_number("scenario_food_yield_modifier", 1));
         regions.agricultural_area.push_back(region_number("agricultural_area", 0));
+        Row max_agents = attribute(tile, "max_agents");
+        regions.max_agents_present.push_back(max_agents != missing && !source.is_null(max_agents));
+        regions.max_agents.push_back(regions.max_agents_present.back() ? source.numeric(max_agents) : 0);
         Row phase_offset = attribute(tile, "seasonal_phase_offset");
         regions.seasonal_phase_offset.push_back(phase_offset == missing || source.is_null(phase_offset)
             ? 0 : source.integer(phase_offset));

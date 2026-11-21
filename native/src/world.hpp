@@ -103,6 +103,8 @@ struct Regions {
     std::vector<double> workday_cap, soil_fertility, pollution_water;
     std::vector<double> food_terrain, crop_yield_per_area, scenario_food_yield_modifier;
     std::vector<double> agricultural_area;
+    std::vector<double> max_agents;
+    std::vector<uint8_t> max_agents_present;
     std::vector<uint64_t> seasonal_phase_offset;
     std::vector<uint8_t> food_economy_v2, food_opening_balanced, food_economy_version_dirty;
     std::vector<Row> food_economy_version_cells;
