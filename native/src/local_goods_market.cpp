@@ -280,8 +280,8 @@ std::vector<LocalGoodsOrders> prepare_local_goods(World& world, BankSettlement& 
             Row destination = missing;
             double foreign_net = 0, freight = 0;
             if (trader) {
-                Row chosen = world.attribute(object, "trade_good");
-                if (chosen != missing && !world.source.is_null(chosen) && name_of(world, chosen) != good) continue;
+                if (world.actors.trade_good_present[actor] &&
+                    world.actors.trade_good_ids[actor] != commodity_id(world, good)) continue;
                 trader_limit = market_resale_limit(world, region, object, good);
                 const Row destination_row = world.actors.destination_regions[actor];
                 destination = destination_row == missing ? missing : world.regions.objects[destination_row];

@@ -125,6 +125,18 @@ Row World::append_actor_columns(Row region, Row person) {
     actors.destination_regions.push_back(destination == missing || source.is_null(destination)
         ? missing : region_row(resolve(destination)));
     actors.destination_region_dirty.push_back(0);
+    const Row trade_good = attribute(person, "trade_good");
+    const bool has_trade_good = trade_good != missing && !source.is_null(trade_good);
+    Row trade_good_name = missing;
+    if (has_trade_good) {
+        if (source.nodes[trade_good].tag == 's') trade_good_name = trade_good;
+        else if (source.nodes[trade_good].tag == 'o') trade_good_name = source.field(resolve(trade_good), "name");
+    }
+    actors.trade_good_ids.push_back(has_trade_good && trade_good_name != missing
+        ? commodity_id(source.string(trade_good_name)) : missing);
+    actors.trade_good_values.push_back(trade_good);
+    actors.trade_good_present.push_back(has_trade_good);
+    actors.trade_good_dirty.push_back(0);
     Row output = field(person, "output");
     actors.outputs.push_back(source.is_null(output)
         ? missing : commodity_id(source.string(source.field(output, "name"))));
