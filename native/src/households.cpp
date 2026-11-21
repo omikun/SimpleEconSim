@@ -205,8 +205,8 @@ void Households::rebuild(const World& world, Row region, uint64_t turn) {
     }
     // Python's household rebuild assigns a newborn with a deceased parent to
     // the lowest-ID living adult sibling, then to the parent's parent. Births
-    // are still graph-only until the next actor-table rebuild, so keep that
-    // guardian alongside the newborn reference.
+    // lack actor slots until the next actor-table rebuild, so keep that
+    // guardian alongside each newborn reference.
     for (auto& newborn : newborns[region]) {
         Row guardian = missing;
         if (newborn.parent != missing && human[newborn.parent]
@@ -214,10 +214,7 @@ void Households::rebuild(const World& world, Row region, uint64_t turn) {
                 && world.actors.regions[newborn.parent] == region) {
             guardian = newborn.parent;
         } else if (newborn.parent != missing) {
-            Row parent_object = world.actors.objects[newborn.parent];
-            Row grandparent = world.field(parent_object, "parent");
-            Row grandparent_object = grandparent == missing || world.source.is_null(grandparent)
-                ? missing : world.resolve(grandparent);
+            Row grandparent_object = grandparents[newborn.parent];
             const uint64_t parent_id = world.actors.ids[newborn.parent];
             for (Row candidate : people) {
                 if (!valid_guardian(candidate)) continue;
