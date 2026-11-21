@@ -59,7 +59,6 @@ private:
         std::vector<Row> bought;
     };
     std::vector<Region> regions;
-    std::vector<uint32_t> output;
     std::vector<std::vector<std::string>> diseases;
     std::vector<double> start_cash, start_deposits, delta_cash, delta_deposits, shift_hours;
     std::vector<uint32_t> employees;

@@ -18,8 +18,7 @@ void produce_independent_goods(World& world, RandomCache& random, const ActorOrd
         if (!world.actors.alive[actor] || world.flag(world.actors.objects[actor], "is_trader")
                 || world.flag(world.actors.objects[actor], "is_government")
                 || is_nonworking_native_child(world, world.actors.objects[actor], turn)) continue;
-        const auto name = enum_name(world, world.field(world.actors.objects[actor], "output"));
-        const Row good = enum_id(world, name);
+        const Row good = world.actor_output(actor);
         if (good != missing && good < producer_count.size()) ++producer_count[good];
     }
     for (auto i = first; i < last; ++i) {
@@ -34,11 +33,11 @@ void produce_independent_goods(World& world, RandomCache& random, const ActorOrd
             continue;
         }
         if (world.actor_work_withheld(actor) || world.actors.employers[actor] != missing) continue;
-        const std::string_view output = enum_name(world, world.field(object, "output"));
+        const Row good = world.actor_output(actor);
+        const std::string_view output = world.commodity_name(good);
         if (output.empty() || output == "food" || output == "gov" || output == "none") continue;
         const Row recipe = recipe_for(world, region, output);
         if (recipe == missing || recipe_flag(world, recipe, "import_only")) continue;
-        const uint32_t good = enum_id(world, output);
         if (good == missing) continue;
         const double max_inventory = recipe_number(world, recipe, "maxinv");
         const double base_output = recipe_number(world, recipe, "production");

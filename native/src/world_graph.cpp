@@ -271,6 +271,9 @@ Row World::commodity_id(std::string_view name) const {
     auto found = commodity_ids.find(std::string(name));
     return found == commodity_ids.end() ? missing : found->second;
 }
+std::string_view World::commodity_name(Row id) const {
+    return id < commodity_names.size() ? commodity_names[id] : std::string_view{};
+}
 double World::wallet_balance(Row actor, std::string_view currency) const {
     actor = resolve(actor);
     Row actor_row = this->actor_row(actor);

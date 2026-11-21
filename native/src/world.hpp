@@ -13,6 +13,7 @@ struct Actors {
     std::vector<Row> objects;
     std::vector<Row> regions;
     std::vector<Row> employers;
+    std::vector<Row> outputs;
     // Reverse runtime index; employer slots remain the authoritative relation.
     std::vector<std::vector<Row>> employee_slots;
     std::vector<double> cash;
@@ -108,6 +109,9 @@ public:
     void flush_actor_cost_basis_to_graph();
     Row region_row(Row object) const;
     Row commodity_id(std::string_view name) const;
+    std::string_view commodity_name(Row id) const;
+    Row actor_output(Row actor) const { return actors.outputs.at(actor); }
+    std::string_view actor_output_name(Row actor) const { return commodity_name(actor_output(actor)); }
     double wallet_balance(Row actor, std::string_view currency) const;
     const std::vector<Row>& wallet_order(Row actor) const;
     void set_wallet_balance(Row actor, std::string_view currency, double amount);
@@ -138,6 +142,7 @@ private:
     std::vector<Row> region_rows_by_object;
     std::unordered_map<uint64_t, Row> actor_objects_by_id;
     std::unordered_map<std::string, Row> commodity_ids;
+    std::vector<std::string> commodity_names;
     std::unordered_map<std::string, Row> region_rows_by_name;
     mutable Row random_cache_object = missing;
     mutable bool random_cache_lookup_done = false;

@@ -90,9 +90,7 @@ double WorldMarketPrice::update(int64_t turn, double demand_ratio) {
     uint64_t producers = 0;
     for (Row position = world.regions.actor_offsets[region]; position < world.regions.actor_offsets[region + 1]; ++position) {
         Row actor = world.regions.actor_roster[position];
-        Row object = world.actors.objects[actor], output = world.field(object, "output");
-        if (world.source.is_null(output) || world.flag(object, "is_trader") ||
-            world.source.string(world.source.field(output, "name")) != good_name) continue;
+        if (world.actor_output(actor) != good || world.actors.role_flags[actor] & TraderRole) continue;
         inventory.add(world.actors.inventory[world.actors.inventory_offsets[actor] + good], true);
         ++producers;
     }

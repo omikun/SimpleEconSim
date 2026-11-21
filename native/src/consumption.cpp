@@ -26,9 +26,8 @@ Consumption::Consumption(World& world) : world(world) {
 }
 void Consumption::append_actor(const World& world, Row actor) {
     if (actor != output_goods.size()) throw std::runtime_error("Consumption actor rows must append in slot order");
-    Row object = world.actors.objects.at(actor);
-    const auto name = world.source.string(world.source.field(world.field(object, "output"), "name"));
-    Row output = world.commodity_id(name);
+    const Row output = world.actor_output(actor);
+    const auto name = world.commodity_name(output);
     Row none = world.commodity_id("none");
     if (output == missing || none == missing) throw std::runtime_error("Missing consumption recipe commodity");
     output_goods.push_back(output);
