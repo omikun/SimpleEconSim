@@ -21,8 +21,25 @@ std::string_view text(const World& world, Row row) {
 }
 
 ForexCycle::ForexCycle(World& state, const ActorOrder& order) : world(state), actor_order(order) {
+    actor_row_by_object.resize(world.source.nodes.size(), missing);
+    region_row_by_object.resize(world.source.nodes.size(), missing);
+    region_by_name.reserve(world.regions.objects.size());
     for (Row i = 0; i < world.actors.objects.size(); ++i)
-        actor_rows.emplace(world.actors.objects[i], i);
+        actor_row_by_object[world.actors.objects[i]] = i;
+    for (Row i = 0; i < world.regions.objects.size(); ++i) {
+        Row object = world.regions.objects[i];
+        region_row_by_object[object] = i;
+        region_by_name.emplace(std::string(text(world, get(object, "name"))), i);
+    }
+}
+
+Row ForexCycle::actor_row(Row object) const {
+    object = world.resolve(object);
+    return object < actor_row_by_object.size() ? actor_row_by_object[object] : missing;
+}
+Row ForexCycle::region_row(Row object) const {
+    object = world.resolve(object);
+    return object < region_row_by_object.size() ? region_row_by_object[object] : missing;
 }
 
 Row ForexCycle::get(Row object, std::string_view key) const {
@@ -90,11 +107,11 @@ double ForexCycle::sell_fx(Row region, Row bank, Row actor, std::string_view cur
     if (old != missing && !world.source.is_null(old)) old_reserves = world.source.numeric(old);
     world.dictionary_put(reserves, currency, world.source.add_number(old_reserves + amount));
     write_number(bank, "fx_pool", number(bank, "fx_pool") - home);
-    Row actor_row = actor_rows.at(actor);
-    world.actors.cash[actor_row] += home;
-    world.actors.cash_floating[actor_row] = 1;
-    write_number(actor, "cash", world.actors.cash[actor_row]);
-    record_fx_bank_conversion(world, region, turn, world.actors.ids[actor_row], currency, false, {amount, rate, home});
+    Row row = actor_row(actor);
+    world.actors.cash[row] += home;
+    world.actors.cash_floating[row] = 1;
+    write_number(actor, "cash", world.actors.cash[row]);
+    record_fx_bank_conversion(world, region, turn, world.actors.ids[row], currency, false, {amount, rate, home});
     if (trader_revenue)
         write_number(actor, "_trader_revenue", number(actor, "_trader_revenue") + home);
     return home;
@@ -108,20 +125,20 @@ double ForexCycle::buy_fx(Row region, Row bank, Row actor, std::string_view curr
     double available = reserve_row == missing || world.source.is_null(reserve_row) ? 0 :
                        world.source.numeric(reserve_row);
     amount = std::min(amount, available);
-    const Row actor_row = actor_rows.at(actor);
+    const Row row = actor_row(actor);
     double home = amount * rate;
-    if (world.actors.cash[actor_row] < home) {
-        home = world.actors.cash[actor_row];
+    if (world.actors.cash[row] < home) {
+        home = world.actors.cash[row];
         amount = home / rate;
     }
     if (amount <= 0) return 0;
     wallet_set(actor, currency, wallet(actor, currency) + amount);
     world.dictionary_put(reserves, currency, world.source.add_number(available - amount));
     write_number(bank, "fx_pool", number(bank, "fx_pool") + home);
-    world.actors.cash[actor_row] -= home;
-    world.actors.cash_floating[actor_row] = 1;
-    write_number(actor, "cash", world.actors.cash[actor_row]);
-    record_fx_bank_conversion(world, region, turn, world.actors.ids[actor_row], currency, true, {amount, rate, home});
+    world.actors.cash[row] -= home;
+    world.actors.cash_floating[row] = 1;
+    write_number(actor, "cash", world.actors.cash[row]);
+    record_fx_bank_conversion(world, region, turn, world.actors.ids[row], currency, true, {amount, rate, home});
     return amount;
 }
 
@@ -137,17 +154,12 @@ void ForexCycle::update_quotes(const std::vector<double>& living_costs) {
         for (uint32_t i = 0; i < world.source.nodes[entries].count; ++i) {
             Row pair = world.source.child(entries, i);
             Row partner_name = world.resolve(world.source.child(pair, 0));
-            Row partner = missing;
             if (neighbors != missing && world.dictionary_find(neighbors, text(world, partner_name)) == missing)
                 continue;
-            Row partner_index = missing;
-            for (Row index = 0; index < world.regions.objects.size(); ++index)
-                if (text(world, get(world.regions.objects[index], "name")) == text(world, partner_name)) {
-                    partner_index = index;
-                    partner = world.regions.objects[index];
-                    break;
-                }
-            if (partner == missing) continue;
+            auto found_partner = region_by_name.find(std::string(text(world, partner_name)));
+            if (found_partner == region_by_name.end()) continue;
+            const Row partner_index = found_partner->second;
+            Row partner = world.regions.objects[partner_index];
             Row desk = world.resolve(world.source.child(pair, 1));
             double mid = number(desk, "mid", 1);
             double target_reserves = number(desk, "target_reserves", 2500);
@@ -181,8 +193,8 @@ void ForexCycle::update_quotes(const std::vector<double>& living_costs) {
 }
 
 void ForexCycle::cycle_desk(Row region, Row desk, std::string other, uint64_t turn) {
-    const size_t region_index = std::find(world.regions.objects.begin(),
-        world.regions.objects.end(), region) - world.regions.objects.begin();
+    const Row region_index = region_row(region);
+    if (region_index == missing) return;
     const Row bank_index = world.regions.banks[region_index];
     const Row bank = bank_index == missing ? missing : world.bank_objects[bank_index];
     if (bank == missing) return;
@@ -206,8 +218,7 @@ void ForexCycle::cycle_desk(Row region, Row desk, std::string other, uint64_t tu
         Row order = world.source.child(book_items, i);
         Row trader_ref = get(order, "trader");
         Row actor = trader_ref == missing ? missing : world.resolve(trader_ref);
-        auto found = actor_rows.find(actor);
-        if (found == actor_rows.end()) continue;
+        if (actor_row(actor) == missing) continue;
         book.push_back({order, actor, text(world, get(order, "kind")) == "bid",
                         number(order, "qty"), number(order, "rate")});
     }
@@ -251,7 +262,7 @@ void ForexCycle::cycle_desk(Row region, Row desk, std::string other, uint64_t tu
         Order& bid = book[bids[i]]; Order& ask = book[asks[j]];
         if (bid.rate < ask.rate) { ++i; continue; }
         const double price = ask.rate;
-        const Row buyer_row = actor_rows.at(bid.actor), seller_row = actor_rows.at(ask.actor);
+        const Row buyer_row = actor_row(bid.actor), seller_row = actor_row(ask.actor);
         double held = wallet(ask.actor, other);
         double quantity = std::min({bid.qty, ask.qty, held});
         if (quantity <= 0) { ++j; continue; }
@@ -294,7 +305,8 @@ void ForexCycle::cycle_desk(Row region, Row desk, std::string other, uint64_t tu
 }
 
 void ForexCycle::convert_resident_wallets(Row region, Row bank, uint64_t turn) {
-    const size_t region_index = std::find(world.regions.objects.begin(), world.regions.objects.end(), region) - world.regions.objects.begin();
+    const Row region_index = region_row(region);
+    if (region_index == missing) return;
     const auto begin = world.regions.actor_offsets[region_index], end = world.regions.actor_offsets[region_index + 1];
     const std::string home(text(world, get(region, "home_currency")));
     if (home.empty()) return;
