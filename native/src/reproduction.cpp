@@ -262,7 +262,8 @@ Row Reproduction::create_child(Row region, Row parent, Row parent_row, uint64_t 
         const auto name = enum_name(world, good);
         if (name == "gov") continue;
         bool present = false;
-        for (Row actor = region_begin; actor < region_end; ++actor) {
+        for (Row position = region_begin; position < region_end; ++position) {
+            Row actor = world.regions.actor_roster[position];
             if (enum_name(world, world.field(world.actors.objects[actor], "output")) == name) {
                 present = true;
                 break;

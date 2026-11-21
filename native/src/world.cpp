@@ -163,6 +163,7 @@ void World::index() {
             actors.ids.push_back(id);
             actors.objects.push_back(person);
             actor_rows_by_object[person] = actor;
+            regions.actor_roster.push_back(actor);
             actors.parked_cargo.emplace_back();
             actors.regions.push_back(region);
             actors.cash.push_back(source.numeric(field(person, "cash")));
@@ -216,7 +217,7 @@ void World::index() {
                 }
             }
         }
-        regions.actor_offsets.push_back(actors.ids.size());
+        regions.actor_offsets.push_back(regions.actor_roster.size());
     }
     for (Row person : actors.objects) {
         Row employer = field(person, "employer");

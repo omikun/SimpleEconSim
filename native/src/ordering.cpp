@@ -1,10 +1,8 @@
 #include "ordering.hpp"
-#include <numeric>
 #include <unordered_set>
 
 namespace coc {
-ActorOrder::ActorOrder(World& world) : rows(world.actors.ids.size()) {
-    std::iota(rows.begin(), rows.end(), 0);
+ActorOrder::ActorOrder(World& world) : rows(world.regions.actor_roster) {
     births_by_parent.resize(rows.size());
     trader_slot.resize(rows.size());
     traders_by_region.resize(world.regions.objects.size());
@@ -26,8 +24,10 @@ std::vector<Row> ActorOrder::pending_births(const World& world, Row region) cons
     std::vector<Row> result;
     const Row begin = world.regions.actor_offsets.at(region);
     const Row end = world.regions.actor_offsets.at(region + 1);
-    for (Row parent = begin; parent < end; ++parent)
+    for (Row position = begin; position < end; ++position) {
+        Row parent = world.regions.actor_roster.at(position);
         result.insert(result.end(), births_by_parent.at(parent).begin(), births_by_parent.at(parent).end());
+    }
     return result;
 }
 void ActorOrder::shuffle_region(const World& world, Row region, Random& random) {
