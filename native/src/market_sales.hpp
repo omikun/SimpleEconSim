@@ -15,5 +15,6 @@ public:
 private:
     struct Sale { uint64_t turn; std::optional<uint64_t> buyer; std::string good; double quantity; };
     std::vector<std::vector<Sale>> regions;
+    std::vector<uint32_t> economic_event_counts, native_sale_counts;
 };
 }
