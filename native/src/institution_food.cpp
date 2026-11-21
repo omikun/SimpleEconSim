@@ -383,18 +383,13 @@ void InstitutionFood::enforce_storage(World& world, const Households& households
     };
     std::unordered_map<uint64_t, double> person_farm_storage, operator_farm_storage, private_granaries;
     Row tile = world.regions.objects[row];
-    Row farms = world.regions.farm_books[row];
-    if (farms != missing && !world.source.is_null(farms)) {
-        Row items = world.source.field(world.resolve(farms), "items");
-        for (uint32_t i = 0; i < world.source.nodes[items].count; ++i) {
-            Row farm = world.source.child(world.source.child(items, i), 1);
-            uint64_t owner = world.source.integer(world.dictionary(farm, "operator_id"));
-            double farm_food = world.source.numeric(world.dictionary(farm, "food_milli")) / 1000.0;
-            double capacity = std::max(0.0, world.source.numeric(world.dictionary(farm, "storage_capacity")) - farm_food);
-            operator_farm_storage[owner] += capacity;
-            Row employer = world.dictionary_find(farm, "employer_id");
-            if (employer == missing || world.source.is_null(employer)) person_farm_storage[owner] += capacity;
-        }
+    for (Row farm : world.farms.region_rows[row]) {
+        uint64_t owner = world.farms.operator_ids[farm];
+        double farm_food = world.farms.food_milli[farm] / 1000.0;
+        double capacity = std::max(0.0, world.farms.storage_capacity[farm] - farm_food);
+        operator_farm_storage[owner] += capacity;
+        if (!world.farms.employer_present[farm] || world.farms.employer_is_null[farm])
+            person_farm_storage[owner] += capacity;
     }
     Row buildings = world.attribute(tile, "buildings");
     if (buildings != missing && !world.source.is_null(buildings)) {

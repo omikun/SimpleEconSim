@@ -83,12 +83,16 @@ Row World::dictionary_find(Row object, std::string_view key) const {
     return missing;
 }
 void World::dictionary_put(Row object, std::string_view key, Row value) {
+    object = resolve(object);
     Row entries = source.field(resolve(object), "items");
     std::vector<Row> rows;
     for (uint32_t i = 0; i < source.nodes[entries].count; ++i) {
         Row entry = source.child(entries, i);
         if (source.string(source.child(entry, 0)) == key) {
             source.edges[source.nodes[entry].start + 1] = value;
+            sync_farm_field(object, key, value);
+            auto book = farm_book_regions.find(object);
+            if (book != farm_book_regions.end()) register_farm(book->second, source.child(entry, 0), value);
             return;
         }
         rows.push_back(entry);
@@ -101,6 +105,9 @@ void World::dictionary_put(Row object, std::string_view key, Row value) {
     for (uint32_t i = 0; i < source.nodes[keys].count; ++i) ordered.push_back(source.child(keys, i));
     ordered.push_back(name);
     source.replace_children(keys, ordered);
+    sync_farm_field(object, key, value);
+    auto book = farm_book_regions.find(object);
+    if (book != farm_book_regions.end()) register_farm(book->second, name, value);
 }
 Row World::register_object(Row object) {
     Row identity = source.add_number(0);
@@ -254,6 +261,96 @@ Row World::actor_row(Row object) const {
     if (object == missing) return missing;
     object = resolve(object);
     return object < actor_rows_by_object.size() ? actor_rows_by_object[object] : missing;
+}
+Row World::farm_row(Row object) const {
+    if (object == missing) return missing;
+    object = resolve(object);
+    return object < farms.rows_by_object.size() ? farms.rows_by_object[object] : missing;
+}
+void World::sync_farm_field(Row farm, std::string_view key, Row value) {
+    const Row row = farm_row(farm);
+    if (row == missing) return;
+    if (key == "id") {
+        farms.ids[row] = source.is_null(value) ? std::string{} : std::string(source.string(value));
+    } else if (key == "plot_id") {
+        farms.plot_ids[row] = source.is_null(value) ? std::string{} : std::string(source.string(value));
+    } else if (key == "operator_id") {
+        farms.operator_ids[row] = value == missing || source.is_null(value) ? UINT64_MAX : source.integer(value);
+        farms.operators[row] = farms.operator_ids[row] == UINT64_MAX ? missing
+            : actor_row(actor_object(farms.operator_ids[row]));
+    } else if (key == "employer_id") {
+        farms.employer_present[row] = value != missing;
+        farms.employer_is_null[row] = value == missing || source.is_null(value);
+        farms.employers[row] = value == missing || source.is_null(value) ? missing
+            : actor_row(actor_object(source.integer(value)));
+    } else if (key == "area") {
+        farms.area[row] = value == missing || source.is_null(value) ? 0 : source.numeric(value);
+    } else if (key == "food_milli") {
+        farms.food_milli[row] = value == missing || source.is_null(value) ? 0 : source.numeric(value);
+    } else if (key == "storage_capacity") {
+        farms.storage_capacity[row] = value == missing || source.is_null(value) ? 0 : source.numeric(value);
+    } else if (key == "loss_remainder") {
+        farms.loss_remainder[row] = value == missing || source.is_null(value) ? 0 : source.numeric(value);
+    } else if (key == "harvest_total") {
+        farms.harvest_total[row] = value == missing || source.is_null(value) ? 0 : source.numeric(value);
+    } else if (key == "created_turn") {
+        farms.created_turns[row] = value == missing || source.is_null(value) ? 0 : source.integer(value);
+    } else if (key == "crop") {
+        farms.crops[row] = value == missing || source.is_null(value) ? missing : resolve(value);
+    } else if (key == "work_history") {
+        farms.work_histories[row] = value == missing || source.is_null(value) ? missing : resolve(value);
+    }
+}
+void World::register_farm(Row region, Row key, Row object) {
+    if (region >= regions.objects.size()) throw std::out_of_range("Invalid region for farm record");
+    object = resolve(object);
+    farms.rows_by_object.resize(source.nodes.size(), missing);
+    Row row = object < farms.rows_by_object.size() ? farms.rows_by_object[object] : missing;
+    if (row == missing) {
+        row = farms.objects.size();
+        farms.objects.push_back(object);
+        farms.keys.push_back(key);
+        farms.regions.push_back(region);
+        farms.operators.push_back(missing);
+        farms.employers.push_back(missing);
+        farms.crops.push_back(missing);
+        farms.work_histories.push_back(missing);
+        farms.ids.emplace_back();
+        farms.plot_ids.emplace_back();
+        farms.operator_ids.push_back(UINT64_MAX);
+        farms.created_turns.push_back(0);
+        farms.area.push_back(0);
+        farms.food_milli.push_back(0);
+        farms.storage_capacity.push_back(0);
+        farms.loss_remainder.push_back(0);
+        farms.harvest_total.push_back(0);
+        farms.employer_present.push_back(0);
+        farms.employer_is_null.push_back(1);
+        farms.rows_by_object[object] = row;
+        for (auto name : {"id", "plot_id", "operator_id", "employer_id", "area", "food_milli",
+                          "storage_capacity", "loss_remainder", "harvest_total", "created_turn", "crop", "work_history"})
+            sync_farm_field(object, name, dictionary_find(object, name));
+    } else {
+        farms.keys[row] = key;
+        farms.regions[row] = region;
+    }
+    auto& rows = farms.region_rows.at(region);
+    if (std::find(rows.begin(), rows.end(), row) == rows.end()) rows.push_back(row);
+}
+void World::index_region_farms(Row region) {
+    if (region >= regions.farm_books.size()) throw std::out_of_range("Invalid region farm-book row");
+    if (farms.region_rows.size() < regions.objects.size()) farms.region_rows.resize(regions.objects.size());
+    auto& rows = farms.region_rows[region];
+    rows.clear();
+    Row book = regions.farm_books[region];
+    if (book == missing || source.is_null(book)) return;
+    book = resolve(book);
+    farm_book_regions[book] = region;
+    Row items = source.field(book, "items");
+    for (uint32_t i = 0; i < source.nodes[items].count; ++i) {
+        Row pair = source.child(items, i);
+        register_farm(region, source.child(pair, 0), source.child(pair, 1));
+    }
 }
 Row World::employer_slot(Row object) const {
     const Row actor = actor_row(object);
@@ -555,8 +652,14 @@ void World::set_attribute(Row object, std::string_view name, Row value) {
         return;
     }
     const Row region = region_row(object);
-    if (region != missing && name == "farms")
+    if (region != missing && name == "farms") {
+        Row previous = regions.farm_books[region];
+        if (previous != missing && !source.is_null(previous)) farm_book_regions.erase(resolve(previous));
         regions.farm_books[region] = value == missing ? missing : value;
+        write_attribute(*this, object, name, value);
+        index_region_farms(region);
+        return;
+    }
     if (region != missing && name == "seasonal_work_orders")
         regions.seasonal_work_orders[region] = value == missing ? missing : value;
     if (region != missing && (name == "cost_of_living" || name == "food_price" || name == "all_goods_price")) {

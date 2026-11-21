@@ -119,38 +119,25 @@ void WorkAllocation::prepare(World& world, Funds& funds, const Nutrition& nutrit
     Row region_object = world.regions.objects[region];
     Row book = world.regions.farm_books[region];
     farm_operators[region].clear();
-    if (book != missing && !world.source.is_null(book)) {
-        Row keys = world.source.field(world.resolve(book), "insertion_keys");
-        for (uint32_t i = 0; i < world.source.nodes[keys].count; ++i) {
-            Row key = world.source.child(keys, i);
-            Row farm = world.dictionary(book, world.source.string(key));
-            auto operator_row = actors_by_id.find(world.source.integer(world.dictionary(farm, "operator_id")));
-            if (operator_row != actors_by_id.end()) farm_operators[region][key] = operator_row->second;
-        }
+    for (Row farm : world.farms.region_rows[region]) {
+        Row operator_row = world.farms.operators[farm];
+        if (operator_row != missing) farm_operators[region][world.farms.keys[farm]] = operator_row;
     }
-    if (book != missing && world.production_enabled) {
-        Row keys = world.source.field(world.resolve(book), "insertion_keys");
+    if (world.production_enabled) {
         const uint32_t phase = uint32_t((turn + world.regions.seasonal_phase_offset[region]) % 10);
         const double work_per_area = phase < 2 ? .5 : phase >= 6 && phase < 8 ? .75
                                     : phase >= 2 && phase < 6 ? .5 : 0;
-        for (uint32_t i = 0; i < world.source.nodes[keys].count; ++i) {
-            Row key = world.source.child(keys, i);
-            Row farm = world.dictionary(book, world.source.string(key));
-            Row crop = world.dictionary_find(farm, "crop");
-            if (crop == missing || world.source.is_null(crop) || !work_per_area) continue;
+        for (Row farm : world.farms.region_rows[region]) {
+            Row key = world.farms.keys[farm];
+            Row crop = world.farms.crops[farm];
+            if (crop == missing || !work_per_area) continue;
             Row closed = world.dictionary_find(crop, "closed");
             if (closed != missing && world.source.nodes[closed].tag == 't') continue;
             Row area = world.dictionary_find(crop, "planted_area");
             if (area == missing) continue;
-            auto op = actors_by_id.find(world.source.integer(world.dictionary(farm, "operator_id")));
-            if (op == actors_by_id.end()) continue;
-            Row operator_row = op->second;
-            Row employer_row = missing;
-            Row employer_id = world.dictionary_find(farm, "employer_id");
-            if (employer_id != missing && !world.source.is_null(employer_id)) {
-                auto employer = actors_by_id.find(world.source.integer(employer_id));
-                if (employer != actors_by_id.end()) employer_row = employer->second;
-            }
+            Row operator_row = world.farms.operators[farm];
+            if (operator_row == missing) continue;
+            Row employer_row = world.farms.employers[farm];
             const Row producer = employer_row == missing ? operator_row : employer_row;
             needs.push_back({key, operator_row, employer_row,
                              world.source.numeric(area) * work_per_area

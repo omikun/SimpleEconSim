@@ -26,13 +26,19 @@ double attribute(const World& world, Row object, std::string_view key, double fa
 void set_number(World& world, Row object, std::string_view key, double amount) {
     Row old = world.dictionary_find(object, key);
     if (old == missing) world.dictionary_put(object, key, number(world, amount));
-    else world.source.set_number(old, amount);
+    else {
+        world.source.set_number(old, amount);
+        world.sync_farm_field(object, key, old);
+    }
 }
 
 void set_integer(World& world, Row object, std::string_view key, int64_t amount) {
     Row old = world.dictionary_find(object, key);
     if (old == missing) world.dictionary_put(object, key, integer(world, amount));
-    else world.source.set_integer(old, amount);
+    else {
+        world.source.set_integer(old, amount);
+        world.sync_farm_field(object, key, old);
+    }
 }
 
 int64_t milli(double amount) { return std::nearbyint(amount * 1000.0); }
@@ -58,7 +64,7 @@ struct Account {
 double balance(World& world, const Account& account, uint32_t food) {
     if (account.actor != missing)
         return world.actors.inventory[world.actors.inventory_offsets[account.actor] + food];
-    return world.source.numeric(world.dictionary(account.farm, "food_milli")) / 1000.0;
+    return world.farms.food_milli.at(world.farm_row(account.farm)) / 1000.0;
 }
 
 void write_balance(World& world, const Account& account, uint32_t food, double amount) {
@@ -73,6 +79,7 @@ void write_balance(World& world, const Account& account, uint32_t food, double a
     } else {
         Row row = world.dictionary(account.farm, "food_milli");
         world.source.set_integer(row, stored);
+        world.sync_farm_field(account.farm, "food_milli", row);
     }
 }
 
@@ -113,7 +120,8 @@ Row reservation_book(World& world, Row region) {
 }
 
 std::string reservation_key(World& world, Row farm) {
-    return std::string(world.source.string(world.dictionary(farm, "id"))) + ":food";
+    Row row = world.farm_row(farm);
+    return world.farms.ids.at(row) + ":food";
 }
 
 double reserved(World& world, Row region, Row farm) {
@@ -132,7 +140,7 @@ void reserve_seed(World& world, Row region, Row farm, double quantity) {
         world.dictionary_put(book, key, row);
     }
     int64_t requested = std::max<int64_t>(0, milli(quantity));
-    int64_t balance_milli = milli(world.source.numeric(world.dictionary(farm, "food_milli")) / 1000.0);
+    int64_t balance_milli = milli(world.farms.food_milli.at(world.farm_row(farm)) / 1000.0);
     Row seed = world.dictionary_find(row, "seed");
     if (seed == missing) world.dictionary_put(row, "seed", integer(world, std::min(requested, balance_milli)));
     else world.source.set_integer(seed, std::min(requested, balance_milli));

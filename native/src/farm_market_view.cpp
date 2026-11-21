@@ -1,16 +1,11 @@
 #include "farm_market_view.hpp"
 #include <algorithm>
-#include <unordered_map>
 
 namespace coc {
 FarmMarketView::FarmMarketView(const World& world, const FarmOpening& farms, uint64_t turn) {
     const auto& source = world.source;
     seed_gaps.resize(world.actors.ids.size());
     reserves.resize(world.actors.ids.size(), 1);
-    std::unordered_map<uint64_t, Row> by_id;
-    for (Row actor = 0; actor < world.actors.ids.size(); ++actor) {
-        by_id.emplace(world.actors.ids[actor], actor);
-    }
     for (Row region = 0; region < world.regions.objects.size(); ++region) {
         Row tile = world.regions.objects[region];
         uint64_t phase = (turn + world.regions.seasonal_phase_offset[region]) % 10;
@@ -22,26 +17,21 @@ FarmMarketView::FarmMarketView(const World& world, const FarmOpening& farms, uin
                 Row actor = world.regions.actor_roster[position];
                 reserves[actor] = std::max(0.0, source.numeric(fixed_reserve));
             }
-        Row book = world.regions.farm_books[region];
-        if (book == missing) continue;
-        Row entries = source.field(world.resolve(book), "items");
-        for (uint32_t i = 0; i < source.nodes[entries].count; ++i) {
-            Row farm = source.child(source.child(entries, i), 1);
-            auto found = by_id.find(source.integer(world.dictionary(farm, "operator_id")));
-            if (found == by_id.end()) continue;
-            Row actor = found->second;
+        for (Row farm_row : world.farms.region_rows[region]) {
+            Row actor = world.farms.operators[farm_row];
+            if (actor == missing) continue;
             if (!world.actors.alive[actor] || world.actors.regions[actor] != region) continue;
-            double area = source.numeric(world.dictionary(farm, "area"));
-            auto plot = source.string(world.dictionary(farm, "plot_id"));
+            double area = world.farms.area[farm_row];
+            const auto& plot = world.farms.plot_ids[farm_row];
             bool operable = farms.can_operate(world, actor, region, plot);
-            Row crop = world.dictionary_find(farm, "crop");
+            Row crop = world.farms.crops[farm_row];
             bool open_crop = false;
             if (crop != missing && !source.is_null(crop)) {
                 Row closed = world.dictionary_find(crop, "closed");
                 open_crop = closed == missing || source.nodes[closed].tag == 'f' || source.is_null(closed);
             }
-            Row employer = world.dictionary_find(farm, "employer_id");
-            bool independent = employer == missing || source.is_null(employer);
+            bool independent = !world.farms.employer_present[farm_row]
+                || world.farms.employer_is_null[farm_row];
             if (fixed_reserve == missing && area > 0 && independent && (open_crop || operable))
                 reserves[actor] = until;
             if (!operable || open_crop || !(phase == 8 || phase == 9 || phase == 0 || phase == 1)) continue;
@@ -51,8 +41,7 @@ FarmMarketView::FarmMarketView(const World& world, const FarmOpening& farms, uin
                 !world.actors.business_closed[company]) {
                 funder = company;
             }
-            Row grain = world.dictionary_find(farm, "food_milli");
-            double stock = grain == missing ? 0 : source.numeric(grain) / 1000.0;
+            double stock = world.farms.food_milli[farm_row] / 1000.0;
             seed_gaps[funder] += std::max(0.0, area * 6.0 - stock);
         }
     }
