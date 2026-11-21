@@ -226,6 +226,13 @@ void World::set_wallet_balance(Row actor, std::string_view currency, double amou
     }
     dictionary_put(wallets, currency, source.add_number(value));
 }
+void World::change_transit_inventory(Row actor, uint32_t good, double amount) {
+    Row actor_slot = actor_row(actor);
+    if (actor_slot == missing || good >= actors.inventory_offsets[actor_slot + 1] -
+            actors.inventory_offsets[actor_slot])
+        throw std::runtime_error("Transit cargo is outside the native actor inventory");
+    actors.inventory_transit[actors.inventory_offsets[actor_slot] + good] += amount;
+}
 double World::parked_inventory(Row actor, Row region, uint32_t good) const {
     if (actor >= actors.parked_cargo.size()) return 0;
     for (const auto& cargo : actors.parked_cargo[actor])

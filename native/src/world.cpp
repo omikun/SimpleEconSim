@@ -173,6 +173,7 @@ void World::index() {
                 actors.cost_basis.push_back(source.numeric(source.child(basis, k)));
                 actors.inventory_export.push_back(source.numeric(source.child(exported, k)));
                 actors.inventory_foreign.push_back(source.numeric(source.child(foreign, k)));
+                actors.inventory_transit.push_back(0);
             }
             actors.inventory_offsets.push_back(actors.inventory.size());
             actors.wallet_balances.emplace_back(actors.wallet_currencies.size(), 0);

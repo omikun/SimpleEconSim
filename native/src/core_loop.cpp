@@ -108,7 +108,7 @@ CoreLoop::CoreLoop(World& state, bool market_preview) : world(state), random(wor
             assigned[found->second] = true;
         }
     }
-    if (world.regional_trade_enabled) {
+    if (world.regional_trade_enabled || world.local_market_enabled) {
         try { trade_routes = std::make_unique<TradeRoutes>(world, funds, institutions, order); }
         catch (const std::exception& error) {
             throw std::runtime_error("Native route setup failed: " + std::string(error.what()));
@@ -134,7 +134,7 @@ void CoreLoop::step(RecordWriter& evidence) {
         world.set_attribute(world.actors.objects[actor], "food_levy_cap_this_turn", world.source.add_null());
     }
     if (meal_market_preview) market_results.begin();
-    if (trade_routes) trade_routes->open_turn();
+    if (world.regional_trade_enabled && trade_routes) trade_routes->open_turn();
     water.allocate(turn);
     farms.settle_succession(world, order, turn);
     households.prepare(world, turn);
@@ -175,7 +175,7 @@ void CoreLoop::step(RecordWriter& evidence) {
             }
             opening.publish_prices(world, region);
             decide_market_concessions(world, funds, region, turn);
-            if (trade_routes) trade_routes->repoint_traders(region);
+            if (world.regional_trade_enabled && trade_routes) trade_routes->repoint_traders(region);
             std::unique_ptr<WorldMarketPrice> market_price;
             std::vector<int64_t> food_bids;
             std::vector<double> food_before_first_auction;
@@ -258,7 +258,8 @@ void CoreLoop::step(RecordWriter& evidence) {
                 produce_independent_goods(world, cache, order, work, histories, region, turn, evidence);
             }
             institutions.release_granary(world, nutrition, region, turn);
-            if (trade_routes) trade_routes->post_exports(region, turn, &market_results);
+            if (world.regional_trade_enabled && trade_routes)
+                trade_routes->post_exports(region, turn, &market_results);
             if (meal_market_preview) {
                 // The meal auction happens after income and dispatch, before residents eat.
                 auto orders = generate_meal_orders(world, order, households, nutrition, *market_farms,
@@ -381,7 +382,7 @@ void CoreLoop::step(RecordWriter& evidence) {
         if (group.province != missing && !group.regions.empty()) pay_deposit_interest(group.regions.front());
         closeout.seal_group(world, group_index, turn);
     }
-    if (trade_routes) {
+    if (world.regional_trade_enabled && trade_routes) {
         try {
             trade_routes->resolve_parked(turn);
             trade_routes->settle_away_trader_food(turn, evidence);

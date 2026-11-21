@@ -66,6 +66,22 @@ TradeRoutes::TradeRoutes(World& state, Funds& accounts, InstitutionFood& public_
     catch (const std::exception& error) {
         throw std::runtime_error("Native route indexing failed: " + std::string(error.what()));
     }
+    for (Row route : routes) {
+        Row transit = items(world, field_or_attribute(world, route, "in_transit"));
+        if (transit == missing) continue;
+        for (uint32_t i = 0; i < world.source.nodes[transit].count; ++i) {
+            Row parts = items(world, world.source.child(transit, i));
+            if (parts == missing || world.source.nodes[parts].count < 3)
+                throw std::runtime_error("Malformed route shipment inventory");
+            Row trader = world.resolve(world.source.child(parts, 0));
+            Row good = world.resolve(world.source.child(parts, 1));
+            Row commodity = good_property(world, good, "value") != missing ? good :
+                good_named(text_or_empty(world, good_property(world, good, "name")));
+            if (commodity == missing) throw std::runtime_error("Unknown route shipment commodity");
+            uint32_t good_index = world.source.integer(good_property(world, commodity, "value"));
+            world.change_transit_inventory(trader, good_index, world.source.numeric(world.source.child(parts, 2)));
+        }
+    }
 }
 
 Row TradeRoutes::good_named(std::string_view name) const {
@@ -372,6 +388,7 @@ void TradeRoutes::arrive(Row route, Row shipment) {
         good_named(text_or_empty(world, good_property(world, good, "name")));
     if (commodity == missing) throw std::runtime_error("Unknown route shipment commodity");
     uint64_t good_index = world.source.integer(good_property(world, commodity, "value"));
+    world.change_transit_inventory(trader, good_index, -world.source.numeric(quantity));
     Row dest_name = world.attribute(destination, "name");
     Row trader_destination = field_or_attribute(world, trader, "destination_region");
     bool active = trader_destination != missing && !world.source.is_null(trader_destination) &&
@@ -461,6 +478,13 @@ void TradeRoutes::load_pending(Row route) {
         int64_t delay = base + static_cast<int64_t>(depth / capacity);
         entry.insert(entry.begin() + 3, world.source.add_integer(delay));
         world.source.append_child(transit, world.new_list(entry));
+        Row trader = world.resolve(entry[0]);
+        Row good = world.resolve(entry[1]);
+        Row commodity = good_property(world, good, "value") != missing ? good :
+            good_named(text_or_empty(world, good_property(world, good, "name")));
+        if (commodity == missing) throw std::runtime_error("Unknown pending route shipment commodity");
+        world.change_transit_inventory(trader,
+            world.source.integer(good_property(world, commodity, "value")), world.source.numeric(entry[2]));
         ++depth;
     }
     world.source.replace_children(pending, {});
