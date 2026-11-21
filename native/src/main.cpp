@@ -86,6 +86,7 @@ int main(int argc, char** argv) {
                   << ",\"load_seconds\":" << seconds
                   << ",\"phase_seconds\":" << phase.seconds
                   << ",\"phase_iterations\":" << phase.iterations
+                  << ",\"engine_rebuilds\":" << phase.engine_rebuilds
                   << ",\"phase_records\":" << phase.records
                   << ",\"random_words\":" << phase.random_words
                   << ",\"compacted_objects\":" << compacted_objects << "}\n";
