@@ -137,15 +137,8 @@ MealOrders generate_meal_orders(World& world, const ActorOrder& order,
         }
         if (trader) {
             if (early || bid > 0 || reference <= market_foreign_sale_value(world, region, object, "food")) continue;
-            Row wallet = source.field(world.resolve(world.field(object, "inventory_export")), "items");
-            Row goods = source.field(source.root, "goods");
-            double export_food = 0;
-            for (uint32_t g = 0; g < source.nodes[goods].count; ++g) {
-                Row entry = source.child(goods, g);
-                if (source.string(source.field(entry, "name")) == "food" &&
-                    source.numeric(source.child(wallet, source.integer(source.field(entry, "value")))) > 0)
-                    export_food = source.numeric(source.child(wallet, source.integer(source.field(entry, "value"))));
-            }
+            double export_food = world.actors.inventory_export[
+                world.actors.inventory_offsets[actor] + food_good];
             if (export_food > 0)
                 result.sellers.push_back({actor, world.actors.ids[actor], int64_t(export_food), reference,
                                           false, true});

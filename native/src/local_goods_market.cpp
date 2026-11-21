@@ -57,12 +57,6 @@ Row recipe_for_tile(const World& world, Row tile, std::string_view good) {
     }
     return missing;
 }
-double wallet_good(const World& world, Row actor, std::string_view wallet, uint32_t good) {
-    Row field = world.field(world.actors.objects[actor], wallet);
-    if (field == missing || world.source.is_null(field)) return 0;
-    Row values = world.source.field(world.resolve(field), "items");
-    return good < world.source.nodes[values].count ? world.source.numeric(world.source.child(values, good)) : 0;
-}
 Row trader_destination(const World& world, Row object, Row tile) {
     Row destination = world.attribute(object, "destination_region");
     if (destination == missing || world.source.is_null(destination)) destination = world.attribute(tile, "destination_region");
@@ -141,8 +135,8 @@ void clear_transport(World& world, MarketResults& results, const ActorOrder& ord
                 Row entry = world.source.child(goods, i);
                 auto good = world.source.string(world.source.field(entry, "name"));
                 if (good == "none" || good == "gov" || good == "transport") continue;
-                cargo += wallet_good(world, actor, "inventory_export",
-                    world.source.integer(world.source.field(entry, "value")));
+                cargo += world.actors.inventory_export[world.actors.inventory_offsets[actor] +
+                    world.source.integer(world.source.field(entry, "value"))];
             }
             double needed = cargo > 0 ? std::max(1.0, std::ceil(cargo / capacity)) : 0;
             double remaining = number(world, object, "remainingCash", world.actors.cash[actor]);
@@ -308,8 +302,8 @@ std::vector<LocalGoodsOrders> prepare_local_goods(World& world, BankSettlement& 
                 double max_inventory = dict_number(world, current_recipe, "maxinv", 10);
                 auto stock_cell = world.actors.inventory_offsets[actor] + commodity;
                 double holding = world.actors.inventory[stock_cell] +
-                                 wallet_good(world, actor, "inventory_export", commodity) +
-                                 wallet_good(world, actor, "inventory_foreign", commodity);
+                                 world.actors.inventory_export[stock_cell] +
+                                 world.actors.inventory_foreign[stock_cell];
                 if (!transit_stock.empty()) holding += transit_stock[stock_cell - first_stock];
                 double space = std::max(0.0, max_inventory - holding);
                 double spendable = std::max(0.0, cash_left - number(world, tile, "cost_of_living") * 5);
