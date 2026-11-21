@@ -25,6 +25,9 @@ struct Actors {
     std::vector<double> calorie_need_kcal;
     std::vector<Row> calorie_need_cells;
     std::vector<uint8_t> calorie_need_dirty;
+    std::vector<double> work_fatigue;
+    std::vector<Row> work_fatigue_cells;
+    std::vector<uint8_t> work_fatigue_dirty;
     std::vector<uint8_t> alive;
     std::vector<uint8_t> military;
     std::vector<uint8_t> business_closed, in_workhouse;
@@ -97,6 +100,7 @@ public:
     void rebuild_employee_index();
     void flush_actor_flags_to_graph();
     void flush_actor_calorie_needs_to_graph();
+    void flush_actor_work_fatigue_to_graph();
     void flush_wallets_to_graph();
     void flush_actor_trade_inventory_to_graph();
     void mark_actor_trade_inventory_dirty(Row actor, uint32_t good, bool exported, bool floating = false);

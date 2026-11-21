@@ -544,6 +544,11 @@ void World::set_attribute(Row object, std::string_view name, Row value) {
         actors.calorie_need_dirty[actor] = 1;
         return;
     }
+    if (actor != missing && name == "work_fatigue") {
+        actors.work_fatigue[actor] = source.is_null(value) ? 0 : source.numeric(value);
+        actors.work_fatigue_dirty[actor] = 1;
+        return;
+    }
     if (actor != missing && name == "employer") {
         Row employer = missing;
         if (!source.is_null(value)) {
@@ -615,6 +620,18 @@ void World::flush_actor_calorie_needs_to_graph() {
         if (!actors.calorie_need_dirty[actor]) continue;
         source.set_number(actors.calorie_need_cells[actor], actors.calorie_need_kcal[actor]);
         actors.calorie_need_dirty[actor] = 0;
+    }
+}
+void World::flush_actor_work_fatigue_to_graph() {
+    for (Row actor = 0; actor < actors.work_fatigue_dirty.size(); ++actor) {
+        if (!actors.work_fatigue_dirty[actor]) continue;
+        const Row cell = actors.work_fatigue_cells[actor];
+        if (cell == missing) {
+            const Row value = source.add_number(actors.work_fatigue[actor]);
+            write_attribute(*this, actors.objects[actor], "work_fatigue", value);
+            actors.work_fatigue_cells[actor] = attribute(actors.objects[actor], "work_fatigue");
+        } else source.set_number(cell, actors.work_fatigue[actor]);
+        actors.work_fatigue_dirty[actor] = 0;
     }
 }
 }
