@@ -99,8 +99,10 @@ CoreHistories::CoreHistories(World& world, const TurnSchedule& schedule) {
         for (auto name : {"avg_alienation_log", "avg_health_attrition_log", "avg_consciousness_log", "strikers_log", "broken_machinery_log"})
             constant(name, region.active ? last(world, bind(name)) : 0);
         constant("entertainment_log", region.active ? source.numeric(world.field(object, "entertainment_level")) : 0);
-        for (auto pair : {std::make_pair("soil_fertility_log", "soil_fertility"), {"nutrition_density_log", "nutrition_density"},
-                          {"pollution_air_log", "pollution_air"}, {"pollution_water_log", "pollution_water"}, {"pollution_soil_log", "pollution_soil"}})
+        constant("soil_fertility_log", world.regions.soil_fertility[row]);
+        constant("pollution_water_log", world.regions.pollution_water[row]);
+        for (auto pair : {std::make_pair("nutrition_density_log", "nutrition_density"),
+                          {"pollution_air_log", "pollution_air"}, {"pollution_soil_log", "pollution_soil"}})
             constant(pair.first, source.numeric(world.field(object, pair.second)));
         constant("workday_cap_log", world.regions.workday_cap[row]);
         for (auto name : {"rent_collected_log", "rent_arrears_log", "tribute_collected_log"}) constant(name, 0);

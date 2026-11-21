@@ -39,8 +39,6 @@ FarmOpening::FarmOpening(World& world) : food(commodity(world, "food")) {
         endowments.push_back({});
         preinitialized.push_back(number(world, region, "food_economy_version", 0) == 2);
         saved.push_back(false);
-        soil.push_back(std::max(0.0, number(world, region, "soil_fertility", 1)));
-        pollution.push_back(std::max(0.4, 1 - std::max(0.0, number(world, region, "pollution_water", 0) - 10) * 0.01));
         shock.push_back(number(world, region, "scenario_food_yield_modifier", 1));
         balanced.push_back(text(world, region, "food_opening_mode", "authored") == "balanced");
         phase_offsets.push_back(number(world, region, "seasonal_phase_offset", 0));
@@ -393,7 +391,9 @@ void FarmOpening::initialize(World& world, uint64_t turn, const Water& allocatio
             double area = (plot.tenure == "COMMONS" || plot.tenure == "ENCLOSED") ? (operates ? growing_area : 0) : each;
             Farm farm{region, actor, plot.id, area, area * 120.0 * 1.5, 0, 0};
             if (balanced[region] && operates) {
-                double factor = terrain[region] * soil[region] * water * shock[region] * climate * pollution[region];
+                double soil = std::max(0.0, world.regions.soil_fertility[region]);
+                double pollution = std::max(0.4, 1 - std::max(0.0, world.regions.pollution_water[region] - 10) * 0.01);
+                double factor = terrain[region] * soil * water * shock[region] * climate * pollution;
                 double gross = area * number(world, world.regions.objects[region], "crop_yield_per_area", 120) * factor;
                 double kept = std::min(gross, area * 6.0);
                 farm.seed = std::min(milli(kept), milli(gross));
