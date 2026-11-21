@@ -228,6 +228,9 @@ Row World::append_actor_columns(Row region, Row person) {
     actors.food_aid_received_cells.push_back(food_aid);
     actors.food_aid_received_floating.push_back(food_aid != missing && source.nodes[food_aid].tag == 'd');
     actors.food_turn_state_dirty.push_back(0);
+    const Row emergency_food = attribute(person, "emergency_food_units");
+    actors.emergency_food_units.push_back(emergency_food == missing || source.is_null(emergency_food)
+        ? 0 : source.numeric(emergency_food));
     const Row social_class = attribute(person, "social_class");
     Row social_name = social_class;
     if (social_class != missing && !source.is_null(social_class) && source.nodes[social_class].tag == 'o')

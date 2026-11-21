@@ -115,10 +115,9 @@ HouseholdDemand Households::demand(const World& world, const Nutrition& nutritio
         if (!world.actors.alive[member]) continue;
         ordinary_sum.add(nutrition.basic(member), false);
         meal_sum.add(nutrition.appetite(member), true);
-        Row emergency = world.attribute(world.actors.objects[member], "emergency_food_units");
         available_sum.add(std::max(0.0, nutrition.food_units(world, member)) +
                           std::max(0.0, nutrition.prepared_units(world, member)) +
-                          (emergency == missing ? 0.0 : std::max(0.0, world.source.numeric(emergency))), true);
+                          std::max(0.0, world.actors.emergency_food_units[member]), true);
     }
     double ordinary = ordinary_sum.value(), meal = meal_sum.value(), available = available_sum.value();
     reserve_turns = std::max(0.0, reserve_turns);

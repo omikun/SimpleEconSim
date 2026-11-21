@@ -49,6 +49,7 @@ struct Actors {
     std::vector<double> food_purchased;
     std::vector<uint8_t> food_purchased_dirty;
     std::vector<double> food_levied_this_turn, food_levy_cap_this_turn, food_aid_received_this_turn;
+    std::vector<double> emergency_food_units;
     std::vector<Row> food_levied_cells, food_levy_cap_cells, food_aid_received_cells;
     std::vector<uint8_t> food_levy_cap_present, food_levied_floating, food_aid_received_floating;
     std::vector<uint8_t> food_turn_state_dirty;
