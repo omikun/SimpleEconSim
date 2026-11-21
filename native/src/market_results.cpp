@@ -85,7 +85,14 @@ std::pair<bool, double> MarketResults::recent(Row actor) const {
     return {true, total.value() / values.size()};
 }
 void MarketResults::seal(World& world, Row region, uint64_t turn, RecordWriter* evidence) {
-    for (Row actor = world.regions.actor_offsets[region]; actor < world.regions.actor_offsets[region + 1]; ++actor) {
+    std::vector<Row> regional_actors;
+    const Row begin = world.regions.actor_offsets[region], end = world.regions.actor_offsets[region + 1];
+    regional_actors.reserve(end - begin);
+    for (Row actor = begin; actor < end; ++actor) regional_actors.push_back(actor);
+    std::sort(regional_actors.begin(), regional_actors.end(), [&](Row left, Row right) {
+        return world.actors.ids[left] < world.actors.ids[right];
+    });
+    for (Row actor : regional_actors) {
         char decimal[64]; std::snprintf(decimal, sizeof(decimal), "%.2f", income[actor] - costs[actor]);
         double result = std::strtod(decimal, nullptr);
         if (has_credit_result[actor] && credit_result_turn[actor] == turn) continue;

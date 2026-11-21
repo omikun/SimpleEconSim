@@ -208,8 +208,8 @@ void TradeRoutes::repoint_traders(Row source_index) {
         Row destination_ref = world.dictionary_find(neighbors, destination_name);
         if (destination_ref == missing || world.source.is_null(destination_ref)) continue;
         Row destination = world.resolve(destination_ref);
-        auto dest_index = std::find(world.regions.objects.begin(), world.regions.objects.end(), destination);
-        if (dest_index == world.regions.objects.end()) continue;
+        auto dest_index = region_by_object.find(destination);
+        if (dest_index == region_by_object.end()) continue;
         Row route = indexed_route(source, destination);
         if (route == missing) {
             Row route_ref = world.dictionary_find(routes_map, destination_name);
@@ -259,8 +259,7 @@ void TradeRoutes::repoint_traders(Row source_index) {
             const double threshold = local_price * required_margin;
             if (unit_margin <= threshold) continue;
             auto commodity = world.source.integer(good_property(world, good, "value"));
-            int64_t requested = funded_input_demand(dest_index - world.regions.objects.begin(),
-                                                    name, commodity, destination_price);
+            int64_t requested = funded_input_demand(dest_index->second, name, commodity, destination_price);
             const double demand_bonus = std::min(local_price * .20, local_price * .05 * requested);
             const double score = unit_margin - threshold + demand_bonus;
             if (score > best_score) {
@@ -282,7 +281,6 @@ void TradeRoutes::repoint_traders(Row source_index) {
 
 void TradeRoutes::collect_routes() {
     std::unordered_set<Row> seen;
-    std::unordered_map<std::string, Row> region_by_name;
     region_by_object.reserve(world.regions.objects.size());
     region_by_name.reserve(world.regions.objects.size());
     for (Row index = 0; index < world.regions.objects.size(); ++index) {
@@ -484,13 +482,9 @@ double TradeRoutes::home_value(Row trader, Row region, Row good) const {
     const auto trader_home = text_or_empty(world,
         field_or_attribute(world, trader, "home_region"));
     if (trader_home == text_or_empty(world, world.attribute(region, "name"))) return price;
-    Row home = missing;
-    for (Row candidate : world.regions.objects)
-        if (text_or_empty(world, world.attribute(candidate, "name")) == trader_home) {
-            home = candidate;
-            break;
-        }
-    if (home == missing) return 0;
+    auto home_index = region_by_name.find(std::string(trader_home));
+    if (home_index == region_by_name.end()) return 0;
+    Row home = world.regions.objects[home_index->second];
     const auto region_name = text_or_empty(world, world.attribute(region, "name"));
     Row desks = field_or_attribute(world, home, "forex_desks");
     Row desk = desks == missing ? missing : world.dictionary_find(desks, region_name);
@@ -802,8 +796,9 @@ void TradeRoutes::settle_away_trader_food(uint64_t turn, RecordWriter& evidence)
             if (recipe == missing) continue;
             const double price = numeric_or(world, recipe, "price", 0);
             if (price <= 0) continue;
-            const size_t destination_index = std::find(world.regions.objects.begin(),
-                world.regions.objects.end(), destination) - world.regions.objects.begin();
+            auto destination_row = region_by_object.find(destination);
+            if (destination_row == region_by_object.end()) continue;
+            const size_t destination_index = destination_row->second;
             const auto destination_begin = world.regions.actor_offsets[destination_index];
             const auto destination_end = world.regions.actor_offsets[destination_index + 1];
             for (Row trader_row : actor_order.traders_by_region[source_index]) {
