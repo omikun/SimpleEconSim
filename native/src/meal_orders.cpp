@@ -58,7 +58,7 @@ MealOrders generate_meal_orders(World& world, const ActorOrder& order,
         bool company = world.flag(object, "is_corporation"), trader = world.flag(object, "is_trader");
         bool closed = world.flag(object, "business_closed");
         if (company && closed && !early) continue;
-        std::string output(good_name(world, world.field(object, "output")));
+        std::string output(world.actor_output_name(actor));
         auto found = by_good.find(output);
         Row recipe = found == by_good.end() ? missing : found->second;
         double input_units = recipe == missing ? 0 : recipe_number(recipe, "numInput");
@@ -180,7 +180,7 @@ double protected_food_target(const World& world, const Households& households,
     double protected_food = 0;
     if (world.flag(object, "is_corporation")) {
         Row recipe = world.field(world.regions.objects[region], "recipes");
-        std::string output(good_name(world, world.field(object, "output")));
+        std::string output(world.actor_output_name(actor));
         Row output_recipe = missing;
         Row recipes = world.source.field(world.resolve(recipe), "items");
         for (uint32_t i = 0; i < world.source.nodes[recipes].count; ++i) {
@@ -207,7 +207,7 @@ double protected_food_target(const World& world, const Households& households,
         auto demand = households.demand(world, nutrition, actor, reserve);
         double independent = farms.seed_gap(actor);
         Row recipe = world.field(world.regions.objects[region], "recipes");
-        std::string output(good_name(world, world.field(object, "output")));
+        std::string output(world.actor_output_name(actor));
         Row output_recipe = missing;
         Row recipes = world.source.field(world.resolve(recipe), "items");
         for (uint32_t i = 0; i < world.source.nodes[recipes].count; ++i) {

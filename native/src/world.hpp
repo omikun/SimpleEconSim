@@ -112,6 +112,13 @@ public:
     std::string_view commodity_name(Row id) const;
     Row actor_output(Row actor) const { return actors.outputs.at(actor); }
     std::string_view actor_output_name(Row actor) const { return commodity_name(actor_output(actor)); }
+    Row actor_output_for_object(Row object) const {
+        Row actor = actor_row(object);
+        return actor == missing ? missing : actors.outputs.at(actor);
+    }
+    std::string_view actor_output_name_for_object(Row object) const {
+        return commodity_name(actor_output_for_object(object));
+    }
     double wallet_balance(Row actor, std::string_view currency) const;
     const std::vector<Row>& wallet_order(Row actor) const;
     void set_wallet_balance(Row actor, std::string_view currency, double amount);

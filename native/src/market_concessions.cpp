@@ -140,7 +140,7 @@ void review_petition(World& world, Funds& funds, Row region, Row petition, uint6
         Row object = world.actors.objects[actor];
         if (world.actors.ids[actor] == sponsor_id) sponsor = object;
         if (world.actors.alive[actor] && !world.flag(object, "is_corporation") &&
-            commodity_name(world, world.field(object, "output")) == good && !good.empty()) ++suppliers;
+            world.actor_output_name(actor) == good && !good.empty()) ++suppliers;
     }
     Row institutions = world.field(tile, "_institutions"), gov = world.field(institutions, "gov");
     bool government = !source.is_null(gov);
@@ -237,7 +237,7 @@ int64_t filter_market_bids(World& world, Row region, uint32_t commodity, double 
         Row buyer = world.actors.objects[bid.actor];
         if (!exclusive) {
             if (!world.flag(buyer, "is_corporation")) continue;
-            Row output = recipe(world, tile, commodity_name(world, world.field(buyer, "output")));
+            Row output = recipe(world, tile, world.actor_output_name(bid.actor));
             if (output == missing || commodity_name(world, world.dictionary_find(output, "input")) != good)
                 continue;
         }

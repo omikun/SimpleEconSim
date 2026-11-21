@@ -13,9 +13,7 @@ OccupationEntry::OccupationEntry(World& world) {
 }
 void OccupationEntry::append_actor(const World& world, Row row) {
     Row actor = world.actors.objects[row];
-    Row output_value = world.resolve(world.field(actor, "output"));
-    auto output = std::string(world.source.string(world.source.field(output_value, "name")));
-    outputs.push_back(output);
+    auto output = world.actor_output_name(row);
     bool primary_missing = world.source.is_null(world.field(actor, "primary_livelihood"));
     eligible.push_back(world.flag(actor, "alive") && !world.flag(actor, "is_corporation") && !world.flag(actor, "is_government")
                        && !world.flag(actor, "military_unit_id") && primary_missing && output != "none" && output != "gov");
@@ -25,8 +23,7 @@ void OccupationEntry::append_actor(const World& world, Row row) {
     Row employer = world.actors.employers[row];
     if (employer == missing) prior.emplace_back("none");
     else {
-        Row employer_output = world.resolve(world.field(world.actors.objects[employer], "output"));
-        prior.emplace_back(world.source.string(world.source.field(employer_output, "name")));
+        prior.emplace_back(world.actor_output_name(employer));
     }
     entered.push_back(0);
 }
@@ -38,10 +35,11 @@ void OccupationEntry::enter(const World& world, Row actor, uint64_t turn, Record
         : birth[actor] < 0 ? turn - birth[actor] : (offset[actor] > 0 ? offset[actor] : 22) + elapsed;
     if (age < 14) return;
     entered[actor] = true;
-    if (prior[actor] == outputs[actor]) return;
-    events.push_back({actor, turn, prior[actor], outputs[actor]});
+    const std::string output(world.actor_output_name(actor));
+    if (prior[actor] == output) return;
+    events.push_back({actor, turn, prior[actor], output});
     evidence << "{\"turn\":" << turn << ",\"kind\":\"youth_livelihood_entry\",\"actor_id\":" << world.actors.ids[actor]
-             << ",\"old\":\"" << prior[actor] << "\",\"new\":\"" << outputs[actor] << "\",\"reason\":\"adult_entry\"}\n";
+             << ",\"old\":\"" << prior[actor] << "\",\"new\":\"" << output << "\",\"reason\":\"adult_entry\"}\n";
 }
 void OccupationEntry::save(World& world) {
     for (Row actor = 0; actor < entered.size(); ++actor) if (entered[actor])

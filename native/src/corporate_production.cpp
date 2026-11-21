@@ -60,7 +60,7 @@ void produce_corporation_actor(World& world, RandomCache& random, const WorkAllo
     if (!world.actors.alive[firm_row] || !world.flag(firm, "is_corporation")
             || world.flag(firm, "business_closed") || world.flag(firm, "is_government")
             || world.flag(firm, "is_trader") || world.flag(firm, "military_unit_id")) return;
-    const auto output = enum_name(world, world.field(firm, "output"));
+    const auto output = world.actor_output_name(firm_row);
     if (output.empty() || output == "food" || output == "gov" || output == "none") return;
     const Row recipe = recipe_for(world, region, output);
     if (recipe == missing || recipe_flag(world, recipe, "import_only")) return;
