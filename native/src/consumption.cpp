@@ -35,8 +35,6 @@ void Consumption::append_actor(const World& world, Row actor) {
     uint32_t input_good = none;
     const double multiplier = world.actors.consumption_multiplier.at(actor);
     if (multiplier < 0 || multiplier > 1e6) throw std::runtime_error("Invalid consumption multiplier");
-    consumers.push_back(world.actors.alive[actor] && !world.flag(object, "is_corporation")
-        && !world.flag(object, "is_government") && !world.flag(object, "military_unit_id"));
     Row region = world.regions.objects[world.actors.regions[actor]];
     Row recipes = world.source.field(world.resolve(world.field(region, "recipes")), "items");
     uint32_t quantity = 0;
@@ -58,7 +56,8 @@ void Consumption::append_actor(const World& world, Row actor) {
 }
 const std::vector<NonfoodUse>& Consumption::consume_nonfood(World& world, Row actor, RandomCache& random) {
     records.clear();
-    if (!consumers[actor]) return records;
+    if (!world.actors.alive.at(actor) || world.has_actor_role(actor, CorporationRole)
+        || world.has_actor_role(actor, GovernmentRole) || world.actors.military.at(actor)) return records;
     auto start = world.actors.inventory_offsets[actor];
     auto consume = [&](uint32_t good, double amount) {
         if (amount <= 0) return;

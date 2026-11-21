@@ -15,7 +15,6 @@ public:
 private:
     World& world;
     std::vector<uint32_t> output_goods, input_goods, input_quantities;
-    std::vector<uint8_t> consumers;
     std::vector<NonfoodUse> records;
     std::vector<uint32_t> goods;
     std::vector<uint32_t> goods_offsets{0};
