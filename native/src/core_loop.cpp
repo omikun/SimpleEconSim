@@ -343,7 +343,7 @@ void CoreLoop::step(RecordWriter& evidence) {
                     }
                     if (newborn != missing) {
                         order.record_birth(world, actor, newborn);
-                        households.record_birth(region, actor, newborn);
+                        households.record_birth(world, region, actor, newborn);
                         histories.record_birth(world, region, newborn);
                         ++next_agents_count;
                         evidence << "{\"turn\":" << turn << ",\"kind\":\"birth\",\"parent_id\":"

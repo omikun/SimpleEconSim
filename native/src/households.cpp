@@ -133,12 +133,10 @@ double Households::storage_food_need(const World& world, const Nutrition& nutrit
     if (group == missing || group >= families.at(region).size()) return need;
     for (const auto& newborn : newborns.at(region)) {
         if (newborn.guardian != families[region][group].leader) continue;
-        Row child = world.resolve(newborn.reference);
-        uint64_t age = turn - world.source.integer(world.field(child, "birth_round"));
-        Row child_need = world.attribute(child, "calorie_need_kcal");
-        need += child_need == missing || world.source.is_null(child_need)
+        uint64_t age = turn - newborn.birth_round;
+        need += !newborn.calorie_need_present
             ? (age < 5 ? 2 : age < 14 ? 3 : 4)
-            : std::max(1.0, world.source.numeric(child_need)) / 500.0;
+            : std::max(1.0, newborn.calorie_need_kcal) / 500.0;
     }
     return need;
 }
@@ -148,8 +146,16 @@ void Households::prepare(const World& world, uint64_t turn) {
         needs_initialization[region] = false;
     }
 }
-void Households::record_birth(Row region, Row parent, Row newborn_reference) {
-    newborns.at(region).push_back({parent, newborn_reference, missing});
+void Households::record_birth(const World& world, Row region, Row parent, Row newborn_reference) {
+    Row child = world.resolve(newborn_reference);
+    const Row birth = world.field(child, "birth_round");
+    const Row calorie_need = world.attribute(child, "calorie_need_kcal");
+    Newborn newborn{parent, newborn_reference};
+    newborn.id = world.source.integer(world.field(child, "id"));
+    newborn.birth_round = world.source.integer(birth);
+    newborn.calorie_need_present = calorie_need != missing && !world.source.is_null(calorie_need);
+    if (newborn.calorie_need_present) newborn.calorie_need_kcal = world.source.numeric(calorie_need);
+    newborns.at(region).push_back(newborn);
 }
 std::vector<std::pair<Row, Row>> Households::newborn_entries(Row region) const {
     std::vector<std::pair<Row, Row>> entries;
@@ -257,7 +263,7 @@ void Households::save(World& world, const ActorOrder& order) const {
             for (const auto& newborn : newborns[region]) {
                 if (newborn.guardian != family.leader) continue;
                 Row child = world.resolve(newborn.reference);
-                members.push_back(world.source.add_integer(world.source.integer(world.field(child, "id"))));
+                members.push_back(world.source.add_integer(int64_t(newborn.id)));
                 world.set_attribute(child, "household_id", world.source.add_text(id));
             }
             world.dictionary_put(values, "members", world.new_list(members));
@@ -266,14 +272,13 @@ void Households::save(World& world, const ActorOrder& order) const {
         }
         for (const auto& newborn : newborns[region]) if (newborn.guardian == missing) {
             Row child = world.resolve(newborn.reference);
-            uint64_t child_id = world.source.integer(world.field(child, "id"));
+            uint64_t child_id = newborn.id;
             std::string id = std::to_string(child_id);
             Row values = world.new_dictionary();
             world.dictionary_put(values, "id", world.source.add_text(id));
             world.dictionary_put(values, "buyer_id", world.source.add_integer(child_id));
             world.dictionary_put(values, "members", world.new_list({world.source.add_integer(child_id)}));
-            world.dictionary_put(values, "created_turn", world.source.add_integer(
-                world.source.integer(world.field(child, "birth_round"))));
+            world.dictionary_put(values, "created_turn", world.source.add_integer(int64_t(newborn.birth_round)));
             world.set_attribute(child, "household_id", world.source.add_text(id));
             world.dictionary_put(book, id, values);
         }
@@ -285,7 +290,7 @@ void Households::save(World& world, const ActorOrder& order) const {
         }
         for (const auto& newborn : newborns[region]) {
             Row child = world.resolve(newborn.reference);
-            auto id = world.source.integer(world.field(child, "id"));
+            auto id = newborn.id;
             people.emplace_back(world.source.add_integer(id), world.reference(child));
         }
         world.set_attribute(world.regions.objects[region], "household_people", world.new_dictionary(people));
