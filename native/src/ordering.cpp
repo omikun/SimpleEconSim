@@ -9,10 +9,13 @@ ActorOrder::ActorOrder(World& state) : world(state), rows(world.regions.actor_ro
     for (Row actor = 0; actor < rows.size(); ++actor) {
         if (is_trader(actor)) traders_by_region[world.actors.regions[actor]].push_back(actor);
     }
-    references.reserve(rows.size());
-    for (Row object : world.regions.objects) {
+    references.resize(world.actors.ids.size(), missing);
+    for (Row region = 0; region < world.regions.objects.size(); ++region) {
+        Row object = world.regions.objects[region];
         Row items = world.source.field(world.resolve(world.field(object, "agents")), "items");
-        for (uint32_t i = 0; i < world.source.nodes[items].count; ++i) references.push_back(world.source.child(items, i));
+        for (Row position = world.regions.actor_offsets[region];
+             position < world.regions.actor_offsets[region + 1]; ++position)
+            references[rows[position]] = world.source.child(items, uint32_t(position - world.regions.actor_offsets[region]));
     }
 }
 void ActorOrder::record_birth(World& world, Row parent, Row newborn_reference) {
@@ -22,7 +25,7 @@ void ActorOrder::record_birth(World& world, Row parent, Row newborn_reference) {
 void ActorOrder::refresh_roster(World& world) {
     rows = world.regions.actor_roster;
     position_by_actor.assign(world.actors.ids.size(), missing);
-    references.assign(world.actors.ids.size(), missing);
+    references.resize(world.actors.ids.size(), missing);
     births_by_parent.clear();
     births_by_parent.resize(world.actors.ids.size());
     traders_by_region.assign(world.regions.objects.size(), {});
@@ -31,12 +34,40 @@ void ActorOrder::refresh_roster(World& world) {
         position_by_actor[actor] = position;
         if (is_trader(actor)) traders_by_region[world.actors.regions[actor]].push_back(actor);
     }
-    for (Row region = 0; region < world.regions.objects.size(); ++region) {
-        const Row items = world.source.field(world.resolve(world.field(world.regions.objects[region], "agents")), "items");
-        const Row begin = world.regions.actor_offsets[region], end = world.regions.actor_offsets[region + 1];
-        for (Row position = begin; position < end; ++position)
-            references[rows[position]] = world.source.child(items, uint32_t(position - begin));
+    for (Row actor : rows) {
+        if (references[actor] == missing) references[actor] = world.reference(world.actors.objects[actor]);
     }
+}
+std::vector<Row> ActorOrder::rebuild_roster_from_births(World& world) {
+    std::vector<Row> roster, appended;
+    std::vector<uint32_t> offsets{0};
+    roster.reserve(world.regions.actor_roster.size());
+    offsets.reserve(world.regions.objects.size() + 1);
+    references.resize(world.actors.ids.size(), missing);
+    for (Row region = 0; region < world.regions.objects.size(); ++region) {
+        std::unordered_set<Row> seen;
+        const Row begin = world.regions.actor_offsets[region], end = world.regions.actor_offsets[region + 1];
+        for (Row position = begin; position < end; ++position) {
+            const Row parent = rows[position];
+            for (Row newborn : births_by_parent.at(parent)) {
+                const Row object = world.resolve(newborn);
+                const Row before = world.actor_row(object);
+                const Row actor = world.register_actor_runtime(region, object);
+                if (before == missing) appended.push_back(actor);
+                if (references.size() <= actor) references.resize(actor + 1, missing);
+                if (references[actor] == missing) references[actor] = newborn;
+                if (!seen.insert(actor).second) continue;
+                roster.push_back(actor);
+            }
+            const Row actor = parent;
+            if (world.actors.alive[actor] && seen.insert(actor).second) roster.push_back(actor);
+        }
+        offsets.push_back(roster.size());
+    }
+    world.regions.actor_roster.swap(roster);
+    world.regions.actor_offsets.swap(offsets);
+    world.finalize_actor_appends(appended);
+    return appended;
 }
 std::vector<Row> ActorOrder::pending_births(const World& world, Row region) const {
     std::vector<Row> result;

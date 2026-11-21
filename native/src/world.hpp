@@ -207,8 +207,8 @@ public:
     Row attribute(Row object, std::string_view name) const;
     bool flag(Row object, std::string_view name) const;
     void set_attribute(Row object, std::string_view name, Row value);
-    void append_agent(Row region, Row agent);
-    std::vector<Row> sync_actor_roster_from_graph();
+    Row register_actor_runtime(Row region, Row actor);
+    void finalize_actor_appends(const std::vector<Row>& actors);
     void rebuild_index();
 private:
     std::vector<Row> objects;

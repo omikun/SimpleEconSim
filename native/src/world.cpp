@@ -425,48 +425,27 @@ void World::index() {
     }
     rebuild_employee_index();
 }
-void World::append_agent(Row region, Row agent) {
-    if (region >= regions.objects.size()) throw std::out_of_range("Invalid region row for new agent");
-    Row members = source.field(resolve(field(regions.objects[region], "agents")), "items");
-    source.append_child(members, reference(agent));
-    actor_roster_dirty = true;
-}
-std::vector<Row> World::sync_actor_roster_from_graph() {
-    std::vector<Row> roster, appended;
-    std::vector<uint32_t> offsets{0};
-    std::unordered_set<Row> seen;
-    roster.reserve(actors.ids.size());
-    offsets.reserve(regions.objects.size() + 1);
-    for (Row region = 0; region < regions.objects.size(); ++region) {
-        const Row members = source.field(resolve(field(regions.objects[region], "agents")), "items");
-        for (uint32_t i = 0; i < source.nodes[members].count; ++i) {
-            const Row person = resolve(source.child(members, i));
-            Row actor = actor_row(person);
-            if (actor == missing) {
-                actor = append_actor_columns(region, person);
-                appended.push_back(actor);
-            } else if (actors.regions.at(actor) != region) {
-                throw std::runtime_error("Actor roster moved an actor to a different region");
-            }
-            if (!seen.insert(actor).second) throw std::runtime_error("Actor occurs more than once in region rosters");
-            roster.push_back(actor);
-        }
-        offsets.push_back(roster.size());
+Row World::register_actor_runtime(Row region, Row actor) {
+    if (region >= regions.objects.size()) throw std::out_of_range("Invalid region row for new actor");
+    actor = resolve(actor);
+    const Row existing = actor_row(actor);
+    if (existing != missing) {
+        if (actors.regions.at(existing) != region)
+            throw std::runtime_error("Actor roster moved an actor to a different region");
+        return existing;
     }
-    regions.actor_roster.swap(roster);
-    regions.actor_offsets.swap(offsets);
+    return append_actor_columns(region, actor);
+}
+void World::finalize_actor_appends(const std::vector<Row>& appended) {
     for (Row actor : appended) {
-        const Row employer = field(actors.objects[actor], "employer");
+        const Row employer = field(actors.objects.at(actor), "employer");
         actors.employers[actor] = employer == missing || source.is_null(employer)
             ? missing : actor_row(resolve(employer));
-    }
-    for (Row actor : appended) {
-        const Row company = attribute(actors.objects[actor], "company_owned");
+        const Row company = attribute(actors.objects.at(actor), "company_owned");
         actors.company_owner_slots[actor] = company == missing || source.is_null(company)
             ? missing : actor_row(resolve(company));
     }
     if (!appended.empty()) rebuild_employee_index();
-    return appended;
 }
 void World::rebuild_index() {
     actors = Actors{};
