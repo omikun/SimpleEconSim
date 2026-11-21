@@ -100,18 +100,15 @@ MealOrders generate_meal_orders(World& world, const ActorOrder& order,
             }
             protected_food = protected_household_food(demand, stock, independent_inputs);
         } else {
-            Row employees = source.field(world.resolve(world.field(object, "employees")), "items");
-            double inputs = food_input ? 2 * std::max(0.0, input_units) * (1 + source.nodes[employees].count) : 0;
+            const auto& employees = world.actors.employee_slots[actor];
+            double inputs = food_input ? 2 * std::max(0.0, input_units) * (1 + employees.size()) : 0;
             bool store = world.flag(object, "company_store_enabled");
             Row mode = world.attribute(object, "pay_mode");
             store = store || (mode != missing && !source.is_null(mode) && source.string(mode) == "scrip");
             double meals = 0; size_t workers = 0;
-            for (uint32_t e = 0; e < source.nodes[employees].count; ++e) {
-                Row worker = world.resolve(source.child(employees, e));
-                Row w = world.actor_row(worker);
-                if (w == missing) continue;
-                if (!world.actors.alive[w] || world.actors.employers[w] != actor) continue;
-                ++workers; if (store) meals += nutrition.appetite(w);
+            for (Row worker : employees) {
+                if (!world.actors.alive[worker]) continue;
+                ++workers; if (store) meals += nutrition.appetite(worker);
             }
             protected_food = std::ceil(inputs + meals + std::max(0.0, number(world, object, "contracted_food_units")) * workers + seed);
             if (early) {
@@ -119,7 +116,7 @@ MealOrders generate_meal_orders(World& world, const ActorOrder& order,
                     python_floor_divide(std::max(0.0, budget), reference * 1.75));
                 double output_units = recipe == missing ? 0 : recipe_number(recipe, "production");
                 if (food_input && input_units > 0 && output_units > 0) {
-                    double payroll = std::max(0.0, number(world, object, "wage") * source.nodes[employees].count);
+                    double payroll = std::max(0.0, number(world, object, "wage") * employees.size());
                     ceiling = std::max(0.0, (output_units * recipe_number(recipe, "price") - payroll) / input_units);
                 }
             }
@@ -193,20 +190,17 @@ double protected_food_target(const World& world, const Households& households,
         double inputs = 0;
         if (output_recipe != missing && good_name(world, world.dictionary_find(output_recipe, "input")) == "food")
             inputs = 2 * recipe_number(world, output_recipe, "numInput");
-        Row employees = world.source.field(world.resolve(world.field(object, "employees")), "items");
-        inputs *= 1 + world.source.nodes[employees].count;
+        const auto& employees = world.actors.employee_slots[actor];
+        inputs *= 1 + employees.size();
         double meals = 0;
         Row mode = world.attribute(object, "pay_mode");
         bool store = world.flag(object, "company_store_enabled") ||
             (mode != missing && !world.source.is_null(mode) && world.source.string(mode) == "scrip");
-        if (store) for (uint32_t i = 0; i < world.source.nodes[employees].count; ++i) {
-            Row employee = world.resolve(world.source.child(employees, i));
-            Row worker = world.actor_row(employee);
-            if (worker == missing) continue;
-            if (world.actors.alive[worker] && world.actors.employers[worker] == actor) meals += nutrition.appetite(worker);
+        if (store) for (Row worker : employees) {
+            if (world.actors.alive[worker]) meals += nutrition.appetite(worker);
         }
         protected_food = std::ceil(inputs + meals +
-            std::max(0.0, number(world, object, "contracted_food_units")) * world.source.nodes[employees].count +
+            std::max(0.0, number(world, object, "contracted_food_units")) * employees.size() +
             farms.seed_gap(actor));
     } else {
         double reserve = emergency ? 0 : farms.reserve_turns(actor);
