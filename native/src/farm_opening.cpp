@@ -25,13 +25,9 @@ int64_t milli(double value) {
     return std::llround(std::strtod(text, nullptr) * 1000);
 }
 uint32_t commodity(const World& world, std::string_view name) {
-    Row goods = world.source.field(world.source.root, "goods");
-    for (uint32_t i = 0; i < world.source.nodes[goods].count; ++i) {
-        Row item = world.source.child(goods, i);
-        if (world.source.string(world.source.field(item, "name")) == name)
-            return world.source.integer(world.source.field(item, "value"));
-    }
-    throw std::runtime_error("Unknown opening commodity");
+    Row id = world.commodity_id(name);
+    if (id == missing) throw std::runtime_error("Unknown opening commodity");
+    return id;
 }
 }
 FarmOpening::FarmOpening(World& world) : food(commodity(world, "food")) {

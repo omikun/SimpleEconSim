@@ -131,24 +131,18 @@ MarketOutlook household_credit_outlook(World& world, const BankSettlement& banks
     double inputs = recipe_number(world, recipe, "numInput"), price = recipe_number(world, recipe, "price");
     Row input = world.dictionary_find(recipe, "input");
     std::string input_name = enum_name(world, input);
-    uint32_t good_id = UINT32_MAX, input_id = UINT32_MAX;
-    Row goods = world.source.field(world.source.root, "goods");
-    for (uint32_t i = 0; i < world.source.nodes[goods].count; ++i) {
-        Row item = world.source.child(goods, i);
-        auto name = world.source.string(world.source.field(item, "name"));
-        if (name == good) good_id = world.source.integer(world.source.field(item, "value"));
-        if (name == input_name) input_id = world.source.integer(world.source.field(item, "value"));
-    }
-    if (good_id == UINT32_MAX) return {true, false, 0};
+    const Row good_id = world.commodity_id(good);
+    const Row input_id = world.commodity_id(input_name);
+    if (good_id == missing) return {true, false, 0};
     OrderedArithmetic stock;
-    if (input_id != UINT32_MAX) {
+    if (input_id != missing) {
         for (Row position = world.regions.actor_offsets[region]; position < world.regions.actor_offsets[region + 1]; ++position) {
             Row person = world.regions.actor_roster[position];
             if (person != actor && world.actors.alive[person])
                 stock.add(world.actors.inventory[world.actors.inventory_offsets[person] + input_id], true);
         }
     }
-    double own_input = input_id == UINT32_MAX ? 0 : world.actors.inventory[world.actors.inventory_offsets[actor] + input_id];
+    double own_input = input_id == missing ? 0 : world.actors.inventory[world.actors.inventory_offsets[actor] + input_id];
     if (own_input + stock.value() < inputs) return {true, false, 0};
     double terrain = 1;
     Row terrain_value = keyed_good(world, world.field(tile, "terrain"), good);

@@ -46,14 +46,8 @@ WorldMarketPrice::WorldMarketPrice(World& state, Row row, std::string_view name)
     if (input != missing && !world.source.is_null(input)) input_name = world.source.string(world.source.field(input, "name"));
     half_life = attr_number(world, tile, "price_observation_half_life", 3);
     window = static_cast<int64_t>(attr_number(world, tile, "price_observation_window", 12));
-    good = UINT32_MAX;
-    Row goods = world.source.field(world.source.root, "goods");
-    for (uint32_t i = 0; i < world.source.nodes[goods].count; ++i) {
-        Row item = world.source.child(goods, i);
-        if (world.source.string(world.source.field(item, "name")) == name)
-            good = world.source.integer(world.source.field(item, "value"));
-    }
-    if (good == UINT32_MAX) throw std::runtime_error("Missing market commodity");
+    good = world.commodity_id(name);
+    if (good == missing) throw std::runtime_error("Missing market commodity");
     observation_book = world.attribute(tile, "_paid_price_observations");
     observation_list = enum_value(world, observation_book, name);
     if (observation_list != missing) {
