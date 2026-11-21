@@ -10,10 +10,6 @@ double number(const World& world, Row object, std::string_view name, double fall
     return value == missing || world.source.is_null(value) ? fallback : world.source.numeric(value);
 }
 
-double numeric(const World& world, Row value) {
-    return value == missing || world.source.is_null(value) ? 0 : world.source.numeric(value);
-}
-
 void write_number(World& world, Row object, std::string_view name, double value) {
     Row cell = world.attribute(object, name);
     if (cell == missing) world.set_attribute(object, name, world.source.add_number(value));
@@ -21,41 +17,28 @@ void write_number(World& world, Row object, std::string_view name, double value)
 }
 
 double committed_goods(const World& world, Row actor) {
-    Row exported = world.source.field(world.resolve(world.field(actor, "inventory_export")), "items");
-    Row foreign = world.source.field(world.resolve(world.field(actor, "inventory_foreign")), "items");
-    Row costs = world.source.field(world.resolve(world.field(actor, "cost_basis")), "items");
+    Row actor_row = world.actor_row(actor);
+    if (actor_row == missing) return 0;
+    Row begin = world.actors.inventory_offsets[actor_row];
+    Row size = world.actors.inventory_offsets[actor_row + 1] - begin;
     double committed = 0;
-    const uint32_t size = std::min({world.source.nodes[exported].count,
-                                    world.source.nodes[foreign].count,
-                                    world.source.nodes[costs].count});
     Row goods = world.source.field(world.source.root, "goods");
     const uint32_t good_count = std::min(size, world.source.nodes[goods].count);
     for (uint32_t good = 0; good < good_count; ++good) {
         Row object = world.source.child(goods, good);
         const std::string_view name = world.source.string(world.source.field(object, "name"));
         if (name == "none" || name == "transport") continue;
-        const double quantity = numeric(world, world.source.child(exported, good))
-                              + numeric(world, world.source.child(foreign, good));
-        committed += quantity * numeric(world, world.source.child(costs, good));
+        const Row cell = begin + good;
+        const double quantity = world.actors.inventory_export[cell] + world.actors.inventory_foreign[cell];
+        committed += quantity * world.actors.cost_basis[cell];
     }
-    Row parked = world.attribute(actor, "parked_foreign");
-    if (parked != missing && !world.source.is_null(parked)) {
-        Row entries = world.source.field(world.resolve(parked), "items");
-        for (uint32_t i = 0; i < world.source.nodes[entries].count; ++i) {
-            Row bucket = world.source.child(world.source.child(entries, i), 1);
-            Row lots = world.source.field(world.resolve(bucket), "items");
-            for (uint32_t j = 0; j < world.source.nodes[lots].count; ++j) {
-                Row pair = world.source.child(lots, j);
-                Row good = world.resolve(world.source.child(pair, 0));
-                const std::string_view name = world.source.string(world.source.field(good, "name"));
-                if (name == "none" || name == "transport") continue;
-                const uint32_t index = world.source.integer(world.source.field(good, "value"));
-                if (index < good_count)
-                    committed += numeric(world, world.source.child(pair, 1))
-                               * numeric(world, world.source.child(costs, index));
-            }
+    for (const auto& parked : world.actors.parked_cargo[actor_row])
+        for (uint32_t good = 0; good < good_count && good < parked.goods.size(); ++good) {
+            Row object = world.source.child(goods, good);
+            const std::string_view name = world.source.string(world.source.field(object, "name"));
+            if (name != "none" && name != "transport")
+                committed += parked.goods[good] * world.actors.cost_basis[begin + good];
         }
-    }
     return committed;
 }
 
@@ -154,6 +137,7 @@ void make_trader(World& world, Row region, Row actor) {
         ? world.source.add_null() : world.attribute(region, "destination_region"));
     if (best_good != missing) world.set_attribute(actor, "trade_good", best_good);
 
+    Row actor_slot = world.actor_row(actor);
     Row schema = world.source.field(world.source.root, "goods");
     for (auto wallet_name : {"inventory_export", "inventory_foreign"}) {
         Row wallet = world.attribute(actor, wallet_name);
@@ -167,6 +151,12 @@ void make_trader(World& world, Row region, Row actor) {
             Row cell = world.source.child(cells, index);
             if (world.source.nodes[cell].tag == 'i') world.source.set_integer(cell, 0);
             else world.source.set_number(cell, 0);
+            if (actor_slot != missing) {
+                Row typed_cell = world.actors.inventory_offsets[actor_slot] + index;
+                if (wallet_name == std::string_view("inventory_export"))
+                    world.actors.inventory_export[typed_cell] = 0;
+                else world.actors.inventory_foreign[typed_cell] = 0;
+            }
         }
     }
     world.set_attribute(actor, "trade_acquisition_lots", world.new_list({}));
