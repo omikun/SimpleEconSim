@@ -4,11 +4,6 @@
 
 namespace coc {
 namespace {
-double number(const World& world, Row object, std::string_view name, double fallback) {
-    Row value = world.attribute(object, name);
-    return value == missing || world.source.is_null(value) ? fallback : world.source.numeric(value);
-}
-
 std::string_view enum_name(const World& world, Row value) {
     if (value == missing || world.source.is_null(value)) return {};
     if (world.source.nodes[value].tag == 's') return world.source.string(value);
@@ -69,16 +64,10 @@ double crop_work_productivity(const World& world, Row region, Row producer, uint
 double crop_yield_factor(const World& world, const Water& water, Row region, Row producer,
                          std::string_view plot, uint64_t turn) {
     Row tile = world.regions.objects[region];
-    double terrain = 1;
-    Row terrain_map = world.source.field(world.resolve(world.field(tile, "terrain")), "items");
-    for (uint32_t i = 0; i < world.source.nodes[terrain_map].count; ++i) {
-        Row pair = world.source.child(terrain_map, i);
-        if (enum_name(world, world.source.child(pair, 0)) == "food")
-            terrain = world.source.numeric(world.source.child(pair, 1));
-    }
+    double terrain = world.regions.food_terrain[region];
     double soil = std::max(0.0, world.regions.soil_fertility[region]);
     double irrigation = std::clamp(water.allocation(region, plot), .25, 1.25);
-    double shock = number(world, tile, "scenario_food_yield_modifier", 1);
+    double shock = world.regions.scenario_food_yield_modifier[region];
     Row expires = world.attribute(tile, "scenario_food_yield_modifier_until");
     if (expires != missing && !world.source.is_null(expires) && turn > world.source.integer(expires)) shock = 1;
     double technology = 1;

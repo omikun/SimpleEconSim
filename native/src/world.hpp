@@ -101,6 +101,7 @@ struct Regions {
     std::vector<Row> banks;
     std::vector<uint8_t> wilderness;
     std::vector<double> workday_cap, soil_fertility, pollution_water;
+    std::vector<double> food_terrain, crop_yield_per_area, scenario_food_yield_modifier;
     std::vector<double> cost_of_living, food_price, all_goods_price;
     std::vector<Row> cost_of_living_cells, food_price_cells, all_goods_price_cells;
     std::vector<uint8_t> opening_price_dirty;

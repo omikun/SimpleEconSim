@@ -359,6 +359,23 @@ void World::index() {
         Row soil = attribute(tile, "soil_fertility"), pollution = attribute(tile, "pollution_water");
         regions.soil_fertility.push_back(soil == missing || source.is_null(soil) ? 1 : source.numeric(soil));
         regions.pollution_water.push_back(pollution == missing || source.is_null(pollution) ? 0 : source.numeric(pollution));
+        double food_terrain = 1;
+        Row terrain = attribute(tile, "terrain");
+        if (terrain != missing && !source.is_null(terrain)) {
+            Row entries = source.field(resolve(terrain), "items");
+            for (uint32_t i = 0; i < source.nodes[entries].count; ++i) {
+                Row pair = source.child(entries, i), key = source.child(pair, 0);
+                if (source.nodes[key].tag == 'o' && source.string(source.field(key, "name")) == "food")
+                    food_terrain = source.numeric(source.child(pair, 1));
+            }
+        }
+        regions.food_terrain.push_back(std::max(0.0, food_terrain));
+        auto region_number = [&](std::string_view name, double fallback) {
+            Row value = attribute(tile, name);
+            return value == missing || source.is_null(value) ? fallback : source.numeric(value);
+        };
+        regions.crop_yield_per_area.push_back(region_number("crop_yield_per_area", 120));
+        regions.scenario_food_yield_modifier.push_back(region_number("scenario_food_yield_modifier", 1));
         auto opening_value = [&](std::string_view name) {
             Row cell = attribute(tile, name);
             return std::pair<Row, double>{cell, cell == missing || source.is_null(cell) ? 0 : source.numeric(cell)};
