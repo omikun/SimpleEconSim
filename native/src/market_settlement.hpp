@@ -30,8 +30,8 @@ private:
     Row market_region;
     TradeMarketSales* trade_sales;
     BankSettlement* bank_accounts;
-    std::vector<double> parked, food_purchased;
-    std::vector<uint8_t> changed, changed_parked, changed_food;
+    std::vector<double> parked;
+    std::vector<uint8_t> changed, changed_parked;
     std::vector<uint8_t> bound, touched_flags;
     std::vector<Row> touched;
     void bind_actor(Row actor);

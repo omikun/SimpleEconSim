@@ -44,18 +44,15 @@ WorldMarketSettlement::WorldMarketSettlement(World& state, uint32_t commodity, b
     }
     const size_t actors = world.actors.ids.size();
     parked.resize(actors);
-    food_purchased.resize(actors); changed.resize(actors); changed_parked.resize(actors); changed_food.resize(actors);
+    changed.resize(actors); changed_parked.resize(actors);
     bound.resize(actors); touched_flags.resize(actors);
 }
 void WorldMarketSettlement::bind_actor(Row actor) {
     if (bound[actor]) return;
-    Row object = world.actors.objects[actor];
     if (good >= world.actors.inventory_offsets[actor + 1] - world.actors.inventory_offsets[actor])
         throw std::runtime_error("Market commodity outside actor inventory");
     if (market_region != missing)
         parked[actor] = world.parked_inventory(actor, market_region, good);
-    Row purchased = world.attribute(object, "food_purchased");
-    food_purchased[actor] = purchased == missing ? 0 : world.source.numeric(purchased);
     bound[actor] = true;
 }
 void WorldMarketSettlement::touch(Row actor) {
@@ -192,7 +189,10 @@ double WorldMarketSettlement::settle(const MarketFill& fill, std::optional<uint6
         if (fill.import_parked) changed_parked[fill.seller] = true;
     }
     world.actors.cash_floating[fill.buyer] = true;
-    if (is_food && !buyer_export) { food_purchased[fill.buyer] += fill.quantity; changed_food[fill.buyer] = true; }
+    if (is_food && !buyer_export) {
+        world.actors.food_purchased[fill.buyer] += fill.quantity;
+        world.actors.food_purchased_dirty[fill.buyer] = 1;
+    }
     touch(fill.buyer);
     touch(fill.seller);
     if (turn) {
@@ -213,8 +213,6 @@ void WorldMarketSettlement::save() {
         const Row cell = world.actors.inventory_offsets[actor] + good;
         world.set_actor_inventory_graph_number(actor, good, world.actors.inventory[cell]);
         world.set_actor_cost_basis_graph_number(actor, good, world.actors.cost_basis[cell]);
-        if (changed_food[actor])
-            world.set_attribute(world.actors.objects[actor], "food_purchased", world.source.add_integer(food_purchased[actor]));
     }
     for (Row actor : touched) if (changed_parked[actor])
         world.set_parked_inventory(world.actors.objects[actor], world.regions.objects[market_region], good, parked[actor]);

@@ -137,7 +137,7 @@ void Opening::save(World& world, const std::vector<uint8_t>* active_regions, boo
         Row object = world.actors.objects[row];
         if (!active_regions || active_regions->at(world.actors.regions[row])) {
             integer(world, object, "food_foraged", 0);
-            if (!preserve_food_purchased) integer(world, object, "food_purchased", 0);
+            if (!preserve_food_purchased) world.set_attribute(object, "food_purchased", world.source.add_integer(0));
             number(world, object, "temporary_work_share", 0);
         }
     }
