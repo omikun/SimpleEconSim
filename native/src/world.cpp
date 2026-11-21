@@ -145,7 +145,6 @@ Row World::append_actor_columns(Row region, Row person) {
     actor_objects_by_id[id] = person;
     actors.parked_cargo.emplace_back();
     actors.cash.push_back(source.numeric(field(person, "cash")));
-    actors.cash_imported.push_back(actors.cash.back());
     const Row cash = field(person, "cash");
     actors.cash_floating.push_back(source.nodes[cash].tag == 'd');
     const Row consumption_multiplier = field(person, "consumption_multiplier");

@@ -60,8 +60,7 @@ void Charity::collect(World& world, BankSettlement& banks, Wealth& wealth, Nutri
     if (food.charitable_stock(institution.regions) + liquid / price >= institution.target) return;
     double donated = 0;
     auto transfer = [&](Row actor, double amount) {
-        world.actors.cash[actor] -= amount;
-        world.actors.cash_floating[actor] = 1;
+        world.change_actor_cash(actor, -amount);
         banks.change_cash(world, institution.bank, institution.agent, amount);
         donated += amount;
     };

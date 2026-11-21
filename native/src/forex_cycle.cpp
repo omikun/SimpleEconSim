@@ -107,8 +107,7 @@ double ForexCycle::sell_fx(Row region, Row bank, Row actor, std::string_view cur
     world.dictionary_put(reserves, currency, world.source.add_number(old_reserves + amount));
     write_number(bank, "fx_pool", number(bank, "fx_pool") - home);
     Row row = actor_row(actor);
-    world.actors.cash[row] += home;
-    world.actors.cash_floating[row] = 1;
+    world.change_actor_cash(row, home);
     record_fx_bank_conversion(world, region, turn, world.actors.ids[row], currency, false, {amount, rate, home});
     if (trader_revenue)
         write_number(actor, "_trader_revenue", number(actor, "_trader_revenue") + home);
@@ -133,8 +132,7 @@ double ForexCycle::buy_fx(Row region, Row bank, Row actor, std::string_view curr
     wallet_set(actor, currency, wallet(actor, currency) + amount);
     world.dictionary_put(reserves, currency, world.source.add_number(available - amount));
     write_number(bank, "fx_pool", number(bank, "fx_pool") + home);
-    world.actors.cash[row] -= home;
-    world.actors.cash_floating[row] = 1;
+    world.change_actor_cash(row, -home);
     record_fx_bank_conversion(world, region, turn, world.actors.ids[row], currency, true, {amount, rate, home});
     return amount;
 }
@@ -269,9 +267,8 @@ void ForexCycle::cycle_desk(Row region, Row desk, std::string other, uint64_t tu
             quantity = price > 0 ? home_paid / price : 0;
         }
         if (quantity <= 0) { ++i; continue; }
-        world.actors.cash[buyer_row] -= home_paid;
-        world.actors.cash[seller_row] += home_paid;
-        world.actors.cash_floating[buyer_row] = world.actors.cash_floating[seller_row] = 1;
+        world.change_actor_cash(buyer_row, -home_paid);
+        world.change_actor_cash(seller_row, home_paid);
         wallet_set(ask.actor, other, held - quantity);
         double moved = held - wallet(ask.actor, other);
         wallet_set(bid.actor, other, wallet(bid.actor, other) + moved);
@@ -319,8 +316,7 @@ void ForexCycle::convert_resident_wallets(Row region, Row bank, uint64_t turn) {
             if (currency == home) {
                 double before = world.actors.cash[row];
                 wallet_set(actor, currency, 0);
-                world.actors.cash[row] += amount;
-                world.actors.cash_floating[row] = 1;
+                world.change_actor_cash(row, amount);
                 record_fx_home_wallet_conversion(world, region, turn, world.actors.ids[row], currency,
                                                   amount, before, world.actors.cash[row]);
                 continue;

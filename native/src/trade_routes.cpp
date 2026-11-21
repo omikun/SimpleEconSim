@@ -817,15 +817,13 @@ void TradeRoutes::settle_away_trader_food(uint64_t turn, RecordWriter& evidence)
                     world.actors.inventory[trader_cell] = food_stock(world.actors.inventory[trader_cell] + take);
                     world.set_actor_inventory_graph_number(seller_row, food_index, world.actors.inventory[seller_cell]);
                     world.set_actor_inventory_graph_number(trader_row, food_index, world.actors.inventory[trader_cell]);
-                    world.actors.cash[seller_row] += amount;
-                    world.actors.cash_floating[seller_row] = 1;
+                    world.change_actor_cash(seller_row, amount);
                     double wallet_after = wallet_before;
                     if (use_fx) {
                         wallet_after = std::max(0.0, wallet_before - amount);
                         world.set_wallet_balance(trader, currency, wallet_after);
                     } else {
-                        world.actors.cash[trader_row] -= amount;
-                        world.actors.cash_floating[trader_row] = 1;
+                        world.change_actor_cash(trader_row, -amount);
                     }
                     Row transfer_id = record_away_food_sale(sale, wallet_after, world.actors.inventory[trader_cell],
                                                             world.actors.inventory[seller_cell]);

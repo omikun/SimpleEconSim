@@ -227,8 +227,7 @@ void InstitutionFood::settle_food_purchase(World& world, size_t row, const Publi
         world.actors.inventory[world.actors.inventory_offsets[seller] + food_good] < quantity)
         throw std::runtime_error("Public food purchase exceeds available cash or stock");
     funds.change(order.account, -amount);
-    world.actors.cash[seller] += amount;
-    world.actors.cash_floating[seller] = 1;
+    world.change_actor_cash(seller, amount);
     double& seller_stock = stock(world, seller);
     seller_stock = std::round((seller_stock - quantity) * 1000) / 1000;
     world.set_actor_inventory_graph_number(seller, food_good, seller_stock);
@@ -662,8 +661,7 @@ void InstitutionFood::distribute_welfare(World& world, Nutrition& nutrition, con
     if (selected.empty()) return;
     double amount = excess / selected.size(), total = 0;
     for (Row actor : selected) {
-        world.actors.cash[actor] += amount;
-        world.actors.cash_floating[actor] = true;
+        world.change_actor_cash(actor, amount);
         total += amount;
         flows.push_back({"welfare_payment", row, actor, amount});
     }

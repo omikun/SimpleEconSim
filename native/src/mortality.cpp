@@ -85,8 +85,7 @@ double settle_estate(World& world, BankSettlement& banks, InstitutionFood& insti
             const auto& heir = heirs[i];
             double amount = share + (i == 0 ? remainder : 0);
             if (heir.actor != missing) {
-                world.actors.cash[heir.actor] += amount;
-                world.actors.cash_floating[heir.actor] = true;
+                world.change_actor_cash(heir.actor, amount);
             } else {
                 world.set_attribute(heir.person, "cash",
                     source.add_number(number(world, heir.person, "cash") + amount));
@@ -112,8 +111,7 @@ double settle_estate(World& world, BankSettlement& banks, InstitutionFood& insti
             else banks.change_cash(world, bank, world.resolve(world.field(world.resolve(charity), "agent")),
                                    estate_cash * (1 - std::clamp(probate, 0.0, 1.0)));
         }
-        world.actors.cash[actor_row] = 0;
-        world.actors.cash_floating[actor_row] = true;
+        world.set_actor_cash(actor_row, 0);
         const uint32_t begin = world.actors.inventory_offsets[actor_row];
         const uint32_t end = world.actors.inventory_offsets[actor_row + 1];
         Row charity = world.field(institution, "charity");
@@ -134,8 +132,7 @@ double settle_estate(World& world, BankSettlement& banks, InstitutionFood& insti
         }
         return government_receipt;
     }
-    world.actors.cash[actor_row] = 0;
-    world.actors.cash_floating[actor_row] = true;
+    world.set_actor_cash(actor_row, 0);
 
     const uint32_t begin = world.actors.inventory_offsets[actor_row];
     const uint32_t end = world.actors.inventory_offsets[actor_row + 1];
