@@ -2,6 +2,7 @@
 #include "bank_settlement.hpp"
 #include "market_journal.hpp"
 #include "market_settlement_math.hpp"
+#include <algorithm>
 #include <cmath>
 #include <stdexcept>
 
@@ -41,50 +42,61 @@ WorldMarketSettlement::WorldMarketSettlement(World& state, uint32_t commodity, b
         transport = world.source.string(good_name) == "transport";
         break;
     }
-    for (Row actor = 0; actor < world.actors.ids.size(); ++actor) {
-        Row object = world.actors.objects[actor];
-        Row stock = world.source.field(world.resolve(world.field(object, "inventory")), "items");
-        Row export_stock = world.source.field(world.resolve(world.field(object, "inventory_export")), "items");
-        Row foreign_stock = world.source.field(world.resolve(world.field(object, "inventory_foreign")), "items");
-        Row basis = world.source.field(world.resolve(world.field(object, "cost_basis")), "items");
-        if (good >= world.source.nodes[stock].count || good >= world.source.nodes[export_stock].count ||
-            good >= world.source.nodes[foreign_stock].count ||
-            good >= world.source.nodes[basis].count)
-            throw std::runtime_error("Market commodity outside actor inventory");
-        stock_cells.push_back(world.source.child(stock, good));
-        export_cells.push_back(world.source.child(export_stock, good));
-        exports.push_back(world.source.numeric(export_cells.back()));
-        foreign_cells.push_back(world.source.child(foreign_stock, good));
-        foreign.push_back(world.source.numeric(foreign_cells.back()));
-        Row parked_cell = missing;
-        double parked_quantity = 0;
-        Row parked_map = world.attribute(object, "parked_foreign");
-        if (market_region != missing && parked_map != missing && !world.source.is_null(parked_map)) {
-            Row market_name = world.attribute(world.regions.objects[market_region], "name");
-            Row bucket = world.dictionary_find(parked_map, world.source.string(market_name));
-            if (bucket != missing) {
-                Row values = world.source.field(world.resolve(bucket), "items");
-                if (good < world.source.nodes[values].count) {
-                    parked_cell = world.source.child(values, good);
-                    parked_quantity = world.source.numeric(parked_cell);
-                }
+    const size_t actors = world.actors.ids.size();
+    stock_cells.resize(actors, missing); export_cells.resize(actors, missing);
+    foreign_cells.resize(actors, missing); parked_cells.resize(actors, missing); cost_cells.resize(actors, missing);
+    costs.resize(actors); exports.resize(actors); foreign.resize(actors); parked.resize(actors);
+    food_purchased.resize(actors); changed.resize(actors); changed_export.resize(actors);
+    changed_foreign.resize(actors); changed_parked.resize(actors); changed_food.resize(actors);
+    bound.resize(actors); touched_flags.resize(actors);
+}
+void WorldMarketSettlement::bind_actor(Row actor) {
+    if (bound[actor]) return;
+    Row object = world.actors.objects[actor];
+    Row stock = world.source.field(world.resolve(world.field(object, "inventory")), "items");
+    Row export_stock = world.source.field(world.resolve(world.field(object, "inventory_export")), "items");
+    Row foreign_stock = world.source.field(world.resolve(world.field(object, "inventory_foreign")), "items");
+    Row basis = world.source.field(world.resolve(world.field(object, "cost_basis")), "items");
+    if (good >= world.source.nodes[stock].count || good >= world.source.nodes[export_stock].count ||
+        good >= world.source.nodes[foreign_stock].count || good >= world.source.nodes[basis].count)
+        throw std::runtime_error("Market commodity outside actor inventory");
+    stock_cells[actor] = world.source.child(stock, good);
+    export_cells[actor] = world.source.child(export_stock, good);
+    exports[actor] = world.source.numeric(export_cells[actor]);
+    foreign_cells[actor] = world.source.child(foreign_stock, good);
+    foreign[actor] = world.source.numeric(foreign_cells[actor]);
+    parked_cells[actor] = missing;
+    Row parked_map = world.attribute(object, "parked_foreign");
+    if (market_region != missing && parked_map != missing && !world.source.is_null(parked_map)) {
+        Row market_name = world.attribute(world.regions.objects[market_region], "name");
+        Row bucket = world.dictionary_find(parked_map, world.source.string(market_name));
+        if (bucket != missing) {
+            Row values = world.source.field(world.resolve(bucket), "items");
+            if (good < world.source.nodes[values].count) {
+                parked_cells[actor] = world.source.child(values, good);
+                parked[actor] = world.source.numeric(parked_cells[actor]);
             }
         }
-        parked_cells.push_back(parked_cell);
-        parked.push_back(parked_quantity);
-        cost_cells.push_back(world.source.child(basis, good));
-        costs.push_back(world.source.numeric(cost_cells.back()));
-        Row purchased = world.attribute(object, "food_purchased");
-        food_purchased.push_back(purchased == missing ? 0 : world.source.numeric(purchased));
     }
-    changed.resize(costs.size()); changed_export.resize(costs.size()); changed_foreign.resize(costs.size());
-    changed_parked.resize(costs.size()); changed_food.resize(costs.size());
+    cost_cells[actor] = world.source.child(basis, good);
+    costs[actor] = world.source.numeric(cost_cells[actor]);
+    Row purchased = world.attribute(object, "food_purchased");
+    food_purchased[actor] = purchased == missing ? 0 : world.source.numeric(purchased);
+    bound[actor] = true;
+}
+void WorldMarketSettlement::touch(Row actor) {
+    if (!touched_flags[actor]) {
+        touched_flags[actor] = true;
+        touched.push_back(actor);
+    }
 }
 double WorldMarketSettlement::settle(const MarketFill& fill, std::optional<uint64_t> turn, double food_for_home) {
     if (fill.buyer >= costs.size() || fill.seller >= costs.size() || fill.buyer == fill.seller ||
         world.actors.ids[fill.buyer] != fill.buyer_id || world.actors.ids[fill.seller] != fill.seller_id ||
         (!fill.imported && world.actors.regions[fill.buyer] != world.actors.regions[fill.seller]))
         throw std::runtime_error("Invalid local market actor identity");
+    bind_actor(fill.buyer);
+    bind_actor(fill.seller);
     bool buyer_trader = world.flag(world.actors.objects[fill.buyer], "is_trader");
     bool seller_trader = world.flag(world.actors.objects[fill.seller], "is_trader");
     bool buyer_export = buyer_trader && !consumption && !transport;
@@ -211,6 +223,8 @@ double WorldMarketSettlement::settle(const MarketFill& fill, std::optional<uint6
     else if (seller_export) changed_export[fill.seller] = true;
     world.actors.cash_floating[fill.buyer] = true;
     if (is_food && !buyer_export) { food_purchased[fill.buyer] += fill.quantity; changed_food[fill.buyer] = true; }
+    touch(fill.buyer);
+    touch(fill.seller);
     if (turn) {
         if (consumption && journal_purpose == missing) {
             journal_purpose = world.source.add_collection('o', {});
@@ -224,18 +238,19 @@ double WorldMarketSettlement::settle(const MarketFill& fill, std::optional<uint6
     return fill.imported ? seller_proceeds : payment.cash;
 }
 void WorldMarketSettlement::save() {
-    for (Row actor = 0; actor < costs.size(); ++actor) if (changed[actor]) {
+    std::sort(touched.begin(), touched.end());
+    for (Row actor : touched) if (changed[actor]) {
         world.source.set_number(stock_cells[actor], world.actors.inventory[world.actors.inventory_offsets[actor] + good]);
         world.source.set_number(cost_cells[actor], costs[actor]);
         world.source.set_number(world.field(world.actors.objects[actor], "cash"), world.actors.cash[actor]);
         if (changed_food[actor])
             world.set_attribute(world.actors.objects[actor], "food_purchased", world.source.add_integer(food_purchased[actor]));
     }
-    for (Row actor = 0; actor < costs.size(); ++actor) if (changed_export[actor])
+    for (Row actor : touched) if (changed_export[actor])
         world.source.set_number(export_cells[actor], exports[actor]);
-    for (Row actor = 0; actor < costs.size(); ++actor) if (changed_foreign[actor])
+    for (Row actor : touched) if (changed_foreign[actor])
         world.source.set_number(foreign_cells[actor], foreign[actor]);
-    for (Row actor = 0; actor < costs.size(); ++actor) if (changed_parked[actor] && parked_cells[actor] != missing)
+    for (Row actor : touched) if (changed_parked[actor] && parked_cells[actor] != missing)
         world.source.set_number(parked_cells[actor], parked[actor]);
 }
 }

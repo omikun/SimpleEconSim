@@ -58,6 +58,8 @@ public:
 private:
     std::vector<Row> objects;
     std::unordered_map<uint64_t, Row> actor_objects_by_id;
+    mutable Row random_cache_object = missing;
+    mutable bool random_cache_lookup_done = false;
     void validate();
     void index();
     Row clone_mutable(Row value, size_t depth = 0);

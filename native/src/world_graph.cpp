@@ -156,12 +156,21 @@ Row World::new_dictionary(const std::vector<std::pair<Row, Row>>& entries) {
     return dictionary;
 }
 Row World::object_of_type(std::string_view type) const {
+    constexpr std::string_view random_cache_type = "random_cache.RandomCache";
+    if (type == random_cache_type && random_cache_lookup_done) {
+        if (random_cache_object == missing) throw std::runtime_error("Missing singleton type");
+        return random_cache_object;
+    }
     Row match = missing;
     for (Row object : objects) {
         if (source.string(source.field(object, "type")) == type) {
             if (match != missing) throw std::runtime_error("Ambiguous singleton type");
             match = object;
         }
+    }
+    if (type == random_cache_type) {
+        random_cache_lookup_done = true;
+        random_cache_object = match;
     }
     if (match == missing) throw std::runtime_error("Missing singleton type");
     return match;
