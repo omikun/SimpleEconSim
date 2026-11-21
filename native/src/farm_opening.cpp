@@ -205,8 +205,8 @@ void FarmOpening::settle_succession(World& world, const ActorOrder& order,
                 }
             }
             if (successor == missing) continue;
-            world.dictionary_put(farm, "operator_id", source.add_integer(int64_t(successor_id)));
-            world.dictionary_put(farm, "employer_id", source.add_null());
+            world.set_farm_operator(farm, successor_id);
+            world.set_farm_employer(farm, true);
             Row assigned_plot = world.attribute(successor, "assigned_plot_id");
             if (assigned_plot == missing || source.is_null(assigned_plot))
                 world.set_attribute(successor, "assigned_plot_id",
@@ -241,9 +241,9 @@ void FarmOpening::settle_succession(World& world, const ActorOrder& order,
             const double area_each = world.regions.agricultural_area[region] * plot.fraction / count;
             const double storage_each = storage_total / count;
             for (const auto& operation : operations) {
-                world.dictionary_put(operation.farm, "area", source.add_number(operation.selected ? area_each : 0));
-                world.dictionary_put(operation.farm, "storage_capacity",
-                                     source.add_number(operation.selected && selected_count ? storage_each : 0));
+                world.set_farm_number(operation.farm, "area", operation.selected ? area_each : 0);
+                world.set_farm_number(operation.farm, "storage_capacity",
+                                      operation.selected && selected_count ? storage_each : 0);
             }
         }
         world.set_attribute(tile, "_commons_allotment_epoch", source.add_integer(int64_t(epoch)));
