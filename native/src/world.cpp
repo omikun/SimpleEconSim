@@ -148,6 +148,12 @@ Row World::append_actor_columns(Row region, Row person) {
     const Row founding_age = attribute(person, "founding_age_offset");
     actors.founding_age_offset.push_back(founding_age == missing || source.is_null(founding_age)
         ? 0 : source.numeric(founding_age));
+    const Row wage = attribute(person, "wage");
+    const bool has_wage = wage != missing && !source.is_null(wage);
+    actors.wage.push_back(has_wage ? source.numeric(wage) : 0);
+    actors.wage_present.push_back(has_wage);
+    const Row shift = attribute(person, "shift_hours");
+    actors.shift_hours.push_back(shift == missing || source.is_null(shift) ? 8 : source.numeric(shift));
     const Row alive = field(person, "alive");
     require(source.nodes[alive].tag == 't' || source.nodes[alive].tag == 'f', "Invalid alive flag");
     actors.alive.push_back(source.nodes[alive].tag == 't');

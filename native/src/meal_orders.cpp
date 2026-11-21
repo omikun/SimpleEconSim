@@ -116,7 +116,7 @@ MealOrders generate_meal_orders(World& world, const ActorOrder& order,
                     python_floor_divide(std::max(0.0, budget), reference * 1.75));
                 double output_units = recipe == missing ? 0 : recipe_number(recipe, "production");
                 if (food_input && input_units > 0 && output_units > 0) {
-                    double payroll = std::max(0.0, number(world, object, "wage") * employees.size());
+                    double payroll = std::max(0.0, world.actor_wage(actor) * employees.size());
                     ceiling = std::max(0.0, (output_units * recipe_number(recipe, "price") - payroll) / input_units);
                 }
             }

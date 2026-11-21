@@ -47,8 +47,6 @@ CoreHistories::CoreHistories(World& world, const TurnSchedule& schedule) {
         diseases.push_back(std::move(illnesses));
         const Row actor = world.actor_row(object);
         employees.push_back(world.employee_count(actor));
-        Row shifts = world.attribute(object, "shift_hours");
-        shift_hours.push_back(shifts == missing ? 8 : source.numeric(shifts));
     }
     for (Row row = 0; row < world.regions.objects.size(); ++row) {
         Region region{};

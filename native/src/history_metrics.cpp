@@ -16,8 +16,6 @@ void CoreHistories::append_actor(const World& world, Row actor) {
         illnesses.emplace_back(world.source.string(world.source.child(items, i)));
     diseases.push_back(std::move(illnesses));
     employees.push_back(world.employee_count(actor));
-    Row shifts = world.attribute(object, "shift_hours");
-    shift_hours.push_back(shifts == missing ? 8 : world.source.numeric(shifts));
     start_cash.push_back(0);
     start_deposits.push_back(0);
     delta_cash.push_back(0);
@@ -74,7 +72,7 @@ void CoreHistories::begin_region(World& world, const BankSettlement& banks, cons
         start_deposits[actor] = banks.deposit_balance(region.bank, world.actors.objects[actor]);
         if (world.has_actor_role(actor, CorporationRole)) {
             workers += employees[actor];
-            weighted += shift_hours[actor] * std::max<uint32_t>(1, employees[actor]);
+            weighted += world.actors.shift_hours[actor] * std::max<uint32_t>(1, employees[actor]);
         }
     }
     region.average_shift = workers ? weighted / workers : 8;

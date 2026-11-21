@@ -29,6 +29,8 @@ struct Actors {
     std::vector<Row> work_fatigue_cells;
     std::vector<uint8_t> work_fatigue_dirty;
     std::vector<double> birth_round, founding_age_offset;
+    std::vector<double> wage, shift_hours;
+    std::vector<uint8_t> wage_present;
     std::vector<uint8_t> alive;
     std::vector<uint8_t> military;
     std::vector<uint8_t> business_closed, in_workhouse;
@@ -124,6 +126,10 @@ public:
     std::string_view actor_output_name_for_object(Row object) const {
         return commodity_name(actor_output_for_object(object));
     }
+    double actor_wage(Row actor, double fallback = 0) const {
+        return actors.wage_present.at(actor) ? actors.wage.at(actor) : fallback;
+    }
+    double actor_shift_hours(Row actor) const { return actors.shift_hours.at(actor); }
     double wallet_balance(Row actor, std::string_view currency) const;
     const std::vector<Row>& wallet_order(Row actor) const;
     void set_wallet_balance(Row actor, std::string_view currency, double amount);

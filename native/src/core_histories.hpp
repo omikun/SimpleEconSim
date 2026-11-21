@@ -60,7 +60,7 @@ private:
     };
     std::vector<Region> regions;
     std::vector<std::vector<std::string>> diseases;
-    std::vector<double> start_cash, start_deposits, delta_cash, delta_deposits, shift_hours;
+    std::vector<double> start_cash, start_deposits, delta_cash, delta_deposits;
     std::vector<uint32_t> employees;
     uint32_t food, wood, furniture, gov;
     std::vector<Row> scratch;
