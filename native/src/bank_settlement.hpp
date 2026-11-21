@@ -25,6 +25,7 @@ public:
     double withdraw(World& world, Row bank, Row object, double amount, BankPosting posting = {});
     void deposit(World& world, Row bank, Row object, double amount, BankPosting posting = {});
     double equity(Row bank) const;
+    double loan_rate(Row bank) const;
     double lending_capacity(Row bank, double withdrawal = 0) const;
     double issue_loan(World& world, Row bank, Row borrower, double requested,
                       double policy_limit, uint64_t turn, Row region = missing);

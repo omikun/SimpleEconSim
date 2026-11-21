@@ -54,7 +54,7 @@ void prepare_market_finance(World& world, BankSettlement& banks, const ActorOrde
             !(recent.first && recent.second > 1e-9))
             outlook = household_credit_outlook(world, banks, households, nutrition, work, actor, turn, food, sales);
         MarketCreditInputs assessment{banks.lending_capacity(bank), recent.second, outlook.value,
-            world.source.numeric(world.field(world.bank_objects[bank], "interest_rate")), used,
+            banks.loan_rate(bank), used,
             int(max_unprofitable_borrow_turns), world.actors.alive[actor] != 0,
             world.flag(object, "business_closed"), world.flag(object, "is_government"), recent.first,
             outlook.available, outlook.known};
