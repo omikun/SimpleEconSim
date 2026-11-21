@@ -34,7 +34,6 @@ private:
     std::vector<std::vector<Newborn>> newborns;
     std::vector<std::vector<Row>> sorted_people;
     std::vector<uint8_t> human;
-    std::vector<Row> parents, parent_objects, grandparents;
     std::vector<Row> group_by_person, leader_to_group;
     std::vector<uint64_t> created_by_leader;
     std::vector<uint8_t> needs_initialization;

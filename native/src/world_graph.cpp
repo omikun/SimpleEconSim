@@ -251,6 +251,7 @@ Row World::actor_object(uint64_t id) const {
     return found == actor_objects_by_id.end() ? missing : found->second;
 }
 Row World::actor_row(Row object) const {
+    if (object == missing) return missing;
     object = resolve(object);
     return object < actor_rows_by_object.size() ? actor_rows_by_object[object] : missing;
 }

@@ -121,6 +121,13 @@ Row World::append_actor_columns(Row region, Row person) {
     actors.ids.push_back(id);
     actors.objects.push_back(person);
     actors.regions.push_back(region);
+    Row parent = field(person, "parent");
+    Row parent_object = parent == missing || source.is_null(parent) ? missing : resolve(parent);
+    actors.parent_objects.push_back(parent_object);
+    Row grandparent = parent_object == missing ? missing : field(parent_object, "parent");
+    actors.grandparent_objects.push_back(grandparent == missing || source.is_null(grandparent)
+        ? missing : resolve(grandparent));
+    actors.parent_slots.push_back(missing);
     const Row destination = attribute(person, "destination_region");
     actors.destination_regions.push_back(destination == missing || source.is_null(destination)
         ? missing : region_row(resolve(destination)));
@@ -269,6 +276,7 @@ Row World::append_actor_columns(Row region, Row person) {
     actors.role_flags.push_back(roles);
     actors.actor_state_dirty.push_back(0);
     actor_rows_by_object[person] = actor;
+    actors.parent_slots[actor] = actor_row(parent_object);
 
     const Row stock = source.field(resolve(field(person, "inventory")), "items");
     const Row basis = source.field(resolve(field(person, "cost_basis")), "items");
@@ -483,6 +491,7 @@ void World::index() {
         regions.actor_offsets.push_back(regions.actor_roster.size());
     }
     for (Row actor = 0; actor < actors.objects.size(); ++actor) {
+        actors.parent_slots[actor] = actor_row(actors.parent_objects[actor]);
         Row employer = field(actors.objects[actor], "employer");
         if (employer == missing || source.is_null(employer)) actors.employers[actor] = missing;
         else {

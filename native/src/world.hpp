@@ -14,6 +14,7 @@ struct Actors {
     std::vector<Row> regions;
     std::vector<Row> destination_regions;
     std::vector<uint8_t> destination_region_dirty;
+    std::vector<Row> parent_slots, parent_objects, grandparent_objects;
     std::vector<Row> trade_good_ids, trade_good_values;
     std::vector<uint8_t> trade_good_present, trade_good_dirty;
     std::vector<Row> employers;
