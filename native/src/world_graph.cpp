@@ -476,6 +476,20 @@ void World::sync_farm_field(Row farm, std::string_view key, Row value) {
         }
     } else if (key == "work_history") {
         farms.work_histories[row] = value == missing || source.is_null(value) ? missing : resolve(value);
+        if (!farms.work_history_dirty[row]) {
+            auto& history = farms.work_history_values[row];
+            history.clear();
+            const Row object = farms.work_histories[row];
+            if (object != missing) {
+                const Row keys = source.field(object, "insertion_keys");
+                for (uint32_t i = 0; i < source.nodes[keys].count; ++i) {
+                    const Row key_row = source.child(keys, i);
+                    const Row item = dictionary_find(object, source.string(key_row));
+                    if (item != missing && !source.is_null(item))
+                        history.emplace_back(std::string(source.string(key_row)), source.numeric(item));
+                }
+            }
+        }
     }
 }
 void World::set_farm_operator(Row farm, uint64_t actor_id) {
@@ -514,6 +528,26 @@ void World::set_farm_food(Row farm, double value) {
     farms.food_milli[row] = value;
     farms.food_dirty[row] = 1;
 }
+void World::record_farm_work(Row farm, uint64_t turn, double supplied) {
+    const Row row = farm_row(farm);
+    if (row == missing) throw std::out_of_range("Unknown farm work-history target");
+    auto& history = farms.work_history_values[row];
+    const std::string key = std::to_string(turn);
+    auto found = std::find_if(history.begin(), history.end(), [&](const auto& entry) { return entry.first == key; });
+    if (found == history.end()) history.emplace_back(key, supplied);
+    else found->second = supplied;
+    while (history.size() > 30) history.erase(history.begin());
+    farms.work_history_dirty[row] = 1;
+}
+void World::set_farm_planting_plan(Row farm, uint64_t turn, double area, double need, double stock) {
+    const Row row = farm_row(farm);
+    if (row == missing) throw std::out_of_range("Unknown farm planting-plan target");
+    farms.planting_plan_turns[row] = turn;
+    farms.planting_plan_area[row] = area;
+    farms.planting_plan_need[row] = need;
+    farms.planting_plan_stock[row] = stock;
+    farms.planting_plan_dirty[row] = 1;
+}
 void World::flush_farm_records() {
     for (Row row = 0; row < farms.objects.size(); ++row) {
         Row farm = farms.objects[row];
@@ -526,8 +560,32 @@ void World::flush_farm_records() {
         if (farms.food_dirty[row]) dictionary_put(farm, "food_milli", source.add_integer(int64_t(farms.food_milli[row])));
         if (farms.storage_dirty[row]) dictionary_put(farm, "storage_capacity", source.add_number(farms.storage_capacity[row]));
         if (farms.harvest_total_dirty[row]) dictionary_put(farm, "harvest_total", source.add_number(farms.harvest_total[row]));
+        if (farms.planting_plan_dirty[row]) {
+            Row plan = new_dictionary();
+            dictionary_put(plan, "turn", source.add_integer(farms.planting_plan_turns[row]));
+            dictionary_put(plan, "area", source.add_number(farms.planting_plan_area[row]));
+            dictionary_put(plan, "expected_need_share", source.add_number(farms.planting_plan_need[row]));
+            dictionary_put(plan, "expected_stock_at_harvest", source.add_number(farms.planting_plan_stock[row]));
+            dictionary_put(farm, "planting_plan", plan);
+        }
+        if (farms.work_history_dirty[row]) {
+            Row history = farms.work_histories[row];
+            if (history == missing || source.is_null(history)) {
+                history = new_dictionary();
+                dictionary_put(farm, "work_history", history);
+            }
+            Row keys = source.field(resolve(history), "insertion_keys");
+            while (source.nodes[keys].count) {
+                const Row key = source.child(keys, 0);
+                dictionary_erase(history, source.string(key));
+            }
+            for (const auto& [key, hours] : farms.work_history_values[row])
+                dictionary_put(history, key, source.add_number(hours));
+            farms.work_history_dirty[row] = 0;
+        }
         farms.operator_dirty[row] = farms.employer_dirty[row] = 0;
         farms.area_dirty[row] = farms.food_dirty[row] = farms.storage_dirty[row] = farms.harvest_total_dirty[row] = 0;
+        farms.planting_plan_dirty[row] = 0;
     }
 }
 void World::register_farm(Row region, Row key, Row object) {
@@ -580,6 +638,13 @@ void World::register_farm(Row region, Row key, Row object) {
         farms.crop_closed.push_back(0);
         farms.crop_new.push_back(0);
         farms.crop_dirty_order.emplace_back();
+        farms.work_history_values.emplace_back();
+        farms.work_history_dirty.push_back(0);
+        farms.planting_plan_dirty.push_back(0);
+        farms.planting_plan_turns.push_back(0);
+        farms.planting_plan_area.push_back(0);
+        farms.planting_plan_need.push_back(0);
+        farms.planting_plan_stock.push_back(0);
         farms.rows_by_object[object] = row;
         for (auto name : {"id", "plot_id", "operator_id", "employer_id", "area", "food_milli",
                           "storage_capacity", "loss_remainder", "harvest_total", "created_turn", "crop", "work_history"})

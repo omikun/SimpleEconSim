@@ -140,6 +140,10 @@ struct FarmRecords {
     std::vector<uint8_t> crop_potential_present, crop_closed;
     std::vector<uint8_t> crop_new;
     std::vector<std::vector<uint8_t>> crop_dirty_order;
+    std::vector<std::vector<std::pair<std::string, double>>> work_history_values;
+    std::vector<uint8_t> work_history_dirty, planting_plan_dirty;
+    std::vector<uint64_t> planting_plan_turns;
+    std::vector<double> planting_plan_area, planting_plan_need, planting_plan_stock;
     std::vector<uint8_t> employer_present, employer_is_null;
     std::vector<uint8_t> operator_dirty, employer_dirty, area_dirty, food_dirty;
     std::vector<uint8_t> storage_dirty, harvest_total_dirty;
@@ -181,6 +185,8 @@ public:
     void set_farm_employer(Row farm, bool is_null, uint64_t actor_id = UINT64_MAX);
     void set_farm_number(Row farm, std::string_view key, double value);
     void set_farm_food(Row farm, double value);
+    void record_farm_work(Row farm, uint64_t turn, double supplied);
+    void set_farm_planting_plan(Row farm, uint64_t turn, double area, double need, double stock);
     void flush_farm_records();
     void start_crop(Row farm, uint64_t epoch, double planted_area, double seed_used);
     void set_crop_number(Row farm, std::string_view key, double value);
