@@ -18,6 +18,7 @@ public:
     explicit Nutrition(World& world);
     const std::vector<Meal>& consume(World& world, uint64_t turn);
     void save(World& world) const;
+    void set_trader(const World& world, Row actor, bool value);
     double hunger(Row actor) const { return columns[Hunger][actor]; }
     double reserve(Row actor) const { return columns[EnergyReserve][actor]; }
     double deficit(Row actor) const { return columns[Deficit][actor]; }

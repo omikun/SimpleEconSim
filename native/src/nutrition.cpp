@@ -79,6 +79,12 @@ double Nutrition::appetite(Row actor) const {
            * (1 + 0.25 * std::max(0.0, 1 - reserve / 40000.0)));
 }
 double Nutrition::basic(Row actor) const { return std::max(1.0, std::ceil(columns[BaselineNeed][actor] / 500)); }
+void Nutrition::set_trader(const World& world, Row actor, bool value) {
+    traders.at(actor) = value;
+    const Row begin = world.actors.inventory_offsets.at(actor);
+    foreign_food.at(actor) = world.actors.inventory_foreign.at(begin + food);
+    export_food.at(actor) = world.actors.inventory_export.at(begin + food);
+}
 const std::vector<Meal>& Nutrition::consume(World& world, uint64_t turn) {
     begin_records();
     for (Row actor = 0; actor < world.actors.ids.size(); ++actor) consume_person(world, actor, turn);
