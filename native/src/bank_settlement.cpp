@@ -23,12 +23,29 @@ BankSettlement::BankSettlement(World& world, Funds& accounts) : funds(accounts) 
         bank.base_rate = source.numeric(world.field(object, "base_deposit_interest_rate"));
         bank.rate = source.numeric(world.field(object, "deposit_interest_rate"));
         bank.earned_interest = source.numeric(world.field(object, "total_deposit_interest_paid"));
+        Row loan_items = source.field(world.resolve(world.field(object, "loans")), "items");
+        for (uint32_t i = 0; i < source.nodes[loan_items].count; ++i) {
+            Row loan_object = world.resolve(source.child(loan_items, i));
+            Row borrower = world.resolve(world.field(loan_object, "agent"));
+            size_t loan_index = loans.size();
+            if (!loan_by_object.emplace(loan_object, loan_index).second)
+                throw std::runtime_error("Duplicate bank loan object");
+            Loan loan{loan_object, borrower, object,
+                world.field(loan_object, "principle"), world.field(loan_object, "interest_rate"),
+                world.field(loan_object, "interest_paid"), world.field(loan_object, "principle_paid"),
+                world.field(loan_object, "num_payments"),
+                source.numeric(world.field(loan_object, "principle")),
+                source.numeric(world.field(loan_object, "interest_rate")),
+                source.numeric(world.field(loan_object, "interest_paid")),
+                source.numeric(world.field(loan_object, "principle_paid")),
+                source.integer(world.field(loan_object, "num_payments"))};
+            loans.push_back(loan);
+            bank.loans.push_back(loan_index);
+        }
         OrderedArithmetic interest;
-        Row loans = source.field(world.resolve(world.field(object, "loans")), "items");
-        for (uint32_t i = 0; i < source.nodes[loans].count; ++i) {
-            Row loan = world.resolve(source.child(loans, i));
-            double remaining = source.numeric(world.field(loan, "principle")) - source.numeric(world.field(loan, "principle_paid"));
-            interest.add(source.numeric(world.field(loan, "interest_rate")) * remaining, true);
+        for (size_t loan_index : bank.loans) {
+            const auto& loan = loans[loan_index];
+            interest.add(loan.rate * (loan.principal - loan.principal_paid), true);
         }
         bank.loan_interest = interest.value();
         Row deposits = source.field(world.resolve(world.field(object, "deposits")), "items");
@@ -55,6 +72,22 @@ BankSettlement::BankSettlement(World& world, Funds& accounts) : funds(accounts) 
         }
         banks.push_back(std::move(bank));
     }
+    std::unordered_set<Row> borrowers;
+    for (const auto& loan : loans) borrowers.insert(loan.borrower);
+    for (Row borrower : borrowers) {
+        Row items = source.field(world.resolve(world.field(borrower, "loans")), "items");
+        auto& ordered_loans = loans_by_borrower[borrower];
+        ordered_loans.reserve(source.nodes[items].count);
+        for (uint32_t i = 0; i < source.nodes[items].count; ++i) {
+            Row loan_object = world.resolve(source.child(items, i));
+            auto found = loan_by_object.find(loan_object);
+            if (found == loan_by_object.end()) throw std::runtime_error("Borrower loan missing from bank index");
+            auto& loan = loans[found->second];
+            if (loan.borrower != borrower) throw std::runtime_error("Loan borrower index mismatch");
+            loan.borrower_active = true;
+            ordered_loans.push_back(found->second);
+        }
+    }
     size_t count = 0;
     for (const auto& bank : banks) count += bank.deposits.size();
     payments.reserve(count);
@@ -74,12 +107,10 @@ void BankSettlement::settle_interest(World& world, Row row, const std::vector<Ro
         auto& bank = banks[row];
         if (bank.loans_changed) {
             OrderedArithmetic interest;
-            Row loans = world.source.field(world.resolve(world.field(bank.object, "loans")), "items");
-            for (uint32_t i = 0; i < world.source.nodes[loans].count; ++i) {
-                Row loan = world.resolve(world.source.child(loans, i));
-                interest.add(world.source.numeric(world.field(loan, "interest_rate")) *
-                             (world.source.numeric(world.field(loan, "principle")) -
-                              world.source.numeric(world.field(loan, "principle_paid"))), true);
+            for (size_t loan_index : bank.loans) {
+                const auto& loan = loans[loan_index];
+                if (loan.bank_active)
+                    interest.add(loan.rate * (loan.principal - loan.principal_paid), true);
             }
             bank.loan_interest = interest.value();
             bank.loans_changed = false;

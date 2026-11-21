@@ -2,6 +2,7 @@
 #include "world.hpp"
 #include "funds.hpp"
 #include <unordered_map>
+#include <unordered_set>
 
 namespace coc {
 struct InterestPayment { uint32_t bank; uint64_t actor_id; double amount; };
@@ -34,6 +35,13 @@ public:
     double service_public_debt(World& world, Row bank, Row borrower, Row region, uint64_t turn);
 private:
     struct Deposit { Row account, object; uint64_t actor_id; double balance; };
+    struct Loan {
+        Row object, borrower, bank;
+        Row principal_cell, rate_cell, interest_paid_cell, principal_paid_cell, payments_cell;
+        double principal, rate, interest_paid, principal_paid;
+        uint64_t payments;
+        bool borrower_active = true, bank_active = true;
+    };
     struct Bank {
         Row object;
         bool frozen;
@@ -41,12 +49,16 @@ private:
         std::vector<Row> members;
         std::vector<Deposit> deposits;
         std::unordered_map<Row, size_t> deposit_by_object;
+        std::vector<size_t> loans;
         double capital, total_deposits, base_rate, rate, earned_interest, loan_interest, liabilities;
         double loan_rate, reserve_fraction, total_interest_earned;
         bool loans_changed = false;
     };
     Funds& funds;
     std::vector<Bank> banks;
+    std::vector<Loan> loans;
+    std::unordered_map<Row, size_t> loan_by_object;
+    std::unordered_map<Row, std::vector<size_t>> loans_by_borrower;
     Deposit& account(World& world, Row bank, Row object);
     double move_deposit(World& world, Row bank, Row object, double requested, bool withdrawal, BankPosting posting);
     void record_account_event(World& world, BankPosting posting, uint64_t actor, std::string_view kind,
