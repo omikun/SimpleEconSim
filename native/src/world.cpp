@@ -43,7 +43,7 @@ void World::validate() {
     auto profile = source.string(source.field(source.root, "profile"));
     require(profile == "core" || profile == "isolate:local_market" || profile == "market_trade"
             || profile == "isolate:production" || profile == "isolate:household_lifecycle"
-            || profile == "production_population",
+            || profile == "production_population" || profile == "native_preview",
             "Unsupported native gameplay profile");
     source.integer(source.field(source.root, "turn"));
     Row flags = source.field(source.root, "flags");
@@ -62,14 +62,17 @@ void World::validate() {
             expected = name == "production" || name == "household_lifecycle";
         if (profile == "market_trade")
             expected = name == "local_market" || name == "regional_trade" || name == "forex";
+        if (profile == "native_preview")
+            expected = name == "production" || name == "household_lifecycle" || name == "local_market"
+                || name == "regional_trade" || name == "forex";
         require(active == expected,
                 "Gameplay flags do not match native profile");
     }
-    local_market_enabled = profile == "isolate:local_market" || profile == "market_trade";
-    regional_trade_enabled = profile == "market_trade";
-    forex_enabled = profile == "market_trade";
-    production_enabled = profile == "isolate:production" || profile == "production_population";
-    household_lifecycle_enabled = profile == "isolate:household_lifecycle" || profile == "production_population";
+    local_market_enabled = profile == "isolate:local_market" || profile == "market_trade" || profile == "native_preview";
+    regional_trade_enabled = profile == "market_trade" || profile == "native_preview";
+    forex_enabled = profile == "market_trade" || profile == "native_preview";
+    production_enabled = profile == "isolate:production" || profile == "production_population" || profile == "native_preview";
+    household_lifecycle_enabled = profile == "isolate:household_lifecycle" || profile == "production_population" || profile == "native_preview";
     Row graph = source.field(source.field(source.root, "state"), "graph");
     Row list = source.field(graph, "objects");
     require(source.nodes[list].tag == 'l', "Expected object table");
@@ -123,8 +126,13 @@ void World::index() {
         for (uint32_t j = 0; j < source.nodes[members].count; ++j) {
             Row person = resolve(source.child(members, j));
             Row actor = actors.ids.size();
-            require(actor_rows.emplace(person, actor).second, "Actor belongs to multiple regions");
             auto id = source.integer(field(person, "id"));
+            auto membership = actor_rows.emplace(person, actor);
+            if (!membership.second) {
+                const Row previous_region = actors.regions.at(membership.first->second);
+                throw std::runtime_error("Actor " + std::to_string(id) + " belongs to regions "
+                    + std::to_string(previous_region) + " and " + std::to_string(region));
+            }
             require(actor_ids.insert(id).second, "Duplicate actor ID");
             actors.ids.push_back(id);
             actors.objects.push_back(person);
