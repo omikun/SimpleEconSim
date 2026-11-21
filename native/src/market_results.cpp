@@ -12,7 +12,23 @@ namespace coc {
 MarketResults::MarketResults(const World& world) {
     income.resize(world.actors.ids.size()); costs.resize(world.actors.ids.size());
     history.resize(world.actors.ids.size());
+    credit_loss_turns.resize(world.actors.ids.size());
+    credit_result_turn.resize(world.actors.ids.size());
+    has_credit_result.resize(world.actors.ids.size());
+    credit_state_dirty.resize(world.actors.ids.size());
     for (Row object : world.actors.objects) company.push_back(world.flag(object, "is_corporation"));
+    for (Row actor = 0; actor < world.actors.objects.size(); ++actor) {
+        Row object = world.actors.objects[actor];
+        Row losses = world.attribute(object, "credit_loss_turns");
+        if (losses == missing) losses = world.attribute(object, "credit_unprofitable_borrow_turns");
+        if (losses != missing && !world.source.is_null(losses))
+            credit_loss_turns[actor] = std::max<int64_t>(0, static_cast<int64_t>(world.source.numeric(losses)));
+        Row last = world.attribute(object, "credit_result_turn");
+        if (last != missing && !world.source.is_null(last) && world.source.numeric(last) >= 0) {
+            credit_result_turn[actor] = static_cast<uint64_t>(world.source.numeric(last));
+            has_credit_result[actor] = true;
+        }
+    }
     std::unordered_map<uint64_t, Row> actors;
     for (Row actor = 0; actor < world.actors.ids.size(); ++actor) actors.emplace(world.actors.ids[actor], actor);
     std::vector<std::map<uint64_t, double>> loaded(history.size());
@@ -70,30 +86,38 @@ std::pair<bool, double> MarketResults::recent(Row actor) const {
 }
 void MarketResults::seal(World& world, Row region, uint64_t turn, RecordWriter* evidence) {
     for (Row actor = world.regions.actor_offsets[region]; actor < world.regions.actor_offsets[region + 1]; ++actor) {
-        Row object = world.actors.objects[actor];
         char decimal[64]; std::snprintf(decimal, sizeof(decimal), "%.2f", income[actor] - costs[actor]);
         double result = std::strtod(decimal, nullptr);
-        Row last = world.attribute(object, "credit_result_turn");
-        if (last != missing && !world.source.is_null(last) && world.source.numeric(last) == double(turn)) continue;
-        Row count = world.attribute(object, "credit_loss_turns");
-        if (count == missing) count = world.attribute(object, "credit_unprofitable_borrow_turns");
-        double previous = count == missing ? 0 : std::max(0.0, world.source.numeric(count));
-        if (last != missing && !world.source.is_null(last) && world.source.numeric(last) != double(turn - 1)) previous = 0;
-        int64_t losses = result > 1e-9 ? 0 : static_cast<int64_t>(previous) + 1;
-        world.set_attribute(object, "credit_loss_turns", world.source.add_integer(losses));
-        world.set_attribute(object, "credit_unprofitable_borrow_turns", world.source.add_integer(losses));
-        world.set_attribute(object, "credit_result_turn", world.source.add_integer(turn));
-        world.set_attribute(object, "credit_loss_clock_version", world.source.add_integer(2));
+        if (has_credit_result[actor] && credit_result_turn[actor] == turn) continue;
+        int64_t previous = credit_loss_turns[actor];
+        if (has_credit_result[actor] && credit_result_turn[actor] != turn - 1) previous = 0;
+        int64_t losses = result > 1e-9 ? 0 : previous + 1;
+        credit_loss_turns[actor] = losses;
+        credit_result_turn[actor] = turn;
+        has_credit_result[actor] = true;
+        credit_state_dirty[actor] = true;
         auto& recent_values = history[actor];
         recent_values.push_back({turn, result});
         if (recent_values.size() > profitability_lookback_turns) recent_values.erase(recent_values.begin());
-        std::vector<Row> saved;
-        for (const auto& entry : recent_values)
-            saved.push_back(world.new_list({world.source.add_integer(entry.first), world.source.add_number(entry.second)}));
-        world.set_attribute(object, "native_credit_history", world.new_list(saved));
         if (evidence) *evidence << "{\"turn\":" << turn << ",\"kind\":\"credit_operating_result\",\"actor_id\":"
                                 << world.actors.ids[actor] << ",\"operating_result\":" << result
                                 << ",\"loss_turns\":" << losses << "}\n";
+    }
+}
+void MarketResults::save(World& world) {
+    for (Row actor = 0; actor < credit_state_dirty.size(); ++actor) {
+        if (!credit_state_dirty[actor]) continue;
+        Row object = world.actors.objects[actor];
+        int64_t losses = credit_loss_turns[actor];
+        world.set_attribute(object, "credit_loss_turns", world.source.add_integer(losses));
+        world.set_attribute(object, "credit_unprofitable_borrow_turns", world.source.add_integer(losses));
+        world.set_attribute(object, "credit_result_turn", world.source.add_integer(credit_result_turn[actor]));
+        world.set_attribute(object, "credit_loss_clock_version", world.source.add_integer(2));
+        std::vector<Row> saved;
+        for (const auto& entry : history[actor])
+            saved.push_back(world.new_list({world.source.add_integer(entry.first), world.source.add_number(entry.second)}));
+        world.set_attribute(object, "native_credit_history", world.new_list(saved));
+        credit_state_dirty[actor] = false;
     }
 }
 }

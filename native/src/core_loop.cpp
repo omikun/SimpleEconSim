@@ -402,6 +402,7 @@ void CoreLoop::step(RecordWriter& evidence) {
     if (meal_market_preview)
         for (Row region = 0; region < settled.size(); ++region)
             if (settled[region]) market_results.seal(world, region, turn, &evidence);
+    if (meal_market_preview) market_results.save(world);
     if (world.regional_trade_enabled) trade_market_sales.seal(world, histories);
     if (forex_cycle) forex_cycle->update_quotes(opening.costs);
     histories.close_world(world);

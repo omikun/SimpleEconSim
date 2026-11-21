@@ -14,9 +14,14 @@ public:
     void expense(Row actor, double amount);
     std::pair<bool, double> recent(Row actor) const;
     void seal(World& world, Row region, uint64_t turn, RecordWriter* evidence = nullptr);
+    int64_t loss_turns(Row actor) const { return credit_loss_turns.at(actor); }
+    void save(World& world);
 private:
     std::vector<double> income, costs;
     std::vector<uint8_t> company;
     std::vector<std::vector<std::pair<uint64_t, double>>> history;
+    std::vector<int64_t> credit_loss_turns;
+    std::vector<uint64_t> credit_result_turn;
+    std::vector<uint8_t> has_credit_result, credit_state_dirty;
 };
 }

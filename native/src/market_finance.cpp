@@ -44,7 +44,8 @@ void prepare_market_finance(World& world, BankSettlement& banks, const ActorOrde
         if (requested <= 0 || banks.lending_capacity(bank) <= 0) return 0.0;
         Row object = world.actors.objects[actor];
         if (!world.actors.alive[actor] || world.flag(object, "business_closed")) return 0.0;
-        int used = std::max(0, int(attr(world, object, "credit_loss_turns", attr(world, object, "credit_unprofitable_borrow_turns"))));
+        int used = results ? int(results->loss_turns(actor)) :
+                   std::max(0, int(attr(world, object, "credit_loss_turns", attr(world, object, "credit_unprofitable_borrow_turns"))));
         auto recent = results ? results->recent(actor) : std::pair<bool, double>{false, 0};
         MarketOutlook outlook{false, false, 0};
         if (!world.flag(object, "is_government") && used >= int(max_unprofitable_borrow_turns) &&
