@@ -28,13 +28,9 @@ double number(const World& world, Row object, std::string_view key, double fallb
     return value == missing || world.source.is_null(value) ? fallback : world.source.numeric(value);
 }
 uint32_t commodity_id(const World& world, std::string_view name) {
-    Row goods = world.source.field(world.source.root, "goods");
-    for (uint32_t i = 0; i < world.source.nodes[goods].count; ++i) {
-        Row entry = world.source.child(goods, i);
-        if (world.source.string(world.source.field(entry, "name")) == name)
-            return world.source.integer(world.source.field(entry, "value"));
-    }
-    throw std::runtime_error("Unknown market commodity");
+    Row id = world.commodity_id(name);
+    if (id == missing) throw std::runtime_error("Unknown market commodity");
+    return id;
 }
 int64_t integer_quantity(double value) {
     if (!std::isfinite(value) || value <= 0) return 0;

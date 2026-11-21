@@ -22,13 +22,9 @@ double rounded_appetite(double value) {
     return std::strtod(buffer, nullptr);
 }
 uint32_t good_id(World& world, std::string_view name) {
-    Row goods = world.source.field(world.source.root, "goods");
-    for (uint32_t i = 0; i < world.source.nodes[goods].count; ++i) {
-        Row good = world.source.child(goods, i);
-        if (world.source.string(world.source.field(good, "name")) == name)
-            return world.source.integer(world.source.field(good, "value"));
-    }
-    throw std::runtime_error("Missing nutrition commodity");
+    Row id = world.commodity_id(name);
+    if (id == missing) throw std::runtime_error("Missing nutrition commodity");
+    return id;
 }
 }
 Nutrition::Nutrition(World& world) : food(good_id(world, "food")), prepared(good_id(world, "prepared_food")) {

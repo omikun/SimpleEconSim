@@ -17,12 +17,6 @@ double recipe_number(const World& world, Row recipe, std::string_view key, doubl
 }
 }
 WorldGoodsOrders::WorldGoodsOrders(const World& world, Row row) : region(row) {
-    Row schema = world.source.field(world.source.root, "goods");
-    for (uint32_t i = 0; i < world.source.nodes[schema].count; ++i) {
-        Row entry = world.source.child(schema, i);
-        goods.emplace(std::string(world.source.string(world.source.field(entry, "name"))),
-                      world.source.integer(world.source.field(entry, "value")));
-    }
     Row tile = world.regions.objects.at(region);
     Row entries = world.source.field(world.resolve(world.field(tile, "recipes")), "items");
     for (uint32_t i = 0; i < world.source.nodes[entries].count; ++i) {
@@ -39,8 +33,8 @@ GoodsOrderInputs WorldGoodsOrders::inputs(const World& world, const Consumption&
                                           double remaining_cash, double desired) const {
     if (actor >= world.actors.ids.size() || world.actors.regions[actor] != region)
         throw std::runtime_error("Invalid goods order actor");
-    auto id = goods.find(std::string(good));
-    if (id == goods.end() || good == "food" || good == "transport" || good == "none" || good == "gov")
+    Row id = world.commodity_id(good);
+    if (id == missing || good == "food" || good == "transport" || good == "none" || good == "gov")
         throw std::runtime_error("Unsupported local goods order commodity");
     Row object = world.actors.objects[actor];
     if (world.flag(object, "is_trader")) throw std::runtime_error("Trader goods orders require route valuation");
@@ -51,14 +45,14 @@ GoodsOrderInputs WorldGoodsOrders::inputs(const World& world, const Consumption&
     Row setup = recipe == missing ? missing : world.dictionary_find(recipe, "setup_good");
     std::string input_name = name_of(world, input);
     double cost = 0;
-    auto input_id = goods.find(input_name);
-    if (input_id != goods.end() && input_id->second < world.actors.inventory_offsets[actor + 1] -
+    Row input_id = world.commodity_id(input_name);
+    if (input_id != missing && input_id < world.actors.inventory_offsets[actor + 1] -
             world.actors.inventory_offsets[actor])
-        cost = world.actors.cost_basis[world.actors.inventory_offsets[actor] + input_id->second];
+        cost = world.actors.cost_basis[world.actors.inventory_offsets[actor] + input_id];
     Row employee_list = world.source.field(world.resolve(world.field(object, "employees")), "items");
     Row wage = world.attribute(object, "wage");
     auto kind = good == "wood" ? MarketGoodKind::Wood : good == "furniture" ? MarketGoodKind::Furniture : MarketGoodKind::Other;
-    return {kind, price, food_price, world.actors.inventory[world.actors.inventory_offsets[actor] + id->second],
+    return {kind, price, food_price, world.actors.inventory[world.actors.inventory_offsets[actor] + id],
             remaining_cash, consumption.multiplier(actor), desired,
             recipe_number(world, recipe, "numInput"), recipe_number(world, recipe, "production"), cost,
             recipe_number(world, recipe, "setup_units", 1), wage == missing ? 0 : world.source.numeric(wage),

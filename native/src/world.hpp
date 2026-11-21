@@ -52,6 +52,7 @@ public:
     Row actor_object(uint64_t id) const;
     Row actor_row(Row object) const;
     Row region_row(Row object) const;
+    Row commodity_id(std::string_view name) const;
     double wallet_balance(Row actor, std::string_view currency) const;
     const std::vector<Row>& wallet_order(Row actor) const;
     void set_wallet_balance(Row actor, std::string_view currency, double amount);
@@ -80,6 +81,7 @@ private:
     std::vector<Row> actor_rows_by_object;
     std::vector<Row> region_rows_by_object;
     std::unordered_map<uint64_t, Row> actor_objects_by_id;
+    std::unordered_map<std::string, Row> commodity_ids;
     mutable Row random_cache_object = missing;
     mutable bool random_cache_lookup_done = false;
     void validate();
