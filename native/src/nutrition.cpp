@@ -109,9 +109,11 @@ const Meal* Nutrition::consume_person(World& world, Row actor, uint64_t turn) {
     if (traders[actor] && eaten < desired) {
         foreign = std::min(desired - eaten, std::max(0.0, foreign_food[actor]));
         foreign_food[actor] = rounded_appetite(foreign_food[actor] - foreign);
+        world.actors.inventory_foreign[begin + food] = foreign_food[actor];
         eaten += foreign;
         exported = std::min(desired - eaten, std::max(0.0, export_food[actor]));
         export_food[actor] = rounded_appetite(export_food[actor] - exported);
+        world.actors.inventory_export[begin + food] = export_food[actor];
         eaten += exported;
     }
     eaten_units[actor] = eaten;
