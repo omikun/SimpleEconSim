@@ -170,6 +170,7 @@ void make_trader(World& world, Row region, Row actor) {
         }
     }
     world.set_attribute(actor, "trade_acquisition_lots", world.new_list({}));
+    world.clear_parked_inventory(actor);
     world.set_attribute(actor, "parked_foreign", world.new_dictionary());
     world.actor_table_dirty = true;
 }

@@ -196,6 +196,10 @@ double World::wallet_balance(Row actor, std::string_view currency) const {
     if (actor_row == missing || currency_row == actors.wallet_currency_rows.end()) return 0;
     return actors.wallet_balances[actor_row][currency_row->second];
 }
+const std::vector<Row>& World::wallet_order(Row actor) const {
+    static const std::vector<Row> empty;
+    return actor < actors.wallet_currency_order.size() ? actors.wallet_currency_order[actor] : empty;
+}
 void World::set_wallet_balance(Row actor, std::string_view currency, double amount) {
     actor = resolve(actor);
     Row actor_slot = this->actor_row(actor);
@@ -213,6 +217,8 @@ void World::set_wallet_balance(Row actor, std::string_view currency, double amou
     }
     const double value = amount > 0 ? amount : 0;
     actors.wallet_balances[actor_slot][currency_row] = value;
+    auto& order = actors.wallet_currency_order[actor_slot];
+    if (std::find(order.begin(), order.end(), currency_row) == order.end()) order.push_back(currency_row);
     Row wallets = attribute(actor, "wallets");
     if (wallets == missing || source.is_null(wallets)) {
         wallets = new_dictionary();
@@ -282,6 +288,10 @@ void World::erase_parked_region(Row actor, Row region) {
     Row parked = attribute(actor, "parked_foreign");
     if (parked != missing && !source.is_null(parked))
         dictionary_erase(parked, source.string(attribute(region, "name")));
+}
+void World::clear_parked_inventory(Row actor) {
+    Row actor_slot = actor_row(actor);
+    if (actor_slot != missing) actors.parked_cargo[actor_slot].clear();
 }
 Row World::graph_root() const {
     return source.field(source.field(source.field(source.root, "state"), "graph"), "root");

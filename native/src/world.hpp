@@ -21,6 +21,7 @@ struct Actors {
     std::vector<std::vector<double>> wallet_balances;
     std::vector<std::string> wallet_currencies;
     std::unordered_map<std::string, Row> wallet_currency_rows;
+    std::vector<std::vector<Row>> wallet_currency_order;
     std::vector<std::vector<ParkedCargo>> parked_cargo;
 };
 struct Regions {
@@ -52,11 +53,13 @@ public:
     Row actor_row(Row object) const;
     Row region_row(Row object) const;
     double wallet_balance(Row actor, std::string_view currency) const;
+    const std::vector<Row>& wallet_order(Row actor) const;
     void set_wallet_balance(Row actor, std::string_view currency, double amount);
     double parked_inventory(Row actor, Row region, uint32_t good) const;
     bool has_parked_inventory(Row actor, Row region) const;
     void set_parked_inventory(Row actor, Row region, uint32_t good, double amount);
     void erase_parked_region(Row actor, Row region);
+    void clear_parked_inventory(Row actor);
     Row new_list(const std::vector<Row>& values);
     Row new_dictionary();
     Row new_dictionary(const std::vector<std::pair<Row, Row>>& entries);

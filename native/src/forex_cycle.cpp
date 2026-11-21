@@ -309,16 +309,9 @@ void ForexCycle::convert_resident_wallets(Row region, Row bank, uint64_t turn) {
         Row row = actor_order.rows[member];
         Row actor = world.actors.objects[row];
         if (world.flag(actor, "is_trader") || world.flag(actor, "is_government")) continue;
-        Row wallets = get(actor, "wallets");
-        Row entries = items(world, wallets);
-        if (entries == missing) continue;
-        std::vector<std::pair<std::string, double>> balances;
-        for (uint32_t i = 0; i < world.source.nodes[entries].count; ++i) {
-            Row pair = world.source.child(entries, i);
-            Row key = world.resolve(world.source.child(pair, 0));
-            balances.emplace_back(std::string(text(world, key)), world.source.numeric(world.source.child(pair, 1)));
-        }
-        for (const auto& [currency, amount] : balances) {
+        for (Row currency_row : world.wallet_order(row)) {
+            const auto& currency = world.actors.wallet_currencies[currency_row];
+            const double amount = wallet(actor, currency);
             if (amount <= 0) continue;
             if (currency == home) {
                 double before = world.actors.cash[row];
