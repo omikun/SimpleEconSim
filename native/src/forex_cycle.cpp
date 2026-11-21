@@ -23,7 +23,6 @@ std::string_view text(const World& world, Row row) {
 ForexCycle::ForexCycle(World& state, const ActorOrder& order) : world(state), actor_order(order) {
     actor_row_by_object.resize(world.source.nodes.size(), missing);
     region_row_by_object.resize(world.source.nodes.size(), missing);
-    wallet_balances.resize(world.actors.objects.size());
     region_by_name.reserve(world.regions.objects.size());
     for (Row i = 0; i < world.actors.objects.size(); ++i)
         actor_row_by_object[world.actors.objects[i]] = i;
@@ -42,30 +41,6 @@ Row ForexCycle::region_row(Row object) const {
     object = world.resolve(object);
     return object < region_row_by_object.size() ? region_row_by_object[object] : missing;
 }
-Row ForexCycle::ensure_currency_row(std::string_view currency) {
-    auto found = currency_rows.find(std::string(currency));
-    if (found != currency_rows.end()) return found->second;
-    Row row = currency_names.size();
-    currency_names.emplace_back(currency);
-    currency_rows.emplace(currency_names.back(), row);
-    for (auto& balances : wallet_balances) balances.resize(currency_names.size());
-    return row;
-}
-void ForexCycle::load_wallets() {
-    for (auto& balances : wallet_balances) std::fill(balances.begin(), balances.end(), 0);
-    for (Row actor = 0; actor < world.actors.objects.size(); ++actor) {
-        Row wallets = get(world.actors.objects[actor], "wallets");
-        Row entries = items(world, wallets);
-        if (entries == missing) continue;
-        for (uint32_t i = 0; i < world.source.nodes[entries].count; ++i) {
-            Row pair = world.source.child(entries, i);
-            Row key = world.resolve(world.source.child(pair, 0));
-            Row currency = ensure_currency_row(text(world, key));
-            wallet_balances[actor][currency] = world.source.numeric(world.source.child(pair, 1));
-        }
-    }
-}
-
 Row ForexCycle::get(Row object, std::string_view key) const {
     if (object == missing || world.source.is_null(object)) return missing;
     object = world.resolve(object);
@@ -95,21 +70,10 @@ void ForexCycle::write_number(Row object, std::string_view key, double value) {
     set(object, key, world.source.add_number(value));
 }
 double ForexCycle::wallet(Row actor, std::string_view currency) const {
-    Row actor_index = actor_row(actor);
-    auto found = currency_rows.find(std::string(currency));
-    if (actor_index == missing || found == currency_rows.end()) return 0;
-    return wallet_balances[actor_index][found->second];
+    return world.wallet_balance(actor, currency);
 }
 void ForexCycle::wallet_set(Row actor, std::string_view currency, double amount) {
-    const double value = std::max(0.0, amount);
-    Row actor_index = actor_row(actor);
-    if (actor_index != missing) wallet_balances[actor_index][ensure_currency_row(currency)] = value;
-    Row wallets = get(actor, "wallets");
-    if (wallets == missing || world.source.is_null(wallets)) {
-        wallets = world.new_dictionary();
-        set(actor, "wallets", wallets);
-    }
-    world.dictionary_put(wallets, currency, world.source.add_number(value));
+    world.set_wallet_balance(actor, currency, amount);
 }
 
 double ForexCycle::sell_fx(Row region, Row bank, Row actor, std::string_view currency,
@@ -384,7 +348,6 @@ void ForexCycle::convert_resident_wallets(Row region, Row bank, uint64_t turn) {
 }
 
 void ForexCycle::settle(uint64_t turn) {
-    load_wallets();
     for (size_t region_index = 0; region_index < world.regions.objects.size(); ++region_index) {
         Row region = world.regions.objects[region_index];
         Row bank_index = world.regions.banks[region_index];

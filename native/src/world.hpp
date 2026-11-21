@@ -14,6 +14,9 @@ struct Actors {
     std::vector<uint8_t> alive;
     std::vector<uint32_t> inventory_offsets{0};
     std::vector<double> inventory, cost_basis, inventory_export, inventory_foreign;
+    std::vector<std::vector<double>> wallet_balances;
+    std::vector<std::string> wallet_currencies;
+    std::unordered_map<std::string, Row> wallet_currency_rows;
 };
 struct Regions {
     std::vector<Row> objects;
@@ -41,6 +44,8 @@ public:
     Row graph_root() const;
     Row object_of_type(std::string_view type) const;
     Row actor_object(uint64_t id) const;
+    double wallet_balance(Row actor, std::string_view currency) const;
+    void set_wallet_balance(Row actor, std::string_view currency, double amount);
     Row new_list(const std::vector<Row>& values);
     Row new_dictionary();
     Row new_dictionary(const std::vector<std::pair<Row, Row>>& entries);
@@ -57,6 +62,7 @@ public:
     void rebuild_index();
 private:
     std::vector<Row> objects;
+    std::vector<Row> actor_rows_by_object;
     std::unordered_map<uint64_t, Row> actor_objects_by_id;
     mutable Row random_cache_object = missing;
     mutable bool random_cache_lookup_done = false;
