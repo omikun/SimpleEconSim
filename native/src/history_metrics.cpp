@@ -62,7 +62,8 @@ void CoreHistories::begin_region(World& world, const BankSettlement& banks, cons
     region.average_shift = workers ? weighted / workers : 8;
 }
 void CoreHistories::capture_deltas(World& world, const BankSettlement& banks, Row row) {
-    for (auto actor = world.regions.actor_offsets[row]; actor < world.regions.actor_offsets[row + 1]; ++actor) {
+    for (auto position = world.regions.actor_offsets[row]; position < world.regions.actor_offsets[row + 1]; ++position) {
+        auto actor = world.regions.actor_roster[position];
         delta_cash[actor] = world.actors.cash[actor] - start_cash[actor];
         delta_deposits[actor] = banks.deposit_balance(regions[row].bank, world.actors.objects[actor]) - start_deposits[actor];
     }

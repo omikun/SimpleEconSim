@@ -169,7 +169,8 @@ std::vector<Row> process_trader_exits(World& world, Row region, uint64_t turn) {
     std::vector<Row> exited;
     if (turn % 20 != 0) return exited;
     const double cost_of_living = number(world, world.regions.objects[region], "cost_of_living", 11.25);
-    for (Row actor = world.regions.actor_offsets[region]; actor < world.regions.actor_offsets[region + 1]; ++actor) {
+    for (Row position = world.regions.actor_offsets[region]; position < world.regions.actor_offsets[region + 1]; ++position) {
+        Row actor = world.regions.actor_roster[position];
         Row object = world.actors.objects[actor];
         if (!world.actors.alive[actor] || !world.flag(object, "is_trader")) continue;
         std::string context = "read trader metrics";

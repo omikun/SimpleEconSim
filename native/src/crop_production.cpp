@@ -233,7 +233,8 @@ void CropProduction::begin_region(World& world, const FarmOpening& opening, cons
     struct FarmRow { Row key, farm, actor, company; double area; std::string id, plot; };
     std::vector<FarmRow> operations;
     OrderedArithmetic active_area_sum, ordinary_need_sum;
-    for (Row actor = world.regions.actor_offsets[region]; actor < world.regions.actor_offsets[region + 1]; ++actor) {
+    for (Row position = world.regions.actor_offsets[region]; position < world.regions.actor_offsets[region + 1]; ++position) {
+        Row actor = world.regions.actor_roster[position];
         if (!world.actors.alive[actor] || world.flag(world.actors.objects[actor], "is_corporation")
                 || world.flag(world.actors.objects[actor], "is_government")) continue;
         double need = world.source.numeric(world.field(world.actors.objects[actor], "calorie_need_kcal"));

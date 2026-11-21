@@ -88,7 +88,8 @@ void MarketResults::seal(World& world, Row region, uint64_t turn, RecordWriter* 
     std::vector<Row> regional_actors;
     const Row begin = world.regions.actor_offsets[region], end = world.regions.actor_offsets[region + 1];
     regional_actors.reserve(end - begin);
-    for (Row actor = begin; actor < end; ++actor) regional_actors.push_back(actor);
+    for (Row position = begin; position < end; ++position)
+        regional_actors.push_back(world.regions.actor_roster[position]);
     std::sort(regional_actors.begin(), regional_actors.end(), [&](Row left, Row right) {
         return world.actors.ids[left] < world.actors.ids[right];
     });

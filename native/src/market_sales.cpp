@@ -95,7 +95,8 @@ FundedSales MarketSales::funded(const World& world, const BankSettlement& banks,
     Row bank = world.regions.banks[region];
     // IDs are integer keys in Python's order-independent buyer set; the
     // aggregation is deterministic in actor order and uses ordered summation.
-    for (Row actor = world.regions.actor_offsets[region]; actor < world.regions.actor_offsets[region + 1]; ++actor) {
+    for (Row position = world.regions.actor_offsets[region]; position < world.regions.actor_offsets[region + 1]; ++position) {
+        Row actor = world.regions.actor_roster[position];
         auto found_buyer = quantities.find(world.actors.ids[actor]);
         if (actor == seller || !world.actors.alive[actor] || found_buyer == quantities.end() || found_buyer->second <= 0) continue;
         double cash = std::max(0.0, world.actors.cash[actor]) + banks.accessible_deposits(bank, world.actors.objects[actor]);

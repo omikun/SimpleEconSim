@@ -181,7 +181,8 @@ Row TradeRoutes::indexed_route(Row region, Row destination) const {
 int64_t TradeRoutes::funded_input_demand(Row region, std::string_view good, uint32_t commodity, double price) const {
     Row destination = world.regions.objects[region];
     int64_t requested = 0;
-    for (Row actor = world.regions.actor_offsets[region]; actor < world.regions.actor_offsets[region + 1]; ++actor) {
+    for (Row position = world.regions.actor_offsets[region]; position < world.regions.actor_offsets[region + 1]; ++position) {
+        Row actor = world.regions.actor_roster[position];
         Row producer = world.actors.objects[actor];
         if (!world.actors.alive[actor] || !world.flag(producer, "is_corporation")) continue;
         Row output = field_or_attribute(world, producer, "output");

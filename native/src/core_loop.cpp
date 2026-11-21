@@ -33,7 +33,8 @@ double CoreLoop::buy_public_food(Row region, double price, const FarmMarketView&
             institutions.prepare_emergency_meal_target(world, nutrition, region);
         } else {
             std::stable_sort(sellers.begin(), sellers.end(), [&](Row a, Row b) {
-                return seller_asks[a - first_actor] > seller_asks[b - first_actor];
+                return seller_asks[order.position(a) - first_actor]
+                     > seller_asks[order.position(b) - first_actor];
             });
         }
         if (auto bid = institutions.food_market_order(world, banks, region, desired, price, charity, turn)) {
@@ -204,13 +205,14 @@ void CoreLoop::step(RecordWriter& evidence) {
                 food_bids.resize(world.regions.actor_offsets[region + 1] - first_actor);
                 food_before_first_auction.resize(food_bids.size());
                 for (const auto& bid : orders.buyers) {
-                    food_bids[bid.actor - first_actor] = bid.quantity;
-                    food_before_first_auction[bid.actor - first_actor] = nutrition.food_units(world, bid.actor);
+                    const Row position = order.position(bid.actor) - first_actor;
+                    food_bids[position] = bid.quantity;
+                    food_before_first_auction[position] = nutrition.food_units(world, bid.actor);
                 }
                 std::vector<int64_t> public_seller_order(food_bids.size());
                 const auto& last_asks = goods_orders.empty() ? orders.sellers : goods_orders.back().sellers;
                 for (const auto& ask : last_asks) if (!ask.imported)
-                    public_seller_order[ask.actor - first_actor] = ask.quantity;
+                    public_seller_order[order.position(ask.actor) - first_actor] = ask.quantity;
                 int64_t local_asks = 0;
                 for (const auto& row : orders.sellers) {
                     food_market_asks += row.quantity;
@@ -218,18 +220,22 @@ void CoreLoop::step(RecordWriter& evidence) {
                 }
                 bool emergency_food_surplus = false;
                 if (institutions.emergency_policy(region))
-                    for (Row actor = first_actor; actor < world.regions.actor_offsets[region + 1]; ++actor)
+                    for (Row position = first_actor; position < world.regions.actor_offsets[region + 1]; ++position) {
+                        Row actor = world.regions.actor_roster[position];
                         if (public_food_surplus(world, households, nutrition, *market_farms, actor, true) > 0) {
                             emergency_food_surplus = true;
                             break;
                         }
+                    }
                 early_food_sample = local_asks > 0 || (food_market_asks > 0 && !orders.buyers.empty()) ||
                                     emergency_food_surplus;
                 WorldMarketSettlement settlement(world, food_good, true, false, region, &trade_market_sales, &banks);
                 auto sale = clear_meal_orders(world, std::move(orders), settlement, &evidence, turn, &market_results);
-                for (Row i = 0; i < food_bids.size(); ++i) if (food_bids[i] > 0)
+                for (Row i = 0; i < food_bids.size(); ++i) if (food_bids[i] > 0) {
+                    Row actor = order.rows[first_actor + i];
                     food_before_first_auction[i] = std::max(0.0,
-                        nutrition.food_units(world, first_actor + i) - food_before_first_auction[i]);
+                        nutrition.food_units(world, actor) - food_before_first_auction[i]);
+                }
                 local_food_bought = sale.units;
                 food_market_paid = sale.paid;
                 if (early_food_sample)
@@ -266,7 +272,7 @@ void CoreLoop::step(RecordWriter& evidence) {
                     banks, region, food_market_reference, food_good, FoodAuction::AfterPayroll, turn);
                 Row first_actor = world.regions.actor_offsets[region];
                 for (const auto& bid : orders.buyers) {
-                    Row i = bid.actor - first_actor;
+                    Row i = order.position(bid.actor) - first_actor;
                     food_bids[i] = std::max(food_bids[i], bid.quantity + int64_t(food_before_first_auction[i]));
                 }
                 for (int64_t bid : food_bids) food_market_bids += bid;

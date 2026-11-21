@@ -135,7 +135,8 @@ void review_petition(World& world, Funds& funds, Row region, Row petition, uint6
     auto sponsor_id = source.integer(world.dictionary(petition, "sponsor_id"));
     Row sponsor = missing;
     int suppliers = 0;
-    for (Row actor = world.regions.actor_offsets[region]; actor < world.regions.actor_offsets[region + 1]; ++actor) {
+    for (Row position = world.regions.actor_offsets[region]; position < world.regions.actor_offsets[region + 1]; ++position) {
+        Row actor = world.regions.actor_roster[position];
         Row object = world.actors.objects[actor];
         if (world.actors.ids[actor] == sponsor_id) sponsor = object;
         if (world.actors.alive[actor] && !world.flag(object, "is_corporation") &&

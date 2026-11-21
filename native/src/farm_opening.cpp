@@ -328,8 +328,9 @@ void FarmOpening::ensure_operations(World& world, uint64_t turn) {
             existing_operators.insert(uint64_t(source.integer(world.dictionary(farm, "operator_id"))));
         }
         std::vector<Row> newcomers;
-        for (Row actor = world.regions.actor_offsets[plot.region];
-             actor < world.regions.actor_offsets[plot.region + 1]; ++actor) {
+        for (Row position = world.regions.actor_offsets[plot.region];
+             position < world.regions.actor_offsets[plot.region + 1]; ++position) {
+            Row actor = world.regions.actor_roster[position];
             double elapsed = std::max(0.0, double(turn) - birth[actor]);
             double age = child[actor] ? elapsed : birth[actor] < 0 ? double(turn) - birth[actor]
                 : (founding_age[actor] > 0 ? founding_age[actor] : 22) + elapsed;
@@ -375,7 +376,8 @@ void FarmOpening::initialize(World& world, uint64_t turn, const Water& allocatio
         if (preinitialized[plot.region]) continue;
         std::vector<Row> candidates;
         auto region = plot.region;
-        for (auto actor = world.regions.actor_offsets[region]; actor < world.regions.actor_offsets[region + 1]; ++actor) {
+        for (auto position = world.regions.actor_offsets[region]; position < world.regions.actor_offsets[region + 1]; ++position) {
+            auto actor = world.regions.actor_roster[position];
             double elapsed = std::max(0.0, turn - birth[actor]);
             double age = child[actor] ? elapsed : birth[actor] < 0 ? turn - birth[actor] : (founding_age[actor] > 0 ? founding_age[actor] : 22) + elapsed;
             bool tenant = std::find(plot.tenants.begin(), plot.tenants.end(), world.actors.ids[actor]) != plot.tenants.end();
