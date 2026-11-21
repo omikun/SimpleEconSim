@@ -4,6 +4,7 @@
 namespace coc {
 struct PhaseResult {
     uint32_t iterations = 0;
+    uint32_t engine_rebuilds = 0;
     uint64_t records = 0, random_words = 0;
     double seconds = 0;
 };

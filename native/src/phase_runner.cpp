@@ -28,6 +28,7 @@ PhaseResult run_phase(World& world, std::string_view name, uint32_t iterations,
         if (name == "meal-market-preview" && !world.local_market_enabled)
             throw std::runtime_error("Meal market preview requires the local-market profile");
         auto engine = std::make_unique<CoreLoop>(world, name == "meal-market-preview");
+        result.engine_rebuilds = 1;
         uint64_t completed_random_words = 0;
         auto start = std::chrono::steady_clock::now();
         for (uint32_t i = 0; i < iterations; ++i) {
@@ -37,6 +38,7 @@ PhaseResult run_phase(World& world, std::string_view name, uint32_t iterations,
                 completed_random_words += engine->random_words();
                 world.rebuild_index();
                 engine = std::make_unique<CoreLoop>(world, name == "meal-market-preview");
+                ++result.engine_rebuilds;
             }
             if (save_interval && (i + 1) % save_interval == 0) engine->save();
         }
