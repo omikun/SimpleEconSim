@@ -143,8 +143,18 @@ void World::index() {
             require(source.nodes[alive].tag == 't' || source.nodes[alive].tag == 'f', "Invalid alive flag");
             actors.alive.push_back(source.nodes[alive].tag == 't');
             Row stock = source.field(resolve(field(person, "inventory")), "items");
-            for (uint32_t k = 0; k < source.nodes[stock].count; ++k)
+            Row basis = source.field(resolve(field(person, "cost_basis")), "items");
+            Row exported = source.field(resolve(field(person, "inventory_export")), "items");
+            Row foreign = source.field(resolve(field(person, "inventory_foreign")), "items");
+            const auto goods_count = source.nodes[stock].count;
+            require(source.nodes[basis].count == goods_count && source.nodes[exported].count == goods_count &&
+                    source.nodes[foreign].count == goods_count, "Actor inventory column length mismatch");
+            for (uint32_t k = 0; k < goods_count; ++k) {
                 actors.inventory.push_back(source.numeric(source.child(stock, k)));
+                actors.cost_basis.push_back(source.numeric(source.child(basis, k)));
+                actors.inventory_export.push_back(source.numeric(source.child(exported, k)));
+                actors.inventory_foreign.push_back(source.numeric(source.child(foreign, k)));
+            }
             actors.inventory_offsets.push_back(actors.inventory.size());
         }
         regions.actor_offsets.push_back(actors.ids.size());

@@ -13,7 +13,7 @@ struct Actors {
     std::vector<uint8_t> cash_floating;
     std::vector<uint8_t> alive;
     std::vector<uint32_t> inventory_offsets{0};
-    std::vector<double> inventory;
+    std::vector<double> inventory, cost_basis, inventory_export, inventory_foreign;
 };
 struct Regions {
     std::vector<Row> objects;
