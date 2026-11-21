@@ -267,6 +267,12 @@ Row World::region_row(Row object) const {
     object = resolve(object);
     return object < region_rows_by_object.size() ? region_rows_by_object[object] : missing;
 }
+std::string_view World::region_name_of(Row object) const {
+    const Row region = region_row(object);
+    if (region != missing) return region_name(region);
+    const Row name = attribute(object, "name");
+    return name == missing || source.is_null(name) ? std::string_view{} : source.string(name);
+}
 Row World::commodity_id(std::string_view name) const {
     auto found = commodity_ids.find(std::string(name));
     return found == commodity_ids.end() ? missing : found->second;

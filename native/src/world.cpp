@@ -351,8 +351,9 @@ void World::index() {
     for (uint32_t region = 0; region < source.nodes[items].count; ++region) {
         Row tile = resolve(source.child(items, region));
         regions.objects.push_back(tile);
+        regions.names.emplace_back(source.string(field(tile, "name")));
         region_rows_by_object[tile] = region;
-        region_rows_by_name.emplace(std::string(source.string(field(tile, "name"))), region);
+        region_rows_by_name.emplace(regions.names.back(), region);
         regions.wilderness.push_back(flag(tile, "wilderness"));
         Row workday = attribute(tile, "workday_cap");
         regions.workday_cap.push_back(workday == missing || source.is_null(workday) ? 8 : source.numeric(workday));

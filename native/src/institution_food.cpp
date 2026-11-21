@@ -61,7 +61,7 @@ void record_storage_loss(World& world, Row region, uint64_t turn, std::string so
     Row sequence = world.dictionary(accounts, "sequence");
     int64_t next = world.source.integer(sequence) + 1;
     world.source.set_integer(sequence, next);
-    std::string region_name(world.source.string(world.field(tile, "name")));
+    std::string region_name(world.region_name(region));
     Row event = world.new_dictionary();
     world.dictionary_put(event, "id", world.source.add_text(region_name + ":food:" + std::to_string(next)));
     world.dictionary_put(event, "turn", world.source.add_integer(turn));
@@ -99,7 +99,7 @@ InstitutionFood::InstitutionFood(World& world, Funds& accounts) : funds(accounts
         region.charity = missing;
         region.charity_account = missing;
         region.charity_object = missing;
-        region.name = source.string(world.field(object, "name"));
+        region.name = world.regions.names[row];
         Row buildings = world.attribute(object, "buildings");
         if (buildings != missing && !source.is_null(buildings)) {
             Row items = source.field(world.resolve(buildings), "items");
@@ -352,7 +352,7 @@ void InstitutionFood::release_emergency_food(World& world, Nutrition& nutrition,
 void InstitutionFood::enforce_storage(World& world, const Households& households, const Nutrition& nutrition,
                                       Row row, uint64_t turn) {
     auto& region = regions[row];
-    std::string region_name(world.source.string(world.field(world.regions.objects[row], "name")));
+    std::string region_name(world.region_name(row));
     auto consume_institution = [&](double& stock, bool& present, std::string source, double capacity) {
         double quantity = std::max(0.0, stock - capacity);
         quantity = std::llround(quantity * 1000) / 1000.0;

@@ -176,7 +176,7 @@ void BankSettlement::record_account_event(World& world, BankPosting posting, uin
     if (credit) event.recipient = actor;
     else event.payer = actor;
     event.amount = amount;
-    event.asset = world.source.add_text("bank:" + std::string(world.source.string(world.field(tile, "name"))));
+    event.asset = world.source.add_text("bank:" + std::string(world.region_name(posting.region)));
     event.detail = detail;
     record_economic_event(world, tile, event);
 }
