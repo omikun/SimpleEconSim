@@ -817,10 +817,8 @@ void TradeRoutes::settle_away_trader_food(uint64_t turn, RecordWriter& evidence)
                         world.actors.cash[seller_row], world.actors.inventory[trader_cell], world.actors.inventory[seller_cell]};
                     world.actors.inventory[seller_cell] = food_stock(seller_food - take);
                     world.actors.inventory[trader_cell] = food_stock(world.actors.inventory[trader_cell] + take);
-                    Row seller_inventory = items(world, field_or_attribute(world, seller, "inventory"));
-                    Row trader_inventory = items(world, field_or_attribute(world, trader, "inventory"));
-                    world.source.set_number(world.source.child(seller_inventory, food_index), world.actors.inventory[seller_cell]);
-                    world.source.set_number(world.source.child(trader_inventory, food_index), world.actors.inventory[trader_cell]);
+                    world.set_actor_inventory_graph_number(seller_row, food_index, world.actors.inventory[seller_cell]);
+                    world.set_actor_inventory_graph_number(trader_row, food_index, world.actors.inventory[trader_cell]);
                     world.actors.cash[seller_row] += amount;
                     world.actors.cash_floating[seller_row] = 1;
                     double wallet_after = wallet_before;

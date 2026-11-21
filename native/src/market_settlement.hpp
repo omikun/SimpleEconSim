@@ -30,7 +30,7 @@ private:
     Row market_region;
     TradeMarketSales* trade_sales;
     BankSettlement* bank_accounts;
-    std::vector<Row> stock_cells, cost_cells;
+    std::vector<Row> cost_cells;
     std::vector<double> parked, food_purchased;
     std::vector<uint8_t> changed, changed_parked, changed_food;
     std::vector<uint8_t> bound, touched_flags;

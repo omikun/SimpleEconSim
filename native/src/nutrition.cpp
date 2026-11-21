@@ -138,12 +138,11 @@ void Nutrition::save(World& world) const {
         Row turn = world.source.add_number(last_turn[actor]);
         world.source.set_integer(turn, last_turn[actor]);
         world.set_attribute(world.actors.objects[actor], "food_consumed_turn", turn);
-        Row stock = world.source.field(world.resolve(world.field(world.actors.objects[actor], "inventory")), "items");
         auto start = world.actors.inventory_offsets[actor];
         for (auto good : {food, prepared}) {
-            Row cell = world.source.child(stock, good);
-            if (world.source.numeric(cell) != world.actors.inventory[start + good])
-                world.source.set_number(cell, world.actors.inventory[start + good]);
+            const double value = world.actors.inventory[start + good];
+            if (world.actor_inventory_graph_value(actor, good) != value)
+                world.set_actor_inventory_graph_number(actor, good, value);
         }
         std::vector<Row> history;
         for (uint32_t i = 0; i < memory_sizes[actor]; ++i) {

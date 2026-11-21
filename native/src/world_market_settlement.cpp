@@ -43,7 +43,7 @@ WorldMarketSettlement::WorldMarketSettlement(World& state, uint32_t commodity, b
         break;
     }
     const size_t actors = world.actors.ids.size();
-    stock_cells.resize(actors, missing); cost_cells.resize(actors, missing);
+    cost_cells.resize(actors, missing);
     parked.resize(actors);
     food_purchased.resize(actors); changed.resize(actors); changed_parked.resize(actors); changed_food.resize(actors);
     bound.resize(actors); touched_flags.resize(actors);
@@ -51,12 +51,11 @@ WorldMarketSettlement::WorldMarketSettlement(World& state, uint32_t commodity, b
 void WorldMarketSettlement::bind_actor(Row actor) {
     if (bound[actor]) return;
     Row object = world.actors.objects[actor];
-    Row stock = world.source.field(world.resolve(world.field(object, "inventory")), "items");
     Row basis = world.source.field(world.resolve(world.field(object, "cost_basis")), "items");
-    if (good >= world.source.nodes[stock].count || good >= world.source.nodes[basis].count)
+    if (good >= world.actors.inventory_offsets[actor + 1] - world.actors.inventory_offsets[actor] ||
+        good >= world.source.nodes[basis].count)
         throw std::runtime_error("Market commodity outside actor inventory");
     const Row typed_cell = world.actors.inventory_offsets[actor] + good;
-    stock_cells[actor] = world.source.child(stock, good);
     if (market_region != missing)
         parked[actor] = world.parked_inventory(actor, market_region, good);
     cost_cells[actor] = world.source.child(basis, good);
@@ -217,8 +216,8 @@ double WorldMarketSettlement::settle(const MarketFill& fill, std::optional<uint6
 void WorldMarketSettlement::save() {
     std::sort(touched.begin(), touched.end());
     for (Row actor : touched) if (changed[actor]) {
-        world.source.set_number(stock_cells[actor], world.actors.inventory[world.actors.inventory_offsets[actor] + good]);
         const Row cell = world.actors.inventory_offsets[actor] + good;
+        world.set_actor_inventory_graph_number(actor, good, world.actors.inventory[cell]);
         world.source.set_number(cost_cells[actor], world.actors.cost_basis[cell]);
         if (changed_food[actor])
             world.set_attribute(world.actors.objects[actor], "food_purchased", world.source.add_integer(food_purchased[actor]));
