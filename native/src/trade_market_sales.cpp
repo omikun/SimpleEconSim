@@ -45,8 +45,9 @@ void TradeMarketSales::record(Row destination, std::string_view source, uint32_t
                               int64_t quantity, double value) {
     if (quantity <= 0 || value < 0) return;
     auto dest = region_index.find(destination);
-    if (dest == region_index.end()) return;
-    sales.push_back({dest->second, std::string(source), good, quantity, value});
+    auto origin = region_by_name.find(std::string(source));
+    if (dest == region_index.end() || origin == region_by_name.end()) return;
+    sales.push_back({dest->second, origin->second, good, quantity, value});
 }
 
 void TradeMarketSales::seal(World& world, CoreHistories& histories) {
@@ -62,19 +63,16 @@ void TradeMarketSales::seal(World& world, CoreHistories& histories) {
     }
     using Quantities = std::array<int64_t, tracked_goods>;
     using Values = std::array<double, tracked_goods>;
-    std::vector<std::vector<Quantities>> quantities(world.regions.objects.size(),
-        std::vector<Quantities>(world.regions.objects.size()));
-    std::vector<std::vector<Values>> values(world.regions.objects.size(),
-        std::vector<Values>(world.regions.objects.size()));
+    struct PairSales { Quantities quantities{}; Values values{}; };
+    std::vector<std::unordered_map<Row, PairSales>> sales_by_source(world.regions.objects.size());
     std::vector<double> import_value(world.regions.objects.size());
     for (const Sale& sale : sales) {
-        auto source = region_by_name.find(sale.source);
-        if (source == region_by_name.end()) continue;
         size_t slot = tracked_goods;
         for (size_t i = 0; i < tracked_goods; ++i) if (goods[i] == sale.good) { slot = i; break; }
         if (slot == tracked_goods) continue;
-        quantities[source->second][sale.destination][slot] += sale.quantity;
-        values[source->second][sale.destination][slot] += sale.value;
+        auto& pair = sales_by_source[sale.source][sale.destination];
+        pair.quantities[slot] += sale.quantity;
+        pair.values[slot] += sale.value;
         import_value[sale.destination] += sale.value;
     }
 
@@ -88,9 +86,12 @@ void TradeMarketSales::seal(World& world, CoreHistories& histories) {
             Row destination = world.resolve(world.source.child(pair, 1));
             auto dest = region_index.find(destination);
             if (dest == region_index.end()) continue;
+            auto sale_pair = sales_by_source[source_index].find(dest->second);
+            const PairSales* pair_sales = sale_pair == sales_by_source[source_index].end() ? nullptr : &sale_pair->second;
             for (size_t slot = 0; slot < tracked_goods; ++slot)
                 histories.record_trade_pair(world, source, destination, names[slot],
-                    quantities[source_index][dest->second][slot], values[source_index][dest->second][slot]);
+                    pair_sales ? pair_sales->quantities[slot] : 0,
+                    pair_sales ? pair_sales->values[slot] : 0);
             Row source_currency = field_value(world, source, "home_currency");
             Row destination_currency = field_value(world, destination, "home_currency");
             double rate = 1;
@@ -106,7 +107,7 @@ void TradeMarketSales::seal(World& world, CoreHistories& histories) {
                     rate = number(world, desk, "mid", 1) * (1 - number(world, desk, "spread", .02) / 2);
             }
             for (size_t slot = 0; slot < tracked_goods; ++slot)
-                export_value[source_index] += values[source_index][dest->second][slot] * rate;
+                export_value[source_index] += (pair_sales ? pair_sales->values[slot] : 0) * rate;
         }
     }
     for (size_t i = 0; i < world.regions.objects.size(); ++i) {
