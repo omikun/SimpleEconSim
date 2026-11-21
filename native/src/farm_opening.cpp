@@ -100,13 +100,13 @@ FarmOpening::FarmOpening(World& world) : food(commodity(world, "food")) {
             if (found != access.end()) field_access[actor] = found->second;
         }
     }
-    for (Row object : world.actors.objects) {
+    for (Row actor = 0; actor < world.actors.objects.size(); ++actor) {
+        Row object = world.actors.objects[actor];
         human.push_back(world.flag(object, "alive") && !world.flag(object, "is_corporation") && !world.flag(object, "is_government"));
         birth.push_back(source.numeric(world.field(object, "birth_round")));
         founding_age.push_back(number(world, object, "founding_age_offset", 0));
         assigned.push_back(text(world, object, "assigned_plot_id"));
-        auto name = source.string(source.field(world.field(object, "output"), "name"));
-        profession.push_back(commodity(world, name));
+        profession.push_back(world.actor_output(actor));
     }
 }
 void FarmOpening::append_actor_state(World& world) {
@@ -128,11 +128,13 @@ void FarmOpening::append_actor_state(World& world) {
         founding_age[actor] = number(world, object, "founding_age_offset", 0);
         assigned[actor] = text(world, object, "assigned_plot_id");
 
-        Row output = world.field(object, "output");
-        if (output == missing || source.is_null(output)) output = world.field(object, "primary_livelihood");
-        std::string name = "none";
-        if (output != missing && !source.is_null(output)) name = source.string(source.field(output, "name"));
-        profession[actor] = commodity(world, name);
+        Row output = world.actor_output(actor);
+        if (output == missing) {
+            Row livelihood = world.field(object, "primary_livelihood");
+            output = livelihood == missing || source.is_null(livelihood) ? world.commodity_id("none")
+                : commodity(world, source.string(source.field(livelihood, "name")));
+        }
+        profession[actor] = output;
     }
 
     std::unordered_map<std::string, const Plot*> plot_by_id;

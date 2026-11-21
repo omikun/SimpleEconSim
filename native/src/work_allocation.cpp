@@ -69,8 +69,8 @@ void WorkAllocation::append_actor(const World& world, Row actor) {
     arrival_turn.push_back(clock(world, object, "subsistence_arrival_turn"));
     has_primary.push_back(!world.source.is_null(world.field(object, "primary_livelihood")));
     Row employer = world.actors.employers[actor];
-    Row producer = employer == missing ? object : world.actors.objects[employer];
-    food_profession.push_back(world.source.string(world.source.field(world.field(producer, "output"), "name")) == "food");
+    Row producer = employer == missing ? actor : employer;
+    food_profession.push_back(world.actor_output(producer) == world.commodity_id("food"));
     Row pollution = world.attribute(world.regions.objects[world.actors.regions[actor]], "pollution_revolt_ids");
     if (pollution != missing) {
         Row items = world.source.field(world.resolve(pollution), "items");

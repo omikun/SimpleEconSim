@@ -6,12 +6,10 @@
 
 namespace coc {
 void CoreHistories::append_actor(const World& world, Row actor) {
-    if (actor != output.size()) throw std::runtime_error("History actors must append in slot order");
+    if (actor != diseases.size()) throw std::runtime_error("History actors must append in slot order");
     Row object = world.actors.objects.at(actor);
-    const auto name = world.source.string(world.source.field(world.field(object, "output"), "name"));
-    Row good = world.commodity_id(name);
+    Row good = world.actor_output(actor);
     if (good == missing) throw std::runtime_error("Unknown actor output in history columns");
-    output.push_back(good);
     std::vector<std::string> illnesses;
     Row items = world.source.field(world.resolve(world.field(object, "diseases")), "items");
     for (uint32_t i = 0; i < world.source.nodes[items].count; ++i)
@@ -89,7 +87,7 @@ void CoreHistories::capture_deltas(World& world, const BankSettlement& banks, Ro
     }
 }
 void CoreHistories::save(World& world) const {
-    for (Row actor = 0; actor < output.size(); ++actor) if (regions[world.actors.regions[actor]].opened) {
+    for (Row actor = 0; actor < world.actors.ids.size(); ++actor) if (regions[world.actors.regions[actor]].opened) {
         Row object = world.actors.objects[actor];
         world.set_attribute(object, "_start_cash", world.source.add_number(start_cash[actor]));
         world.set_attribute(object, "_start_deposits", world.source.add_number(start_deposits[actor]));
@@ -134,15 +132,16 @@ void CoreHistories::sample_goods(World& world, Nutrition& nutrition, const Actor
                 trader_cash.add(world.actors.cash[actor], world.actors.cash_floating[actor]);
                 if (nutrition.hunger(actor) > 0) ++hungry;
                 inventory += world.actors.inventory[offset + food] + world.actors.inventory[offset + wood] + world.actors.inventory[offset + furniture];
-                if (output[actor] != food) per_capita.add(world.actors.inventory[offset + food]);
-                if (output[actor] == food) scratch.push_back(actor);
+                if (world.actor_output(actor) != food) per_capita.add(world.actors.inventory[offset + food]);
+                if (world.actor_output(actor) == food) scratch.push_back(actor);
                 continue;
             }
-            if (output[actor] == good.id && nutrition.hunger(actor) > 0) ++hungry;
+            if (world.actor_output(actor) == good.id && nutrition.hunger(actor) > 0) ++hungry;
             if (!world.has_actor_role(actor, TraderRole) && world.actors.alive[actor] && !governing
-                    && output[actor] != good.id)
+                    && world.actor_output(actor) != good.id)
                 per_capita.add(world.actors.inventory[offset + good.id]);
-            if (world.has_actor_role(actor, TraderRole) || !world.actors.alive[actor] || output[actor] != good.id) continue;
+            if (world.has_actor_role(actor, TraderRole) || !world.actors.alive[actor]
+                    || world.actor_output(actor) != good.id) continue;
             if (world.has_actor_role(actor, CorporationRole) || !governing) cash += world.actors.cash[actor];
             if (!governing) inventory += world.actors.inventory[offset + good.id];
             if (!world.has_actor_role(actor, CorporationRole) && !governing) { ++population; scratch.push_back(actor); }

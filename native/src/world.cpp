@@ -121,6 +121,9 @@ Row World::append_actor_columns(Row region, Row person) {
     actors.ids.push_back(id);
     actors.objects.push_back(person);
     actors.regions.push_back(region);
+    Row output = field(person, "output");
+    actors.outputs.push_back(source.is_null(output)
+        ? missing : commodity_id(source.string(source.field(output, "name"))));
     actors.employee_slots.emplace_back();
     actor_rows_by_object.resize(source.nodes.size(), missing);
     actor_objects_by_id[id] = person;
@@ -220,11 +223,15 @@ void World::index() {
     region_rows_by_name.clear();
     Row goods = source.field(source.root, "goods");
     commodity_ids.reserve(source.nodes[goods].count);
+    commodity_names.clear();
     for (uint32_t i = 0; i < source.nodes[goods].count; ++i) {
         Row good = source.child(goods, i);
-        auto inserted = commodity_ids.emplace(std::string(source.string(source.field(good, "name"))),
-            source.integer(source.field(good, "value")));
+        const auto name = std::string(source.string(source.field(good, "name")));
+        const Row id = source.integer(source.field(good, "value"));
+        auto inserted = commodity_ids.emplace(name, id);
         require(inserted.second, "Duplicate commodity name");
+        if (id >= commodity_names.size()) commodity_names.resize(id + 1);
+        commodity_names[id] = std::move(name);
     }
     Row tiles = resolve(dictionary(root, "tiles"));
     Row items = source.field(tiles, "items");

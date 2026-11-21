@@ -180,18 +180,15 @@ double consume_food(World& world, Row region, uint64_t turn, uint32_t food,
 }
 
 Row operating_company(World& world, Row actor) {
-    if (world.flag(world.actors.objects[actor], "is_corporation")
-            && !world.flag(world.actors.objects[actor], "business_closed")) {
-        Row output = world.field(world.actors.objects[actor], "output");
-        if (!world.source.is_null(output) && world.source.string(world.source.field(output, "name")) == "food")
-            return world.actors.objects[actor];
+    if (world.has_actor_role(actor, CorporationRole) && !world.actors.business_closed[actor]) {
+        if (world.actor_output(actor) == world.commodity_id("food")) return world.actors.objects[actor];
     }
     Row company = world.attribute(world.actors.objects[actor], "company_owned");
     if (company == missing || world.source.is_null(company)) return missing;
     company = world.resolve(company);
-    Row output = world.field(company, "output");
-    return !world.source.is_null(output) && world.source.string(world.source.field(output, "name")) == "food"
-            && !world.flag(company, "business_closed") ? company : missing;
+    Row company_row = world.actor_row(company);
+    return company_row != missing && world.actor_output(company_row) == world.commodity_id("food")
+            && !world.actors.business_closed[company_row] ? company : missing;
 }
 
 double season_growth(uint32_t phase) {
