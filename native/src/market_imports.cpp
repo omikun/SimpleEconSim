@@ -115,9 +115,11 @@ double import_ask(const World& world, Row destination, Row source, Row trader, R
     if (source_currency.empty()) source_currency = string_value(world, source, "home_currency");
     double source_cost = lot == missing ? -1 : number_value(world, lot, "unit_cost", -1);
     if (source_cost < 0) {
-        Row costs = sequence(world, value(world, trader, "cost_basis"));
-        source_cost = costs != missing && good_index < world.source.nodes[costs].count ?
-            world.source.numeric(world.source.child(costs, good_index)) : 0;
+        Row actor = world.actor_row(trader);
+        if (actor != missing && good_index < world.actors.inventory_offsets[actor + 1] -
+                world.actors.inventory_offsets[actor])
+            source_cost = world.actors.cost_basis[world.actors.inventory_offsets[actor] + good_index];
+        else source_cost = 0;
     }
     if (source_cost <= .05) {
         Row source_recipe = recipe(world, source, good);
@@ -215,9 +217,9 @@ std::vector<MarketSellOrder> delivered_import_orders(const World& world, const A
                                       world.resolve(assigned) == destination;
             std::vector<std::pair<int64_t, bool>> pools;
             if (active_destination) {
-                Row foreign = sequence(world, value(world, trader, "inventory_foreign"));
-                if (foreign != missing && good < world.source.nodes[foreign].count) {
-                    int64_t stock = static_cast<int64_t>(world.source.numeric(world.source.child(foreign, good)));
+                if (good < world.actors.inventory_offsets[actor + 1] - world.actors.inventory_offsets[actor]) {
+                    int64_t stock = static_cast<int64_t>(world.actors.inventory_foreign[
+                        world.actors.inventory_offsets[actor] + good]);
                     if (stock > 0) pools.push_back({stock, false});
                 }
             }

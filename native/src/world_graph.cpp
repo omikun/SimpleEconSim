@@ -179,19 +179,22 @@ Row World::actor_object(uint64_t id) const {
     auto found = actor_objects_by_id.find(id);
     return found == actor_objects_by_id.end() ? missing : found->second;
 }
+Row World::actor_row(Row object) const {
+    object = resolve(object);
+    return object < actor_rows_by_object.size() ? actor_rows_by_object[object] : missing;
+}
 double World::wallet_balance(Row actor, std::string_view currency) const {
     actor = resolve(actor);
-    if (actor >= actor_rows_by_object.size()) return 0;
-    Row actor_row = actor_rows_by_object[actor];
+    Row actor_row = this->actor_row(actor);
     auto currency_row = actors.wallet_currency_rows.find(std::string(currency));
     if (actor_row == missing || currency_row == actors.wallet_currency_rows.end()) return 0;
     return actors.wallet_balances[actor_row][currency_row->second];
 }
 void World::set_wallet_balance(Row actor, std::string_view currency, double amount) {
     actor = resolve(actor);
-    if (actor >= actor_rows_by_object.size() || actor_rows_by_object[actor] == missing)
+    Row actor_slot = this->actor_row(actor);
+    if (actor_slot == missing)
         throw std::runtime_error("Wallet owner is outside the native actor table");
-    Row actor_row = actor_rows_by_object[actor];
     auto found = actors.wallet_currency_rows.find(std::string(currency));
     Row currency_row;
     if (found == actors.wallet_currency_rows.end()) {
@@ -203,7 +206,7 @@ void World::set_wallet_balance(Row actor, std::string_view currency, double amou
         currency_row = found->second;
     }
     const double value = amount > 0 ? amount : 0;
-    actors.wallet_balances[actor_row][currency_row] = value;
+    actors.wallet_balances[actor_slot][currency_row] = value;
     Row wallets = attribute(actor, "wallets");
     if (wallets == missing || source.is_null(wallets)) {
         wallets = new_dictionary();

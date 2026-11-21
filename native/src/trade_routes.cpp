@@ -379,10 +379,16 @@ void TradeRoutes::arrive(Row route, Row shipment) {
     if (active) {
         Row foreign = items(world, field_or_attribute(world, trader, "inventory_foreign"));
         Row cell = world.source.child(foreign, good_index);
+        Row actor = world.actor_row(trader);
+        if (actor == missing || good_index >= world.actors.inventory_offsets[actor + 1] -
+                world.actors.inventory_offsets[actor])
+            throw std::runtime_error("Arriving trade cargo owner is outside actor inventory");
+        auto typed_cell = world.actors.inventory_offsets[actor] + good_index;
+        world.actors.inventory_foreign[typed_cell] += world.source.numeric(quantity);
         if (world.source.nodes[cell].tag == 'i') {
-            world.source.set_integer(cell, world.source.integer(cell) + world.source.integer(quantity));
+            world.source.set_integer(cell, static_cast<int64_t>(world.actors.inventory_foreign[typed_cell]));
         } else {
-            world.source.set_number(cell, world.source.numeric(cell) + world.source.numeric(quantity));
+            world.source.set_number(cell, world.actors.inventory_foreign[typed_cell]);
         }
     } else {
         Row parked = field_or_attribute(world, trader, "parked_foreign");
