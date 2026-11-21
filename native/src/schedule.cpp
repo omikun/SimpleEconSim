@@ -9,8 +9,9 @@ TurnSchedule::TurnSchedule(const World& world) {
         group.provincial = regions.turn_group_is_provincial[group_index];
         const auto begin = regions.turn_group_offsets[group_index];
         const auto end = regions.turn_group_offsets[group_index + 1];
-        group.regions.assign(regions.turn_group_regions.begin() + begin,
-                             regions.turn_group_regions.begin() + end);
+        const Row* data = regions.turn_group_regions.data();
+        if (begin) data += begin;
+        group.regions = {data, end - begin};
         groups.push_back(std::move(group));
     }
 }

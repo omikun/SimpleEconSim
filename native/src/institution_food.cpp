@@ -286,7 +286,7 @@ void InstitutionFood::deposit_market_cash(World& world, BankSettlement& banks, R
 double& InstitutionFood::stock(World& world, Row actor) const {
     return world.actors.inventory[world.actors.inventory_offsets[actor] + food_good];
 }
-double InstitutionFood::charitable_stock(const std::vector<Row>& rows) const {
+double InstitutionFood::charitable_stock(const RegionRange& rows) const {
     if (rows.empty() || regions.at(rows.front()).charity == missing) return 0;
     Row owner = regions.at(rows.front()).charity;
     int64_t milli = charity_unmapped_milli.at(owner);

@@ -20,7 +20,7 @@ private:
         double corporate_normal, corporate_emergency, wealthy_normal, wealthy_emergency;
         double collected = 0, target = 0;
         uint64_t hungry = 0;
-        std::vector<Row> regions;
+        RegionRange regions;
     };
     std::vector<Institution> institutions;
     std::vector<uint8_t> corporate, eligible;
