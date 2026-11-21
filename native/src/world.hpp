@@ -31,6 +31,8 @@ struct Actors {
     std::vector<double> birth_round, founding_age_offset;
     std::vector<double> wage, shift_hours;
     std::vector<uint8_t> wage_present;
+    std::vector<double> health_attrition, engineering_work_share, subsistence_travel_work;
+    std::vector<uint64_t> engineering_work_turn, subsistence_arrival_turn;
     std::vector<uint8_t> alive;
     std::vector<uint8_t> military;
     std::vector<uint8_t> business_closed, in_workhouse;

@@ -11,10 +11,6 @@ double scalar(const World& world, Row object, std::string_view name, double fall
     Row value = world.attribute(object, name);
     return value == missing || world.source.is_null(value) ? fallback : world.source.numeric(value);
 }
-uint64_t clock(const World& world, Row object, std::string_view name) {
-    Row value = world.attribute(object, name);
-    return value == missing || world.source.is_null(value) ? UINT64_MAX : world.source.integer(value);
-}
 }
 WorkAllocation::WorkAllocation(const World& world) {
     auto& source = world.source;
@@ -60,11 +56,6 @@ void WorkAllocation::append_actor(const World& world, Row actor) {
     human.push_back(world.actors.alive[actor] && !world.flag(object, "is_corporation") && !world.flag(object, "is_government"));
     excluded.push_back(world.flag(object, "military_unit_id") || world.flag(object, "in_workhouse"));
     pollution_withheld.push_back(false);
-    health.push_back(scalar(world, object, "health_attrition"));
-    engineering_share.push_back(scalar(world, object, "engineering_work_share"));
-    travel.push_back(scalar(world, object, "subsistence_travel_work", .5));
-    engineering_turn.push_back(clock(world, object, "engineering_work_turn"));
-    arrival_turn.push_back(clock(world, object, "subsistence_arrival_turn"));
     has_primary.push_back(!world.source.is_null(world.field(object, "primary_livelihood")));
     Row employer = world.actors.employers[actor];
     Row producer = employer == missing ? actor : employer;
@@ -111,11 +102,13 @@ void WorkAllocation::prepare(World& world, Funds& funds, const Nutrition& nutrit
                 ? world.actors.founding_age_offset[actor] : 22) + elapsed;
         if (!human[actor] || excluded[actor] || age < 14) continue;
         double capacity = std::clamp(workday[region] / 8, 0.0, 1.0);
-        capacity *= std::max(0.0, 1 - std::min(1.0, health[actor] * .25));
+        capacity *= std::max(0.0, 1 - std::min(1.0, world.actors.health_attrition[actor] * .25));
         capacity *= std::max(.5, 1 / (1 + .2 * std::max(0.0, nutrition.hunger(actor))));
-        if (arrival_turn[actor] == turn) capacity = std::max(0.0, capacity - travel[actor]);
+        if (world.actors.subsistence_arrival_turn[actor] == turn)
+            capacity = std::max(0.0, capacity - world.actors.subsistence_travel_work[actor]);
         available[actor] = capacity;
-        engineering[actor] = std::min(std::max(0.0, engineering_turn[actor] == turn ? engineering_share[actor] : 0), capacity);
+        engineering[actor] = std::min(std::max(0.0,
+            world.actors.engineering_work_turn[actor] == turn ? world.actors.engineering_work_share[actor] : 0), capacity);
         farm_assignments[actor].clear();
         assign_main[actor] = 0;
         main_work[actor] = 0;

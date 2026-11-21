@@ -231,7 +231,7 @@ bool Mortality::attempt(Row region, Row actor_row, uint64_t turn,
             const double overage = current_population - threshold;
             probability *= 1.0 + (overage / (carrying_capacity * .15)) * 4.0;
         }
-        const double attrition = std::max(0.0, number(world, object, "health_attrition"));
+        const double attrition = std::max(0.0, world.actors.health_attrition[actor_row]);
         if (attrition > 0) probability *= 1.0 + std::min(3.0, attrition * 1.5);
 
         if (last_of_profession(world, region, actor_row,
