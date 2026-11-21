@@ -162,6 +162,7 @@ Row World::append_actor_columns(Row region, Row person) {
     actors.inventory_offsets.push_back(actors.inventory.size());
     actors.wallet_balances.emplace_back(actors.wallet_currencies.size(), 0);
     actors.wallet_currency_order.emplace_back();
+    actors.wallet_dirty_currencies.emplace_back();
     const Row wallets = attribute(person, "wallets");
     if (wallets != missing && !source.is_null(wallets)) {
         const Row entries = source.field(resolve(wallets), "items");

@@ -31,6 +31,7 @@ struct Actors {
     std::vector<std::string> wallet_currencies;
     std::unordered_map<std::string, Row> wallet_currency_rows;
     std::vector<std::vector<Row>> wallet_currency_order;
+    std::vector<std::vector<Row>> wallet_dirty_currencies;
     std::vector<std::vector<ParkedCargo>> parked_cargo;
 };
 enum ActorRole : uint8_t {
@@ -81,6 +82,7 @@ public:
     size_t employee_count(Row actor) const;
     void rebuild_employee_index();
     void flush_actor_flags_to_graph();
+    void flush_wallets_to_graph();
     Row region_row(Row object) const;
     Row commodity_id(std::string_view name) const;
     double wallet_balance(Row actor, std::string_view currency) const;
