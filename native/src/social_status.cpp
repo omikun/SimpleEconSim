@@ -54,8 +54,7 @@ SocialStatus::Class SocialStatus::classify(const World& world, Row region, Row p
         if (feudal) return Lord;
     }
     if (world.flag(person, "is_corporation")) {
-        Row employees = world.source.field(world.resolve(world.field(person, "employees")), "items");
-        return world.source.nodes[employees].count ? Industrialist : Artisan;
+        return world.employee_count(world.actor_row(person)) ? Industrialist : Artisan;
     }
     Row company = world.attribute(person, "company_owned");
     if (company != missing && !world.source.is_null(company)) return Industrialist;

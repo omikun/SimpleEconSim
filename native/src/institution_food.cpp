@@ -418,8 +418,7 @@ void InstitutionFood::enforce_storage(World& world, const Households& households
         } else if (government) {
             basic = region.granary_capacity;
         } else if (corporation) {
-            Row employees = world.source.field(world.resolve(world.field(object, "employees")), "items");
-            basic = std::max(20.0, double(world.source.nodes[employees].count) * 16.0);
+            basic = std::max(20.0, double(world.employee_count(actor)) * 16.0);
             Row owner = world.attribute(object, "owner");
             operator_id = owner == missing || world.source.is_null(owner)
                 ? 0 : world.source.integer(world.field(world.resolve(owner), "id"));

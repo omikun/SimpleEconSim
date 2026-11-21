@@ -411,6 +411,9 @@ bool World::flag(Row object, std::string_view name) const {
 bool World::actor_work_withheld(Row actor) const {
     return actors.work_withheld.at(actor) != 0;
 }
+size_t World::employee_count(Row actor) const {
+    return actors.employee_slots.at(actor).size();
+}
 void World::rebuild_employee_index() {
     actors.employee_slots.clear();
     actors.employee_slots.resize(actors.ids.size());
