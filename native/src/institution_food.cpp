@@ -213,7 +213,8 @@ double InstitutionFood::prepare_emergency_meal_target(World& world, const Nutrit
     auto& region = regions.at(row);
     if (!region.emergency || region.government == missing) return 0;
     double target = 0;
-    for (Row actor = world.regions.actor_offsets[row]; actor < world.regions.actor_offsets[row + 1]; ++actor) {
+    for (Row position = world.regions.actor_offsets[row]; position < world.regions.actor_offsets[row + 1]; ++position) {
+        Row actor = world.regions.actor_roster[position];
         Row object = world.actors.objects[actor];
         if (!world.actors.alive[actor] || corporations[actor] || world.flag(object, "is_government") ||
             world.flag(object, "military_unit_id")) continue;
@@ -315,7 +316,8 @@ void InstitutionFood::release_emergency_food(World& world, Nutrition& nutrition,
     world.set_attribute(tile, "_granary_emergency_turn", world.source.add_integer(turn));
     uint32_t residents = 0;
     double meal_gap = 0;
-    for (Row actor = world.regions.actor_offsets[row]; actor < world.regions.actor_offsets[row + 1]; ++actor) {
+    for (Row position = world.regions.actor_offsets[row]; position < world.regions.actor_offsets[row + 1]; ++position) {
+        Row actor = world.regions.actor_roster[position];
         Row object = world.actors.objects[actor];
         if (!world.actors.alive[actor] || corporations[actor] || world.flag(object, "is_government") || military[actor]) continue;
         ++residents;
@@ -490,7 +492,8 @@ void InstitutionFood::levy_emergency_food(World& world, Nutrition& nutrition,
     auto& region = regions[row];
     if (!region.emergency || region.government == missing) return;
     double meal_gap = 0;
-    for (Row actor = world.regions.actor_offsets[row]; actor < world.regions.actor_offsets[row + 1]; ++actor) {
+    for (Row position = world.regions.actor_offsets[row]; position < world.regions.actor_offsets[row + 1]; ++position) {
+        Row actor = world.regions.actor_roster[position];
         Row object = world.actors.objects[actor];
         if (!world.actors.alive[actor] || corporations[actor] || world.flag(object, "is_government") ||
             military[actor]) continue;
@@ -500,7 +503,8 @@ void InstitutionFood::levy_emergency_food(World& world, Nutrition& nutrition,
     if (needed <= 0) return;
     struct Donor { Row actor; double surplus; bool corporation; };
     std::vector<Donor> donors;
-    for (Row actor = world.regions.actor_offsets[row]; actor < world.regions.actor_offsets[row + 1]; ++actor) {
+    for (Row position = world.regions.actor_offsets[row]; position < world.regions.actor_offsets[row + 1]; ++position) {
+        Row actor = world.regions.actor_roster[position];
         Row object = world.actors.objects[actor];
         if (!world.actors.alive[actor] || world.flag(object, "is_government") || military[actor]) continue;
         double reserve = protected_food_target(world, households, nutrition, market_farms, actor, true);
@@ -561,8 +565,10 @@ void InstitutionFood::provide_aid(World& world, Nutrition& nutrition, const Acto
             world.set_attribute(region.government, "food_aid_last_turn", world.source.add_number(0));
             world.set_attribute(region.government, "food_levy_last_turn", world.source.add_number(0));
             world.set_attribute(region.government, "_food_aid_turn", world.source.add_integer(turn));
-            for (Row i = world.regions.actor_offsets[row]; i < world.regions.actor_offsets[row + 1]; ++i)
-                world.set_attribute(world.actors.objects[i], "food_aid_received_this_turn", world.source.add_number(0));
+            for (Row position = world.regions.actor_offsets[row]; position < world.regions.actor_offsets[row + 1]; ++position) {
+                Row actor = world.regions.actor_roster[position];
+                world.set_attribute(world.actors.objects[actor], "food_aid_received_this_turn", world.source.add_number(0));
+            }
         }
         levy_emergency_food(world, nutrition, households, *market_farms, row, turn);
         std::vector<Row> needy;

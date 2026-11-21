@@ -19,7 +19,8 @@ std::string_view good_name(World& world, Row value) {
 bool last_of_profession(World& world, Row region, Row actor_row, std::string_view output) {
     if (world.flag(world.actors.objects[actor_row], "is_trader")
             || output == "gov") return false;
-    for (Row row = world.regions.actor_offsets[region]; row < world.regions.actor_offsets[region + 1]; ++row) {
+    for (Row position = world.regions.actor_offsets[region]; position < world.regions.actor_offsets[region + 1]; ++position) {
+        Row row = world.regions.actor_roster[position];
         if (row == actor_row || !world.actors.alive[row]) continue;
         Row person = world.actors.objects[row];
         if (world.flag(person, "is_trader")) continue;

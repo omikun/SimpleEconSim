@@ -118,8 +118,10 @@ CoreHistories::CoreHistories(World& world, const TurnSchedule& schedule) {
         constant("disease_fatalities_log", region.active && fatalities != missing ? source.numeric(fatalities) : 0, false);
         if (region.active) {
             uint64_t confined = 0;
-            for (auto actor = world.regions.actor_offsets[row]; actor < world.regions.actor_offsets[row + 1]; ++actor)
+            for (auto position = world.regions.actor_offsets[row]; position < world.regions.actor_offsets[row + 1]; ++position) {
+                auto actor = world.regions.actor_roster[position];
                 if (world.actors.alive[actor] && world.flag(world.actors.objects[actor], "in_workhouse")) ++confined;
+            }
             constant("workhouse_inmates_log", confined, false);
         }
         Row goods = source.field(world.resolve(world.field(object, "goods")), "items");

@@ -2,7 +2,8 @@
 #include <unordered_set>
 
 namespace coc {
-ActorOrder::ActorOrder(World& world) : rows(world.regions.actor_roster) {
+ActorOrder::ActorOrder(World& world) : rows(world.regions.actor_roster), position_by_actor(rows.size()) {
+    for (Row position = 0; position < rows.size(); ++position) position_by_actor[rows[position]] = position;
     births_by_parent.resize(rows.size());
     trader_slot.resize(rows.size());
     traders_by_region.resize(world.regions.objects.size());
@@ -33,8 +34,13 @@ std::vector<Row> ActorOrder::pending_births(const World& world, Row region) cons
 void ActorOrder::shuffle_region(const World& world, Row region, Random& random) {
     auto begin = world.regions.actor_offsets[region];
     auto end = world.regions.actor_offsets[region + 1];
-    for (uint32_t count = end - begin; count > 1; --count)
-        std::swap(rows[begin + count - 1], rows[begin + random.below(count)]);
+    for (uint32_t count = end - begin; count > 1; --count) {
+        const Row last = begin + count - 1;
+        const Row other = begin + random.below(count);
+        std::swap(rows[last], rows[other]);
+        position_by_actor[rows[last]] = last;
+        position_by_actor[rows[other]] = other;
+    }
     auto& traders = traders_by_region[region];
     traders.clear();
     for (auto i = begin; i < end; ++i)

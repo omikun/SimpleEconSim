@@ -68,7 +68,7 @@ BankSettlement::BankSettlement(World& world, Funds& accounts) : funds(accounts) 
         for (Row region = 0; region < world.regions.objects.size(); ++region) {
             if (world.regions.banks[region] != banks.size()) continue;
             for (auto i = world.regions.actor_offsets[region]; i < world.regions.actor_offsets[region + 1]; ++i)
-                bank.members.push_back(i);
+                bank.members.push_back(world.regions.actor_roster[i]);
         }
         banks.push_back(std::move(bank));
     }

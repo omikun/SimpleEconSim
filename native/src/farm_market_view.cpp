@@ -21,8 +21,10 @@ FarmMarketView::FarmMarketView(const World& world, const FarmOpening& farms, uin
         if (!until) until = 10;
         Row fixed_reserve = world.attribute(tile, "household_food_reserve_turns");
         if (fixed_reserve != missing)
-            for (Row actor = world.regions.actor_offsets[region]; actor < world.regions.actor_offsets[region + 1]; ++actor)
+            for (Row position = world.regions.actor_offsets[region]; position < world.regions.actor_offsets[region + 1]; ++position) {
+                Row actor = world.regions.actor_roster[position];
                 reserves[actor] = std::max(0.0, source.numeric(fixed_reserve));
+            }
         Row book = world.attribute(tile, "farms");
         if (book == missing) continue;
         Row entries = source.field(world.resolve(book), "items");

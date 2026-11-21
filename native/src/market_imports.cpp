@@ -153,22 +153,19 @@ double import_ask(const World& world, Row destination, Row source, Row trader, R
 }
 
 std::vector<double> in_transit_inventory(const World& world, Row region) {
-    std::vector<double> holdings;
-    const Row first_actor = world.regions.actor_offsets[region];
-    const Row end_actor = world.regions.actor_offsets[region + 1];
-    const Row first_stock = world.actors.inventory_offsets[first_actor];
-    const Row end_stock = world.actors.inventory_offsets[end_actor];
-    for (Row actor = first_actor; actor < end_actor && holdings.empty(); ++actor) {
+    std::vector<double> holdings(world.actors.inventory_transit.size());
+    bool any = false;
+    for (Row position = world.regions.actor_offsets[region];
+         position < world.regions.actor_offsets[region + 1]; ++position) {
+        const Row actor = world.regions.actor_roster[position];
         const Row begin = world.actors.inventory_offsets[actor], end = world.actors.inventory_offsets[actor + 1];
-        for (Row cell = begin; cell < end; ++cell)
-            if (world.actors.inventory_transit[cell] > 0) { holdings.resize(end_stock - first_stock); break; }
+        for (Row cell = begin; cell < end; ++cell) {
+            const double value = world.actors.inventory_transit[cell];
+            holdings[cell] = value;
+            any = any || value > 0;
+        }
     }
-    if (!holdings.empty()) for (Row actor = first_actor; actor < end_actor; ++actor) {
-        const Row begin = world.actors.inventory_offsets[actor], end = world.actors.inventory_offsets[actor + 1];
-        std::copy(world.actors.inventory_transit.begin() + begin,
-                  world.actors.inventory_transit.begin() + end,
-                  holdings.begin() + begin - first_stock);
-    }
+    if (!any) holdings.clear();
     return holdings;
 }
 

@@ -96,7 +96,8 @@ SocialStatus::Class SocialStatus::classify(const World& world, Row region, Row p
     return cash >= 5 ? Tenant : Dispossessed;
 }
 void SocialStatus::update(const World& world, Row region) {
-    for (auto actor = world.regions.actor_offsets[region]; actor < world.regions.actor_offsets[region + 1]; ++actor) {
+    for (auto position = world.regions.actor_offsets[region]; position < world.regions.actor_offsets[region + 1]; ++position) {
+        Row actor = world.regions.actor_roster[position];
         if (!world.actors.alive[actor]) continue;
         Class result = classify(world, region, world.actors.objects[actor], world.actors.cash[actor]);
         classes[actor] = result;

@@ -142,9 +142,11 @@ MarketOutlook household_credit_outlook(World& world, const BankSettlement& banks
     if (good_id == UINT32_MAX) return {true, false, 0};
     OrderedArithmetic stock;
     if (input_id != UINT32_MAX) {
-        for (Row person = world.regions.actor_offsets[region]; person < world.regions.actor_offsets[region + 1]; ++person)
+        for (Row position = world.regions.actor_offsets[region]; position < world.regions.actor_offsets[region + 1]; ++position) {
+            Row person = world.regions.actor_roster[position];
             if (person != actor && world.actors.alive[person])
                 stock.add(world.actors.inventory[world.actors.inventory_offsets[person] + input_id], true);
+        }
     }
     double own_input = input_id == UINT32_MAX ? 0 : world.actors.inventory[world.actors.inventory_offsets[actor] + input_id];
     if (own_input + stock.value() < inputs) return {true, false, 0};

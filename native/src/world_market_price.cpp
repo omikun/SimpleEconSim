@@ -88,7 +88,8 @@ double WorldMarketPrice::update(int64_t turn, double demand_ratio) {
     if (reference_cell == missing) throw std::runtime_error("Missing internal reference for market price update");
     OrderedArithmetic inventory;
     uint64_t producers = 0;
-    for (Row actor = world.regions.actor_offsets[region]; actor < world.regions.actor_offsets[region + 1]; ++actor) {
+    for (Row position = world.regions.actor_offsets[region]; position < world.regions.actor_offsets[region + 1]; ++position) {
+        Row actor = world.regions.actor_roster[position];
         Row object = world.actors.objects[actor], output = world.field(object, "output");
         if (world.source.is_null(output) || world.flag(object, "is_trader") ||
             world.source.string(world.source.field(output, "name")) != good_name) continue;
