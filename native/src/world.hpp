@@ -13,6 +13,8 @@ struct Actors {
     std::vector<Row> objects;
     std::vector<Row> regions;
     std::vector<Row> employers;
+    // Reverse runtime index; employer slots remain the authoritative relation.
+    std::vector<std::vector<Row>> employee_slots;
     std::vector<double> cash;
     std::vector<uint8_t> cash_floating;
     std::vector<uint8_t> alive;
@@ -75,6 +77,7 @@ public:
     Row employer_slot(Row actor_object) const;
     bool has_actor_role(Row actor, ActorRole role) const;
     bool actor_work_withheld(Row actor) const;
+    void rebuild_employee_index();
     void flush_actor_flags_to_graph();
     Row region_row(Row object) const;
     Row commodity_id(std::string_view name) const;
