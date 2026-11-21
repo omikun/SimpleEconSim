@@ -17,7 +17,7 @@ ActorOrder::ActorOrder(World& state) : world(state), rows(world.regions.actor_ro
 }
 void ActorOrder::record_birth(World& world, Row parent, Row newborn_reference) {
     births_by_parent.at(parent).push_back(newborn_reference);
-    world.actor_table_dirty = true;
+    world.actor_roster_dirty = true;
 }
 void ActorOrder::refresh_roster(World& world) {
     rows = world.regions.actor_roster;
