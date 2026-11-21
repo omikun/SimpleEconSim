@@ -30,6 +30,8 @@ struct Actors {
     std::vector<double> inventory, cost_basis, inventory_export, inventory_foreign, inventory_transit;
     std::vector<double> inventory_graph_values;
     std::vector<uint8_t> inventory_graph_floating, inventory_graph_dirty;
+    std::vector<double> cost_basis_graph_values;
+    std::vector<uint8_t> cost_basis_graph_dirty;
     std::vector<uint8_t> inventory_export_floating, inventory_foreign_floating;
     std::vector<uint8_t> inventory_export_dirty, inventory_foreign_dirty;
     std::vector<std::vector<double>> wallet_balances;
@@ -95,6 +97,8 @@ public:
     void set_actor_inventory_graph_number(Row actor, uint32_t good, double value);
     void set_actor_inventory_graph_integer(Row actor, uint32_t good, int64_t value);
     void flush_actor_inventory_to_graph();
+    void set_actor_cost_basis_graph_number(Row actor, uint32_t good, double value);
+    void flush_actor_cost_basis_to_graph();
     Row region_row(Row object) const;
     Row commodity_id(std::string_view name) const;
     double wallet_balance(Row actor, std::string_view currency) const;

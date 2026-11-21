@@ -459,6 +459,7 @@ void CoreLoop::save() {
     world.flush_wallets_to_graph();
     world.flush_actor_trade_inventory_to_graph();
     world.flush_actor_inventory_to_graph();
+    world.flush_actor_cost_basis_to_graph();
     Row state = world.source.add_collection('o', {});
     Row progress = world.source.add_number(0);
     world.source.set_integer(progress, world.turn);

@@ -159,6 +159,8 @@ Row World::append_actor_columns(Row region, Row person) {
         actors.inventory_graph_floating.push_back(source.nodes[source.child(stock, good)].tag == 'd');
         actors.inventory_graph_dirty.push_back(0);
         actors.cost_basis.push_back(source.numeric(source.child(basis, good)));
+        actors.cost_basis_graph_values.push_back(source.numeric(source.child(basis, good)));
+        actors.cost_basis_graph_dirty.push_back(0);
         actors.inventory_export.push_back(source.numeric(source.child(exported, good)));
         actors.inventory_foreign.push_back(source.numeric(source.child(foreign, good)));
         actors.inventory_export_floating.push_back(source.nodes[source.child(exported, good)].tag == 'd');
