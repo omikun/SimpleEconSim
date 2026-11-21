@@ -35,7 +35,7 @@ PhaseResult run_phase(World& world, std::string_view name, uint32_t iterations,
         auto start = std::chrono::steady_clock::now();
         for (uint32_t i = 0; i < iterations; ++i) {
             engine->step(output);
-            if (world.actor_table_dirty) engine->sync_actor_changes();
+            if (world.actor_roster_dirty) engine->sync_actor_changes();
             if (save_interval && (i + 1) % save_interval == 0) engine->save();
         }
         engine->save();

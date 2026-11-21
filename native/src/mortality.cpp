@@ -241,7 +241,6 @@ bool Mortality::attempt(Row region, Row actor_row, uint64_t turn,
 
     if (!died) return false;
     world.actors.alive[actor_row] = false;
-    world.actor_table_dirty = true;
     world.set_attribute(object, "alive", world.source.add_boolean(false));
     if (starved) {
         world.set_attribute(object, "died_of_starvation", world.source.add_boolean(true));

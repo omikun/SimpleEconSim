@@ -496,7 +496,7 @@ void CoreLoop::save() {
 }
 
 void CoreLoop::sync_actor_changes() {
-    if (!world.actor_table_dirty) return;
+    if (!world.actor_roster_dirty) return;
 
     // Materialize graph-backed lifecycle changes before importing new rows,
     // matching the former engine-rebuild boundary without recreating the rest
@@ -525,6 +525,6 @@ void CoreLoop::sync_actor_changes() {
         update_multiplier[actor] = world.actors.alive[actor]
             && !world.flag(world.actors.objects[actor], "is_corporation");
     group_members.reserve(world.actors.ids.size());
-    world.actor_table_dirty = false;
+    world.actor_roster_dirty = false;
 }
 }
