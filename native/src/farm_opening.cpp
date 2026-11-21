@@ -152,11 +152,9 @@ void FarmOpening::settle_succession(World& world, const ActorOrder& order,
         Row tile = world.regions.objects[region];
         Row farms = world.regions.farm_books[region];
         if (farms == missing || source.is_null(farms)) continue;
-        Row entries = source.field(world.resolve(farms), "items");
-        for (uint32_t i = 0; i < source.nodes[entries].count; ++i) {
-            Row pair = source.child(entries, i);
-            Row farm = source.child(pair, 1);
-            uint64_t operator_id = source.integer(world.dictionary(farm, "operator_id"));
+        for (Row farm_row : world.farms.region_rows[region]) {
+            Row farm = world.farms.objects[farm_row];
+            uint64_t operator_id = world.farms.operator_ids[farm_row];
             auto operator_row = actors.find(operator_id);
             if (operator_row != actors.end() && world.actors.alive[operator_row->second]) continue;
             Row former = operator_row == actors.end()
@@ -189,7 +187,7 @@ void FarmOpening::settle_succession(World& world, const ActorOrder& order,
                 consider(world.resolve(source.child(members, i)));
             for (Row child : order.pending_births(world, region)) consider(world.resolve(child));
             if (successor == missing) {
-                std::string plot_id(source.string(world.dictionary(farm, "plot_id")));
+                const std::string& plot_id = world.farms.plot_ids[farm_row];
                 Row tenure = world.field(tile, "tenure");
                 Row plot_list = source.field(world.resolve(world.field(tenure, "plots")), "items");
                 for (uint32_t j = 0; j < source.nodes[plot_list].count; ++j) {
@@ -212,7 +210,7 @@ void FarmOpening::settle_succession(World& world, const ActorOrder& order,
             Row assigned_plot = world.attribute(successor, "assigned_plot_id");
             if (assigned_plot == missing || source.is_null(assigned_plot))
                 world.set_attribute(successor, "assigned_plot_id",
-                                    source.add_text(source.string(world.dictionary(farm, "plot_id"))));
+                                    source.add_text(world.farms.plot_ids[farm_row]));
         }
 
         uint64_t offset = world.regions.seasonal_phase_offset[region];
@@ -223,20 +221,16 @@ void FarmOpening::settle_succession(World& world, const ActorOrder& order,
         if (prior_epoch != missing && !source.is_null(prior_epoch)
                 && source.integer(prior_epoch) == epoch) continue;
 
-        Row farm_items = source.field(world.resolve(farms), "items");
         for (const auto& plot : plots) {
             if (plot.region != region || (plot.tenure != "COMMONS" && plot.tenure != "ENCLOSED")) continue;
             struct Operation { Row farm; bool selected; };
             std::vector<Operation> operations;
             double storage_total = 0;
             size_t selected_count = 0;
-            for (uint32_t i = 0; i < source.nodes[farm_items].count; ++i) {
-                Row farm = source.child(source.child(farm_items, i), 1);
-                Row plot_id = world.dictionary(farm, "plot_id");
-                if (source.string(plot_id) != plot.id) continue;
-                Row storage = world.dictionary_find(farm, "storage_capacity");
-                if (storage != missing && !source.is_null(storage)) storage_total += source.numeric(storage);
-                uint64_t operator_id = source.integer(world.dictionary(farm, "operator_id"));
+            for (Row farm : world.farms.region_rows[region]) {
+                if (world.farms.plot_ids[farm] != plot.id) continue;
+                storage_total += world.farms.storage_capacity[farm];
+                uint64_t operator_id = world.farms.operator_ids[farm];
                 auto actor = actors.find(operator_id);
                 bool selected = actor != actors.end() && world.actors.alive[actor->second]
                     && can_operate(world, actor->second, region, plot.id);
@@ -287,15 +281,12 @@ void FarmOpening::ensure_operations(World& world, uint64_t turn) {
             book = world.new_dictionary();
             world.set_attribute(region_object, "farms", book);
         }
-        Row entries = source.field(world.resolve(book), "items");
         double allocated = 0;
         std::unordered_set<uint64_t> existing_operators;
-        for (uint32_t i = 0; i < source.nodes[entries].count; ++i) {
-            Row farm = source.child(source.child(entries, i), 1);
-            if (source.string(world.dictionary(farm, "plot_id")) != plot.id) continue;
-            Row area = world.dictionary(farm, "area");
-            if (area != missing && !source.is_null(area)) allocated += source.numeric(area);
-            existing_operators.insert(uint64_t(source.integer(world.dictionary(farm, "operator_id"))));
+        for (Row farm : world.farms.region_rows[plot.region]) {
+            if (world.farms.plot_ids[farm] != plot.id) continue;
+            allocated += world.farms.area[farm];
+            existing_operators.insert(world.farms.operator_ids[farm]);
         }
         std::vector<Row> newcomers;
         for (Row position = world.regions.actor_offsets[plot.region];

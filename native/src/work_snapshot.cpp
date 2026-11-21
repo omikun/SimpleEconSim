@@ -1,15 +1,12 @@
 #include "work_allocation.hpp"
 #include <algorithm>
 #include <string>
-#include <unordered_map>
 
 namespace coc {
 void WorkAllocation::save(World& world) const {
     auto& source = world.source;
-    std::unordered_map<uint64_t, Row> actors;
     std::vector<std::vector<Row>> workers(world.actors.ids.size());
     for (Row actor = 0; actor < world.actors.ids.size(); ++actor) {
-        actors.emplace(world.actors.ids[actor], actor);
         Row employer = world.actors.employers[actor];
         if (employer != missing) workers[employer].push_back(actor);
     }
@@ -17,29 +14,22 @@ void WorkAllocation::save(World& world) const {
         if (prepared_turns[region] == UINT64_MAX) continue;
         Row object = world.regions.objects[region];
         std::vector<std::vector<Row>> farms(world.actors.ids.size());
-        Row book = world.regions.farm_books[region];
-        if (book != missing) {
-            for (const auto& [name, operator_row] : farm_operators[region]) {
-                if (world.actors.regions[operator_row] == region) farms[operator_row].push_back(name);
+        for (const auto& [name, operator_row] : farm_operators[region]) {
+            if (world.actors.regions[operator_row] == region) farms[operator_row].push_back(name);
+        }
+        for (Row farm : world.farms.region_rows[region]) {
+            Row name = world.farms.keys[farm];
+            for (Row worker : rows[region]) {
+                if (farm_assignments[worker].find(std::string(source.string(name))) != farm_assignments[worker].end()
+                        && std::find(farms[worker].begin(), farms[worker].end(), name) == farms[worker].end())
+                    farms[worker].push_back(name);
             }
-            Row keys = source.field(world.resolve(book), "insertion_keys");
-            for (uint32_t i = 0; i < source.nodes[keys].count; ++i) {
-                Row name = source.child(keys, i);
-                Row farm = world.dictionary(book, source.string(name));
-                for (Row worker : rows[region]) {
-                    if (farm_assignments[worker].find(std::string(source.string(name))) != farm_assignments[worker].end()
-                            && std::find(farms[worker].begin(), farms[worker].end(), name) == farms[worker].end())
-                        farms[worker].push_back(name);
-                }
-                auto operator_at_work = farm_operators[region].find(name);
-                Row operator_row = operator_at_work == farm_operators[region].end() ? missing : operator_at_work->second;
-                Row employer_id = world.dictionary(farm, "employer_id");
-                if (source.is_null(employer_id)) continue;
-                auto employer = actors.find(source.integer(employer_id));
-                if (employer == actors.end()) continue;
-                for (Row worker : workers[employer->second])
-                    if (world.actors.regions[worker] == region && worker != operator_row) farms[worker].push_back(name);
-            }
+            Row operator_row = world.farms.operators[farm];
+            if (!world.farms.employer_present[farm] || world.farms.employer_is_null[farm]) continue;
+            Row employer = world.farms.employers[farm];
+            if (employer == missing) continue;
+            for (Row worker : workers[employer])
+                if (world.actors.regions[worker] == region && worker != operator_row) farms[worker].push_back(name);
         }
         std::vector<std::pair<Row, Row>> people;
         for (Row actor : rows[region]) {
