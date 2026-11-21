@@ -14,6 +14,8 @@ struct Actors {
     std::vector<Row> regions;
     std::vector<Row> destination_regions;
     std::vector<uint8_t> destination_region_dirty;
+    std::vector<Row> trade_good_ids, trade_good_values;
+    std::vector<uint8_t> trade_good_present, trade_good_dirty;
     std::vector<Row> employers;
     std::vector<Row> outputs;
     // Reverse runtime index; employer slots remain the authoritative relation.
@@ -130,6 +132,7 @@ public:
     void flush_actor_social_classes_to_graph();
     void flush_actor_primary_livelihood_to_graph();
     void flush_actor_destinations_to_graph();
+    void flush_actor_trade_goods_to_graph();
     void flush_wallets_to_graph();
     void flush_actor_trade_inventory_to_graph();
     void mark_actor_trade_inventory_dirty(Row actor, uint32_t good, bool exported, bool floating = false);

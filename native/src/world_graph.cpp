@@ -581,6 +581,19 @@ void World::set_attribute(Row object, std::string_view name, Row value) {
         actors.destination_region_dirty[actor] = 1;
         return;
     }
+    if (actor != missing && name == "trade_good") {
+        const bool present = value != missing && !source.is_null(value);
+        Row label = missing;
+        if (present) {
+            if (source.nodes[value].tag == 's') label = value;
+            else if (source.nodes[value].tag == 'o') label = source.field(resolve(value), "name");
+        }
+        actors.trade_good_ids[actor] = label == missing ? missing : commodity_id(source.string(label));
+        actors.trade_good_values[actor] = present ? value : source.add_null();
+        actors.trade_good_present[actor] = present;
+        actors.trade_good_dirty[actor] = 1;
+        return;
+    }
     if (actor != missing && name == "employer") {
         Row employer = missing;
         if (!source.is_null(value)) {
@@ -714,6 +727,13 @@ void World::flush_actor_destinations_to_graph() {
             : reference(regions.objects.at(destination));
         write_attribute(*this, actors.objects[actor], "destination_region", value);
         actors.destination_region_dirty[actor] = 0;
+    }
+}
+void World::flush_actor_trade_goods_to_graph() {
+    for (Row actor = 0; actor < actors.trade_good_dirty.size(); ++actor) {
+        if (!actors.trade_good_dirty[actor]) continue;
+        write_attribute(*this, actors.objects[actor], "trade_good", actors.trade_good_values[actor]);
+        actors.trade_good_dirty[actor] = 0;
     }
 }
 }
