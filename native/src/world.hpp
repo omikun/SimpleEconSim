@@ -17,7 +17,7 @@ struct Actors {
     std::vector<uint8_t> cash_floating;
     std::vector<uint8_t> alive;
     std::vector<uint32_t> inventory_offsets{0};
-    std::vector<double> inventory, cost_basis, inventory_export, inventory_foreign;
+    std::vector<double> inventory, cost_basis, inventory_export, inventory_foreign, inventory_transit;
     std::vector<std::vector<double>> wallet_balances;
     std::vector<std::string> wallet_currencies;
     std::unordered_map<std::string, Row> wallet_currency_rows;
@@ -55,6 +55,7 @@ public:
     double wallet_balance(Row actor, std::string_view currency) const;
     const std::vector<Row>& wallet_order(Row actor) const;
     void set_wallet_balance(Row actor, std::string_view currency, double amount);
+    void change_transit_inventory(Row actor, uint32_t good, double amount);
     double parked_inventory(Row actor, Row region, uint32_t good) const;
     bool has_parked_inventory(Row actor, Row region) const;
     void set_parked_inventory(Row actor, Row region, uint32_t good, double amount);
