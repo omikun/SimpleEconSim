@@ -960,7 +960,6 @@ void TradeRoutes::post_exports(Row region_index, uint64_t turn, MarketResults* r
                     funds.change(funds.bind(trader), -total);
                     Row carrier_account = funds.bind(carrier);
                     funds.change(carrier_account, total);
-                    world.source.set_number(world.field(carrier, "cash"), funds.cash(carrier_account));
                     EconomicEvent event{};
                     event.kind = "freight";
                     event.turn = turn;
