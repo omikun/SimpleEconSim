@@ -10,6 +10,7 @@ namespace coc {
 class ActorTurnTrace {
 public:
     explicit ActorTurnTrace(World& world);
+    void append_actor(Row actor);
     void begin(World& world, const BankSettlement& banks, const Nutrition& nutrition, uint64_t turn);
     void save(World& world, const BankSettlement& banks, const Nutrition& nutrition,
               const WorkAllocation& work, uint64_t turn, RecordWriter& evidence);

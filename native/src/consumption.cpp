@@ -7,50 +7,54 @@
 namespace coc {
 Consumption::Consumption(World& world) {
     auto& source = world.source;
-    Row schema = source.field(source.root, "goods");
-    std::unordered_map<std::string, uint32_t> ids;
-    for (size_t i = 0; i < source.nodes[schema].count; ++i) {
-        Row good = source.child(schema, i);
-        auto id = source.integer(source.field(good, "value"));
-        ids.emplace(std::string(source.string(source.field(good, "name"))), id);
-    }
-    food = ids.at("food"); prepared = ids.at("prepared_food"); government = ids.at("gov");
-    transport = ids.at("transport"); wood = ids.at("wood"); furniture = ids.at("furniture");
-    for (Row actor = 0; actor < world.actors.ids.size(); ++actor) {
-        Row object = world.actors.objects[actor];
-        auto output = ids.at(std::string(source.string(source.field(world.field(object, "output"), "name"))));
-        output_goods.push_back(output);
-        uint32_t input_good = ids.at("none");
-        multipliers.push_back(source.numeric(world.field(object, "consumption_multiplier")));
-        if (multipliers.back() < 0 || multipliers.back() > 1e6) throw std::runtime_error("Invalid consumption multiplier");
-        consumers.push_back(world.actors.alive[actor]
-            && !world.flag(object, "is_corporation")
-            && !world.flag(object, "is_government"));
-        if (world.flag(object, "military_unit_id")) consumers.back() = false;
-        Row region = world.regions.objects[world.actors.regions[actor]];
-        Row recipe = source.field(world.resolve(world.field(region, "recipes")), "items");
-        uint32_t quantity = 0;
-        for (uint32_t i = 0; i < source.nodes[recipe].count; ++i) {
-            Row pair = source.child(recipe, i);
-            if (ids.at(std::string(source.string(source.field(source.child(pair, 0), "name")))) == output) {
-                Row input = world.dictionary_find(source.child(pair, 1), "input");
-                if (input != missing && !source.is_null(input))
-                    input_good = ids.at(std::string(source.string(source.field(input, "name"))));
-                Row num = world.dictionary_find(source.child(pair, 1), "numInput");
-                if (num != missing) quantity = source.numeric(num);
-            }
-        }
-        input_goods.push_back(input_good);
-        input_quantities.push_back(quantity);
-    }
+    auto commodity = [&](std::string_view name) {
+        Row id = world.commodity_id(name);
+        if (id == missing) throw std::runtime_error("Missing consumption commodity");
+        return uint32_t(id);
+    };
+    food = commodity("food"); prepared = commodity("prepared_food"); government = commodity("gov");
+    transport = commodity("transport"); wood = commodity("wood"); furniture = commodity("furniture");
+    for (Row actor = 0; actor < world.actors.ids.size(); ++actor) append_actor(world, actor);
     // Every tile has its own ordered commodity selection.
     for (Row region : world.regions.objects) {
         Row values = source.field(world.resolve(world.field(region, "goods")), "items");
         for (uint32_t i = 0; i < source.nodes[values].count; ++i)
-            goods.push_back(ids.at(std::string(source.string(source.field(source.child(values, i), "name")))));
+            goods.push_back(commodity(source.string(source.field(source.child(values, i), "name"))));
         goods_offsets.push_back(goods.size());
     }
-    records.reserve(ids.size());
+    records.reserve(world.actors.ids.size());
+}
+void Consumption::append_actor(const World& world, Row actor) {
+    if (actor != output_goods.size()) throw std::runtime_error("Consumption actor rows must append in slot order");
+    Row object = world.actors.objects.at(actor);
+    const auto name = world.source.string(world.source.field(world.field(object, "output"), "name"));
+    Row output = world.commodity_id(name);
+    Row none = world.commodity_id("none");
+    if (output == missing || none == missing) throw std::runtime_error("Missing consumption recipe commodity");
+    output_goods.push_back(output);
+    uint32_t input_good = none;
+    multipliers.push_back(world.source.numeric(world.field(object, "consumption_multiplier")));
+    if (multipliers.back() < 0 || multipliers.back() > 1e6) throw std::runtime_error("Invalid consumption multiplier");
+    consumers.push_back(world.actors.alive[actor] && !world.flag(object, "is_corporation")
+        && !world.flag(object, "is_government") && !world.flag(object, "military_unit_id"));
+    Row region = world.regions.objects[world.actors.regions[actor]];
+    Row recipes = world.source.field(world.resolve(world.field(region, "recipes")), "items");
+    uint32_t quantity = 0;
+    for (uint32_t i = 0; i < world.source.nodes[recipes].count; ++i) {
+        Row pair = world.source.child(recipes, i);
+        Row good = world.source.child(pair, 0);
+        if (world.source.string(world.source.field(good, "name")) != name) continue;
+        Row recipe = world.source.child(pair, 1);
+        Row input = world.dictionary_find(recipe, "input");
+        if (input != missing && !world.source.is_null(input)) {
+            input_good = world.commodity_id(world.source.string(world.source.field(input, "name")));
+            if (input_good == missing) throw std::runtime_error("Unknown consumption input commodity");
+        }
+        Row num = world.dictionary_find(recipe, "numInput");
+        if (num != missing) quantity = world.source.numeric(num);
+    }
+    input_goods.push_back(input_good);
+    input_quantities.push_back(quantity);
 }
 const std::vector<NonfoodUse>& Consumption::consume_nonfood(World& world, Row actor, RandomCache& random) {
     records.clear();

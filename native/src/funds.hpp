@@ -8,6 +8,7 @@ namespace coc {
 class Funds {
 public:
     explicit Funds(World& world);
+    void append_actor(Row actor);
     Row bind(Row object);
     double& cash(Row account);
     void change(Row account, double amount);

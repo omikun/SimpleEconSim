@@ -6,46 +6,23 @@
 #include <string_view>
 
 namespace coc {
+namespace {
+double scalar(const World& world, Row object, std::string_view name, double fallback = 0) {
+    Row value = world.attribute(object, name);
+    return value == missing || world.source.is_null(value) ? fallback : world.source.numeric(value);
+}
+uint64_t clock(const World& world, Row object, std::string_view name) {
+    Row value = world.attribute(object, name);
+    return value == missing || world.source.is_null(value) ? UINT64_MAX : world.source.integer(value);
+}
+}
 WorkAllocation::WorkAllocation(const World& world) {
     auto& source = world.source;
-    auto scalar = [&](Row object, std::string_view name, double fallback = 0) {
-        Row value = world.attribute(object, name);
-        return value == missing || source.is_null(value) ? fallback : source.numeric(value);
-    };
-    auto clock = [&](Row object, std::string_view name) {
-        Row value = world.attribute(object, name);
-        return value == missing || source.is_null(value) ? UINT64_MAX : source.integer(value);
-    };
-    for (Row object : world.regions.objects) workday.push_back(scalar(object, "workday_cap", 8));
+    for (Row object : world.regions.objects) workday.push_back(scalar(world, object, "workday_cap", 8));
     rows.resize(workday.size());
     prepared_turns.resize(workday.size(), UINT64_MAX);
     farm_operators.resize(workday.size());
-    for (Row actor = 0; actor < world.actors.ids.size(); ++actor) {
-        actors_by_id.emplace(world.actors.ids[actor], actor);
-        actor_regions.push_back(world.actors.regions[actor]);
-        Row object = world.actors.objects[actor];
-        human.push_back(world.actors.alive[actor] && !world.flag(object, "is_corporation") && !world.flag(object, "is_government"));
-        child.push_back(world.flag(object, "is_native_child"));
-        excluded.push_back(world.flag(object, "military_unit_id") || world.flag(object, "in_workhouse"));
-        withheld.push_back(world.flag(object, "is_striking") || world.flag(object, "in_revolt"));
-        birth.push_back(scalar(object, "birth_round"));
-        founding_age.push_back(scalar(object, "founding_age_offset"));
-        health.push_back(scalar(object, "health_attrition"));
-        engineering_share.push_back(scalar(object, "engineering_work_share"));
-        travel.push_back(scalar(object, "subsistence_travel_work", .5));
-        engineering_turn.push_back(clock(object, "engineering_work_turn"));
-        arrival_turn.push_back(clock(object, "subsistence_arrival_turn"));
-        has_primary.push_back(!source.is_null(world.field(object, "primary_livelihood")));
-        Row employer = world.actors.employers[actor];
-        Row producer = employer == missing ? object : world.actors.objects[employer];
-        food_profession.push_back(source.string(source.field(world.field(producer, "output"), "name")) == "food");
-        Row pollution = world.attribute(world.regions.objects[world.actors.regions[actor]], "pollution_revolt_ids");
-        if (pollution != missing) {
-            Row items = source.field(world.resolve(pollution), "items");
-            for (uint32_t i = 0; i < source.nodes[items].count; ++i)
-                if (source.integer(source.child(items, i)) == world.actors.ids[actor]) withheld.back() = true;
-        }
-    }
+    for (Row actor = 0; actor < world.actors.ids.size(); ++actor) append_actor(world, actor);
     available.resize(human.size()); engineering.resize(human.size());
     main_work.resize(human.size()); used.resize(human.size()); assign_main.resize(human.size());
     farm_assignments.resize(human.size());
@@ -71,6 +48,40 @@ WorkAllocation::WorkAllocation(const World& world) {
     }
     for (Row region = 0; region < rows.size(); ++region)
         rows[region].reserve(world.regions.actor_offsets[region + 1] - world.regions.actor_offsets[region]);
+}
+void WorkAllocation::append_actor(const World& world, Row actor) {
+    if (actor != human.size()) throw std::runtime_error("Work allocation actors must append in slot order");
+    actors_by_id.emplace(world.actors.ids[actor], actor);
+    actor_regions.push_back(world.actors.regions[actor]);
+    Row object = world.actors.objects[actor];
+    human.push_back(world.actors.alive[actor] && !world.flag(object, "is_corporation") && !world.flag(object, "is_government"));
+    child.push_back(world.flag(object, "is_native_child"));
+    excluded.push_back(world.flag(object, "military_unit_id") || world.flag(object, "in_workhouse"));
+    withheld.push_back(world.flag(object, "is_striking") || world.flag(object, "in_revolt"));
+    birth.push_back(scalar(world, object, "birth_round"));
+    founding_age.push_back(scalar(world, object, "founding_age_offset"));
+    health.push_back(scalar(world, object, "health_attrition"));
+    engineering_share.push_back(scalar(world, object, "engineering_work_share"));
+    travel.push_back(scalar(world, object, "subsistence_travel_work", .5));
+    engineering_turn.push_back(clock(world, object, "engineering_work_turn"));
+    arrival_turn.push_back(clock(world, object, "subsistence_arrival_turn"));
+    has_primary.push_back(!world.source.is_null(world.field(object, "primary_livelihood")));
+    Row employer = world.actors.employers[actor];
+    Row producer = employer == missing ? object : world.actors.objects[employer];
+    food_profession.push_back(world.source.string(world.source.field(world.field(producer, "output"), "name")) == "food");
+    Row pollution = world.attribute(world.regions.objects[world.actors.regions[actor]], "pollution_revolt_ids");
+    if (pollution != missing) {
+        Row items = world.source.field(world.resolve(pollution), "items");
+        for (uint32_t i = 0; i < world.source.nodes[items].count; ++i)
+            if (world.source.integer(world.source.child(items, i)) == world.actors.ids[actor]) withheld.back() = true;
+    }
+    available.push_back(0);
+    engineering.push_back(0);
+    main_work.push_back(0);
+    used.push_back(0);
+    assign_main.push_back(0);
+    farm_assignments.emplace_back();
+    saved_main_work.push_back(0);
 }
 double WorkAllocation::forecast_main_hours(Row actor, uint64_t turn) const {
     Row region = actor_regions.at(actor);

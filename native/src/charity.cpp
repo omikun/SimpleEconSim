@@ -44,6 +44,15 @@ Charity::Charity(World& world, const TurnSchedule& schedule) {
     members.reserve(world.actors.ids.size());
     ranked.reserve(world.actors.ids.size());
 }
+void Charity::append_actor(const World& world, Row actor) {
+    if (actor != corporate.size()) throw std::runtime_error("Charity actors must append in slot order");
+    Row object = world.actors.objects.at(actor);
+    corporate.push_back(world.flag(object, "is_corporation"));
+    eligible.push_back(!corporate.back() && !world.flag(object, "is_trader")
+        && !world.flag(object, "is_government") && world.flag(object, "alive"));
+    Row earnings = world.attribute(object, "retained_earnings");
+    retained.push_back(earnings == missing ? 0 : world.source.numeric(earnings));
+}
 void Charity::collect(World& world, BankSettlement& banks, Wealth& wealth, Nutrition& nutrition,
                        const ActorOrder& order, const InstitutionFood& food, size_t group, uint64_t turn) {
     auto& institution = institutions.at(group);

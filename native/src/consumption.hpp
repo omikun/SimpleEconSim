@@ -7,6 +7,7 @@ struct NonfoodUse { uint64_t actor; uint32_t good; double before, after; };
 class Consumption {
 public:
     explicit Consumption(World& world);
+    void append_actor(const World& world, Row actor);
     const std::vector<NonfoodUse>& consume_nonfood(World& world, Row actor, RandomCache& random);
     void save(World& world) const;
     void set_multiplier(Row actor, double value) { multipliers[actor] = value; }
