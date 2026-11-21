@@ -47,6 +47,7 @@ public:
     bool production_enabled = false;
     bool household_lifecycle_enabled = false;
     bool actor_table_dirty = false;
+    uint64_t turn = 0;
     Actors actors;
     Regions regions;
     std::vector<Row> bank_objects;

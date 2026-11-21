@@ -7,7 +7,7 @@
 namespace coc {
 MarketSales::MarketSales(const World& world) : regions(world.regions.objects.size()),
     economic_event_counts(regions.size()), native_sale_counts(regions.size()) {
-    refresh(world, world.source.integer(world.source.field(world.source.root, "turn")));
+    refresh(world, world.turn);
 }
 void MarketSales::refresh(const World& world, uint64_t turn) {
     for (Row region = 0; region < regions.size(); ++region) {
