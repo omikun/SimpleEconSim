@@ -61,8 +61,6 @@ TradeRoutes::TradeRoutes(World& state, Funds& accounts, InstitutionFood& public_
         Row good = world.resolve(world.source.child(values, i));
         goods.push_back(good);
     }
-    for (Row i = 0; i < world.actors.objects.size(); ++i)
-        actor_rows.emplace(world.actors.objects[i], i);
     try { collect_routes(); }
     catch (const std::exception& error) {
         throw std::runtime_error("Native route indexing failed: " + std::string(error.what()));
@@ -181,13 +179,7 @@ void TradeRoutes::repoint_traders(Row source_index) {
     Row neighbor_names = world.source.field(world.resolve(neighbors), "insertion_keys");
     if (!world.source.nodes[neighbor_names].count) return;
 
-    std::vector<Row> traders;
-    const auto actor_begin = world.regions.actor_offsets[source_index];
-    const auto actor_end = world.regions.actor_offsets[source_index + 1];
-    for (Row member = actor_begin; member < actor_end; ++member) {
-        Row actor = actor_order.rows[member], trader = world.actors.objects[actor];
-        if (world.actors.alive[actor] && world.flag(trader, "is_trader")) traders.push_back(trader);
-    }
+    const auto& traders = actor_order.traders_by_region[source_index];
     if (traders.empty()) return;
 
     Row routes_map = field_or_attribute(world, source, "routes");
@@ -265,7 +257,9 @@ void TradeRoutes::repoint_traders(Row source_index) {
     }
     if (best_destination == missing || best_good == missing) return;
     Row destination = world.reference(best_destination);
-    for (Row trader : traders) {
+    for (Row actor : traders) {
+        if (!world.actors.alive[actor]) continue;
+        Row trader = world.actors.objects[actor];
         world.set_attribute(trader, "destination_region", destination);
         world.set_attribute(trader, "trade_good", best_good);
     }
@@ -685,9 +679,9 @@ void TradeRoutes::resolve_parked(uint64_t turn) {
         region_indices.reserve(regions.size());
         for (Row i = 0; i < regions.size(); ++i)
             region_indices.emplace(text_or_empty(world, world.attribute(regions[i], "name")), i);
-        for (Row actor : actor_order.rows) {
+        for (const auto& traders : actor_order.traders_by_region) for (Row actor : traders) {
             Row trader = world.actors.objects[actor];
-            if (!world.actors.alive[actor] || !world.flag(trader, "is_trader")) continue;
+            if (!world.actors.alive[actor]) continue;
             Row buckets = items(world, field_or_attribute(world, trader, "parked_foreign"));
             if (buckets == missing || !world.source.nodes[buckets].count) continue;
             Row source_index = world.actors.regions[actor];
@@ -775,14 +769,11 @@ void TradeRoutes::settle_away_trader_food(uint64_t turn, RecordWriter& evidence)
             if (price <= 0) continue;
             const size_t destination_index = std::find(world.regions.objects.begin(),
                 world.regions.objects.end(), destination) - world.regions.objects.begin();
-            const auto source_begin = world.regions.actor_offsets[source_index];
-            const auto source_end = world.regions.actor_offsets[source_index + 1];
             const auto destination_begin = world.regions.actor_offsets[destination_index];
             const auto destination_end = world.regions.actor_offsets[destination_index + 1];
-            for (Row member = source_begin; member < source_end; ++member) {
-                Row trader_row = actor_order.rows[member];
+            for (Row trader_row : actor_order.traders_by_region[source_index]) {
                 Row trader = world.actors.objects[trader_row];
-                if (!world.flag(trader, "is_trader") ||
+                if (!world.actors.alive[trader_row] ||
                     text_or_empty(world, field_or_attribute(world, trader, "home_region")) !=
                     text_or_empty(world, world.attribute(source, "name"))) continue;
                 const size_t trader_cell = world.actors.inventory_offsets[trader_row] + food_index;
@@ -796,7 +787,7 @@ void TradeRoutes::settle_away_trader_food(uint64_t turn, RecordWriter& evidence)
                 for (Row seller_member = destination_begin; seller_member < destination_end && bought < to_buy; ++seller_member) {
                     Row seller_row = actor_order.rows[seller_member];
                     Row seller = world.actors.objects[seller_row];
-                    if (world.flag(seller, "is_trader") ||
+                    if (actor_order.is_trader(seller_row) ||
                         text_or_empty(world, good_property(world, world.field(seller, "output"), "name")) != "food") continue;
                     const size_t seller_cell = world.actors.inventory_offsets[seller_row] + food_index;
                     double seller_food = world.actors.inventory[seller_cell];
@@ -860,12 +851,9 @@ void TradeRoutes::post_exports(Row region_index, uint64_t turn, MarketResults* r
         Row carrier = gov == missing || world.source.is_null(gov) ? missing :
             field_or_attribute(world, gov, "agent");
         carrier = carrier == missing || world.source.is_null(carrier) ? missing : world.resolve(carrier);
-        auto begin = world.regions.actor_offsets[region_index];
-        auto end = world.regions.actor_offsets[region_index + 1];
-        for (Row member = begin; member < end; ++member) {
-            Row actor = actor_order.rows[member];
+        for (Row actor : actor_order.traders_by_region[region_index]) {
             Row trader = world.actors.objects[actor];
-            if (!world.flag(trader, "is_trader") || !world.actors.alive[actor]) continue;
+            if (!world.actors.alive[actor]) continue;
             Row destination = field_or_attribute(world, trader, "destination_region");
             Row route = missing;
             if (destination != missing && !world.source.is_null(destination)) {

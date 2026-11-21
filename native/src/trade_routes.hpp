@@ -38,7 +38,6 @@ private:
     const ActorOrder& actor_order;
     std::vector<Row> goods;
     std::unordered_map<Row, Row> shipment_goods;
-    std::unordered_map<Row, Row> actor_rows;
     std::vector<Row> routes;
     Row good_named(std::string_view name) const;
     Row shipment_good(Row good);

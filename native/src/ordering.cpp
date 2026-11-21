@@ -6,6 +6,12 @@ namespace coc {
 ActorOrder::ActorOrder(World& world) : rows(world.actors.ids.size()) {
     std::iota(rows.begin(), rows.end(), 0);
     births_by_parent.resize(rows.size());
+    trader_slot.resize(rows.size());
+    traders_by_region.resize(world.regions.objects.size());
+    for (Row actor = 0; actor < rows.size(); ++actor) {
+        trader_slot[actor] = world.flag(world.actors.objects[actor], "is_trader");
+        if (trader_slot[actor]) traders_by_region[world.actors.regions[actor]].push_back(actor);
+    }
     references.reserve(rows.size());
     for (Row object : world.regions.objects) {
         Row items = world.source.field(world.resolve(world.field(object, "agents")), "items");
@@ -29,6 +35,10 @@ void ActorOrder::shuffle_region(const World& world, Row region, Random& random) 
     auto end = world.regions.actor_offsets[region + 1];
     for (uint32_t count = end - begin; count > 1; --count)
         std::swap(rows[begin + count - 1], rows[begin + random.below(count)]);
+    auto& traders = traders_by_region[region];
+    traders.clear();
+    for (auto i = begin; i < end; ++i)
+        if (trader_slot[rows[i]]) traders.push_back(rows[i]);
 }
 void ActorOrder::save(World& world) const {
     for (Row region = 0; region < world.regions.objects.size(); ++region) {
