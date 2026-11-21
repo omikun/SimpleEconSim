@@ -538,6 +538,12 @@ void World::finalize_actor_appends(const std::vector<Row>& appended) {
         const Row company = attribute(actors.objects.at(actor), "company_owned");
         actors.company_owner_slots[actor] = company == missing || source.is_null(company)
             ? missing : actor_row(resolve(company));
+        const uint64_t id = actors.ids[actor];
+        for (Row farm = 0; farm < farms.objects.size(); ++farm) {
+            if (farms.operator_ids[farm] == id) farms.operators[farm] = actor;
+            if (farms.employer_present[farm] && !farms.employer_is_null[farm]
+                    && farms.employer_ids[farm] == id) farms.employers[farm] = actor;
+        }
     }
     if (!appended.empty()) rebuild_employee_index();
 }
