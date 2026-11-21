@@ -41,17 +41,6 @@ void cleanup_dead_employment(World& world, Row actor) {
     Row object = world.actors.objects[actor];
     const Row employer_slot = world.employer_slot(object);
     if (employer_slot == missing) return;
-    Row employer = world.actors.objects[employer_slot];
-    Row employees = world.attribute(employer, "employees");
-    if (employees != missing && !world.source.is_null(employees)) {
-        Row items = world.source.field(world.resolve(employees), "items");
-        std::vector<Row> retained;
-        for (uint32_t i = 0; i < world.source.nodes[items].count; ++i) {
-            Row employee = world.source.child(items, i);
-            if (world.resolve(employee) != object) retained.push_back(employee);
-        }
-        world.source.replace_children(items, retained);
-    }
     world.set_attribute(object, "employer", world.source.add_null());
 }
 double settle_estate(World& world, BankSettlement& banks, InstitutionFood& institutions,

@@ -417,9 +417,21 @@ size_t World::employee_count(Row actor) const {
 void World::rebuild_employee_index() {
     actors.employee_slots.clear();
     actors.employee_slots.resize(actors.ids.size());
+    std::vector<uint8_t> seen(actors.ids.size());
+    for (Row employer = 0; employer < actors.objects.size(); ++employer) {
+        const Row list = attribute(actors.objects[employer], "employees");
+        if (list == missing || source.is_null(list)) continue;
+        const Row items = source.field(resolve(list), "items");
+        for (uint32_t i = 0; i < source.nodes[items].count; ++i) {
+            const Row worker = actor_row(resolve(source.child(items, i)));
+            if (worker == missing || actors.employers[worker] != employer || seen[worker]) continue;
+            actors.employee_slots[employer].push_back(worker);
+            seen[worker] = 1;
+        }
+    }
     for (Row actor = 0; actor < actors.employers.size(); ++actor) {
         const Row employer = actors.employers[actor];
-        if (employer != missing) actors.employee_slots.at(employer).push_back(actor);
+        if (employer != missing && !seen[actor]) actors.employee_slots.at(employer).push_back(actor);
     }
 }
 void World::set_attribute(Row object, std::string_view name, Row value) {
@@ -475,6 +487,19 @@ void World::flush_actor_flags_to_graph() {
             write_attribute(*this, actors.objects[actor], "employer", employer);
         }
         actors.actor_state_dirty[actor] = 0;
+    }
+    for (Row employer = 0; employer < actors.objects.size(); ++employer) {
+        Row list = attribute(actors.objects[employer], "employees");
+        if (list == missing || source.is_null(list)) {
+            list = new_list({});
+            write_attribute(*this, actors.objects[employer], "employees", list);
+        }
+        const Row items = source.field(resolve(list), "items");
+        std::vector<Row> references;
+        references.reserve(actors.employee_slots[employer].size());
+        for (Row employee : actors.employee_slots[employer])
+            references.push_back(reference(actors.objects[employee]));
+        source.replace_children(items, references);
     }
 }
 }
