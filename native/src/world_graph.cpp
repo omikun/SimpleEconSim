@@ -594,6 +594,11 @@ void World::set_attribute(Row object, std::string_view name, Row value) {
         actors.trade_good_dirty[actor] = 1;
         return;
     }
+    if (actor != missing && name == "hungry_steps") {
+        actors.hungry_steps[actor] = source.is_null(value) ? 0 : source.numeric(value);
+        actors.hungry_steps_dirty[actor] = 1;
+        return;
+    }
     if (actor != missing && name == "employer") {
         Row employer = missing;
         if (!source.is_null(value)) {
@@ -734,6 +739,13 @@ void World::flush_actor_trade_goods_to_graph() {
         if (!actors.trade_good_dirty[actor]) continue;
         write_attribute(*this, actors.objects[actor], "trade_good", actors.trade_good_values[actor]);
         actors.trade_good_dirty[actor] = 0;
+    }
+}
+void World::flush_actor_hunger_to_graph() {
+    for (Row actor = 0; actor < actors.hungry_steps_dirty.size(); ++actor) {
+        if (!actors.hungry_steps_dirty[actor]) continue;
+        source.set_number(actors.hungry_steps_cells[actor], actors.hungry_steps[actor]);
+        actors.hungry_steps_dirty[actor] = 0;
     }
 }
 }

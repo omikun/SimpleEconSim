@@ -219,7 +219,7 @@ std::vector<Row> process_trader_conversions(World& world, const std::vector<Row>
             converted.push_back(actor);
             ++trader_count;
         } else if (!is_trader && !child && arbitrage
-                && (world.actors.cash[actor] < 20 || number(world, object, "hungry_steps") > 0)
+                && (world.actors.cash[actor] < 20 || world.actors.hungry_steps[actor] > 0)
                 && trader_count < max_traders && random.uniform() < .003) {
             make_trader(world, region_object, object);
             converted.push_back(actor);

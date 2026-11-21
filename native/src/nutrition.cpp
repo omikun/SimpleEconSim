@@ -9,7 +9,7 @@ namespace coc {
 namespace {
 constexpr std::array<std::string_view, NutritionCount> names = {
     "energy_reserve_kcal", "calorie_deficit_kcal",
-    "calorie_surplus_kcal", "last_calories_eaten", "hungry_steps"};
+    "calorie_surplus_kcal", "last_calories_eaten"};
 double rounded_appetite(double value) {
     // Both CPython round(x, 3) and the default C locale round the represented
     // binary double to the nearest decimal value, with ties to even.
@@ -120,7 +120,9 @@ const Meal* Nutrition::consume_person(World& world, Row actor, uint64_t turn) {
     columns[Deficit][actor] = std::max(0.0, -balance);
     columns[Surplus][actor] = std::max(0.0, balance);
     columns[EnergyReserve][actor] = std::min(160000.0, std::max(0.0, reserve_before + balance));
-    columns[Hunger][actor] = balance < 0 ? std::max(0.0, columns[Hunger][actor]) + (-balance) / need : 0.0;
+    world.actors.hungry_steps[actor] = balance < 0
+        ? std::max(0.0, world.actors.hungry_steps[actor]) + (-balance) / need : 0.0;
+    world.actors.hungry_steps_dirty[actor] = 1;
     hunger_memory[actor][memory_cursors[actor]] = columns[Deficit][actor] / need;
     memory_cursors[actor] = (memory_cursors[actor] + 1) % 32;
     memory_sizes[actor] = std::min(32U, memory_sizes[actor] + 1);

@@ -112,7 +112,7 @@ void produce_corporation_actor(World& world, RandomCache& random, const WorkAllo
         else if (working_machinery > 1) per_slot *= 1 + .4 * std::min(3.0, working_machinery - 1);
 
         const double inventory = world.actors.inventory[begin + good];
-        double chance = 1 / (1 + std::max(0.0, scalar(world, firm, "hungry_steps")) * .2);
+        double chance = 1 / (1 + std::max(0.0, world.actors.hungry_steps[firm_row]) * .2);
         if (output == "wood" && good < producer_count.size() && producer_count[good] > 0)
             chance *= std::min(1.0, recipe_number(world, recipe, "maxtotalprod")
                     / producer_count[good] / base);

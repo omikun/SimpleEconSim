@@ -200,6 +200,11 @@ Row World::append_actor_columns(Row region, Row person) {
     actors.remaining_cash_cells.push_back(remaining_cash);
     actors.remaining_cash_present.push_back(has_remaining_cash);
     actors.remaining_cash_dirty.push_back(0);
+    const Row hungry_steps = attribute(person, "hungry_steps");
+    require(hungry_steps != missing, "Missing nutrition field");
+    actors.hungry_steps.push_back(source.numeric(hungry_steps));
+    actors.hungry_steps_cells.push_back(hungry_steps);
+    actors.hungry_steps_dirty.push_back(0);
     const Row social_class = attribute(person, "social_class");
     Row social_name = social_class;
     if (social_class != missing && !source.is_null(social_class) && source.nodes[social_class].tag == 'o')

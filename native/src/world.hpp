@@ -42,6 +42,9 @@ struct Actors {
     std::vector<Row> remaining_cash_cells;
     std::vector<uint8_t> remaining_cash_present, remaining_cash_dirty;
     std::vector<uint8_t> social_classes, social_class_dirty;
+    std::vector<double> hungry_steps;
+    std::vector<Row> hungry_steps_cells;
+    std::vector<uint8_t> hungry_steps_dirty;
     std::vector<uint8_t> alive;
     std::vector<uint8_t> military;
     std::vector<uint8_t> company_owned;
@@ -133,6 +136,7 @@ public:
     void flush_actor_primary_livelihood_to_graph();
     void flush_actor_destinations_to_graph();
     void flush_actor_trade_goods_to_graph();
+    void flush_actor_hunger_to_graph();
     void flush_wallets_to_graph();
     void flush_actor_trade_inventory_to_graph();
     void mark_actor_trade_inventory_dirty(Row actor, uint32_t good, bool exported, bool floating = false);

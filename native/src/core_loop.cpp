@@ -450,6 +450,7 @@ void CoreLoop::save() {
     social.save(world);
     histories.save(world);
     nutrition.save(world);
+    world.flush_actor_hunger_to_graph();
     consumption.save(world);
     banks.save(world);
     order.save(world);
