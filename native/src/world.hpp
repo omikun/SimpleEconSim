@@ -84,6 +84,7 @@ enum ActorSocialClass : uint8_t {
     OtherSocialClass
 };
 enum ActorPayMode : uint8_t { PayModeMissing, PayModeNull, PayModeCash, PayModeScrip, PayModeOther };
+enum class RegionOpeningValue : uint8_t { CostOfLiving, FoodPrice, AllGoodsPrice };
 inline constexpr std::array<std::string_view, 8> actor_social_class_names = {
     "lord", "landlord", "industrialist", "petty_bourgeois", "proletarian",
     "serf", "tenant", "dispossessed"
@@ -99,6 +100,9 @@ struct Regions {
     std::vector<Row> objects;
     std::vector<Row> banks;
     std::vector<uint8_t> wilderness;
+    std::vector<double> cost_of_living, food_price, all_goods_price;
+    std::vector<Row> cost_of_living_cells, food_price_cells, all_goods_price_cells;
+    std::vector<uint8_t> opening_price_dirty;
     // Roster positions index this list; values are stable actor slots.
     std::vector<Row> actor_roster;
     std::vector<uint32_t> actor_offsets{0};
@@ -208,6 +212,9 @@ public:
     void set_attribute(Row object, std::string_view name, Row value);
     void set_actor_cash(Row actor, double value, bool floating = true);
     void change_actor_cash(Row actor, double amount);
+    double region_opening_value(Row region, RegionOpeningValue field) const;
+    void set_region_opening_value(Row region, RegionOpeningValue field, double value);
+    void flush_region_opening_values_to_graph();
     Row register_actor_runtime(Row region, Row actor);
     void finalize_actor_appends(const std::vector<Row>& actors);
     void rebuild_index();

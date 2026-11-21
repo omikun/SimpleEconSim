@@ -354,6 +354,20 @@ void World::index() {
         region_rows_by_object[tile] = region;
         region_rows_by_name.emplace(std::string(source.string(field(tile, "name"))), region);
         regions.wilderness.push_back(flag(tile, "wilderness"));
+        auto opening_value = [&](std::string_view name) {
+            Row cell = attribute(tile, name);
+            return std::pair<Row, double>{cell, cell == missing || source.is_null(cell) ? 0 : source.numeric(cell)};
+        };
+        auto [cost_cell, cost] = opening_value("cost_of_living");
+        auto [food_cell, food] = opening_value("food_price");
+        auto [all_cell, all] = opening_value("all_goods_price");
+        regions.cost_of_living_cells.push_back(cost_cell);
+        regions.food_price_cells.push_back(food_cell);
+        regions.all_goods_price_cells.push_back(all_cell);
+        regions.cost_of_living.push_back(cost);
+        regions.food_price.push_back(food);
+        regions.all_goods_price.push_back(all);
+        regions.opening_price_dirty.push_back(0);
         Row bank = field(field(tile, "_institutions"), "bank");
         if (source.is_null(bank)) {
             regions.banks.push_back(missing);

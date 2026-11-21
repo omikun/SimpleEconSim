@@ -24,6 +24,12 @@ std::string_view name_of(const World& world, Row value) {
     return name == missing ? std::string_view{} : world.source.string(name);
 }
 double number(const World& world, Row object, std::string_view key, double fallback = 0) {
+    const Row region = world.region_row(object);
+    if (region != missing) {
+        if (key == "cost_of_living") return world.region_opening_value(region, RegionOpeningValue::CostOfLiving);
+        if (key == "food_price") return world.region_opening_value(region, RegionOpeningValue::FoodPrice);
+        if (key == "all_goods_price") return world.region_opening_value(region, RegionOpeningValue::AllGoodsPrice);
+    }
     Row value = world.attribute(object, key);
     return value == missing || world.source.is_null(value) ? fallback : world.source.numeric(value);
 }
