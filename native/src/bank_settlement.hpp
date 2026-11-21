@@ -30,6 +30,7 @@ public:
                       double policy_limit, uint64_t turn, Row region = missing);
     double loan_due(World& world, Row borrower) const;
     double loan_interest_due(World& world, Row borrower) const;
+    double loan_principal(Row borrower) const;
     double repay_loans(World& world, Row bank, Row borrower, double* interest_paid = nullptr,
                        Row region = missing, uint64_t turn = 0);
     double service_public_debt(World& world, Row bank, Row borrower, Row region, uint64_t turn);

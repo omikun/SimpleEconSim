@@ -5,7 +5,7 @@
 namespace coc {
 class Wealth {
 public:
-    explicit Wealth(World& world);
+    Wealth(World& world, const BankSettlement& banks);
     void append_actor(const World& world, Row actor);
     double value(World& world, const BankSettlement& banks, Row actor);
     void clear_region(const World& world, Row region);
@@ -13,5 +13,6 @@ public:
     std::vector<double> cached;
 private:
     std::vector<double> prices, loan_principles;
+    const BankSettlement& banks;
 };
 }
