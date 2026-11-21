@@ -329,14 +329,12 @@ void InstitutionFood::release_emergency_food(World& world, Nutrition& nutrition,
     double meal_gap = 0;
     for (Row position = world.regions.actor_offsets[row]; position < world.regions.actor_offsets[row + 1]; ++position) {
         Row actor = world.regions.actor_roster[position];
-        Row object = world.actors.objects[actor];
         if (!world.actors.alive[actor] || world.has_actor_role(actor, CorporationRole)
             || world.has_actor_role(actor, GovernmentRole) || world.actors.military[actor]) continue;
         ++residents;
-        Row emergency = world.attribute(object, "emergency_food_units");
-        double emergency_units = emergency == missing ? 0 : std::max(0.0, world.source.numeric(emergency));
         double available = std::max(0.0, nutrition.food_units(world, actor)) +
-                           std::max(0.0, nutrition.prepared_units(world, actor)) + emergency_units;
+                           std::max(0.0, nutrition.prepared_units(world, actor)) +
+                           std::max(0.0, world.actors.emergency_food_units[actor]);
         meal_gap += std::max(0.0, std::ceil(nutrition.appetite(actor) - available));
     }
     double gap = std::max(0.0, meal_gap - region.food);
