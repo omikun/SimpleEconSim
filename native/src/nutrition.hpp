@@ -4,7 +4,7 @@
 #include <algorithm>
 
 namespace coc {
-enum NutritionField { EnergyReserve, Deficit, Surplus, CaloriesEaten, Hunger, NutritionCount };
+enum NutritionField { EnergyReserve, Deficit, Surplus, CaloriesEaten, NutritionCount };
 struct Meal {
     uint64_t actor_id;
     uint32_t region;
@@ -20,7 +20,7 @@ public:
     const std::vector<Meal>& consume(World& world, uint64_t turn);
     void save(World& world) const;
     void refresh_trade_inventory(const World& world, Row actor);
-    double hunger(Row actor) const { return columns[Hunger][actor]; }
+    double hunger(Row actor) const { return world.actors.hungry_steps[actor]; }
     double reserve(Row actor) const { return columns[EnergyReserve][actor]; }
     double deficit(Row actor) const { return columns[Deficit][actor]; }
     double baseline_need(Row actor) const { return world.actors.calorie_need_kcal[actor]; }

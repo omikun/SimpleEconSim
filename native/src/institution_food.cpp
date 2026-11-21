@@ -567,10 +567,8 @@ void InstitutionFood::provide_aid(World& world, Nutrition& nutrition, const Acto
                 && nutrition.food_units(world, actor) < nutrition.appetite(actor)) needy.push_back(actor);
         }
         std::stable_sort(needy.begin(), needy.end(), [&](Row a, Row b) {
-            Row ah = world.attribute(world.actors.objects[a], "hungry_steps");
-            Row bh = world.attribute(world.actors.objects[b], "hungry_steps");
-            double av = ah == missing ? 0 : world.source.numeric(ah);
-            double bv = bh == missing ? 0 : world.source.numeric(bh);
+            const double av = world.actors.hungry_steps[a];
+            const double bv = world.actors.hungry_steps[b];
             if (av != bv) return av > bv;
             if (nutrition.reserve(a) != nutrition.reserve(b)) return nutrition.reserve(a) < nutrition.reserve(b);
             if (nutrition.food_units(world, a) != nutrition.food_units(world, b))
