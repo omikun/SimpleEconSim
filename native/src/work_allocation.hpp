@@ -25,7 +25,7 @@ public:
 private:
     std::vector<double> birth, founding_age, health, engineering_share, travel, workday;
     std::vector<uint64_t> engineering_turn, arrival_turn;
-    std::vector<uint8_t> human, child, excluded, withheld, has_primary, food_profession;
+    std::vector<uint8_t> human, excluded, withheld, has_primary, food_profession;
     std::vector<double> available, engineering, main_work, used;
     std::vector<std::unordered_map<std::string, double>> farm_assignments;
     std::vector<std::unordered_map<Row, Row>> farm_operators;
