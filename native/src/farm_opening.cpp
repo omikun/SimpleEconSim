@@ -99,8 +99,6 @@ FarmOpening::FarmOpening(World& world) : food(commodity(world, "food")) {
     for (Row actor = 0; actor < world.actors.objects.size(); ++actor) {
         Row object = world.actors.objects[actor];
         human.push_back(world.flag(object, "alive") && !world.flag(object, "is_corporation") && !world.flag(object, "is_government"));
-        birth.push_back(source.numeric(world.field(object, "birth_round")));
-        founding_age.push_back(number(world, object, "founding_age_offset", 0));
         assigned.push_back(text(world, object, "assigned_plot_id"));
         profession.push_back(world.actor_output(actor));
     }
@@ -111,8 +109,6 @@ void FarmOpening::append_actor_state(World& world) {
     const size_t first = human.size();
     if (first >= count) return;
     human.resize(count);
-    birth.resize(count);
-    founding_age.resize(count);
     assigned.resize(count);
     profession.resize(count);
     field_access.resize(count, 0.0);
@@ -120,8 +116,6 @@ void FarmOpening::append_actor_state(World& world) {
         Row object = world.actors.objects[actor];
         human[actor] = world.actors.alive[actor] && !world.flag(object, "is_corporation")
             && !world.flag(object, "is_government");
-        birth[actor] = source.numeric(world.field(object, "birth_round"));
-        founding_age[actor] = number(world, object, "founding_age_offset", 0);
         assigned[actor] = text(world, object, "assigned_plot_id");
 
         Row output = world.actor_output(actor);
@@ -194,7 +188,10 @@ void FarmOpening::settle_succession(World& world, const ActorOrder& order,
                         || world.flag(object, "is_corporation")) return;
                 Row parent = world.attribute(object, "parent");
                 if (parent == missing || source.is_null(parent) || world.resolve(parent) != former) return;
-                double birth_turn = source.numeric(world.field(object, "birth_round"));
+                Row actor_slot = world.actor_row(object);
+                double birth_turn = actor_slot == missing
+                    ? source.numeric(world.field(object, "birth_round"))
+                    : world.actors.birth_round[actor_slot];
                 uint64_t candidate_id = source.integer(world.field(object, "id"));
                 if (successor == missing || birth_turn < oldest_birth_turn
                         || (birth_turn == oldest_birth_turn && candidate_id < successor_id)) {
@@ -323,9 +320,10 @@ void FarmOpening::ensure_operations(World& world, uint64_t turn) {
         for (Row position = world.regions.actor_offsets[plot.region];
              position < world.regions.actor_offsets[plot.region + 1]; ++position) {
             Row actor = world.regions.actor_roster[position];
-            double elapsed = std::max(0.0, double(turn) - birth[actor]);
-            double age = world.has_actor_role(actor, NativeChildRole) ? elapsed : birth[actor] < 0 ? double(turn) - birth[actor]
-                : (founding_age[actor] > 0 ? founding_age[actor] : 22) + elapsed;
+            const double born = world.actors.birth_round[actor];
+            double elapsed = std::max(0.0, double(turn) - born);
+            double age = world.has_actor_role(actor, NativeChildRole) ? elapsed : born < 0 ? double(turn) - born
+                : (world.actors.founding_age_offset[actor] > 0 ? world.actors.founding_age_offset[actor] : 22) + elapsed;
             const uint64_t id = world.actors.ids[actor];
             const bool tenant = std::find(plot.tenants.begin(), plot.tenants.end(), id) != plot.tenants.end();
             if (human[actor] && !world.has_actor_role(actor, LordRole) && age >= 14 && field_access[actor] > 0
@@ -370,9 +368,11 @@ void FarmOpening::initialize(World& world, uint64_t turn, const Water& allocatio
         auto region = plot.region;
         for (auto position = world.regions.actor_offsets[region]; position < world.regions.actor_offsets[region + 1]; ++position) {
             auto actor = world.regions.actor_roster[position];
-            double elapsed = std::max(0.0, turn - birth[actor]);
+            const double born = world.actors.birth_round[actor];
+            double elapsed = std::max(0.0, turn - born);
             double age = world.has_actor_role(actor, NativeChildRole) ? elapsed
-                : birth[actor] < 0 ? turn - birth[actor] : (founding_age[actor] > 0 ? founding_age[actor] : 22) + elapsed;
+                : born < 0 ? turn - born : (world.actors.founding_age_offset[actor] > 0
+                    ? world.actors.founding_age_offset[actor] : 22) + elapsed;
             bool tenant = std::find(plot.tenants.begin(), plot.tenants.end(), world.actors.ids[actor]) != plot.tenants.end();
             if (human[actor] && !world.has_actor_role(actor, LordRole) && age >= 14 && field_access[actor] > 0
                     && plot.tenure != "ENCLOSED" && (assigned[actor] == plot.id || tenant)) candidates.push_back(actor);

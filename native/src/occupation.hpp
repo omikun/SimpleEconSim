@@ -13,7 +13,6 @@ public:
 private:
     struct Entry { Row actor; uint64_t turn; std::string old_name, new_name; };
     std::vector<uint8_t> eligible, entered;
-    std::vector<double> birth, offset;
     std::vector<std::string> prior;
     std::vector<Entry> events;
 };

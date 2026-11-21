@@ -164,7 +164,7 @@ std::vector<Row> process_trader_exits(World& world, Row region, uint64_t turn) {
         const double previous = number(world, object, "_trader_revenue_check");
         write_number(world, object, "_trader_revenue_check", revenue);
         context = "read trader age";
-        const double age = double(turn) - world.source.numeric(world.field(object, "birth_round"));
+        const double age = double(turn) - world.actors.birth_round[actor];
         if (age < 40) continue;
         context = "value committed inventory";
         const double benchmark = cost_of_living + .02 * committed_goods(world, object);
@@ -212,7 +212,7 @@ std::vector<Row> process_trader_conversions(World& world, const std::vector<Row>
         const bool parent_trader = parent != missing && !world.source.is_null(parent)
             && world.flag(world.resolve(parent), "is_trader");
         const bool child = world.flag(object, "is_native_child")
-            && double(turn) - number(world, object, "birth_round") < 14;
+            && double(turn) - world.actors.birth_round[actor] < 14;
         if (parent_trader && !is_trader && !child && trader_count < max_traders
                 && random.uniform() < .5) {
             make_trader(world, region_object, object);

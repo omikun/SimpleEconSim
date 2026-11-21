@@ -169,17 +169,9 @@ InstitutionFood::InstitutionFood(World& world, Funds& accounts) : funds(accounts
         bind_unmapped_stock(charity_unmapped_milli, region.charity, region.charitable_food);
         bind_unmapped_stock(government_unmapped_milli, region.government, region.food);
     }
-    for (Row object : world.actors.objects) {
-        birth_turns.push_back(source.numeric(world.field(object, "birth_round")));
-    }
     selected.reserve(world.actors.ids.size());
     young.reserve(world.actors.ids.size());
     flows.reserve(world.actors.ids.size() * 2);
-}
-void InstitutionFood::append_actor(const World& world, Row actor) {
-    if (actor != birth_turns.size()) throw std::runtime_error("Institution food actors must append in slot order");
-    Row object = world.actors.objects.at(actor);
-    birth_turns.push_back(world.source.numeric(world.field(object, "birth_round")));
 }
 std::optional<PublicFoodOrder> InstitutionFood::food_market_order(World& world, BankSettlement& banks,
                                                                  Row row, double desired,
@@ -608,7 +600,7 @@ void InstitutionFood::provide_aid(World& world, Nutrition& nutrition, const Acto
         Row actor = order.rows[i];
         if (world.has_actor_role(actor, CorporationRole) || world.has_actor_role(actor, GovernmentRole)) continue;
         if (nutrition.hunger(actor) > 0) selected.push_back(actor);
-        if (world.has_actor_role(actor, NativeChildRole) && turn - birth_turns[actor] <= region.child_age
+        if (world.has_actor_role(actor, NativeChildRole) && turn - world.actors.birth_round[actor] <= region.child_age
             && nutrition.hunger(actor) == 0) young.push_back(actor);
     }
     for (Row actor : young) {
@@ -642,7 +634,7 @@ void InstitutionFood::provide_aid(World& world, Nutrition& nutrition, const Acto
             || !world.actors.alive[actor] || world.actors.military[actor]) continue;
         if (nutrition.hunger(actor) > 0) selected.push_back(actor);
         // Charity uses Agent.age(), unlike the occupation lifecycle clock.
-        if (turn - birth_turns[actor] <= 10 && nutrition.hunger(actor) == 0) young.push_back(actor);
+        if (turn - world.actors.birth_round[actor] <= 10 && nutrition.hunger(actor) == 0) young.push_back(actor);
     }
     auto count = std::max<size_t>(1, selected.size() / 3);
     if (selected.size() > count) { shuffle(selected, random); selected.resize(count); }

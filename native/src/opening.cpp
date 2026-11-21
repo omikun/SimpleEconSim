@@ -54,7 +54,6 @@ Opening::Opening(World& world) {
         Row object = world.actors.objects[row];
         if (world.flag(object, "is_native_child")) {
             child_rows.push_back(row);
-            birth_turns.push_back(source.numeric(world.field(object, "birth_round")));
             dependent_needs.emplace_back(row, 0);
         }
     }
@@ -63,7 +62,6 @@ void Opening::append_actor(const World& world, Row actor) {
     Row object = world.actors.objects.at(actor);
     if (!world.flag(object, "is_native_child")) return;
     child_rows.push_back(actor);
-    birth_turns.push_back(world.source.numeric(world.field(object, "birth_round")));
     dependent_needs.emplace_back(actor, 0);
 }
 void Opening::advance(World& world, uint64_t current_turn) {
@@ -91,7 +89,7 @@ void Opening::advance(World& world, uint64_t current_turn) {
     }
     for (size_t i = 0; i < child_rows.size(); ++i) {
         if (!world.actors.alive[child_rows[i]]) continue;
-        double age = turn - birth_turns[i];
+        double age = turn - world.actors.birth_round[child_rows[i]];
         dependent_needs[i].second = age < 5 ? 1000 : age < 14 ? 1500 : 2000;
         world.set_attribute(world.actors.objects[child_rows[i]], "calorie_need_kcal",
                             world.source.add_number(dependent_needs[i].second));

@@ -68,8 +68,8 @@ MarketOutlook household_credit_outlook(World& world, const BankSettlement& banks
                                        Row actor, uint64_t turn, double food_price, const MarketSales* sales) {
     Row object = world.actors.objects.at(actor), region = world.actors.regions[actor];
     if (world.flag(object, "is_corporation")) return {false, false, 0};
-    double birth = number(world, object, "birth_round"), elapsed = std::max(0.0, double(turn) - birth);
-    double offset = number(world, object, "founding_age_offset");
+    double birth = world.actors.birth_round[actor], elapsed = std::max(0.0, double(turn) - birth);
+    double offset = world.actors.founding_age_offset[actor];
     double age = world.flag(object, "is_native_child") ? elapsed :
                  birth < 0 ? std::max(0.0, double(turn) - birth) : (offset > 0 ? offset : 22) + elapsed;
     Row social = world.attribute(object, "social_class");

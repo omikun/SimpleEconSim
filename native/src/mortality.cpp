@@ -203,7 +203,7 @@ bool Mortality::attempt(Row region, Row actor_row, uint64_t turn,
     if (!starved) {
         static constexpr double age_risk[] = {.0002, .0003, .0007, .0013, .0025,
                                                .006, .013, .027, .06, .13};
-        const double age = std::max(0.0, double(turn) - number(world, object, "birth_round"));
+        const double age = std::max(0.0, double(turn) - world.actors.birth_round[actor_row]);
         const size_t band = std::min<size_t>(size_t(age / 15.0), std::size(age_risk) - 1);
         double probability = age_risk[band];
         Row institution = world.field(world.regions.objects[region], "_institutions");

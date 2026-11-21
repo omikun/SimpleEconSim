@@ -16,7 +16,6 @@ private:
     struct Prices { double food, wood, furniture, multiplier; };
     std::vector<Prices> prices;
     std::vector<Row> child_rows;
-    std::vector<double> birth_turns;
     uint64_t turn = 0;
     double anomaly = 0, climate_cost = 1, yield = 1;
     bool warm = false, cold = false;
