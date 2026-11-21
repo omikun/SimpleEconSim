@@ -547,6 +547,13 @@ void World::set_attribute(Row object, std::string_view name, Row value) {
         set_actor_cash(actor, amount, floating);
         return;
     }
+    const Row region = region_row(object);
+    if (region != missing && (name == "cost_of_living" || name == "food_price" || name == "all_goods_price")) {
+        const double amount = source.numeric(value);
+        set_region_opening_value(region, name == "cost_of_living" ? RegionOpeningValue::CostOfLiving
+            : name == "food_price" ? RegionOpeningValue::FoodPrice : RegionOpeningValue::AllGoodsPrice, amount);
+        return;
+    }
     if (actor != missing && name == "calorie_need_kcal") {
         actors.calorie_need_kcal[actor] = source.numeric(value);
         actors.calorie_need_dirty[actor] = 1;
@@ -673,6 +680,53 @@ void World::set_actor_cash(Row actor, double value, bool floating) {
 void World::change_actor_cash(Row actor, double amount) {
     actors.cash.at(actor) += amount;
     actors.cash_floating.at(actor) = 1;
+}
+
+double World::region_opening_value(Row region, RegionOpeningValue field) const {
+    switch (field) {
+        case RegionOpeningValue::CostOfLiving: return regions.cost_of_living.at(region);
+        case RegionOpeningValue::FoodPrice: return regions.food_price.at(region);
+        case RegionOpeningValue::AllGoodsPrice: return regions.all_goods_price.at(region);
+    }
+    throw std::out_of_range("Invalid region opening value");
+}
+
+void World::set_region_opening_value(Row region, RegionOpeningValue field, double value) {
+    switch (field) {
+        case RegionOpeningValue::CostOfLiving:
+            regions.cost_of_living.at(region) = value;
+            regions.opening_price_dirty.at(region) |= 1;
+            return;
+        case RegionOpeningValue::FoodPrice:
+            regions.food_price.at(region) = value;
+            regions.opening_price_dirty.at(region) |= 2;
+            return;
+        case RegionOpeningValue::AllGoodsPrice:
+            regions.all_goods_price.at(region) = value;
+            regions.opening_price_dirty.at(region) |= 4;
+            return;
+    }
+    throw std::out_of_range("Invalid region opening value");
+}
+
+void World::flush_region_opening_values_to_graph() {
+    static constexpr std::array<std::string_view, 3> names{"cost_of_living", "food_price", "all_goods_price"};
+    for (Row region = 0; region < regions.objects.size(); ++region) {
+        const uint8_t dirty = regions.opening_price_dirty[region];
+        if (!dirty) continue;
+        for (uint8_t i = 0; i < 3; ++i) {
+            if (!(dirty & (1 << i))) continue;
+            Row* cell = i == 0 ? &regions.cost_of_living_cells[region]
+                : i == 1 ? &regions.food_price_cells[region] : &regions.all_goods_price_cells[region];
+            const double value = i == 0 ? regions.cost_of_living[region]
+                : i == 1 ? regions.food_price[region] : regions.all_goods_price[region];
+            if (*cell == missing) {
+                write_attribute(*this, regions.objects[region], names[i], source.add_number(value));
+                *cell = attribute(regions.objects[region], names[i]);
+            } else source.set_number(*cell, value);
+        }
+        regions.opening_price_dirty[region] = 0;
+    }
 }
 void World::flush_actor_flags_to_graph() {
     static constexpr std::array<std::pair<std::string_view, uint8_t>, 6> fields{{

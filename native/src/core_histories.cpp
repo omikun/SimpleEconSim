@@ -70,7 +70,7 @@ CoreHistories::CoreHistories(World& world, const TurnSchedule& schedule) {
         Row pending_infants = world.attribute(object, "infant_fatalities_this_turn");
         if (pending_infants != missing) region.pending_infants = source.integer(pending_infants);
         region.faction_support = bind("faction_support_log"); region.faction_grievance = bind("faction_grievance_log");
-        region.initial_cost = source.numeric(world.field(object, "cost_of_living"));
+        region.initial_cost = world.region_opening_value(row, RegionOpeningValue::CostOfLiving);
         region.workday = source.numeric(world.field(object, "workday_cap"));
         if (region.active) {
             Row factions = world.field(world.field(object, "factions"), "factions");

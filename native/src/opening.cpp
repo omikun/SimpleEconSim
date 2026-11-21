@@ -96,15 +96,11 @@ void Opening::advance(World& world, uint64_t current_turn) {
     }
 }
 void Opening::publish_prices(World& world, Row row) const {
-    Row object = world.regions.objects[row];
     const auto& price = prices[row];
-    for (auto [key, value] : {std::pair{"cost_of_living", costs[row]},
-                              std::pair{"food_price", price.food},
-                              std::pair{"all_goods_price", price.food + price.wood + price.furniture}}) {
-        Row cell = world.attribute(object, key);
-        if (cell == missing) number(world, object, key, value);
-        else world.source.set_number(cell, value);
-    }
+    world.set_region_opening_value(row, RegionOpeningValue::CostOfLiving, costs[row]);
+    world.set_region_opening_value(row, RegionOpeningValue::FoodPrice, price.food);
+    world.set_region_opening_value(row, RegionOpeningValue::AllGoodsPrice,
+                                   price.food + price.wood + price.furniture);
 }
 
 void Opening::save(World& world, const std::vector<uint8_t>* active_regions, bool preserve_food_purchased) const {
@@ -132,6 +128,7 @@ void Opening::save(World& world, const std::vector<uint8_t>* active_regions, boo
              : cold ? "Colder seasons and torrential rains cause crop blights, rotting harvests, and famine vulnerability."
              : "Balanced climatic conditions with standard seasonal variability.");
     }
+    world.flush_region_opening_values_to_graph();
     for (Row row = 0; row < world.actors.ids.size(); ++row) {
         if (!world.actors.alive[row]) continue;
         Row object = world.actors.objects[row];

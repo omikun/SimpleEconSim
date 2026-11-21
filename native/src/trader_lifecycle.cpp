@@ -6,6 +6,12 @@
 namespace coc {
 namespace {
 double number(const World& world, Row object, std::string_view name, double fallback = 0) {
+    const Row region = world.region_row(object);
+    if (region != missing) {
+        if (name == "cost_of_living") return world.region_opening_value(region, RegionOpeningValue::CostOfLiving);
+        if (name == "food_price") return world.region_opening_value(region, RegionOpeningValue::FoodPrice);
+        if (name == "all_goods_price") return world.region_opening_value(region, RegionOpeningValue::AllGoodsPrice);
+    }
     Row value = world.attribute(object, name);
     return value == missing || world.source.is_null(value) ? fallback : world.source.numeric(value);
 }

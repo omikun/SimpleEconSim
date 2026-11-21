@@ -604,7 +604,7 @@ void InstitutionFood::provide_aid(World& world, Nutrition& nutrition, const Acto
         flows.push_back({"child_food_aid", row, actor, 1});
     }
     if (region.food > 0 && !selected.empty()) {
-        double price = world.source.numeric(world.field(world.regions.objects[row], "food_price"));
+        double price = world.region_opening_value(row, RegionOpeningValue::FoodPrice);
         double excess_cash = std::max(0.0, funds.cash(region.treasury) - region.reserve_target * price);
         double surplus = region.food + excess_cash / std::max(0.01, price);
         double capacity = std::max(1.0, selected.size() * region.max_coverage);
@@ -647,7 +647,7 @@ void InstitutionFood::distribute_welfare(World& world, Nutrition& nutrition, con
     if (region.government == missing) return;
     Row tile = world.regions.objects[row];
     auto& source = world.source;
-    double price = source.numeric(world.field(tile, "food_price"));
+    double price = world.region_opening_value(row, RegionOpeningValue::FoodPrice);
     double reserve = region.reserve_target * price * 2;
     double excess = std::max(0.0, funds.cash(region.treasury) - reserve);
     if (excess <= 0) return;
