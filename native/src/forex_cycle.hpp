@@ -16,8 +16,13 @@ private:
     const ActorOrder& actor_order;
     std::vector<Row> actor_row_by_object, region_row_by_object;
     std::unordered_map<std::string, Row> region_by_name;
+    std::vector<std::string> currency_names;
+    std::unordered_map<std::string, Row> currency_rows;
+    std::vector<std::vector<double>> wallet_balances;
     Row actor_row(Row object) const;
     Row region_row(Row object) const;
+    Row ensure_currency_row(std::string_view currency);
+    void load_wallets();
     Row get(Row object, std::string_view key) const;
     double number(Row object, std::string_view key, double fallback = 0) const;
     void set(Row object, std::string_view key, Row value);
