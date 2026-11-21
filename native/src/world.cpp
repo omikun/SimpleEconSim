@@ -195,6 +195,7 @@ Row World::append_actor_columns(Row region, Row person) {
     actors.military.push_back(flag(person, "military_unit_id"));
     const Row company = attribute(person, "company_owned");
     actors.company_owned.push_back(company != missing && !source.is_null(company));
+    actors.company_owner_slots.push_back(missing);
     const Row livelihood = field(person, "primary_livelihood");
     actors.has_primary_livelihood.push_back(livelihood != missing && !source.is_null(livelihood));
     actors.primary_livelihood_dirty.push_back(0);
@@ -361,6 +362,11 @@ void World::index() {
             require(actors.employers[actor] != missing, "Employer outside world actor table");
         }
     }
+    for (Row actor = 0; actor < actors.objects.size(); ++actor) {
+        Row company = attribute(actors.objects[actor], "company_owned");
+        if (company != missing && !source.is_null(company))
+            actors.company_owner_slots[actor] = actor_row(resolve(company));
+    }
     rebuild_employee_index();
 }
 void World::append_agent(Row region, Row agent) {
@@ -397,6 +403,11 @@ std::vector<Row> World::sync_actor_roster_from_graph() {
         const Row employer = field(actors.objects[actor], "employer");
         actors.employers[actor] = employer == missing || source.is_null(employer)
             ? missing : actor_row(resolve(employer));
+    }
+    for (Row actor : appended) {
+        const Row company = attribute(actors.objects[actor], "company_owned");
+        actors.company_owner_slots[actor] = company == missing || source.is_null(company)
+            ? missing : actor_row(resolve(company));
     }
     if (!appended.empty()) rebuild_employee_index();
     return appended;

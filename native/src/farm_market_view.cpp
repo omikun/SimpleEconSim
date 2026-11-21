@@ -8,10 +8,8 @@ FarmMarketView::FarmMarketView(const World& world, const FarmOpening& farms, uin
     seed_gaps.resize(world.actors.ids.size());
     reserves.resize(world.actors.ids.size(), 1);
     std::unordered_map<uint64_t, Row> by_id;
-    std::unordered_map<Row, Row> by_object;
     for (Row actor = 0; actor < world.actors.ids.size(); ++actor) {
         by_id.emplace(world.actors.ids[actor], actor);
-        by_object.emplace(world.actors.objects[actor], actor);
     }
     for (Row region = 0; region < world.regions.objects.size(); ++region) {
         Row tile = world.regions.objects[region];
@@ -49,15 +47,10 @@ FarmMarketView::FarmMarketView(const World& world, const FarmOpening& farms, uin
                 reserves[actor] = until;
             if (!operable || open_crop || !(phase == 8 || phase == 9 || phase == 0 || phase == 1)) continue;
             Row funder = actor;
-            Row company = world.attribute(world.actors.objects[actor], "company_owned");
-            if (company != missing && !source.is_null(company)) {
-                Row object = world.resolve(company), company_row = world.actor_row(object);
-                if (company_row != missing && world.actor_output(company_row) == world.commodity_id("food") &&
-                    !world.actors.business_closed[company_row]) {
-                    auto owner = by_object.find(object);
-                    if (owner == by_object.end()) continue;
-                    funder = owner->second;
-                }
+            const Row company = world.actors.company_owner_slots[actor];
+            if (company != missing && world.actor_output(company) == world.commodity_id("food") &&
+                !world.actors.business_closed[company]) {
+                funder = company;
             }
             Row grain = world.dictionary_find(farm, "food_milli");
             double stock = grain == missing ? 0 : source.numeric(grain) / 1000.0;
