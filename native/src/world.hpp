@@ -40,6 +40,7 @@ struct Actors {
     std::vector<uint8_t> alive;
     std::vector<uint8_t> military;
     std::vector<uint8_t> company_owned;
+    std::vector<Row> company_owner_slots;
     std::vector<uint8_t> has_primary_livelihood, primary_livelihood_dirty;
     std::vector<uint8_t> business_closed, in_workhouse;
     std::vector<uint8_t> work_withheld;

@@ -183,12 +183,9 @@ Row operating_company(World& world, Row actor) {
     if (world.has_actor_role(actor, CorporationRole) && !world.actors.business_closed[actor]) {
         if (world.actor_output(actor) == world.commodity_id("food")) return world.actors.objects[actor];
     }
-    Row company = world.attribute(world.actors.objects[actor], "company_owned");
-    if (company == missing || world.source.is_null(company)) return missing;
-    company = world.resolve(company);
-    Row company_row = world.actor_row(company);
+    const Row company_row = world.actors.company_owner_slots[actor];
     return company_row != missing && world.actor_output(company_row) == world.commodity_id("food")
-            && !world.actors.business_closed[company_row] ? company : missing;
+            && !world.actors.business_closed[company_row] ? world.actors.objects[company_row] : missing;
 }
 
 double season_growth(uint32_t phase) {
