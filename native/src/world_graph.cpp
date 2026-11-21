@@ -556,6 +556,19 @@ void World::set_attribute(Row object, std::string_view name, Row value) {
         actors.remaining_cash_dirty[actor] = 1;
         return;
     }
+    if (actor != missing && name == "social_class") {
+        const auto label = source.is_null(value) ? std::string_view{} : source.string(value);
+        uint8_t social = UnsetSocialClass;
+        if (label == "constable") social = ConstableClass;
+        else {
+            for (uint8_t i = 0; i < actor_social_class_names.size(); ++i)
+                if (label == actor_social_class_names[i]) { social = i; break; }
+            if (!label.empty() && social == UnsetSocialClass) social = OtherSocialClass;
+        }
+        actors.social_classes[actor] = social;
+        actors.social_class_dirty[actor] = 1;
+        return;
+    }
     if (actor != missing && name == "employer") {
         Row employer = missing;
         if (!source.is_null(value)) {
@@ -655,6 +668,21 @@ void World::flush_actor_remaining_cash_to_graph() {
             actors.remaining_cash_cells[actor] = attribute(actors.objects[actor], "remainingCash");
         } else source.set_number(cell, actors.remaining_cash[actor]);
         actors.remaining_cash_dirty[actor] = 0;
+    }
+}
+void World::flush_actor_social_classes_to_graph() {
+    for (Row actor = 0; actor < actors.social_class_dirty.size(); ++actor) {
+        if (!actors.social_class_dirty[actor]) continue;
+        const uint8_t value = actors.social_classes[actor];
+        if (value < actor_social_class_names.size())
+            write_attribute(*this, actors.objects[actor], "social_class", source.add_text(actor_social_class_names[value]));
+        else if (value == ConstableClass)
+            write_attribute(*this, actors.objects[actor], "social_class", source.add_text("constable"));
+        else if (value == OtherSocialClass)
+            write_attribute(*this, actors.objects[actor], "social_class", source.add_text("other"));
+        else
+            write_attribute(*this, actors.objects[actor], "social_class", source.add_null());
+        actors.social_class_dirty[actor] = 0;
     }
 }
 }
