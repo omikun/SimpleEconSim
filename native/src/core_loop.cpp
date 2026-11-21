@@ -67,7 +67,7 @@ double CoreLoop::buy_public_food(Row region, double price, const FarmMarketView&
 
 CoreLoop::CoreLoop(World& state, bool market_preview) : world(state), random(world), cache(world, random),
     opening(world), nutrition(world), consumption(world), order(world), schedule(world),
-    funds(world), banks(world, funds), institutions(world, funds), water(world), farms(world), crops(world), households(world), wealth(world),
+    funds(world), banks(world, funds), institutions(world, funds), water(world), farms(world), crops(world), households(world), wealth(world, banks),
     reproduction(world, random, cache, nutrition, funds, banks, wealth),
     mortality(world, cache, nutrition, banks, wealth, institutions), charity(world, schedule), occupation(world),
     social(world), histories(world, schedule), closeout(world, schedule), work(world), actor_trace(world), market_results(world), market_sales(world),

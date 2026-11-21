@@ -4,7 +4,7 @@
 #include <unordered_map>
 
 namespace coc {
-Wealth::Wealth(World& world) {
+Wealth::Wealth(World& world, const BankSettlement& settlement) : banks(settlement) {
     cached.resize(world.actors.ids.size(), std::numeric_limits<double>::quiet_NaN());
     loan_principles.resize(world.actors.ids.size());
     auto& source = world.source;
@@ -24,20 +24,13 @@ Wealth::Wealth(World& world) {
         auto good = goods.at(std::string(source.string(source.field(source.child(pair, 0), "name"))));
         prices[good] = source.numeric(world.dictionary(source.child(pair, 1), "price"));
     }
-    for (Row actor = 0; actor < world.actors.ids.size(); ++actor) {
-        Row loans = source.field(world.resolve(world.field(world.actors.objects[actor], "loans")), "items");
-        for (uint32_t i = 0; i < source.nodes[loans].count; ++i)
-            loan_principles[actor] += source.numeric(world.field(source.child(loans, i), "principle"));
-    }
+    for (Row actor = 0; actor < world.actors.ids.size(); ++actor)
+        loan_principles[actor] = banks.loan_principal(world.actors.objects[actor]);
 }
 void Wealth::append_actor(const World& world, Row actor) {
     if (actor != cached.size()) throw std::runtime_error("Wealth actors must append in slot order");
     cached.push_back(std::numeric_limits<double>::quiet_NaN());
-    Row loans = world.source.field(world.resolve(world.field(world.actors.objects.at(actor), "loans")), "items");
-    double principal = 0;
-    for (uint32_t i = 0; i < world.source.nodes[loans].count; ++i)
-        principal += world.source.numeric(world.field(world.source.child(loans, i), "principle"));
-    loan_principles.push_back(principal);
+    loan_principles.push_back(banks.loan_principal(world.actors.objects.at(actor)));
 }
 double Wealth::value(World& world, const BankSettlement& banks, Row actor) {
     if (!std::isnan(cached[actor])) return cached[actor];
@@ -60,11 +53,7 @@ void Wealth::clear_region(const World& world, Row region) {
 void Wealth::refresh_loan_principles(const World& world, Row region) {
     for (auto position = world.regions.actor_offsets[region]; position < world.regions.actor_offsets[region + 1]; ++position) {
         Row actor = world.regions.actor_roster[position];
-        Row loans = world.source.field(world.resolve(world.field(world.actors.objects[actor], "loans")), "items");
-        double total = 0;
-        for (uint32_t i = 0; i < world.source.nodes[loans].count; ++i)
-            total += world.source.numeric(world.field(world.source.child(loans, i), "principle"));
-        loan_principles[actor] = total;
+        loan_principles[actor] = banks.loan_principal(world.actors.objects[actor]);
     }
 }
 }

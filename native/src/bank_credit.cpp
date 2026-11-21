@@ -84,6 +84,16 @@ double BankSettlement::loan_interest_due(World& world, Row borrower) const {
     }
     return total.value();
 }
+double BankSettlement::loan_principal(Row borrower) const {
+    auto found = loans_by_borrower.find(borrower);
+    if (found == loans_by_borrower.end()) return 0;
+    double principal = 0;
+    for (size_t loan_index : found->second) {
+        const auto& loan = loans[loan_index];
+        if (loan.borrower_active) principal += loan.principal;
+    }
+    return principal;
+}
 void BankSettlement::apply_loan_payment(World& world, Row row, Row loan, double amount) {
     auto& bank = banks.at(row);
     auto found = loan_by_object.find(world.resolve(loan));
