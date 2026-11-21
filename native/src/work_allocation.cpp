@@ -55,7 +55,6 @@ void WorkAllocation::append_actor(const World& world, Row actor) {
     actor_regions.push_back(world.actors.regions[actor]);
     Row object = world.actors.objects[actor];
     human.push_back(world.actors.alive[actor] && !world.flag(object, "is_corporation") && !world.flag(object, "is_government"));
-    child.push_back(world.flag(object, "is_native_child"));
     excluded.push_back(world.flag(object, "military_unit_id") || world.flag(object, "in_workhouse"));
     withheld.push_back(world.flag(object, "is_striking") || world.flag(object, "in_revolt"));
     birth.push_back(scalar(world, object, "birth_round"));
@@ -105,7 +104,8 @@ void WorkAllocation::prepare(World& world, Funds& funds, const Nutrition& nutrit
     for (auto i = world.regions.actor_offsets[region]; i < world.regions.actor_offsets[region + 1]; ++i) {
         Row actor = order.rows[i];
         double elapsed = std::max(0.0, turn - birth[actor]);
-        double age = child[actor] ? elapsed : birth[actor] < 0 ? turn - birth[actor] : (founding_age[actor] > 0 ? founding_age[actor] : 22) + elapsed;
+        double age = world.has_actor_role(actor, NativeChildRole) ? elapsed
+            : birth[actor] < 0 ? turn - birth[actor] : (founding_age[actor] > 0 ? founding_age[actor] : 22) + elapsed;
         if (!human[actor] || excluded[actor] || age < 14) continue;
         double capacity = std::clamp(workday[region] / 8, 0.0, 1.0);
         capacity *= std::max(0.0, 1 - std::min(1.0, health[actor] * .25));
@@ -272,7 +272,7 @@ void WorkAllocation::prepare(World& world, Funds& funds, const Nutrition& nutrit
     }
     for (Row actor : eligible) {
         bool food = food_profession[actor];
-        if (world.actors.employers[actor] == missing && child[actor] && !has_primary[actor]
+        if (world.actors.employers[actor] == missing && world.has_actor_role(actor, NativeChildRole) && !has_primary[actor]
                 && !occupation.entered_primary(actor)) food = false;
         assign_main[actor] = !food && !withheld[actor];
         main_work[actor] = assign_main[actor]

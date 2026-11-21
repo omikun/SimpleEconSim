@@ -19,7 +19,7 @@ public:
     void append_actor(World& world, Row actor);
     const std::vector<Meal>& consume(World& world, uint64_t turn);
     void save(World& world) const;
-    void set_trader(const World& world, Row actor, bool value);
+    void refresh_trade_inventory(const World& world, Row actor);
     double hunger(Row actor) const { return columns[Hunger][actor]; }
     double reserve(Row actor) const { return columns[EnergyReserve][actor]; }
     double deficit(Row actor) const { return columns[Deficit][actor]; }
@@ -46,7 +46,7 @@ private:
     std::array<std::vector<double>, NutritionCount> columns;
     std::array<std::vector<Row>, NutritionCount> cells;
     std::vector<Meal> records;
-    std::vector<uint8_t> consumers, traders;
+    std::vector<uint8_t> consumers;
     std::vector<uint64_t> last_turn;
     std::vector<Row> foreign_cells, export_cells;
     std::vector<double> foreign_food, export_food;

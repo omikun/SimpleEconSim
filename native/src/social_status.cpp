@@ -8,26 +8,7 @@ SocialStatus::SocialStatus(const World& world) {
     auto& source = world.source;
     std::unordered_map<uint64_t, Row> by_id;
     for (Row actor = 0; actor < world.actors.ids.size(); ++actor) {
-        Row object = world.actors.objects[actor];
         by_id.emplace(world.actors.ids[actor], actor);
-        uint8_t mask = world.flag(object, "is_government") ? Government : 0;
-        if (world.flag(object, "is_corporation")) mask |= Corporation;
-        if (world.flag(object, "is_trader")) mask |= Trader;
-        if (!source.is_null(world.field(object, "company_owned"))) mask |= HasCompany;
-        Row employees = source.field(world.resolve(world.field(object, "employees")), "items");
-        if (source.nodes[employees].count) mask |= HasWorkers;
-        Row plot = world.attribute(object, "assigned_plot_id");
-        if (plot == missing || source.is_null(plot)) {
-            Row memory = world.dictionary_find(world.field(object, "memory"), "mem_eviction");
-            if (memory != missing) {
-                Row items = source.field(world.resolve(memory), "items");
-                OrderedArithmetic total;
-                for (uint32_t i = 0; i < source.nodes[items].count; ++i) total.add(source.numeric(source.child(items, i)), true);
-                if (total.value() > 0) mask |= Evicted;
-            }
-        }
-        flags.push_back(mask);
-        lords.push_back(world.flag(object, "is_lord"));
         classes.push_back(Unset);
     }
     for (Row region_row = 0; region_row < world.regions.objects.size(); ++region_row) {
@@ -43,35 +24,13 @@ SocialStatus::SocialStatus(const World& world) {
             if (type == "COMMONS") commons.add(fraction, true);
             auto owner = by_id.find(source.integer(world.field(plot, "lord_id")));
             if (owner != by_id.end() && world.actors.regions[owner->second] == region_row) {
-                if (type == "ENCLOSED") flags[owner->second] |= HoldsEnclosed;
-                if (type == "FEUDAL") flags[owner->second] |= HoldsFeudal;
             }
         }
         commons_access.push_back(source.nodes[items].count ? std::min(1.0, feudal.value() + leasehold.value() * .5 + commons.value()) : 1);
     }
 }
-void SocialStatus::append_actor(const World& world, Row actor) {
-    if (actor != flags.size()) throw std::runtime_error("Social status actors must append in slot order");
-    Row object = world.actors.objects.at(actor);
-    uint8_t mask = world.flag(object, "is_government") ? Government : 0;
-    if (world.flag(object, "is_corporation")) mask |= Corporation;
-    if (world.flag(object, "is_trader")) mask |= Trader;
-    if (!world.source.is_null(world.field(object, "company_owned"))) mask |= HasCompany;
-    Row employees = world.source.field(world.resolve(world.field(object, "employees")), "items");
-    if (world.source.nodes[employees].count) mask |= HasWorkers;
-    Row plot = world.attribute(object, "assigned_plot_id");
-    if (plot == missing || world.source.is_null(plot)) {
-        Row memory = world.dictionary_find(world.field(object, "memory"), "mem_eviction");
-        if (memory != missing) {
-            Row items = world.source.field(world.resolve(memory), "items");
-            OrderedArithmetic total;
-            for (uint32_t i = 0; i < world.source.nodes[items].count; ++i)
-                total.add(world.source.numeric(world.source.child(items, i)), true);
-            if (total.value() > 0) mask |= Evicted;
-        }
-    }
-    flags.push_back(mask);
-    lords.push_back(world.flag(object, "is_lord"));
+void SocialStatus::append_actor(Row actor) {
+    if (actor != classes.size()) throw std::runtime_error("Social status actors must append in slot order");
     classes.push_back(Unset);
 }
 SocialStatus::Class SocialStatus::classify(const World& world, Row region, Row person,

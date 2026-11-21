@@ -24,7 +24,6 @@ Households::Households(const World& world) {
     for (Row actor = 0; actor < count; ++actor) {
         Row object = world.actors.objects[actor];
         human.push_back(world.actors.alive[actor] && !world.flag(object, "is_government") && !world.flag(object, "is_corporation"));
-        native_child.push_back(world.flag(object, "is_native_child"));
         birth.push_back(source.numeric(world.field(object, "birth_round")));
         Row parent = world.field(object, "parent");
         Row parent_object = source.is_null(parent) ? missing : world.resolve(parent);
@@ -65,7 +64,6 @@ void Households::append_actor(const World& world, Row actor) {
     const Row region = world.actors.regions.at(actor);
     human.push_back(world.actors.alive[actor] && !world.flag(object, "is_government")
                     && !world.flag(object, "is_corporation"));
-    native_child.push_back(world.flag(object, "is_native_child"));
     birth.push_back(world.source.numeric(world.field(object, "birth_round")));
     Row parent = world.field(object, "parent");
     Row parent_object = parent == missing || world.source.is_null(parent) ? missing : world.resolve(parent);
@@ -104,7 +102,9 @@ void Households::append_actor(const World& world, Row actor) {
     }
     pending.erase(newborn);
 }
-bool Households::child(Row actor, uint64_t turn) const { return native_child[actor] && turn - birth[actor] < 14; }
+bool Households::child(const World& world, Row actor, uint64_t turn) const {
+    return world.has_actor_role(actor, NativeChildRole) && turn - birth[actor] < 14;
+}
 HouseholdDemand Households::demand(const World& world, const Nutrition& nutrition,
                                    Row person, double reserve_turns) const {
     if (person >= human.size() || !human[person] || !std::isfinite(reserve_turns))
@@ -169,12 +169,12 @@ void Households::rebuild(const World& world, Row region, uint64_t turn) {
     for (const auto& family : previous) created_by_leader[family.leader] = family.created;
     auto valid_guardian = [&](Row actor) {
         return actor != missing && human[actor] && world.actors.alive[actor]
-            && world.actors.regions[actor] == region && !child(actor, turn);
+            && world.actors.regions[actor] == region && !child(world, actor, turn);
     };
     for (Row person : people) {
         if (!human[person] || !world.actors.alive[person]) continue;
         Row guardian = missing;
-        if (child(person, turn)) {
+        if (child(world, person, turn)) {
             Row parent = parents[person];
             // The direct parent check permits a young living parent too.
             if (parent != missing && human[parent] && world.actors.alive[parent]

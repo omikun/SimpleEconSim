@@ -170,10 +170,7 @@ InstitutionFood::InstitutionFood(World& world, Funds& accounts) : funds(accounts
         bind_unmapped_stock(government_unmapped_milli, region.government, region.food);
     }
     for (Row object : world.actors.objects) {
-        corporations.push_back(world.flag(object, "is_corporation"));
         military.push_back(world.flag(object, "military_unit_id"));
-        candidates.push_back(!corporations.back() && !world.flag(object, "is_government"));
-        children.push_back(world.flag(object, "is_native_child"));
         birth_turns.push_back(source.numeric(world.field(object, "birth_round")));
     }
     selected.reserve(world.actors.ids.size());
@@ -181,12 +178,9 @@ InstitutionFood::InstitutionFood(World& world, Funds& accounts) : funds(accounts
     flows.reserve(world.actors.ids.size() * 2);
 }
 void InstitutionFood::append_actor(const World& world, Row actor) {
-    if (actor != candidates.size()) throw std::runtime_error("Institution food actors must append in slot order");
+    if (actor != military.size()) throw std::runtime_error("Institution food actors must append in slot order");
     Row object = world.actors.objects.at(actor);
-    corporations.push_back(world.flag(object, "is_corporation"));
     military.push_back(world.flag(object, "military_unit_id"));
-    candidates.push_back(!corporations.back() && !world.flag(object, "is_government"));
-    children.push_back(world.flag(object, "is_native_child"));
     birth_turns.push_back(world.source.numeric(world.field(object, "birth_round")));
 }
 std::optional<PublicFoodOrder> InstitutionFood::food_market_order(World& world, BankSettlement& banks,
@@ -225,7 +219,7 @@ double InstitutionFood::prepare_emergency_meal_target(World& world, const Nutrit
     for (Row position = world.regions.actor_offsets[row]; position < world.regions.actor_offsets[row + 1]; ++position) {
         Row actor = world.regions.actor_roster[position];
         Row object = world.actors.objects[actor];
-        if (!world.actors.alive[actor] || corporations[actor] || world.flag(object, "is_government") ||
+        if (!world.actors.alive[actor] || world.has_actor_role(actor, CorporationRole) || world.has_actor_role(actor, GovernmentRole) ||
             world.flag(object, "military_unit_id")) continue;
         target += std::max(0.0, nutrition.appetite(actor) - nutrition.food_units(world, actor));
     }
@@ -328,7 +322,8 @@ void InstitutionFood::release_emergency_food(World& world, Nutrition& nutrition,
     for (Row position = world.regions.actor_offsets[row]; position < world.regions.actor_offsets[row + 1]; ++position) {
         Row actor = world.regions.actor_roster[position];
         Row object = world.actors.objects[actor];
-        if (!world.actors.alive[actor] || corporations[actor] || world.flag(object, "is_government") || military[actor]) continue;
+        if (!world.actors.alive[actor] || world.has_actor_role(actor, CorporationRole)
+            || world.has_actor_role(actor, GovernmentRole) || military[actor]) continue;
         ++residents;
         Row emergency = world.attribute(object, "emergency_food_units");
         double emergency_units = emergency == missing ? 0 : std::max(0.0, world.source.numeric(emergency));
@@ -504,8 +499,7 @@ void InstitutionFood::levy_emergency_food(World& world, Nutrition& nutrition,
     double meal_gap = 0;
     for (Row position = world.regions.actor_offsets[row]; position < world.regions.actor_offsets[row + 1]; ++position) {
         Row actor = world.regions.actor_roster[position];
-        Row object = world.actors.objects[actor];
-        if (!world.actors.alive[actor] || corporations[actor] || world.flag(object, "is_government") ||
+        if (!world.actors.alive[actor] || world.has_actor_role(actor, CorporationRole) || world.has_actor_role(actor, GovernmentRole) ||
             military[actor]) continue;
         meal_gap += std::max(0.0, nutrition.appetite(actor) - nutrition.food_units(world, actor));
     }
@@ -519,7 +513,7 @@ void InstitutionFood::levy_emergency_food(World& world, Nutrition& nutrition,
         if (!world.actors.alive[actor] || world.flag(object, "is_government") || military[actor]) continue;
         double reserve = protected_food_target(world, households, nutrition, market_farms, actor, true);
         double surplus = std::max(0.0, nutrition.food_units(world, actor) - reserve);
-        if (surplus > 0) donors.push_back({actor, surplus, corporations[actor] != 0});
+        if (surplus > 0) donors.push_back({actor, surplus, world.has_actor_role(actor, CorporationRole)});
     }
     std::sort(donors.begin(), donors.end(), [&](const Donor& a, const Donor& b) {
         if (a.corporation != b.corporation) return a.corporation > b.corporation;
@@ -535,7 +529,7 @@ void InstitutionFood::levy_emergency_food(World& world, Nutrition& nutrition,
         Row cap_cell = world.attribute(object, "food_levy_cap_this_turn");
         double cap;
         if (cap_cell == missing || world.source.is_null(cap_cell)) {
-            double personal_reserve = corporations[donor.actor] ? 0 : nutrition.appetite(donor.actor);
+            double personal_reserve = world.has_actor_role(donor.actor, CorporationRole) ? 0 : nutrition.appetite(donor.actor);
             cap = std::ceil(std::max(0.0, food - personal_reserve) * 0.25);
             world.set_attribute(object, "food_levy_cap_this_turn", world.source.add_number(cap));
         } else cap = world.source.numeric(cap_cell);
@@ -584,7 +578,8 @@ void InstitutionFood::provide_aid(World& world, Nutrition& nutrition, const Acto
         std::vector<Row> needy;
         for (Row i = world.regions.actor_offsets[row]; i < world.regions.actor_offsets[row + 1]; ++i) {
             Row actor = order.rows[i];
-            if (candidates[actor] && nutrition.food_units(world, actor) < nutrition.appetite(actor)) needy.push_back(actor);
+            if (!world.has_actor_role(actor, CorporationRole) && !world.has_actor_role(actor, GovernmentRole)
+                && nutrition.food_units(world, actor) < nutrition.appetite(actor)) needy.push_back(actor);
         }
         std::stable_sort(needy.begin(), needy.end(), [&](Row a, Row b) {
             Row ah = world.attribute(world.actors.objects[a], "hungry_steps");
@@ -618,9 +613,10 @@ void InstitutionFood::provide_aid(World& world, Nutrition& nutrition, const Acto
     selected.clear(); young.clear();
     for (auto i = world.regions.actor_offsets[row]; i < world.regions.actor_offsets[row + 1]; ++i) {
         Row actor = order.rows[i];
-        if (!candidates[actor]) continue;
+        if (world.has_actor_role(actor, CorporationRole) || world.has_actor_role(actor, GovernmentRole)) continue;
         if (nutrition.hunger(actor) > 0) selected.push_back(actor);
-        if (children[actor] && turn - birth_turns[actor] <= region.child_age && nutrition.hunger(actor) == 0) young.push_back(actor);
+        if (world.has_actor_role(actor, NativeChildRole) && turn - birth_turns[actor] <= region.child_age
+            && nutrition.hunger(actor) == 0) young.push_back(actor);
     }
     for (Row actor : young) {
         if (region.food < 1) break;
@@ -649,7 +645,8 @@ void InstitutionFood::provide_aid(World& world, Nutrition& nutrition, const Acto
     selected.clear(); young.clear();
     for (auto i = world.regions.actor_offsets[row]; i < world.regions.actor_offsets[row + 1]; ++i) {
         Row actor = order.rows[i];
-        if (!candidates[actor] || !world.actors.alive[actor] || military[actor]) continue;
+        if (world.has_actor_role(actor, CorporationRole) || world.has_actor_role(actor, GovernmentRole)
+            || !world.actors.alive[actor] || military[actor]) continue;
         if (nutrition.hunger(actor) > 0) selected.push_back(actor);
         // Charity uses Agent.age(), unlike the occupation lifecycle clock.
         if (turn - birth_turns[actor] <= 10 && nutrition.hunger(actor) == 0) young.push_back(actor);
@@ -678,7 +675,8 @@ void InstitutionFood::distribute_welfare(World& world, Nutrition& nutrition, con
     selected.clear();
     for (auto i = world.regions.actor_offsets[row]; i < world.regions.actor_offsets[row + 1]; ++i) {
         Row actor = order.rows[i];
-        if (world.actors.alive[actor] && nutrition.hunger(actor) > 0 && !corporations[actor])
+        if (world.actors.alive[actor] && nutrition.hunger(actor) > 0
+            && !world.has_actor_role(actor, CorporationRole))
             selected.push_back(actor);
     }
     if (selected.empty()) return;

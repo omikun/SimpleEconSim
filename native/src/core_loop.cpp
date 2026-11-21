@@ -374,12 +374,10 @@ void CoreLoop::step(RecordWriter& evidence) {
             institutions.distribute_welfare(world, nutrition, order, region, turn);
             emit_flows(evidence);
             for (Row actor : process_trader_exits(world, region, turn)) {
-                nutrition.set_trader(world, actor, false);
-                social.mark_trader_exited(actor);
+                nutrition.refresh_trade_inventory(world, actor);
             }
             for (Row actor : process_trader_conversions(world, order.rows, region, turn, next_agents_count, cache)) {
-                nutrition.set_trader(world, actor, true);
-                social.mark_trader_entered(actor);
+                nutrition.refresh_trade_inventory(world, actor);
             }
             households.rebuild(world, region, turn);
             institutions.enforce_storage(world, households, nutrition, region, turn);
@@ -505,7 +503,7 @@ void CoreLoop::sync_actor_changes() {
         occupation.append_actor(world, actor);
         opening.append_actor(world, actor);
         histories.append_actor(world, actor);
-        social.append_actor(world, actor);
+        social.append_actor(actor);
         wealth.append_actor(world, actor);
         work.append_actor(world, actor);
         charity.append_actor(world, actor);

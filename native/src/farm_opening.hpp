@@ -32,7 +32,7 @@ private:
     uint64_t opening_turn = 0;
     std::vector<Plot> plots;
     std::vector<double> field_access, areas;
-    std::vector<uint8_t> human, lord, child;
+    std::vector<uint8_t> human;
     std::vector<double> birth, founding_age;
     std::vector<uint32_t> profession;
     std::vector<std::string> assigned;

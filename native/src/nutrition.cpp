@@ -50,7 +50,6 @@ void Nutrition::append_actor(World& world, Row actor) {
     consumers.push_back(world.actors.alive[actor] && !world.flag(object, "is_corporation")
                         && !world.flag(object, "is_government"));
     if (world.flag(object, "military_unit_id")) consumers.back() = 0;
-    traders.push_back(world.flag(object, "is_trader"));
     const auto begin = world.actors.inventory_offsets[actor];
     if (begin + std::max(food, prepared) >= world.actors.inventory_offsets[actor + 1])
         throw std::runtime_error("Inventory shorter than goods schema");
@@ -81,8 +80,7 @@ double Nutrition::appetite(Row actor) const {
            * (1 + 0.25 * std::max(0.0, 1 - reserve / 40000.0)));
 }
 double Nutrition::basic(Row actor) const { return std::max(1.0, std::ceil(columns[BaselineNeed][actor] / 500)); }
-void Nutrition::set_trader(const World& world, Row actor, bool value) {
-    traders.at(actor) = value;
+void Nutrition::refresh_trade_inventory(const World& world, Row actor) {
     const Row begin = world.actors.inventory_offsets.at(actor);
     foreign_food.at(actor) = world.actors.inventory_foreign.at(begin + food);
     export_food.at(actor) = world.actors.inventory_export.at(begin + food);
@@ -110,7 +108,7 @@ const Meal* Nutrition::consume_person(World& world, Row actor, uint64_t turn) {
     world.actors.inventory[begin + food] = rounded_appetite(world.actors.inventory[begin + food] - local_take);
     double eaten = prepared_take + local_take;
     double foreign = 0, exported = 0;
-    if (traders[actor] && eaten < desired) {
+    if (world.has_actor_role(actor, TraderRole) && eaten < desired) {
         foreign = std::min(desired - eaten, std::max(0.0, foreign_food[actor]));
         foreign_food[actor] = rounded_appetite(foreign_food[actor] - foreign);
         world.actors.inventory_foreign[begin + food] = foreign_food[actor];
