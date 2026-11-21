@@ -27,7 +27,7 @@ private:
     std::vector<uint8_t> human, excluded, has_primary, food_profession;
     std::vector<double> available, engineering, main_work, used;
     std::vector<std::unordered_map<std::string, double>> farm_assignments;
-    std::vector<std::unordered_map<Row, Row>> farm_operators;
+    std::vector<std::unordered_map<std::string, Row>> farm_operators;
     std::unordered_map<uint64_t, Row> actors_by_id;
     std::vector<uint8_t> assign_main;
     std::vector<std::vector<Row>> rows;

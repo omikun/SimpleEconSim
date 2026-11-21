@@ -112,7 +112,7 @@ void WorkAllocation::prepare(World& world, Funds& funds, const Nutrition& nutrit
     std::sort(eligible.begin(), eligible.end(), [&](Row a, Row b) {
         return world.actors.ids[a] < world.actors.ids[b];
     });
-    struct FarmNeed { Row farm; Row key; Row operator_row; Row employer_row; double requested; double supplied = 0; };
+    struct FarmNeed { Row farm; std::string key; Row operator_row; Row employer_row; double requested; double supplied = 0; };
     struct SeasonalOrder { size_t farm; Row payer; double rate; double quantity; Row record; double delivered = 0; };
     std::vector<FarmNeed> needs;
     std::vector<SeasonalOrder> seasonal_orders;
@@ -120,14 +120,14 @@ void WorkAllocation::prepare(World& world, Funds& funds, const Nutrition& nutrit
     farm_operators[region].clear();
     for (Row farm : world.farms.region_rows[region]) {
         Row operator_row = world.farms.operators[farm];
-        if (operator_row != missing) farm_operators[region][world.farms.keys[farm]] = operator_row;
+        if (operator_row != missing) farm_operators[region][world.farms.key_names[farm]] = operator_row;
     }
     if (world.production_enabled) {
         const uint32_t phase = uint32_t((turn + world.regions.seasonal_phase_offset[region]) % 10);
         const double work_per_area = phase < 2 ? .5 : phase >= 6 && phase < 8 ? .75
                                     : phase >= 2 && phase < 6 ? .5 : 0;
         for (Row farm : world.farms.region_rows[region]) {
-            Row key = world.farms.keys[farm];
+            const std::string& key = world.farms.key_names[farm];
             if (!world.farms.crop_present[farm] || world.farms.crop_closed[farm] || !work_per_area) continue;
             Row operator_row = world.farms.operators[farm];
             if (operator_row == missing) continue;
@@ -149,7 +149,7 @@ void WorkAllocation::prepare(World& world, Funds& funds, const Nutrition& nutrit
             if (supply <= 0) continue;
             farm.supplied += supply;
             used[actor] += supply;
-            farm_assignments[actor][std::string(world.source.string(farm.key))] += supply;
+            farm_assignments[actor][farm.key] += supply;
         }
     }
     if (world.production_enabled && !needs.empty()) {
@@ -207,7 +207,7 @@ void WorkAllocation::prepare(World& world, Funds& funds, const Nutrition& nutrit
             farm.supplied += supplied;
             used[actor] += supplied;
             offer.delivered += supplied;
-            farm_assignments[actor][std::string(world.source.string(farm.key))] += supplied;
+            farm_assignments[actor][farm.key] += supplied;
             const double payment = supplied * offer.rate;
             funds.change(funds.bind(world.actors.objects[offer.payer]), -payment);
             funds.change(funds.bind(world.actors.objects[actor]), payment);

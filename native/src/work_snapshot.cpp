@@ -13,14 +13,14 @@ void WorkAllocation::save(World& world) const {
     for (Row region = 0; region < rows.size(); ++region) {
         if (prepared_turns[region] == UINT64_MAX) continue;
         Row object = world.regions.objects[region];
-        std::vector<std::vector<Row>> farms(world.actors.ids.size());
+        std::vector<std::vector<std::string>> farms(world.actors.ids.size());
         for (const auto& [name, operator_row] : farm_operators[region]) {
             if (world.actors.regions[operator_row] == region) farms[operator_row].push_back(name);
         }
         for (Row farm : world.farms.region_rows[region]) {
-            Row name = world.farms.keys[farm];
+            const std::string& name = world.farms.key_names[farm];
             for (Row worker : rows[region]) {
-                if (farm_assignments[worker].find(std::string(source.string(name))) != farm_assignments[worker].end()
+                if (farm_assignments[worker].find(name) != farm_assignments[worker].end()
                         && std::find(farms[worker].begin(), farms[worker].end(), name) == farms[worker].end())
                     farms[worker].push_back(name);
             }
@@ -35,9 +35,9 @@ void WorkAllocation::save(World& world) const {
         for (Row actor : rows[region]) {
             Row activities = world.new_dictionary();
             world.dictionary_put(activities, "engineering", source.add_number(engineering[actor]));
-            if (!withholds_work(world, actor)) for (Row farm : farms[actor]) {
-                auto found = farm_assignments[actor].find(std::string(source.string(farm)));
-                world.dictionary_put(activities, source.string(farm),
+            if (!withholds_work(world, actor)) for (const std::string& farm : farms[actor]) {
+                auto found = farm_assignments[actor].find(farm);
+                world.dictionary_put(activities, farm,
                     source.add_number(found == farm_assignments[actor].end() ? 0 : found->second));
             }
             if (assign_main[actor]) world.dictionary_put(activities, "main", source.add_number(main_work[actor]));

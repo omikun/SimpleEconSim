@@ -493,15 +493,15 @@ void World::sync_farm_field(Row farm, std::string_view key, Row value) {
     }
 }
 void World::set_farm_operator(Row farm, uint64_t actor_id) {
-    const Row row = farm_row(farm);
-    if (row == missing) throw std::out_of_range("Unknown farm operator target");
+    const Row row = farm;
+    if (row >= farms.objects.size()) throw std::out_of_range("Unknown farm operator target");
     farms.operator_ids[row] = actor_id;
     farms.operators[row] = actor_row(actor_object(actor_id));
     farms.operator_dirty[row] = 1;
 }
 void World::set_farm_employer(Row farm, bool is_null, uint64_t actor_id) {
-    const Row row = farm_row(farm);
-    if (row == missing) throw std::out_of_range("Unknown farm employer target");
+    const Row row = farm;
+    if (row >= farms.objects.size()) throw std::out_of_range("Unknown farm employer target");
     farms.employer_present[row] = 1;
     farms.employer_is_null[row] = is_null;
     farms.employer_ids[row] = is_null ? UINT64_MAX : actor_id;
@@ -509,8 +509,8 @@ void World::set_farm_employer(Row farm, bool is_null, uint64_t actor_id) {
     farms.employer_dirty[row] = 1;
 }
 void World::set_farm_number(Row farm, std::string_view key, double value) {
-    const Row row = farm_row(farm);
-    if (row == missing) throw std::out_of_range("Unknown farm numeric target");
+    const Row row = farm;
+    if (row >= farms.objects.size()) throw std::out_of_range("Unknown farm numeric target");
     if (key == "area") {
         farms.area[row] = value;
         farms.area_dirty[row] = 1;
@@ -523,14 +523,14 @@ void World::set_farm_number(Row farm, std::string_view key, double value) {
     } else throw std::invalid_argument("Unknown mutable farm numeric field");
 }
 void World::set_farm_food(Row farm, double value) {
-    const Row row = farm_row(farm);
-    if (row == missing) throw std::out_of_range("Unknown farm food target");
+    const Row row = farm;
+    if (row >= farms.objects.size()) throw std::out_of_range("Unknown farm food target");
     farms.food_milli[row] = value;
     farms.food_dirty[row] = 1;
 }
 void World::record_farm_work(Row farm, uint64_t turn, double supplied) {
-    const Row row = farm_row(farm);
-    if (row == missing) throw std::out_of_range("Unknown farm work-history target");
+    const Row row = farm;
+    if (row >= farms.objects.size()) throw std::out_of_range("Unknown farm work-history target");
     auto& history = farms.work_history_values[row];
     const std::string key = std::to_string(turn);
     auto found = std::find_if(history.begin(), history.end(), [&](const auto& entry) { return entry.first == key; });
@@ -540,8 +540,8 @@ void World::record_farm_work(Row farm, uint64_t turn, double supplied) {
     farms.work_history_dirty[row] = 1;
 }
 void World::set_farm_planting_plan(Row farm, uint64_t turn, double area, double need, double stock) {
-    const Row row = farm_row(farm);
-    if (row == missing) throw std::out_of_range("Unknown farm planting-plan target");
+    const Row row = farm;
+    if (row >= farms.objects.size()) throw std::out_of_range("Unknown farm planting-plan target");
     farms.planting_plan_turns[row] = turn;
     farms.planting_plan_area[row] = area;
     farms.planting_plan_need[row] = need;
@@ -549,7 +549,39 @@ void World::set_farm_planting_plan(Row farm, uint64_t turn, double area, double 
     farms.planting_plan_dirty[row] = 1;
 }
 void World::flush_farm_records() {
+    for (Row region = 0; region < regions.objects.size(); ++region) {
+        bool pending = false;
+        for (Row row = 0; row < farms.objects.size(); ++row)
+            pending = pending || (farms.regions[row] == region && farms.new_records[row]
+                                  && farms.objects[row] == missing);
+        Row book = regions.farm_books[region];
+        if (pending && (book == missing || source.is_null(book)))
+            set_attribute(regions.objects[region], "farms", new_dictionary());
+    }
     for (Row row = 0; row < farms.objects.size(); ++row) {
+        if (farms.new_records[row] && farms.objects[row] == missing) {
+            const Row region = farms.regions[row];
+            Row farm = new_dictionary();
+            dictionary_put(farm, "id", source.add_text(farms.ids[row]));
+            dictionary_put(farm, "plot_id", source.add_text(farms.plot_ids[row]));
+            dictionary_put(farm, "operator_id", source.add_integer(int64_t(farms.operator_ids[row])));
+            dictionary_put(farm, "area", source.add_number(farms.area[row]));
+            dictionary_put(farm, "food_milli", source.add_integer(int64_t(farms.food_milli[row])));
+            dictionary_put(farm, "crop", source.add_null());
+            dictionary_put(farm, "created_turn", source.add_integer(int64_t(farms.created_turns[row])));
+            dictionary_put(farm, "loss_remainder", source.add_number(farms.loss_remainder[row]));
+            dictionary_put(farm, "storage_capacity", source.add_number(farms.storage_capacity[row]));
+            Row history = new_dictionary();
+            dictionary_put(farm, "work_history", history);
+            farms.work_histories[row] = history;
+            dictionary_put(farm, "harvest_total", source.add_number(farms.harvest_total[row]));
+            farms.objects[row] = farm;
+            farms.rows_by_object.resize(source.nodes.size(), missing);
+            farms.rows_by_object[farm] = row;
+            Row book = regions.farm_books[region];
+            dictionary_put(book, farms.key_names[row], farm);
+            farms.new_records[row] = 0;
+        }
         Row farm = farms.objects[row];
         if (farms.operator_dirty[row])
             dictionary_put(farm, "operator_id", source.add_integer(int64_t(farms.operator_ids[row])));
@@ -588,73 +620,97 @@ void World::flush_farm_records() {
         farms.planting_plan_dirty[row] = 0;
     }
 }
+Row World::append_farm_record(Row region, Row key, std::string key_name, Row object, bool is_new) {
+    if (region >= regions.objects.size()) throw std::out_of_range("Invalid region for farm record");
+    const Row row = farms.objects.size();
+    farms.objects.push_back(object);
+    farms.keys.push_back(key);
+    farms.regions.push_back(region);
+    farms.operators.push_back(missing);
+    farms.employers.push_back(missing);
+    farms.crops.push_back(missing);
+    farms.work_histories.push_back(missing);
+    farms.ids.emplace_back();
+    farms.key_names.push_back(std::move(key_name));
+    farms.plot_ids.emplace_back();
+    farms.operator_ids.push_back(UINT64_MAX);
+    farms.employer_ids.push_back(UINT64_MAX);
+    farms.created_turns.push_back(0);
+    farms.area.push_back(0);
+    farms.food_milli.push_back(0);
+    farms.storage_capacity.push_back(0);
+    farms.loss_remainder.push_back(0);
+    farms.harvest_total.push_back(0);
+    farms.employer_present.push_back(0);
+    farms.employer_is_null.push_back(1);
+    farms.operator_dirty.push_back(0);
+    farms.employer_dirty.push_back(0);
+    farms.area_dirty.push_back(0);
+    farms.food_dirty.push_back(0);
+    farms.storage_dirty.push_back(0);
+    farms.harvest_total_dirty.push_back(0);
+    farms.crop_epochs.push_back(0);
+    farms.crop_last_turns.push_back(UINT64_MAX);
+    farms.crop_growth_counts.push_back(0);
+    farms.crop_planted_area.push_back(0);
+    farms.crop_seed_used.push_back(0);
+    farms.crop_sow_work.push_back(0);
+    farms.crop_tend_work.push_back(0);
+    farms.crop_harvest_work.push_back(0);
+    farms.crop_growth_sum.push_back(0);
+    farms.crop_harvested.push_back(0);
+    farms.crop_potential.push_back(-1);
+    farms.crop_present.push_back(0);
+    farms.crop_epoch_present.push_back(0);
+    farms.crop_last_turn_present.push_back(0);
+    farms.crop_potential_present.push_back(0);
+    farms.crop_closed.push_back(0);
+    farms.crop_new.push_back(0);
+    farms.new_records.push_back(is_new);
+    farms.crop_dirty_order.emplace_back();
+    farms.work_history_values.emplace_back();
+    farms.work_history_dirty.push_back(0);
+    farms.planting_plan_dirty.push_back(0);
+    farms.planting_plan_turns.push_back(0);
+    farms.planting_plan_area.push_back(0);
+    farms.planting_plan_need.push_back(0);
+    farms.planting_plan_stock.push_back(0);
+    auto& rows = farms.region_rows.at(region);
+    if (std::find(rows.begin(), rows.end(), row) == rows.end()) rows.push_back(row);
+    return row;
+}
 void World::register_farm(Row region, Row key, Row object) {
     if (region >= regions.objects.size()) throw std::out_of_range("Invalid region for farm record");
     object = resolve(object);
     farms.rows_by_object.resize(source.nodes.size(), missing);
     Row row = object < farms.rows_by_object.size() ? farms.rows_by_object[object] : missing;
+    const std::string key_name(source.string(key));
     if (row == missing) {
-        row = farms.objects.size();
-        farms.objects.push_back(object);
-        farms.keys.push_back(key);
-        farms.regions.push_back(region);
-        farms.operators.push_back(missing);
-        farms.employers.push_back(missing);
-        farms.crops.push_back(missing);
-        farms.work_histories.push_back(missing);
-        farms.ids.emplace_back();
-        farms.plot_ids.emplace_back();
-        farms.operator_ids.push_back(UINT64_MAX);
-        farms.employer_ids.push_back(UINT64_MAX);
-        farms.created_turns.push_back(0);
-        farms.area.push_back(0);
-        farms.food_milli.push_back(0);
-        farms.storage_capacity.push_back(0);
-        farms.loss_remainder.push_back(0);
-        farms.harvest_total.push_back(0);
-        farms.employer_present.push_back(0);
-        farms.employer_is_null.push_back(1);
-        farms.operator_dirty.push_back(0);
-        farms.employer_dirty.push_back(0);
-        farms.area_dirty.push_back(0);
-        farms.food_dirty.push_back(0);
-        farms.storage_dirty.push_back(0);
-        farms.harvest_total_dirty.push_back(0);
-        farms.crop_epochs.push_back(0);
-        farms.crop_last_turns.push_back(UINT64_MAX);
-        farms.crop_growth_counts.push_back(0);
-        farms.crop_planted_area.push_back(0);
-        farms.crop_seed_used.push_back(0);
-        farms.crop_sow_work.push_back(0);
-        farms.crop_tend_work.push_back(0);
-        farms.crop_harvest_work.push_back(0);
-        farms.crop_growth_sum.push_back(0);
-        farms.crop_harvested.push_back(0);
-        farms.crop_potential.push_back(-1);
-        farms.crop_present.push_back(0);
-        farms.crop_epoch_present.push_back(0);
-        farms.crop_last_turn_present.push_back(0);
-        farms.crop_potential_present.push_back(0);
-        farms.crop_closed.push_back(0);
-        farms.crop_new.push_back(0);
-        farms.crop_dirty_order.emplace_back();
-        farms.work_history_values.emplace_back();
-        farms.work_history_dirty.push_back(0);
-        farms.planting_plan_dirty.push_back(0);
-        farms.planting_plan_turns.push_back(0);
-        farms.planting_plan_area.push_back(0);
-        farms.planting_plan_need.push_back(0);
-        farms.planting_plan_stock.push_back(0);
+        row = append_farm_record(region, key, key_name, object, false);
         farms.rows_by_object[object] = row;
         for (auto name : {"id", "plot_id", "operator_id", "employer_id", "area", "food_milli",
                           "storage_capacity", "loss_remainder", "harvest_total", "created_turn", "crop", "work_history"})
             sync_farm_field(object, name, dictionary_find(object, name));
     } else {
         farms.keys[row] = key;
+        farms.key_names[row] = key_name;
         farms.regions[row] = region;
+        auto& rows = farms.region_rows.at(region);
+        if (std::find(rows.begin(), rows.end(), row) == rows.end()) rows.push_back(row);
     }
-    auto& rows = farms.region_rows.at(region);
-    if (std::find(rows.begin(), rows.end(), row) == rows.end()) rows.push_back(row);
+}
+Row World::create_farm_record(Row region, std::string id, std::string plot, uint64_t operator_id,
+                              double area, uint64_t created_turn, double storage_capacity) {
+    const std::string key_name = id;
+    const Row row = append_farm_record(region, missing, key_name, missing, true);
+    farms.ids[row] = std::move(id);
+    farms.plot_ids[row] = std::move(plot);
+    farms.operator_ids[row] = operator_id;
+    farms.operators[row] = actor_row(actor_object(operator_id));
+    farms.area[row] = area;
+    farms.created_turns[row] = created_turn;
+    farms.storage_capacity[row] = storage_capacity;
+    return row;
 }
 void World::index_region_farms(Row region) {
     if (region >= regions.farm_books.size()) throw std::out_of_range("Invalid region farm-book row");
