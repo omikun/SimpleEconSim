@@ -829,7 +829,6 @@ void TradeRoutes::settle_away_trader_food(uint64_t turn, RecordWriter& evidence)
                     world.source.set_number(world.source.child(trader_inventory, food_index), world.actors.inventory[trader_cell]);
                     world.actors.cash[seller_row] += amount;
                     world.actors.cash_floating[seller_row] = 1;
-                    world.source.set_number(world.field(seller, "cash"), world.actors.cash[seller_row]);
                     double wallet_after = wallet_before;
                     if (use_fx) {
                         wallet_after = std::max(0.0, wallet_before - amount);
@@ -837,7 +836,6 @@ void TradeRoutes::settle_away_trader_food(uint64_t turn, RecordWriter& evidence)
                     } else {
                         world.actors.cash[trader_row] -= amount;
                         world.actors.cash_floating[trader_row] = 1;
-                        world.source.set_number(world.field(trader, "cash"), world.actors.cash[trader_row]);
                     }
                     Row transfer_id = record_away_food_sale(sale, wallet_after, world.actors.inventory[trader_cell],
                                                             world.actors.inventory[seller_cell]);
@@ -960,7 +958,6 @@ void TradeRoutes::post_exports(Row region_index, uint64_t turn, MarketResults* r
                 if (freight > 0) {
                     double total = freight * export_quantity;
                     funds.change(funds.bind(trader), -total);
-                    world.source.set_number(world.field(trader, "cash"), world.actors.cash[actor]);
                     Row carrier_account = funds.bind(carrier);
                     funds.change(carrier_account, total);
                     world.source.set_number(world.field(carrier, "cash"), funds.cash(carrier_account));

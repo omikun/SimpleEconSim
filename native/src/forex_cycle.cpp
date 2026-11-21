@@ -109,7 +109,6 @@ double ForexCycle::sell_fx(Row region, Row bank, Row actor, std::string_view cur
     Row row = actor_row(actor);
     world.actors.cash[row] += home;
     world.actors.cash_floating[row] = 1;
-    write_number(actor, "cash", world.actors.cash[row]);
     record_fx_bank_conversion(world, region, turn, world.actors.ids[row], currency, false, {amount, rate, home});
     if (trader_revenue)
         write_number(actor, "_trader_revenue", number(actor, "_trader_revenue") + home);
@@ -136,7 +135,6 @@ double ForexCycle::buy_fx(Row region, Row bank, Row actor, std::string_view curr
     write_number(bank, "fx_pool", number(bank, "fx_pool") + home);
     world.actors.cash[row] -= home;
     world.actors.cash_floating[row] = 1;
-    write_number(actor, "cash", world.actors.cash[row]);
     record_fx_bank_conversion(world, region, turn, world.actors.ids[row], currency, true, {amount, rate, home});
     return amount;
 }
@@ -277,8 +275,6 @@ void ForexCycle::cycle_desk(Row region, Row desk, std::string other, uint64_t tu
         wallet_set(ask.actor, other, held - quantity);
         double moved = held - wallet(ask.actor, other);
         wallet_set(bid.actor, other, wallet(bid.actor, other) + moved);
-        write_number(bid.actor, "cash", world.actors.cash[buyer_row]);
-        write_number(ask.actor, "cash", world.actors.cash[seller_row]);
         record_fx_match(world, region, desk, turn, match_index++, world.actors.ids[buyer_row],
                         world.actors.ids[seller_row], {moved, price, home_paid});
         bid.qty -= moved; ask.qty -= moved;
@@ -325,7 +321,6 @@ void ForexCycle::convert_resident_wallets(Row region, Row bank, uint64_t turn) {
                 wallet_set(actor, currency, 0);
                 world.actors.cash[row] += amount;
                 world.actors.cash_floating[row] = 1;
-                write_number(actor, "cash", world.actors.cash[row]);
                 record_fx_home_wallet_conversion(world, region, turn, world.actors.ids[row], currency,
                                                   amount, before, world.actors.cash[row]);
                 continue;
