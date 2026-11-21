@@ -51,10 +51,10 @@ WorkAllocation::WorkAllocation(const World& world) {
     for (Row region = 0; region < rows.size(); ++region)
         rows[region].reserve(world.regions.actor_offsets[region + 1] - world.regions.actor_offsets[region]);
 }
-double WorkAllocation::farm_hours(Row region, Row farm_key) const {
+double WorkAllocation::farm_hours(Row region, std::string_view farm_id) const {
     double total = 0;
     for (Row actor : rows.at(region)) {
-        auto found = farm_assignments[actor].find(farm_key);
+        auto found = farm_assignments[actor].find(std::string(farm_id));
         if (found != farm_assignments[actor].end()) total += found->second;
     }
     return total;
@@ -149,10 +149,9 @@ void WorkAllocation::prepare(World& world, Funds& funds, const Nutrition& nutrit
             if (supply <= 0) continue;
             farm.supplied += supply;
             used[actor] += supply;
-            farm_assignments[actor][farm.key] += supply;
+            farm_assignments[actor][std::string(world.source.string(farm.key))] += supply;
         }
     }
-
     if (world.production_enabled && !needs.empty()) {
         const Row food_recipe = production_detail::recipe_for(world, region, "food");
         const Row wood_recipe = production_detail::recipe_for(world, region, "wood");
@@ -211,7 +210,7 @@ void WorkAllocation::prepare(World& world, Funds& funds, const Nutrition& nutrit
             farm.supplied += supplied;
             used[actor] += supplied;
             offer.delivered += supplied;
-            farm_assignments[actor][farm.key] += supplied;
+            farm_assignments[actor][std::string(world.source.string(farm.key))] += supplied;
             const double payment = supplied * offer.rate;
             funds.change(funds.bind(world.actors.objects[offer.payer]), -payment);
             funds.change(funds.bind(world.actors.objects[actor]), payment);

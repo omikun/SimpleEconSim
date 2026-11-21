@@ -37,6 +37,9 @@ int main(int argc, char** argv) {
         double seconds = std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count();
         coc::PhaseResult phase;
         if (mode != "roundtrip") phase = coc::run_phase(world, mode, iterations, std::string(argv[3]) + ".records.jsonl", save_interval);
+        size_t compacted_objects = 0;
+        if (mode == "core-preview" || mode == "meal-market-preview")
+            compacted_objects = world.source.compact_graph_objects();
         std::ofstream output(argv[3], std::ios::binary);
         if (!output) throw std::runtime_error("Cannot open output");
         world.source.save(output);
@@ -84,7 +87,8 @@ int main(int argc, char** argv) {
                   << ",\"phase_seconds\":" << phase.seconds
                   << ",\"phase_iterations\":" << phase.iterations
                   << ",\"phase_records\":" << phase.records
-                  << ",\"random_words\":" << phase.random_words << "}\n";
+                  << ",\"random_words\":" << phase.random_words
+                  << ",\"compacted_objects\":" << compacted_objects << "}\n";
     } catch (const std::exception& error) {
         std::cerr << error.what() << '\n';
         return 1;

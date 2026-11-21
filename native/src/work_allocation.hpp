@@ -3,6 +3,8 @@
 #include "occupation.hpp"
 #include "ordering.hpp"
 #include "funds.hpp"
+#include <string>
+#include <string_view>
 #include <unordered_map>
 
 namespace coc {
@@ -17,13 +19,13 @@ public:
     double available_hours(Row actor) const { return available[actor]; }
     double engineering_hours(Row actor) const { return engineering[actor]; }
     double main_hours(Row actor) const { return main_work[actor]; }
-    double farm_hours(Row region, Row farm_key) const;
+    double farm_hours(Row region, std::string_view farm_id) const;
 private:
     std::vector<double> birth, founding_age, health, engineering_share, travel, workday;
     std::vector<uint64_t> engineering_turn, arrival_turn;
     std::vector<uint8_t> human, child, excluded, withheld, has_primary, food_profession;
     std::vector<double> available, engineering, main_work, used;
-    std::vector<std::unordered_map<Row, double>> farm_assignments;
+    std::vector<std::unordered_map<std::string, double>> farm_assignments;
     std::vector<std::unordered_map<Row, Row>> farm_operators;
     std::unordered_map<uint64_t, Row> actors_by_id;
     std::vector<uint8_t> assign_main;

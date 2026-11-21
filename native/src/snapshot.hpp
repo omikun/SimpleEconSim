@@ -26,6 +26,8 @@ public:
     Row root = missing;
     static Snapshot load(std::istream& input);
     void save(std::ostream& output) const;
+    // Drop unreachable graph-table rows and remap internal refs for checkpoints.
+    size_t compact_graph_objects();
     Row field(Row object, std::string_view key) const;
     Row find(Row object, std::string_view key) const;
     void set_integer(Row node, int64_t value);
