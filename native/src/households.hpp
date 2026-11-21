@@ -12,6 +12,7 @@ struct HouseholdDemand {
 class Households {
 public:
     explicit Households(const World& world);
+    void append_actor(const World& world, Row actor);
     void rebuild(const World& world, Row region, uint64_t turn);
     void prepare(const World& world, uint64_t turn);
     void record_birth(Row region, Row parent, Row newborn_reference);

@@ -15,6 +15,7 @@ struct PublicFoodOrder { Row account; Row object; uint64_t buyer_id; double quan
 class InstitutionFood {
 public:
     InstitutionFood(World& world, Funds& funds);
+    void append_actor(const World& world, Row actor);
     void release_granary(World& world, Nutrition& nutrition, Row region, uint64_t turn);
     void release_emergency_food(World& world, Nutrition& nutrition, Row region, uint64_t turn);
     void enforce_storage(World& world, const Households& households, const Nutrition& nutrition,

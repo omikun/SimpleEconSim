@@ -180,6 +180,15 @@ InstitutionFood::InstitutionFood(World& world, Funds& accounts) : funds(accounts
     young.reserve(world.actors.ids.size());
     flows.reserve(world.actors.ids.size() * 2);
 }
+void InstitutionFood::append_actor(const World& world, Row actor) {
+    if (actor != candidates.size()) throw std::runtime_error("Institution food actors must append in slot order");
+    Row object = world.actors.objects.at(actor);
+    corporations.push_back(world.flag(object, "is_corporation"));
+    military.push_back(world.flag(object, "military_unit_id"));
+    candidates.push_back(!corporations.back() && !world.flag(object, "is_government"));
+    children.push_back(world.flag(object, "is_native_child"));
+    birth_turns.push_back(world.source.numeric(world.field(object, "birth_round")));
+}
 std::optional<PublicFoodOrder> InstitutionFood::food_market_order(World& world, BankSettlement& banks,
                                                                  Row row, double desired,
                                                                  double price, bool charity, uint64_t turn) {

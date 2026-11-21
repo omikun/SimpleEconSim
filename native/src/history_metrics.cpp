@@ -5,6 +5,30 @@
 #include <stdexcept>
 
 namespace coc {
+void CoreHistories::append_actor(const World& world, Row actor) {
+    if (actor != output.size()) throw std::runtime_error("History actors must append in slot order");
+    Row object = world.actors.objects.at(actor);
+    const auto name = world.source.string(world.source.field(world.field(object, "output"), "name"));
+    Row good = world.commodity_id(name);
+    if (good == missing) throw std::runtime_error("Unknown actor output in history columns");
+    output.push_back(good);
+    corporate.push_back(world.flag(object, "is_corporation"));
+    government.push_back(world.flag(object, "is_government"));
+    trader.push_back(world.flag(object, "is_trader"));
+    std::vector<std::string> illnesses;
+    Row items = world.source.field(world.resolve(world.field(object, "diseases")), "items");
+    for (uint32_t i = 0; i < world.source.nodes[items].count; ++i)
+        illnesses.emplace_back(world.source.string(world.source.child(items, i)));
+    diseases.push_back(std::move(illnesses));
+    Row workers = world.source.field(world.resolve(world.field(object, "employees")), "items");
+    employees.push_back(world.source.nodes[workers].count);
+    Row shifts = world.attribute(object, "shift_hours");
+    shift_hours.push_back(shifts == missing ? 8 : world.source.numeric(shifts));
+    start_cash.push_back(0);
+    start_deposits.push_back(0);
+    delta_cash.push_back(0);
+    delta_deposits.push_back(0);
+}
 void CoreHistories::set_production(Row row, uint32_t good_id, double units) {
     for (auto& good : regions.at(row).goods)
         if (good.id == good_id) { good.production_this_turn += units; return; }
@@ -236,5 +260,6 @@ void CoreHistories::sample(World& world, Nutrition& nutrition, BankSettlement& b
     append(world, region.tenure, region.active ? social.commons(row) : 1);
     for (Row history : region.source_counters) append(world, history, 0, false);
     neutral_records(world, order, region, row, turn);
+    region.newborns.clear();
 }
 }

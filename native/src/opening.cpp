@@ -59,6 +59,13 @@ Opening::Opening(World& world) {
         }
     }
 }
+void Opening::append_actor(const World& world, Row actor) {
+    Row object = world.actors.objects.at(actor);
+    if (!world.flag(object, "is_native_child")) return;
+    child_rows.push_back(actor);
+    birth_turns.push_back(world.source.numeric(world.field(object, "birth_round")));
+    dependent_needs.emplace_back(actor, 0);
+}
 void Opening::advance(World& world, uint64_t current_turn) {
     turn = current_turn;
     double phase = (turn % 80) / 80.0;
