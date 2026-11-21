@@ -18,6 +18,9 @@ struct Actors {
     std::vector<double> cash;
     std::vector<double> cash_imported;
     std::vector<uint8_t> cash_floating;
+    std::vector<double> consumption_multiplier;
+    std::vector<Row> consumption_multiplier_cells;
+    std::vector<uint8_t> consumption_multiplier_dirty;
     std::vector<uint8_t> alive;
     std::vector<uint8_t> military;
     std::vector<uint8_t> business_closed, in_workhouse;

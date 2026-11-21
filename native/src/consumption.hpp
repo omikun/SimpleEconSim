@@ -9,12 +9,12 @@ public:
     explicit Consumption(World& world);
     void append_actor(const World& world, Row actor);
     const std::vector<NonfoodUse>& consume_nonfood(World& world, Row actor, RandomCache& random);
-    void save(World& world) const;
-    void set_multiplier(Row actor, double value) { multipliers[actor] = value; }
-    double multiplier(Row actor) const { return multipliers.at(actor); }
+    void save(World& world);
+    void set_multiplier(Row actor, double value);
+    double multiplier(Row actor) const { return world.actors.consumption_multiplier.at(actor); }
 private:
+    World& world;
     std::vector<uint32_t> output_goods, input_goods, input_quantities;
-    std::vector<double> multipliers;
     std::vector<uint8_t> consumers;
     std::vector<NonfoodUse> records;
     std::vector<uint32_t> goods;

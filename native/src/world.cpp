@@ -129,6 +129,10 @@ Row World::append_actor_columns(Row region, Row person) {
     actors.cash_imported.push_back(actors.cash.back());
     const Row cash = field(person, "cash");
     actors.cash_floating.push_back(source.nodes[cash].tag == 'd');
+    const Row consumption_multiplier = field(person, "consumption_multiplier");
+    actors.consumption_multiplier.push_back(source.numeric(consumption_multiplier));
+    actors.consumption_multiplier_cells.push_back(consumption_multiplier);
+    actors.consumption_multiplier_dirty.push_back(0);
     const Row alive = field(person, "alive");
     require(source.nodes[alive].tag == 't' || source.nodes[alive].tag == 'f', "Invalid alive flag");
     actors.alive.push_back(source.nodes[alive].tag == 't');
