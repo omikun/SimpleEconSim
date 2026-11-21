@@ -193,6 +193,8 @@ Row World::append_actor_columns(Row region, Row person) {
     require(source.nodes[alive].tag == 't' || source.nodes[alive].tag == 'f', "Invalid alive flag");
     actors.alive.push_back(source.nodes[alive].tag == 't');
     actors.military.push_back(flag(person, "military_unit_id"));
+    const Row company = attribute(person, "company_owned");
+    actors.company_owned.push_back(company != missing && !source.is_null(company));
     actors.business_closed.push_back(flag(person, "business_closed"));
     actors.in_workhouse.push_back(flag(person, "in_workhouse"));
     actors.work_withheld.push_back(flag(person, "is_striking") || flag(person, "in_revolt"));
