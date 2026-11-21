@@ -359,6 +359,7 @@ void World::index() {
     std::unordered_map<Row, Row> bank_rows;
     actor_rows_by_object.assign(source.nodes.size(), missing);
     region_rows_by_object.assign(source.nodes.size(), missing);
+    farm_book_regions.clear();
     for (uint32_t region = 0; region < source.nodes[items].count; ++region) {
         Row tile = resolve(source.child(items, region));
         regions.objects.push_back(tile);
@@ -513,6 +514,9 @@ void World::index() {
         if (company != missing && !source.is_null(company))
             actors.company_owner_slots[actor] = actor_row(resolve(company));
     }
+    farms.region_rows.resize(regions.objects.size());
+    farms.rows_by_object.assign(source.nodes.size(), missing);
+    for (Row region = 0; region < regions.objects.size(); ++region) index_region_farms(region);
     rebuild_employee_index();
 }
 Row World::register_actor_runtime(Row region, Row actor) {
@@ -540,7 +544,9 @@ void World::finalize_actor_appends(const std::vector<Row>& appended) {
 void World::rebuild_index() {
     actors = Actors{};
     regions = Regions{};
+    farms = FarmRecords{};
     bank_objects.clear();
+    farm_book_regions.clear();
     shared_bank_regions = 0;
     index();
     actor_roster_dirty = false;

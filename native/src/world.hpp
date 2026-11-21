@@ -128,6 +128,15 @@ struct Regions {
     std::vector<Row> turn_group_regions;
     std::vector<uint8_t> turn_group_is_provincial;
 };
+struct FarmRecords {
+    std::vector<Row> objects, keys, regions, operators, employers, crops, work_histories;
+    std::vector<std::string> ids, plot_ids;
+    std::vector<uint64_t> operator_ids, created_turns;
+    std::vector<double> area, food_milli, storage_capacity, loss_remainder, harvest_total;
+    std::vector<uint8_t> employer_present, employer_is_null;
+    std::vector<std::vector<Row>> region_rows;
+    std::vector<Row> rows_by_object;
+};
 
 class World {
 public:
@@ -142,7 +151,9 @@ public:
     uint64_t turn = 0;
     Actors actors;
     Regions regions;
+    FarmRecords farms;
     std::vector<Row> bank_objects;
+    std::unordered_map<Row, Row> farm_book_regions;
     size_t shared_bank_regions = 0;
     Row resolve(Row value) const;
     Row field(Row object, std::string_view name) const;
@@ -151,6 +162,10 @@ public:
     Row object_of_type(std::string_view type) const;
     Row actor_object(uint64_t id) const;
     Row actor_row(Row object) const;
+    Row farm_row(Row object) const;
+    void index_region_farms(Row region);
+    void register_farm(Row region, Row key, Row object);
+    void sync_farm_field(Row farm, std::string_view key, Row value);
     Row employer_slot(Row actor_object) const;
     bool has_actor_role(Row actor, ActorRole role) const;
     bool actor_work_withheld(Row actor) const;
