@@ -26,8 +26,6 @@ public:
     void add_firm_surplus(Row region, double surplus, double variable_capital);
     void record_birth(World& world, Row region, Row newborn_reference);
     void record_death(Row region, bool starved);
-    void mark_trader_exited(Row actor) { trader.at(actor) = false; }
-    void mark_trader_entered(Row actor) { trader.at(actor) = true; }
 private:
     struct Constant { Row items; double value; bool floating; };
     struct Newborn {
@@ -62,7 +60,6 @@ private:
     };
     std::vector<Region> regions;
     std::vector<uint32_t> output;
-    std::vector<uint8_t> corporate, government, trader;
     std::vector<std::vector<std::string>> diseases;
     std::vector<double> start_cash, start_deposits, delta_cash, delta_deposits, shift_hours;
     std::vector<uint32_t> employees;

@@ -16,7 +16,6 @@ MarketResults::MarketResults(const World& world) {
     credit_result_turn.resize(world.actors.ids.size());
     has_credit_result.resize(world.actors.ids.size());
     credit_state_dirty.resize(world.actors.ids.size());
-    for (Row object : world.actors.objects) company.push_back(world.flag(object, "is_corporation"));
     for (Row actor = 0; actor < world.actors.objects.size(); ++actor) {
         Row object = world.actors.objects[actor];
         Row losses = world.attribute(object, "credit_loss_turns");
@@ -62,11 +61,10 @@ MarketResults::MarketResults(const World& world) {
     }
 }
 void MarketResults::append_actor(const World& world, Row actor) {
-    if (actor != company.size()) throw std::runtime_error("Market result actors must append in slot order");
+    if (actor != history.size()) throw std::runtime_error("Market result actors must append in slot order");
     const Row object = world.actors.objects.at(actor);
     income.push_back(0);
     costs.push_back(0);
-    company.push_back(world.flag(object, "is_corporation"));
     history.emplace_back();
     Row losses = world.attribute(object, "credit_loss_turns");
     if (losses == missing) losses = world.attribute(object, "credit_unprofitable_borrow_turns");
@@ -99,7 +97,7 @@ void MarketResults::sale(const World& world, Row buyer, Row seller, double paid,
         (!imported && world.actors.regions[buyer] != world.actors.regions[seller]))
         throw std::runtime_error("Unsupported market result parties");
     income[seller] += receipt;
-    if (!company[buyer] || charge_buyer) costs[buyer] += paid;
+    if (!world.has_actor_role(buyer, CorporationRole) || charge_buyer) costs[buyer] += paid;
 }
 void MarketResults::public_income(Row seller, double receipt) {
     income.at(seller) += receipt;

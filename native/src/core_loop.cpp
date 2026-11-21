@@ -375,14 +375,10 @@ void CoreLoop::step(RecordWriter& evidence) {
             emit_flows(evidence);
             for (Row actor : process_trader_exits(world, region, turn)) {
                 nutrition.set_trader(world, actor, false);
-                charity.set_trader(world, actor, false);
-                histories.mark_trader_exited(actor);
                 social.mark_trader_exited(actor);
             }
             for (Row actor : process_trader_conversions(world, order.rows, region, turn, next_agents_count, cache)) {
                 nutrition.set_trader(world, actor, true);
-                charity.set_trader(world, actor, true);
-                histories.mark_trader_entered(actor);
                 social.mark_trader_entered(actor);
             }
             households.rebuild(world, region, turn);

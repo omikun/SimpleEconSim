@@ -12,9 +12,6 @@ void CoreHistories::append_actor(const World& world, Row actor) {
     Row good = world.commodity_id(name);
     if (good == missing) throw std::runtime_error("Unknown actor output in history columns");
     output.push_back(good);
-    corporate.push_back(world.flag(object, "is_corporation"));
-    government.push_back(world.flag(object, "is_government"));
-    trader.push_back(world.flag(object, "is_trader"));
     std::vector<std::string> illnesses;
     Row items = world.source.field(world.resolve(world.field(object, "diseases")), "items");
     for (uint32_t i = 0; i < world.source.nodes[items].count; ++i)
@@ -78,7 +75,7 @@ void CoreHistories::begin_region(World& world, const BankSettlement& banks, cons
         Row actor = order.rows[i];
         start_cash[actor] = world.actors.cash[actor];
         start_deposits[actor] = banks.deposit_balance(region.bank, world.actors.objects[actor]);
-        if (corporate[actor]) {
+        if (world.has_actor_role(actor, CorporationRole)) {
             workers += employees[actor];
             weighted += shift_hours[actor] * std::max<uint32_t>(1, employees[actor]);
         }
@@ -133,7 +130,7 @@ void CoreHistories::sample_goods(World& world, Nutrition& nutrition, const Actor
             Row actor = order.rows[i];
             auto offset = world.actors.inventory_offsets[actor];
             if (trading) {
-                if (!trader[actor] || !world.actors.alive[actor]) continue;
+                if (!world.has_actor_role(actor, TraderRole) || !world.actors.alive[actor]) continue;
                 ++population;
                 trader_cash.add(world.actors.cash[actor], world.actors.cash_floating[actor]);
                 if (nutrition.hunger(actor) > 0) ++hungry;
@@ -143,13 +140,13 @@ void CoreHistories::sample_goods(World& world, Nutrition& nutrition, const Actor
                 continue;
             }
             if (output[actor] == good.id && nutrition.hunger(actor) > 0) ++hungry;
-            if (!trader[actor] && world.actors.alive[actor] && !governing
+            if (!world.has_actor_role(actor, TraderRole) && world.actors.alive[actor] && !governing
                     && output[actor] != good.id)
                 per_capita.add(world.actors.inventory[offset + good.id]);
-            if (trader[actor] || !world.actors.alive[actor] || output[actor] != good.id) continue;
-            if (corporate[actor] || !governing) cash += world.actors.cash[actor];
+            if (world.has_actor_role(actor, TraderRole) || !world.actors.alive[actor] || output[actor] != good.id) continue;
+            if (world.has_actor_role(actor, CorporationRole) || !governing) cash += world.actors.cash[actor];
             if (!governing) inventory += world.actors.inventory[offset + good.id];
-            if (!corporate[actor] && !governing) { ++population; scratch.push_back(actor); }
+            if (!world.has_actor_role(actor, CorporationRole) && !governing) { ++population; scratch.push_back(actor); }
         }
         if (region.active && !trading) for (const auto& newborn : region.newborns) {
             Row cash_cell = world.field(newborn.object, "cash");
@@ -216,8 +213,9 @@ void CoreHistories::sample(World& world, Nutrition& nutrition, BankSettlement& b
     for (auto i = begin; i < end; ++i) {
         Row actor = order.rows[i];
         cash.add(world.actors.cash[actor], world.actors.cash_floating[actor]);
-        if (trader[actor]) trader_cash.add(world.actors.cash[actor], world.actors.cash_floating[actor]);
-        if (world.actors.alive[actor] && !corporate[actor] && !government[actor]) need += nutrition.basic(actor);
+        if (world.has_actor_role(actor, TraderRole)) trader_cash.add(world.actors.cash[actor], world.actors.cash_floating[actor]);
+        if (world.actors.alive[actor] && !world.has_actor_role(actor, CorporationRole)
+            && !world.has_actor_role(actor, GovernmentRole)) need += nutrition.basic(actor);
     }
     for (const auto& newborn : region.newborns) {
         Row value = world.field(newborn.object, "cash");
@@ -248,7 +246,7 @@ void CoreHistories::sample(World& world, Nutrition& nutrition, BankSettlement& b
         world.set_attribute(region.object, "fertilizer_consumed_last_turn", world.source.add_number(0));
         world.set_attribute(region.object, "fertilizer_inflow_last_turn", world.source.add_number(0));
         std::vector<Row> traders;
-        for (auto i = begin; i < end; ++i) if (trader[order.rows[i]] && world.actors.alive[order.rows[i]])
+        for (auto i = begin; i < end; ++i) if (world.has_actor_role(order.rows[i], TraderRole) && world.actors.alive[order.rows[i]])
             traders.push_back(world.reference(world.actors.objects[order.rows[i]]));
         world.set_attribute(region.object, "trader_agents", world.new_list(traders));
         for (Row history : region.bought) append(world, history, 0, false);
