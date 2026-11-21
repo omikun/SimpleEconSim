@@ -1,6 +1,7 @@
 #pragma once
 #include "snapshot.hpp"
 #include <unordered_map>
+#include <unordered_set>
 #include <utility>
 
 namespace coc {
@@ -100,7 +101,8 @@ enum ActorRole : uint8_t {
 };
 struct Regions {
     std::vector<Row> objects;
-    std::vector<Row> farm_books;
+    std::vector<Row> farm_books, seasonal_work_orders;
+    std::vector<std::unordered_set<uint64_t>> pollution_revolt_ids;
     std::vector<std::string> names;
     std::vector<Row> banks;
     std::vector<uint8_t> wilderness;
