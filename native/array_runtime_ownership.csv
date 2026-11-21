@@ -1,0 +1,19 @@
+field_path,runtime_owner,status,import,gameplay_reads,gameplay_writes,export_boundary,notes
+root.turn,World::turn,array-authoritative,World::index,World::turn,CoreLoop::step,Snapshot save,CoreLoop increments runtime turn
+region.wilderness,Regions::wilderness,imported-read-only,World::index,Regions::wilderness,,Snapshot retained,Region classification is copied once
+region.turn_schedule,Regions::turn_group_offsets+turn_group_regions,derived-import-index,World::index,TurnSchedule,,Snapshot retained,Flattened schedule preserves import traversal order
+region.actor_roster,Regions::actor_roster+actor_offsets,mirrored-lifecycle,World::index,region actor ranges,append/sync lifecycle,Snapshot save,Graph roster synchronization is still used for births and actor append
+actor.alive,Actors::alive,array-authoritative,World::index,World::flag+actor columns,World::set_attribute,World::flush_actor_flags_to_graph,Dirty bit flushes only at save
+actor.is_corporation,Actors::role_flags,array-authoritative,World::index,World::flag+role queries,World::set_attribute,World::flush_actor_flags_to_graph,Shared role bit replaces subsystem copies
+actor.is_government,Actors::role_flags,array-authoritative,World::index,World::flag+role queries,World::set_attribute,World::flush_actor_flags_to_graph,Shared role bit replaces subsystem copies
+actor.is_trader,Actors::role_flags,array-authoritative,World::index,World::flag+role queries,World::set_attribute,World::flush_actor_flags_to_graph,Shared role bit replaces subsystem copies
+actor.is_lord,Actors::role_flags,array-authoritative,World::index,World::flag+role queries,World::set_attribute,World::flush_actor_flags_to_graph,Shared role bit replaces subsystem copies
+actor.is_native_child,Actors::role_flags,array-authoritative,World::index,World::flag+role queries,World::set_attribute,World::flush_actor_flags_to_graph,Shared role bit replaces subsystem copies
+actor.military_unit_id,Actors::military,imported-read-only,World::index,World::flag,,Snapshot retained,Only truthiness is represented
+actor.business_closed,Actors::business_closed,imported-read-only,World::index,World::flag,,Snapshot retained,No native gameplay writer found
+actor.in_workhouse,Actors::in_workhouse,imported-read-only,World::index,World::flag,,Snapshot retained,No native gameplay writer found
+actor.is_striking+actor.in_revolt,Actors::work_withheld,imported-derived-flag,World::index,World::actor_work_withheld,,Snapshot retained,Only combined work restriction is needed by native callers
+actor.employer,Actors::employers,array-authoritative,World::index,employer slot queries,World::set_attribute,World::flush_actor_flags_to_graph,Employer slots are canonical during turns
+actor.employees,Actors::employee_slots,derived-runtime-index,World::index+employer slots,employee iteration+counts,World::set_attribute,World::flush_actor_flags_to_graph,Imported order preserved; graph list is rebuilt at save
+actor.cash,Actors::cash+Funds,partially-authoritative,World::index+Funds,Funds and actor cash columns,Funds/direct actor-column writers,Funds::save,45 parent-version graph balances were stale relative to actor cash columns on the 50-turn audit
+actor.wallets,Actors::wallet_balances,partially-authoritative,World::index,World::wallet_balance,World::set_wallet_balance,World::flush_wallets_to_graph,Dirty currencies export in setter order
