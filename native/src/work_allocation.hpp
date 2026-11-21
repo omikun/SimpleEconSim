@@ -24,8 +24,7 @@ public:
     double farm_hours(Row region, std::string_view farm_id) const;
     bool withholds_work(const World& world, Row actor) const;
 private:
-    std::vector<double> health, engineering_share, travel, workday;
-    std::vector<uint64_t> engineering_turn, arrival_turn;
+    std::vector<double> workday;
     std::vector<uint8_t> human, excluded, pollution_withheld, has_primary, food_profession;
     std::vector<double> available, engineering, main_work, used;
     std::vector<std::unordered_map<std::string, double>> farm_assignments;

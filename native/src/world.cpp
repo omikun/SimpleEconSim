@@ -154,6 +154,19 @@ Row World::append_actor_columns(Row region, Row person) {
     actors.wage_present.push_back(has_wage);
     const Row shift = attribute(person, "shift_hours");
     actors.shift_hours.push_back(shift == missing || source.is_null(shift) ? 8 : source.numeric(shift));
+    const Row health = attribute(person, "health_attrition");
+    actors.health_attrition.push_back(health == missing || source.is_null(health) ? 0 : source.numeric(health));
+    const Row engineering = attribute(person, "engineering_work_share");
+    actors.engineering_work_share.push_back(engineering == missing || source.is_null(engineering)
+        ? 0 : source.numeric(engineering));
+    const Row travel = attribute(person, "subsistence_travel_work");
+    actors.subsistence_travel_work.push_back(travel == missing || source.is_null(travel) ? .5 : source.numeric(travel));
+    const Row engineering_turn = attribute(person, "engineering_work_turn");
+    actors.engineering_work_turn.push_back(engineering_turn == missing || source.is_null(engineering_turn)
+        ? UINT64_MAX : source.integer(engineering_turn));
+    const Row arrival_turn = attribute(person, "subsistence_arrival_turn");
+    actors.subsistence_arrival_turn.push_back(arrival_turn == missing || source.is_null(arrival_turn)
+        ? UINT64_MAX : source.integer(arrival_turn));
     const Row alive = field(person, "alive");
     require(source.nodes[alive].tag == 't' || source.nodes[alive].tag == 'f', "Invalid alive flag");
     actors.alive.push_back(source.nodes[alive].tag == 't');
