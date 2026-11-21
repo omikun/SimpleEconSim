@@ -103,6 +103,9 @@ struct Regions {
     std::vector<uint8_t> wilderness;
     std::vector<double> workday_cap, soil_fertility, pollution_water;
     std::vector<double> food_terrain, crop_yield_per_area, scenario_food_yield_modifier;
+    std::vector<uint64_t> scenario_food_yield_modifier_until, crop_input_turn;
+    std::vector<uint8_t> scenario_food_yield_modifier_until_present;
+    std::vector<double> crop_input_factor;
     std::vector<double> agricultural_area;
     std::vector<double> max_agents;
     std::vector<uint8_t> max_agents_present;

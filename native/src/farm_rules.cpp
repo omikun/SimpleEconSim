@@ -65,8 +65,8 @@ double crop_yield_factor(const World& world, const Water& water, Row region, Row
     double soil = std::max(0.0, world.regions.soil_fertility[region]);
     double irrigation = std::clamp(water.allocation(region, plot), .25, 1.25);
     double shock = world.regions.scenario_food_yield_modifier[region];
-    Row expires = world.attribute(tile, "scenario_food_yield_modifier_until");
-    if (expires != missing && !world.source.is_null(expires) && turn > world.source.integer(expires)) shock = 1;
+    if (world.regions.scenario_food_yield_modifier_until_present[region]
+            && turn > world.regions.scenario_food_yield_modifier_until[region]) shock = 1;
     double technology = 1;
     Row buildings = world.attribute(tile, "buildings");
     if (buildings != missing && !world.source.is_null(buildings)) {
@@ -81,15 +81,8 @@ double crop_yield_factor(const World& world, const Water& water, Row region, Row
         }
     }
     const double pollution = std::max(.4, 1 - std::max(0.0, world.regions.pollution_water[region] - 10) * .01);
-    double chemical = 1;
-    Row inputs = world.attribute(tile, "crop_inputs");
-    if (inputs != missing && !world.source.is_null(inputs)) {
-        Row input_turn = world.dictionary_find(inputs, "turn");
-        if (input_turn != missing && world.source.integer(input_turn) == turn) {
-            Row value = world.dictionary_find(inputs, "factor");
-            if (value != missing) chemical = world.source.numeric(value);
-        }
-    }
+    double chemical = world.regions.crop_input_turn[region] == turn
+        ? world.regions.crop_input_factor[region] : 1;
     return terrain * soil * irrigation * technology * shock * secular_yield(turn) * pollution * chemical;
 }
 }
