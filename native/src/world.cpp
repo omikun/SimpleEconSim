@@ -110,10 +110,82 @@ void World::validate() {
     dictionary(root, "python_rng");
     dictionary(root, "numpy_rng");
 }
+Row World::append_actor_columns(Row region, Row person) {
+    person = resolve(person);
+    if (region >= regions.objects.size()) throw std::out_of_range("Invalid region row for actor");
+    const auto id = source.integer(field(person, "id"));
+    auto known_id = actor_objects_by_id.find(id);
+    if (known_id != actor_objects_by_id.end() && known_id->second != person)
+        throw std::runtime_error("Duplicate actor ID");
+    const Row actor = actors.ids.size();
+    actors.ids.push_back(id);
+    actors.objects.push_back(person);
+    actors.regions.push_back(region);
+    actor_rows_by_object.resize(source.nodes.size(), missing);
+    actor_rows_by_object[person] = actor;
+    actor_objects_by_id[id] = person;
+    actors.parked_cargo.emplace_back();
+    actors.cash.push_back(source.numeric(field(person, "cash")));
+    const Row cash = field(person, "cash");
+    actors.cash_floating.push_back(source.nodes[cash].tag == 'd');
+    const Row alive = field(person, "alive");
+    require(source.nodes[alive].tag == 't' || source.nodes[alive].tag == 'f', "Invalid alive flag");
+    actors.alive.push_back(source.nodes[alive].tag == 't');
+
+    const Row stock = source.field(resolve(field(person, "inventory")), "items");
+    const Row basis = source.field(resolve(field(person, "cost_basis")), "items");
+    const Row exported = source.field(resolve(field(person, "inventory_export")), "items");
+    const Row foreign = source.field(resolve(field(person, "inventory_foreign")), "items");
+    const auto goods_count = source.nodes[stock].count;
+    require(source.nodes[basis].count == goods_count && source.nodes[exported].count == goods_count &&
+            source.nodes[foreign].count == goods_count, "Actor inventory column length mismatch");
+    for (uint32_t good = 0; good < goods_count; ++good) {
+        actors.inventory.push_back(source.numeric(source.child(stock, good)));
+        actors.cost_basis.push_back(source.numeric(source.child(basis, good)));
+        actors.inventory_export.push_back(source.numeric(source.child(exported, good)));
+        actors.inventory_foreign.push_back(source.numeric(source.child(foreign, good)));
+        actors.inventory_transit.push_back(0);
+    }
+    actors.inventory_offsets.push_back(actors.inventory.size());
+    actors.wallet_balances.emplace_back(actors.wallet_currencies.size(), 0);
+    actors.wallet_currency_order.emplace_back();
+    const Row wallets = attribute(person, "wallets");
+    if (wallets != missing && !source.is_null(wallets)) {
+        const Row entries = source.field(resolve(wallets), "items");
+        for (uint32_t i = 0; i < source.nodes[entries].count; ++i) {
+            const Row pair = source.child(entries, i);
+            const Row currency = source.child(pair, 0), value = source.child(pair, 1);
+            const Row column = ensure_wallet_currency(actors, source.string(currency));
+            actors.wallet_balances.back()[column] = source.numeric(value);
+            actors.wallet_currency_order.back().push_back(column);
+        }
+    }
+    const Row parked = attribute(person, "parked_foreign");
+    if (parked != missing && !source.is_null(parked)) {
+        const Row entries = source.field(resolve(parked), "items");
+        for (uint32_t i = 0; i < source.nodes[entries].count; ++i) {
+            const Row pair = source.child(entries, i);
+            const auto location = region_rows_by_name.find(std::string(source.string(source.child(pair, 0))));
+            if (location == region_rows_by_name.end()) continue;
+            const Row stocks = source.field(resolve(source.child(pair, 1)), "items");
+            Actors::ParkedCargo cargo;
+            cargo.region = location->second;
+            cargo.goods.reserve(source.nodes[stocks].count);
+            for (uint32_t good = 0; good < source.nodes[stocks].count; ++good)
+                cargo.goods.push_back(source.numeric(source.child(stocks, good)));
+            actors.parked_cargo.back().push_back(std::move(cargo));
+        }
+    }
+    const Row employer = field(person, "employer");
+    actors.employers.push_back(employer == missing || source.is_null(employer) ? missing : actor_row(resolve(employer)));
+    return actor;
+}
+
 void World::index() {
     Row graph = source.field(source.field(source.root, "state"), "graph");
     Row root = source.field(graph, "root");
     commodity_ids.clear();
+    region_rows_by_name.clear();
     Row goods = source.field(source.root, "goods");
     commodity_ids.reserve(source.nodes[goods].count);
     for (uint32_t i = 0; i < source.nodes[goods].count; ++i) {
@@ -125,16 +197,13 @@ void World::index() {
     Row tiles = resolve(dictionary(root, "tiles"));
     Row items = source.field(tiles, "items");
     std::unordered_map<Row, Row> bank_rows;
-    std::unordered_map<Row, Row> actor_rows;
-    std::unordered_map<std::string, Row> region_by_name;
-    std::unordered_set<uint64_t> actor_ids;
     actor_rows_by_object.assign(source.nodes.size(), missing);
     region_rows_by_object.assign(source.nodes.size(), missing);
     for (uint32_t region = 0; region < source.nodes[items].count; ++region) {
         Row tile = resolve(source.child(items, region));
         regions.objects.push_back(tile);
         region_rows_by_object[tile] = region;
-        region_by_name.emplace(std::string(source.string(field(tile, "name"))), region);
+        region_rows_by_name.emplace(std::string(source.string(field(tile, "name"))), region);
         Row bank = field(field(tile, "_institutions"), "bank");
         if (source.is_null(bank)) {
             regions.banks.push_back(missing);
@@ -151,81 +220,24 @@ void World::index() {
         Row members = source.field(resolve(field(tile, "agents")), "items");
         for (uint32_t j = 0; j < source.nodes[members].count; ++j) {
             Row person = resolve(source.child(members, j));
-            Row actor = actors.ids.size();
-            auto id = source.integer(field(person, "id"));
-            auto membership = actor_rows.emplace(person, actor);
-            if (!membership.second) {
-                const Row previous_region = actors.regions.at(membership.first->second);
+            Row existing = actor_row(person);
+            if (existing != missing) {
+                auto id = source.integer(field(person, "id"));
+                const Row previous_region = actors.regions.at(existing);
                 throw std::runtime_error("Actor " + std::to_string(id) + " belongs to regions "
                     + std::to_string(previous_region) + " and " + std::to_string(region));
             }
-            require(actor_ids.insert(id).second, "Duplicate actor ID");
-            actors.ids.push_back(id);
-            actors.objects.push_back(person);
-            actor_rows_by_object[person] = actor;
+            Row actor = append_actor_columns(region, person);
             regions.actor_roster.push_back(actor);
-            actors.parked_cargo.emplace_back();
-            actors.regions.push_back(region);
-            actors.cash.push_back(source.numeric(field(person, "cash")));
-            actors.cash_floating.push_back(source.nodes[field(person, "cash")].tag == 'd');
-            Row alive = field(person, "alive");
-            require(source.nodes[alive].tag == 't' || source.nodes[alive].tag == 'f', "Invalid alive flag");
-            actors.alive.push_back(source.nodes[alive].tag == 't');
-            Row stock = source.field(resolve(field(person, "inventory")), "items");
-            Row basis = source.field(resolve(field(person, "cost_basis")), "items");
-            Row exported = source.field(resolve(field(person, "inventory_export")), "items");
-            Row foreign = source.field(resolve(field(person, "inventory_foreign")), "items");
-            const auto goods_count = source.nodes[stock].count;
-            require(source.nodes[basis].count == goods_count && source.nodes[exported].count == goods_count &&
-                    source.nodes[foreign].count == goods_count, "Actor inventory column length mismatch");
-            for (uint32_t k = 0; k < goods_count; ++k) {
-                actors.inventory.push_back(source.numeric(source.child(stock, k)));
-                actors.cost_basis.push_back(source.numeric(source.child(basis, k)));
-                actors.inventory_export.push_back(source.numeric(source.child(exported, k)));
-                actors.inventory_foreign.push_back(source.numeric(source.child(foreign, k)));
-                actors.inventory_transit.push_back(0);
-            }
-            actors.inventory_offsets.push_back(actors.inventory.size());
-            actors.wallet_balances.emplace_back(actors.wallet_currencies.size(), 0);
-            actors.wallet_currency_order.emplace_back();
-            Row wallets = attribute(person, "wallets");
-            if (wallets != missing && !source.is_null(wallets)) {
-                Row wallet_entries = source.field(resolve(wallets), "items");
-                for (uint32_t k = 0; k < source.nodes[wallet_entries].count; ++k) {
-                    Row pair = source.child(wallet_entries, k);
-                    Row currency = source.child(pair, 0);
-                    Row value = source.child(pair, 1);
-                    Row column = ensure_wallet_currency(actors, source.string(currency));
-                    actors.wallet_balances.back()[column] = source.numeric(value);
-                    actors.wallet_currency_order.back().push_back(column);
-                }
-            }
-            Row parked = attribute(person, "parked_foreign");
-            if (parked != missing && !source.is_null(parked)) {
-                Row entries = source.field(resolve(parked), "items");
-                for (uint32_t k = 0; k < source.nodes[entries].count; ++k) {
-                    Row pair = source.child(entries, k);
-                    auto location = region_by_name.find(std::string(source.string(source.child(pair, 0))));
-                    if (location == region_by_name.end()) continue;
-                    Row stocks = source.field(resolve(source.child(pair, 1)), "items");
-                    Actors::ParkedCargo cargo;
-                    cargo.region = location->second;
-                    cargo.goods.reserve(source.nodes[stocks].count);
-                    for (uint32_t g = 0; g < source.nodes[stocks].count; ++g)
-                        cargo.goods.push_back(source.numeric(source.child(stocks, g)));
-                    actors.parked_cargo.back().push_back(std::move(cargo));
-                }
-            }
         }
         regions.actor_offsets.push_back(regions.actor_roster.size());
     }
-    for (Row person : actors.objects) {
-        Row employer = field(person, "employer");
-        if (source.is_null(employer)) actors.employers.push_back(missing);
+    for (Row actor = 0; actor < actors.objects.size(); ++actor) {
+        Row employer = field(actors.objects[actor], "employer");
+        if (employer == missing || source.is_null(employer)) actors.employers[actor] = missing;
         else {
-            auto found = actor_rows.find(resolve(employer));
-            require(found != actor_rows.end(), "Employer outside world actor table");
-            actors.employers.push_back(found->second);
+            actors.employers[actor] = actor_row(resolve(employer));
+            require(actors.employers[actor] != missing, "Employer outside world actor table");
         }
     }
 }

@@ -84,10 +84,12 @@ private:
     std::vector<Row> region_rows_by_object;
     std::unordered_map<uint64_t, Row> actor_objects_by_id;
     std::unordered_map<std::string, Row> commodity_ids;
+    std::unordered_map<std::string, Row> region_rows_by_name;
     mutable Row random_cache_object = missing;
     mutable bool random_cache_lookup_done = false;
     void validate();
     void index();
+    Row append_actor_columns(Row region, Row person);
     Row clone_mutable(Row value, size_t depth = 0);
     Row register_object(Row object);
 };
