@@ -28,6 +28,7 @@ struct Actors {
     std::vector<double> work_fatigue;
     std::vector<Row> work_fatigue_cells;
     std::vector<uint8_t> work_fatigue_dirty;
+    std::vector<double> birth_round, founding_age_offset;
     std::vector<uint8_t> alive;
     std::vector<uint8_t> military;
     std::vector<uint8_t> business_closed, in_workhouse;

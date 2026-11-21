@@ -144,6 +144,10 @@ Row World::append_actor_columns(Row region, Row person) {
     actors.work_fatigue.push_back(fatigue == missing || source.is_null(fatigue) ? 0 : source.numeric(fatigue));
     actors.work_fatigue_cells.push_back(fatigue);
     actors.work_fatigue_dirty.push_back(0);
+    actors.birth_round.push_back(source.numeric(field(person, "birth_round")));
+    const Row founding_age = attribute(person, "founding_age_offset");
+    actors.founding_age_offset.push_back(founding_age == missing || source.is_null(founding_age)
+        ? 0 : source.numeric(founding_age));
     const Row alive = field(person, "alive");
     require(source.nodes[alive].tag == 't' || source.nodes[alive].tag == 'f', "Invalid alive flag");
     actors.alive.push_back(source.nodes[alive].tag == 't');

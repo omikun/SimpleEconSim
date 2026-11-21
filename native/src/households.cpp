@@ -24,7 +24,6 @@ Households::Households(const World& world) {
     for (Row actor = 0; actor < count; ++actor) {
         Row object = world.actors.objects[actor];
         human.push_back(world.actors.alive[actor] && !world.flag(object, "is_government") && !world.flag(object, "is_corporation"));
-        birth.push_back(source.numeric(world.field(object, "birth_round")));
         Row parent = world.field(object, "parent");
         Row parent_object = source.is_null(parent) ? missing : world.resolve(parent);
         parent_objects.push_back(parent_object);
@@ -64,7 +63,6 @@ void Households::append_actor(const World& world, Row actor) {
     const Row region = world.actors.regions.at(actor);
     human.push_back(world.actors.alive[actor] && !world.flag(object, "is_government")
                     && !world.flag(object, "is_corporation"));
-    birth.push_back(world.source.numeric(world.field(object, "birth_round")));
     Row parent = world.field(object, "parent");
     Row parent_object = parent == missing || world.source.is_null(parent) ? missing : world.resolve(parent);
     parent_objects.push_back(parent_object);
@@ -94,7 +92,7 @@ void Households::append_actor(const World& world, Row actor) {
         : std::find_if(families[region].begin(), families[region].end(),
             [&](const Family& item) { return item.leader == guardian; });
     if (family == families[region].end()) {
-        families[region].push_back({actor, uint64_t(std::max(0.0, birth.back())), {actor}});
+        families[region].push_back({actor, uint64_t(std::max(0.0, world.actors.birth_round[actor])), {actor}});
         group_by_person[actor] = families[region].size() - 1;
     } else {
         family->members.push_back(actor);
@@ -103,7 +101,7 @@ void Households::append_actor(const World& world, Row actor) {
     pending.erase(newborn);
 }
 bool Households::child(const World& world, Row actor, uint64_t turn) const {
-    return world.has_actor_role(actor, NativeChildRole) && turn - birth[actor] < 14;
+    return world.has_actor_role(actor, NativeChildRole) && turn - world.actors.birth_round[actor] < 14;
 }
 HouseholdDemand Households::demand(const World& world, const Nutrition& nutrition,
                                    Row person, double reserve_turns) const {

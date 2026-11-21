@@ -379,8 +379,8 @@ Row Reproduction::create_child(Row region, Row parent, Row parent_row, uint64_t 
 
 Row Reproduction::attempt(Row region, Row parent, Row parent_row, uint64_t turn,
                           double cost_of_living, size_t next_agents_count) {
-    if (truth(world, parent, "is_native_child")
-            && double(turn) - number(world, parent, "birth_round") < 18) return missing;
+    if (world.has_actor_role(parent_row, NativeChildRole)
+            && double(turn) - world.actors.birth_round[parent_row] < 18) return missing;
     double reserve = nutrition.reserve(parent_row);
     double reserve_ratio = std::clamp(reserve / 40000.0, 0.0, 1.0);
     double deficit_fraction = nutrition.deficit_fraction(parent_row);

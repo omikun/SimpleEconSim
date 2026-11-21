@@ -16,7 +16,6 @@ struct PublicFoodOrder { Row account; Row object; uint64_t buyer_id; double quan
 class InstitutionFood {
 public:
     InstitutionFood(World& world, Funds& funds);
-    void append_actor(const World& world, Row actor);
     void release_granary(World& world, Nutrition& nutrition, Row region, uint64_t turn);
     void release_emergency_food(World& world, Nutrition& nutrition, Row region, uint64_t turn);
     void enforce_storage(World& world, const Households& households, const Nutrition& nutrition,
@@ -57,7 +56,6 @@ private:
     };
     Funds& funds;
     std::vector<Region> regions;
-    std::vector<double> birth_turns;
     std::unordered_map<Row, std::pair<uint64_t, uint64_t>> charity_log_opening;
     std::unordered_map<Row, int64_t> charity_unmapped_milli;
     std::unordered_map<Row, int64_t> government_unmapped_milli;

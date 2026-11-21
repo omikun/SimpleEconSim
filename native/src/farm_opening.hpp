@@ -33,7 +33,6 @@ private:
     std::vector<Plot> plots;
     std::vector<double> field_access, areas;
     std::vector<uint8_t> human;
-    std::vector<double> birth, founding_age;
     std::vector<uint32_t> profession;
     std::vector<std::string> assigned;
     std::vector<double> terrain, soil, pollution, shock;

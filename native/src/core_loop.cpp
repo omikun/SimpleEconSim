@@ -511,7 +511,6 @@ void CoreLoop::sync_actor_changes() {
         wealth.append_actor(world, actor);
         work.append_actor(world, actor);
         charity.append_actor(world, actor);
-        institutions.append_actor(world, actor);
         market_results.append_actor(world, actor);
         actor_trace.append_actor(actor);
         crops.append_actor(world, actor);

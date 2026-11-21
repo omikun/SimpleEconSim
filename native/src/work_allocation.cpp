@@ -60,8 +60,6 @@ void WorkAllocation::append_actor(const World& world, Row actor) {
     human.push_back(world.actors.alive[actor] && !world.flag(object, "is_corporation") && !world.flag(object, "is_government"));
     excluded.push_back(world.flag(object, "military_unit_id") || world.flag(object, "in_workhouse"));
     pollution_withheld.push_back(false);
-    birth.push_back(scalar(world, object, "birth_round"));
-    founding_age.push_back(scalar(world, object, "founding_age_offset"));
     health.push_back(scalar(world, object, "health_attrition"));
     engineering_share.push_back(scalar(world, object, "engineering_work_share"));
     travel.push_back(scalar(world, object, "subsistence_travel_work", .5));
@@ -106,9 +104,11 @@ void WorkAllocation::prepare(World& world, Funds& funds, const Nutrition& nutrit
     std::vector<Row> eligible;
     for (auto i = world.regions.actor_offsets[region]; i < world.regions.actor_offsets[region + 1]; ++i) {
         Row actor = order.rows[i];
-        double elapsed = std::max(0.0, turn - birth[actor]);
+        const double born = world.actors.birth_round[actor];
+        double elapsed = std::max(0.0, turn - born);
         double age = world.has_actor_role(actor, NativeChildRole) ? elapsed
-            : birth[actor] < 0 ? turn - birth[actor] : (founding_age[actor] > 0 ? founding_age[actor] : 22) + elapsed;
+            : born < 0 ? turn - born : (world.actors.founding_age_offset[actor] > 0
+                ? world.actors.founding_age_offset[actor] : 22) + elapsed;
         if (!human[actor] || excluded[actor] || age < 14) continue;
         double capacity = std::clamp(workday[region] / 8, 0.0, 1.0);
         capacity *= std::max(0.0, 1 - std::min(1.0, health[actor] * .25));
