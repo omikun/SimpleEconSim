@@ -356,6 +356,9 @@ void World::index() {
         regions.wilderness.push_back(flag(tile, "wilderness"));
         Row workday = attribute(tile, "workday_cap");
         regions.workday_cap.push_back(workday == missing || source.is_null(workday) ? 8 : source.numeric(workday));
+        Row soil = attribute(tile, "soil_fertility"), pollution = attribute(tile, "pollution_water");
+        regions.soil_fertility.push_back(soil == missing || source.is_null(soil) ? 1 : source.numeric(soil));
+        regions.pollution_water.push_back(pollution == missing || source.is_null(pollution) ? 0 : source.numeric(pollution));
         auto opening_value = [&](std::string_view name) {
             Row cell = attribute(tile, name);
             return std::pair<Row, double>{cell, cell == missing || source.is_null(cell) ? 0 : source.numeric(cell)};

@@ -35,7 +35,7 @@ private:
     std::vector<uint8_t> human;
     std::vector<uint32_t> profession;
     std::vector<std::string> assigned;
-    std::vector<double> terrain, soil, pollution, shock;
+    std::vector<double> terrain, shock;
     std::vector<uint8_t> balanced;
     std::vector<uint32_t> phase_offsets;
     uint32_t food;

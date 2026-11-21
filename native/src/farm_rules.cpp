@@ -76,7 +76,7 @@ double crop_yield_factor(const World& world, const Water& water, Row region, Row
         if (enum_name(world, world.source.child(pair, 0)) == "food")
             terrain = world.source.numeric(world.source.child(pair, 1));
     }
-    double soil = std::max(0.0, number(world, tile, "soil_fertility", 1));
+    double soil = std::max(0.0, world.regions.soil_fertility[region]);
     double irrigation = std::clamp(water.allocation(region, plot), .25, 1.25);
     double shock = number(world, tile, "scenario_food_yield_modifier", 1);
     Row expires = world.attribute(tile, "scenario_food_yield_modifier_until");
@@ -94,7 +94,7 @@ double crop_yield_factor(const World& world, const Water& water, Row region, Row
             if (applies_to(world, building, producer)) technology *= food_bonus(world, building);
         }
     }
-    const double pollution = std::max(.4, 1 - std::max(0.0, number(world, tile, "pollution_water", 0) - 10) * .01);
+    const double pollution = std::max(.4, 1 - std::max(0.0, world.regions.pollution_water[region] - 10) * .01);
     double chemical = 1;
     Row inputs = world.attribute(tile, "crop_inputs");
     if (inputs != missing && !world.source.is_null(inputs)) {

@@ -416,13 +416,12 @@ Row Reproduction::attempt(Row region, Row parent, Row parent_row, uint64_t turn,
     double max_agents = cap == missing ? 0 : world.source.numeric(cap);
     if (max_agents > 0 && world.regions.actor_offsets[region + 1] - world.regions.actor_offsets[region]
             + next_agents_count >= size_t(max_agents)) return missing;
-    Row pollution = world.attribute(region_object, "pollution_water");
     bool sewer = false;
     Row buildings = list_field(world, region_object, "buildings");
     if (buildings != missing) for (uint32_t i = 0; i < world.source.nodes[buildings].count; ++i)
         if (world.source.string(world.source.field(world.resolve(world.source.child(buildings, i)), "name")) == "trunk_sewer")
             sewer = true;
-    double water_pollution = pollution == missing ? 0 : world.source.numeric(pollution);
+    double water_pollution = world.regions.pollution_water[region];
     if (!sewer && water_pollution > 20) {
         double survival = std::max(.35, 1.0 - (water_pollution - 20) * .008);
         if (cache.uniform() > survival) {
