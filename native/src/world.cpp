@@ -354,6 +354,8 @@ void World::index() {
         region_rows_by_object[tile] = region;
         region_rows_by_name.emplace(std::string(source.string(field(tile, "name"))), region);
         regions.wilderness.push_back(flag(tile, "wilderness"));
+        Row workday = attribute(tile, "workday_cap");
+        regions.workday_cap.push_back(workday == missing || source.is_null(workday) ? 8 : source.numeric(workday));
         auto opening_value = [&](std::string_view name) {
             Row cell = attribute(tile, name);
             return std::pair<Row, double>{cell, cell == missing || source.is_null(cell) ? 0 : source.numeric(cell)};

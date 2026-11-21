@@ -6,18 +6,11 @@
 #include <string_view>
 
 namespace coc {
-namespace {
-double scalar(const World& world, Row object, std::string_view name, double fallback = 0) {
-    Row value = world.attribute(object, name);
-    return value == missing || world.source.is_null(value) ? fallback : world.source.numeric(value);
-}
-}
 WorkAllocation::WorkAllocation(const World& world) {
     auto& source = world.source;
-    for (Row object : world.regions.objects) workday.push_back(scalar(world, object, "workday_cap", 8));
-    rows.resize(workday.size());
-    prepared_turns.resize(workday.size(), UINT64_MAX);
-    farm_operators.resize(workday.size());
+    rows.resize(world.regions.objects.size());
+    prepared_turns.resize(world.regions.objects.size(), UINT64_MAX);
+    farm_operators.resize(world.regions.objects.size());
     for (Row actor = 0; actor < world.actors.ids.size(); ++actor) append_actor(world, actor);
     available.resize(human.size()); engineering.resize(human.size());
     main_work.resize(human.size()); used.resize(human.size()); assign_main.resize(human.size());
@@ -101,7 +94,7 @@ void WorkAllocation::prepare(World& world, Funds& funds, const Nutrition& nutrit
             : born < 0 ? turn - born : (world.actors.founding_age_offset[actor] > 0
                 ? world.actors.founding_age_offset[actor] : 22) + elapsed;
         if (!human[actor] || excluded[actor] || age < 14) continue;
-        double capacity = std::clamp(workday[region] / 8, 0.0, 1.0);
+        double capacity = std::clamp(world.regions.workday_cap[region] / 8, 0.0, 1.0);
         capacity *= std::max(0.0, 1 - std::min(1.0, world.actors.health_attrition[actor] * .25));
         capacity *= std::max(.5, 1 / (1 + .2 * std::max(0.0, nutrition.hunger(actor))));
         if (world.actors.subsistence_arrival_turn[actor] == turn)
