@@ -27,6 +27,7 @@ public:
     void record_birth(World& world, Row region, Row newborn_reference);
     void record_death(Row region, bool starved);
     void mark_trader_exited(Row actor) { trader.at(actor) = false; }
+    void mark_trader_entered(Row actor) { trader.at(actor) = true; }
 private:
     struct Constant { Row items; double value; bool floating; };
     struct Newborn {

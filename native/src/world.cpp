@@ -204,6 +204,7 @@ void World::index() {
         regions.objects.push_back(tile);
         region_rows_by_object[tile] = region;
         region_rows_by_name.emplace(std::string(source.string(field(tile, "name"))), region);
+        regions.wilderness.push_back(flag(tile, "wilderness"));
         Row bank = field(field(tile, "_institutions"), "bank");
         if (source.is_null(bank)) {
             regions.banks.push_back(missing);
@@ -214,6 +215,33 @@ void World::index() {
             else ++shared_bank_regions;
             regions.banks.push_back(inserted.first->second);
         }
+    }
+    // Materialize turn traversal order at import. Runtime scheduling should
+    // not need to walk the serialized nation/province/tile graph each turn.
+    std::vector<uint8_t> scheduled(regions.objects.size());
+    Row nations = source.field(resolve(dictionary(root, "nations")), "items");
+    for (uint32_t nation_index = 0; nation_index < source.nodes[nations].count; ++nation_index) {
+        Row nation = resolve(source.child(nations, nation_index));
+        Row provinces = source.field(resolve(field(nation, "provinces")), "items");
+        for (uint32_t province_index = 0; province_index < source.nodes[provinces].count; ++province_index) {
+            Row province = resolve(source.child(provinces, province_index));
+            Row province_tiles = source.field(resolve(field(province, "tiles")), "items");
+            regions.turn_group_is_provincial.push_back(1);
+            for (uint32_t tile_index = 0; tile_index < source.nodes[province_tiles].count; ++tile_index) {
+                Row tile = resolve(source.child(province_tiles, tile_index));
+                Row region = region_rows_by_object.at(tile);
+                require(!scheduled[region], "Region in multiple provinces");
+                scheduled[region] = 1;
+                regions.turn_group_regions.push_back(region);
+            }
+            regions.turn_group_offsets.push_back(regions.turn_group_regions.size());
+        }
+    }
+    for (Row region = 0; region < regions.objects.size(); ++region) {
+        if (scheduled[region]) continue;
+        regions.turn_group_is_provincial.push_back(0);
+        regions.turn_group_regions.push_back(region);
+        regions.turn_group_offsets.push_back(regions.turn_group_regions.size());
     }
     for (uint32_t region = 0; region < regions.objects.size(); ++region) {
         Row tile = regions.objects[region];

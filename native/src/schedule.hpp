@@ -4,7 +4,7 @@
 namespace coc {
 struct TurnGroup {
     std::vector<Row> regions;
-    Row province = missing;
+    bool provincial = false;
 };
 struct TurnSchedule {
     explicit TurnSchedule(const World& world);

@@ -116,8 +116,8 @@ CoreLoop::CoreLoop(World& state, bool market_preview) : world(state), random(wor
         }
     }
     if (world.forex_enabled) forex_cycle = std::make_unique<ForexCycle>(world, order);
-    for (Row region : world.regions.objects) settled.push_back(!world.flag(region, "wilderness"));
-    for (const auto& group : schedule.groups) if (group.province != missing)
+    for (uint8_t wilderness : world.regions.wilderness) settled.push_back(!wilderness);
+    for (const auto& group : schedule.groups) if (group.provincial)
         for (Row region : group.regions) settled[region] = true;
     for (Row actor : world.actors.objects) update_multiplier.push_back(world.flag(actor, "alive") && !world.flag(actor, "is_corporation"));
     group_members.reserve(world.actors.ids.size());
@@ -188,7 +188,7 @@ void CoreLoop::step(RecordWriter& evidence) {
             wealth.clear_region(world, region);
             histories.begin_region(world, banks, order, region);
             if (meal_market_preview) {
-                if (group.province == missing) pay_deposit_interest(region);
+                if (!group.provincial) pay_deposit_interest(region);
                 prepare_market_finance(world, banks, order, households, nutrition, consumption, work, region, turn,
                                        opening.costs[region], &evidence, &market_results, &market_sales);
                 wealth.refresh_loan_principles(world, region);
@@ -375,12 +375,16 @@ void CoreLoop::step(RecordWriter& evidence) {
             for (Row actor : process_trader_exits(world, region, turn)) {
                 order.set_trader(actor, false);
                 nutrition.set_trader(world, actor, false);
+                charity.set_trader(world, actor, false);
                 histories.mark_trader_exited(actor);
                 social.mark_trader_exited(actor);
             }
             for (Row actor : process_trader_conversions(world, order.rows, region, turn, next_agents_count, cache)) {
                 order.set_trader(actor, true);
                 nutrition.set_trader(world, actor, true);
+                charity.set_trader(world, actor, true);
+                histories.mark_trader_entered(actor);
+                social.mark_trader_entered(actor);
             }
             households.rebuild(world, region, turn);
             institutions.enforce_storage(world, households, nutrition, region, turn);
@@ -390,7 +394,7 @@ void CoreLoop::step(RecordWriter& evidence) {
         // Province captures its membership before tiles shuffle and settles
         // interest before advancing the next province. Independent tiles only
         // settle through their market path, which the core profile disables.
-        if (group.province != missing && !group.regions.empty()) pay_deposit_interest(group.regions.front());
+        if (group.provincial && !group.regions.empty()) pay_deposit_interest(group.regions.front());
         closeout.seal_group(world, group_index, turn);
     }
     if (world.regional_trade_enabled && trade_routes) {
@@ -421,6 +425,10 @@ void CoreLoop::step(RecordWriter& evidence) {
     closeout.advance_world(world, turn);
     if (meal_market_preview) market_sales.refresh(world, turn);
     actor_trace.save(world, banks, nutrition, work, turn, evidence);
+    // Refresh next-turn opening caches from the post-settlement prices. This
+    // matches a rebuilt engine's constructor at the saved boundary while
+    // keeping the engine alive.
+    opening.advance(world, turn);
     evidence << "{\"turn\":" << turn << ",\"kind\":\"native_turn_completed\"}\n";
     // Financing can add per-actor attributes at any turn. Materialize each
     // completed turn so a fresh-process continuation sees the same attribute
@@ -458,8 +466,11 @@ void CoreLoop::save() {
     Row progress = world.source.add_number(0);
     world.source.set_integer(progress, turn);
     world.source.put(state, "iterations", progress);
+    std::vector<uint8_t> in_roster(world.actors.ids.size());
+    for (Row actor : world.regions.actor_roster) in_roster.at(actor) = 1;
     std::vector<Row> cache_order;
-    for (Row actor = 0; actor < world.actors.ids.size(); ++actor) cache_order.push_back(actor);
+    for (Row actor = 0; actor < world.actors.ids.size(); ++actor)
+        if (in_roster[actor]) cache_order.push_back(actor);
     std::sort(cache_order.begin(), cache_order.end(), [&](Row a, Row b) { return world.actors.ids[a] < world.actors.ids[b]; });
     std::vector<Row> cached;
     for (Row actor : cache_order) {
@@ -480,5 +491,41 @@ void CoreLoop::save() {
     world.dictionary_put(extra, "turn", progress);
     world.source.put(state, "status", world.source.add_text(meal_market_preview ? "incomplete meal-market preview" : "incomplete core integration"));
     world.source.put(world.source.root, "native_core_preview", state);
+}
+
+void CoreLoop::sync_actor_changes() {
+    if (!world.actor_table_dirty) return;
+
+    // Materialize graph-backed lifecycle changes before importing new rows,
+    // matching the former engine-rebuild boundary without recreating the rest
+    // of the engine.
+    save();
+    const auto appended = world.sync_actor_roster_from_graph();
+    for (Row actor : appended) {
+        funds.append_actor(actor);
+        consumption.append_actor(world, actor);
+        households.append_actor(world, actor);
+        nutrition.append_actor(world, actor);
+        occupation.append_actor(world, actor);
+        opening.append_actor(world, actor);
+        histories.append_actor(world, actor);
+        social.append_actor(world, actor);
+        wealth.append_actor(world, actor);
+        work.append_actor(world, actor);
+        charity.append_actor(world, actor);
+        institutions.append_actor(world, actor);
+        market_results.append_actor(world, actor);
+        actor_trace.append_actor(actor);
+        crops.append_actor(world, actor);
+        if (forex_cycle) forex_cycle->append_actor(actor);
+    }
+    farms.append_actor_state(world);
+    order.refresh_roster(world);
+    update_multiplier.resize(world.actors.ids.size());
+    for (Row actor : appended)
+        update_multiplier[actor] = world.actors.alive[actor]
+            && !world.flag(world.actors.objects[actor], "is_corporation");
+    group_members.reserve(world.actors.ids.size());
+    world.actor_table_dirty = false;
 }
 }

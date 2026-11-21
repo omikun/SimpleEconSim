@@ -27,9 +27,14 @@ struct Actors {
 struct Regions {
     std::vector<Row> objects;
     std::vector<Row> banks;
+    std::vector<uint8_t> wilderness;
     // Roster positions index this list; values are stable actor slots.
     std::vector<Row> actor_roster;
     std::vector<uint32_t> actor_offsets{0};
+    // Import-time turn grouping, flattened in nation/province/tile order.
+    std::vector<uint32_t> turn_group_offsets{0};
+    std::vector<Row> turn_group_regions;
+    std::vector<uint8_t> turn_group_is_provincial;
 };
 
 class World {

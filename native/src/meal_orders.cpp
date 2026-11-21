@@ -47,10 +47,9 @@ MealOrders generate_meal_orders(World& world, const ActorOrder& order,
     double upper = number(world, tile, "ASK_URGENCY_MAX", 1.8);
     MealOrders result;
     bool early = phase == FoodAuction::BeforePayroll;
-    result.first_actor = world.regions.actor_offsets[region];
     result.food_good = food_good;
     if (early && food_good != missing)
-        result.trader_food_targets.resize(world.regions.actor_offsets[region + 1] - result.first_actor);
+        result.trader_food_targets.resize(world.actors.ids.size());
     for (auto i = world.regions.actor_offsets[region]; i < world.regions.actor_offsets[region + 1]; ++i) {
         Row actor = order.rows[i], object = world.actors.objects[actor];
         if (!world.actors.alive[actor] || world.flag(object, "military_unit_id")) continue;
@@ -92,7 +91,7 @@ MealOrders generate_meal_orders(World& world, const ActorOrder& order,
                 if (trader && quantity > 0) {
                     ceiling = market_resale_limit(world, region, object, "food");
                     if (!result.trader_food_targets.empty())
-                        result.trader_food_targets[actor - result.first_actor] = demand.target;
+                        result.trader_food_targets[actor] = demand.target;
                 }
             } else {
                 world.set_attribute(object, "remainingCash", source.add_number(budget));
@@ -258,7 +257,7 @@ MarketClearResult clear_meal_orders(World& world, MealOrders orders,
             double receipt;
             double keep = 0;
             if (!orders.trader_food_targets.empty()) {
-                double target = orders.trader_food_targets[fill.buyer - orders.first_actor];
+                double target = orders.trader_food_targets.at(fill.buyer);
                 keep = target - world.actors.inventory[world.actors.inventory_offsets[fill.buyer] + orders.food_good];
             }
             try { receipt = settlement.settle(fill, turn, keep); }

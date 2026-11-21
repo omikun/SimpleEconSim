@@ -31,8 +31,8 @@ double CoreHistories::last(const World& world, Row items, double fallback) {
 CoreHistories::CoreHistories(World& world, const TurnSchedule& schedule) {
     auto& source = world.source;
     std::vector<uint8_t> active;
-    for (Row object : world.regions.objects) active.push_back(!world.flag(object, "wilderness"));
-    for (const auto& group : schedule.groups) if (group.province != missing)
+    for (uint8_t wilderness : world.regions.wilderness) active.push_back(!wilderness);
+    for (const auto& group : schedule.groups) if (group.provincial)
         for (Row row : group.regions) active[row] = true;
     Row schema = source.field(source.root, "goods");
     auto commodity = [&](std::string_view name) -> uint32_t {

@@ -9,6 +9,7 @@ class ActorOrder;
 class ForexCycle {
 public:
     ForexCycle(World& world, const ActorOrder& order);
+    void append_actor(Row actor);
     void settle(uint64_t turn);
     void update_quotes(const std::vector<double>& living_costs);
 private:
