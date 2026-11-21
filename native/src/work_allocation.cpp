@@ -56,7 +56,7 @@ void WorkAllocation::append_actor(const World& world, Row actor) {
     Row object = world.actors.objects[actor];
     human.push_back(world.actors.alive[actor] && !world.flag(object, "is_corporation") && !world.flag(object, "is_government"));
     excluded.push_back(world.flag(object, "military_unit_id") || world.flag(object, "in_workhouse"));
-    withheld.push_back(world.flag(object, "is_striking") || world.flag(object, "in_revolt"));
+    withheld.push_back(world.actor_work_withheld(actor));
     birth.push_back(scalar(world, object, "birth_round"));
     founding_age.push_back(scalar(world, object, "founding_age_offset"));
     health.push_back(scalar(world, object, "health_attrition"));

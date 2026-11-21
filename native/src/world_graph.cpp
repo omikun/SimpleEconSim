@@ -408,6 +408,9 @@ bool World::flag(Row object, std::string_view name) const {
     Row value = attribute(object, name);
     return value == missing ? false : boolean_value(source, value);
 }
+bool World::actor_work_withheld(Row actor) const {
+    return actors.work_withheld.at(actor) != 0;
+}
 void World::set_attribute(Row object, std::string_view name, Row value) {
     const Row actor = actor_row(object);
     if (actor != missing && name == "employer") {

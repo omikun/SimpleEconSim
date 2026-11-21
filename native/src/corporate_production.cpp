@@ -76,9 +76,7 @@ void produce_corporation_actor(World& world, RandomCache& random, const WorkAllo
     for (Row worker = 0; worker < world.actors.ids.size(); ++worker) {
         if (world.actors.regions[worker] != region || world.actors.employers[worker] != firm_row) continue;
         ++all_employees;
-        const Row object = world.actors.objects[worker];
-        if (world.actors.alive[worker] && !world.flag(object, "is_striking")
-                && !world.flag(object, "in_revolt")) employees.push_back(worker);
+        if (world.actors.alive[worker] && !world.actor_work_withheld(worker)) employees.push_back(worker);
     }
         const double capacity = max_inventory * (1 + all_employees);
         const uint32_t begin = world.actors.inventory_offsets[firm_row];

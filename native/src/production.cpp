@@ -33,8 +33,7 @@ void produce_independent_goods(World& world, RandomCache& random, const ActorOrd
                                       producer_count, turn, evidence);
             continue;
         }
-        if (world.flag(object, "is_striking") || world.flag(object, "in_revolt")
-                || world.actors.employers[actor] != missing) continue;
+        if (world.actor_work_withheld(actor) || world.actors.employers[actor] != missing) continue;
         const std::string_view output = enum_name(world, world.field(object, "output"));
         if (output.empty() || output == "food" || output == "gov" || output == "none") continue;
         const Row recipe = recipe_for(world, region, output);
