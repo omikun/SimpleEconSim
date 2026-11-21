@@ -18,6 +18,7 @@ private:
     std::vector<Account> accounts;
     std::vector<double> external_cash;
     std::vector<uint8_t> external_floating;
+    std::vector<Row> actor_account_by_object;
     std::unordered_map<Row, Row> by_object;
 };
 }
