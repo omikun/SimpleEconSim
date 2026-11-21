@@ -62,6 +62,13 @@ the shared gameplay config. `meal-market-preview` uses the profile to run the
 native local-market turn, route shipment lifecycle and bank-backed FX desk
 cycle.
 
+The `native_preview` profile combines every gameplay gate currently wired into
+the integrated C++ turn loop: local markets, regional trade, forex, production,
+and household lifecycle. Run it with `scripts/compare_native_core.py
+--native-preview`; it uses `meal-market-preview` so markets, production, and
+lifecycle execute together. Other gameplay switches remain disabled because
+they do not yet have native turn-loop implementations.
+
 The cold graph uses contiguous node, edge and text arenas. Mutable simulation
 columns start with region-ordered actor IDs, cash, alive state, employer rows,
 region rows and flattened inventories with offsets. Region ranges are offsets

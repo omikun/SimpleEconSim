@@ -166,6 +166,8 @@ def main():
                                 help='Run the isolated household lifecycle profile for population parity.')
     native_profile.add_argument('--production-population', action='store_true',
                                 help='Run production and household lifecycle together for agent parity.')
+    native_profile.add_argument('--native-preview', action='store_true',
+                                help='Run all gameplay mechanisms currently integrated into the native turn loop.')
     parser.add_argument('--corporate-shift-hours', type=float, default=8.0,
                         help='Set the workshop shift length; requires --production.')
     parser.add_argument('--executable', type=Path, default=Path('tmp/native-game/coc-native'))
@@ -173,20 +175,21 @@ def main():
     args = parser.parse_args()
     if args.corporate_shift_hours <= 0:
         parser.error('--corporate-shift-hours must be positive')
-    if args.corporate_shift_hours != 8.0 and not (args.production or args.production_population):
+    if args.corporate_shift_hours != 8.0 and not (args.production or args.production_population or args.native_preview):
         parser.error('--corporate-shift-hours requires --production or --production-population')
     from sim_server.sim_server import SimServer
     from simulation_semantics import canonical_state
     from world_config import GAMEPLAY_FLAGS_VERSION, resolve_gameplay_flags
     from goods import Goods
     from check_native_trace import check
-    profile = ('market_trade' if args.market_trade else 'isolate:local_market' if args.local_market
+    profile = ('native_preview' if args.native_preview else
+               'market_trade' if args.market_trade else 'isolate:local_market' if args.local_market
                else 'production_population' if args.production_population else
                'isolate:production' if args.production else
                'isolate:household_lifecycle' if args.household_lifecycle else 'core')
-    production_enabled = args.production or args.production_population
-    lifecycle_enabled = args.household_lifecycle or args.production_population
-    market_enabled = profile in ('isolate:local_market', 'market_trade')
+    production_enabled = args.production or args.production_population or args.native_preview
+    lifecycle_enabled = args.household_lifecycle or args.production_population or args.native_preview
+    market_enabled = profile in ('isolate:local_market', 'market_trade', 'native_preview')
     server = SimServer(seed=args.seed, terrain_seed=args.seed, nation_seed=args.seed,
                        topology='hex', gameplay_profile=profile,
                        gameplay_flags=resolve_gameplay_flags(profile=profile), trace_enabled=False)

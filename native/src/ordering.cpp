@@ -1,5 +1,6 @@
 #include "ordering.hpp"
 #include <numeric>
+#include <unordered_set>
 
 namespace coc {
 ActorOrder::ActorOrder(World& world) : rows(world.actors.ids.size()) {
@@ -40,14 +41,21 @@ void ActorOrder::save(World& world) const {
         const auto current_count = world.source.nodes[items].count;
         const auto appended_count = current_count > original_count ? current_count - original_count : 0;
         reordered.reserve(original_count + appended_count);
+        std::unordered_set<Row> included;
+        auto append_once = [&](Row reference) {
+            if (included.insert(world.resolve(reference)).second) reordered.push_back(reference);
+        };
         for (auto i = begin; i < end; ++i) {
-            for (Row newborn : births_by_parent.at(rows[i])) reordered.push_back(newborn);
-            if (world.actors.alive[rows[i]]) reordered.push_back(references[rows[i]]);
+            for (Row newborn : births_by_parent.at(rows[i])) append_once(newborn);
+            if (world.actors.alive[rows[i]]) append_once(references[rows[i]]);
         }
         // Population growth may append new actor references after this order
-        // cache was built. Preserve them until World rebuilds its actor rows.
-        for (uint32_t i = uint32_t(original_count); i < current_count; ++i)
-            reordered.push_back(world.source.child(items, i));
+        // cache was built. Preserve new actors until World rebuilds its actor rows.
+        // Some integrated lifecycle paths also leave an already-indexed actor in
+        // this tail, so keep each object exactly once.
+        for (uint32_t i = uint32_t(original_count); i < current_count; ++i) {
+            append_once(world.source.child(items, i));
+        }
         world.source.replace_children(items, reordered);
     }
 }
