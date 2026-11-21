@@ -13,11 +13,6 @@ constexpr uint32_t sow_end = 2, tend_end = 6, harvest_end = 8;
 Row integer(World& world, int64_t value) { return world.source.add_integer(value); }
 Row number(World& world, double value) { return world.source.add_number(value); }
 
-double value(const World& world, Row object, std::string_view key, double fallback = 0) {
-    Row row = world.dictionary_find(object, key);
-    return row == missing || world.source.is_null(row) ? fallback : world.source.numeric(row);
-}
-
 double attribute(const World& world, Row object, std::string_view key, double fallback = 0) {
     Row row = world.attribute(object, key);
     return row == missing || world.source.is_null(row) ? fallback : world.source.numeric(row);
@@ -29,15 +24,7 @@ void set_number(World& world, Row object, std::string_view key, double amount) {
     else {
         world.source.set_number(old, amount);
         world.sync_farm_field(object, key, old);
-    }
-}
-
-void set_integer(World& world, Row object, std::string_view key, int64_t amount) {
-    Row old = world.dictionary_find(object, key);
-    if (old == missing) world.dictionary_put(object, key, integer(world, amount));
-    else {
-        world.source.set_integer(old, amount);
-        world.sync_farm_field(object, key, old);
+        world.sync_crop_field(object, key, old);
     }
 }
 
@@ -272,11 +259,8 @@ void CropProduction::begin_region(World& world, const FarmOpening& opening, cons
     const bool sowing = phase < sow_end;
     for (const auto& item : operations) {
         context = "plan farm " + item.id;
-        Row crop = world.farms.crops[item.record];
-        if (crop != missing && !world.source.is_null(crop)) {
-            Row crop_epoch = world.dictionary_find(crop, "epoch");
-            if (crop_epoch != missing && world.source.integer(crop_epoch) == epoch) continue;
-        }
+        if (world.farms.crop_present[item.record] && world.farms.crop_epoch_present[item.record]
+                && world.farms.crop_epochs[item.record] == epoch) continue;
         if (!sowing || !opening.can_operate(world, item.actor, region, item.plot)) continue;
         double share = ordinary_need * item.area / std::max(.001, active_area);
         double farm_stock = world.farms.food_milli[item.record] / 1000.0;
@@ -314,17 +298,7 @@ void CropProduction::begin_region(World& world, const FarmOpening& opening, cons
         if (planted <= 0) continue;
         const double seed_used = consume_food(world, region, turn, food, farm_account,
                                               planted * seed_per_area, "seed_use");
-        crop = world.new_dictionary();
-        world.dictionary_put(crop, "epoch", integer(world, epoch));
-        world.dictionary_put(crop, "planted_area", number(world, planted));
-        world.dictionary_put(crop, "seed_used", number(world, seed_used));
-        for (auto key : {"sow_work", "tend_work", "harvest_work", "growth_sum", "harvested"})
-            world.dictionary_put(crop, key, number(world, 0));
-        world.dictionary_put(crop, "growth_count", integer(world, 0));
-        world.dictionary_put(crop, "potential", world.source.add_null());
-        world.dictionary_put(crop, "last_turn", world.source.add_null());
-        world.dictionary_put(crop, "closed", world.source.add_boolean(false));
-        world.dictionary_put(item.farm, "crop", crop);
+        world.start_crop(item.record, epoch, planted, seed_used);
     }
     } catch (const std::exception& error) {
         throw std::runtime_error(context + ": " + error.what());
@@ -340,14 +314,10 @@ void CropProduction::produce_region(World& world, const Water& water,
     const double crop_yield = attribute(world, world.regions.objects[region], "crop_yield_per_area", 120);
     for (Row record : world.farms.region_rows[region]) {
         Row key = world.farms.keys[record], farm = world.farms.objects[record];
-        Row crop = world.farms.crops[record];
-        if (crop == missing || world.source.is_null(crop)) continue;
-        Row closed = world.dictionary_find(crop, "closed");
-        if (closed != missing && world.source.nodes[closed].tag == 't') continue;
-        Row last_turn = world.dictionary_find(crop, "last_turn");
-        if (last_turn != missing && !world.source.is_null(last_turn)
-                && world.source.integer(last_turn) == turn) continue;
-        set_integer(world, crop, "last_turn", turn);
+        if (!world.farms.crop_present[record] || world.farms.crop_closed[record]) continue;
+        if (world.farms.crop_last_turn_present[record]
+                && world.farms.crop_last_turns[record] == turn) continue;
+        world.set_crop_integer(record, "last_turn", turn);
         const std::string& id = world.farms.ids[record];
         const uint64_t operator_id = world.farms.operator_ids[record];
         Row operator_row = world.farms.operators[record];
@@ -361,42 +331,42 @@ void CropProduction::produce_region(World& world, const Water& water,
         Row history_keys = world.source.field(world.resolve(history), "insertion_keys");
         while (world.source.nodes[history_keys].count > 30)
             world.dictionary_erase(history, world.source.string(world.source.child(history_keys, 0)));
-        const double area = value(world, crop, "planted_area");
+        const double area = world.farms.crop_planted_area[record];
         Row producer = operator_row;
         if (world.farms.employer_present[record] && !world.farms.employer_is_null[record])
             producer = world.farms.employers[record];
         const double productivity = crop_work_productivity(world, region, producer, phase);
         if (label != "fallow") {
             std::string field = label + "_work";
-            set_number(world, crop, field, value(world, crop, field) + supplied * productivity);
+            const double worked = label == "sow" ? world.farms.crop_sow_work[record]
+                : label == "tend" ? world.farms.crop_tend_work[record] : world.farms.crop_harvest_work[record];
+            world.set_crop_number(record, field, worked + supplied * productivity);
         }
         if (label == "tend") {
-            const double growth = value(world, crop, "growth_sum")
+            const double growth = world.farms.crop_growth_sum[record]
                 + crop_yield_factor(world, water, region, producer,
                     world.farms.plot_ids[record], turn)
                     * season_growth(phase);
-            set_number(world, crop, "growth_sum", growth);
-            set_integer(world, crop, "growth_count", value(world, crop, "growth_count") + 1);
+            world.set_crop_number(record, "growth_sum", growth);
+            world.set_crop_integer(record, "growth_count", world.farms.crop_growth_counts[record] + 1);
         }
         if (label == "harvest") {
-            Row potential_row = world.dictionary_find(crop, "potential");
-            double potential = potential_row == missing || world.source.is_null(potential_row)
-                ? -1 : world.source.numeric(potential_row);
+            double potential = world.farms.crop_potential[record];
             if (potential < 0) {
-                const double growth = value(world, crop, "growth_sum") /
-                    std::max(1.0, value(world, crop, "growth_count"));
-                const double establishment = std::min(1.0, value(world, crop, "sow_work") / std::max(.001, area));
-                const double tending = std::min(1.0, value(world, crop, "tend_work") / std::max(.001, area * 2));
+                const double growth = world.farms.crop_growth_sum[record] /
+                    std::max(1.0, double(world.farms.crop_growth_counts[record]));
+                const double establishment = std::min(1.0, world.farms.crop_sow_work[record] / std::max(.001, area));
+                const double tending = std::min(1.0, world.farms.crop_tend_work[record] / std::max(.001, area * 2));
                 potential = area * crop_yield * growth * establishment * (.4 + .6 * tending);
-                world.dictionary_put(crop, "potential", number(world, potential));
+                world.set_crop_number(record, "potential", potential);
             }
-            const double fraction = std::min(1.0, value(world, crop, "harvest_work") / std::max(.001, area * 1.5));
-            const double before_harvested = value(world, crop, "harvested");
+            const double fraction = std::min(1.0, world.farms.crop_harvest_work[record] / std::max(.001, area * 1.5));
+            const double before_harvested = world.farms.crop_harvested[record];
             const double units = std::max(0.0, potential * fraction - before_harvested);
             if (units > 0) {
                 Account farm_account{missing, farm, id};
                 const double created = create_food(world, region, turn, food, farm_account, units, "harvest");
-                set_number(world, crop, "harvested", before_harvested + created);
+                world.set_crop_number(record, "harvested", before_harvested + created);
                 set_number(world, farm, "harvest_total", world.farms.harvest_total[record] + created);
                 reserve_seed(world, region, farm, world.farms.area[record] * seed_per_area);
                 if (operator_row != missing) {
@@ -418,9 +388,9 @@ void CropProduction::produce_region(World& world, const Water& water,
                 evidence << "{\"turn\":" << turn << ",\"kind\":\"crop_harvest\",\"actor_id\":"
                          << (operator_row == missing ? operator_id : world.actors.ids[operator_row]) << ",\"farm_id\":\"" << id
                          << "\",\"units\":" << created << ",\"potential\":" << potential
-                         << ",\"harvest_work\":" << value(world, crop, "harvest_work") << "}\n";
+                         << ",\"harvest_work\":" << world.farms.crop_harvest_work[record] << "}\n";
             }
-            if (phase == 7) world.dictionary_put(crop, "closed", world.source.add_boolean(true));
+            if (phase == 7) world.set_crop_closed(record, true);
         }
     }
 }

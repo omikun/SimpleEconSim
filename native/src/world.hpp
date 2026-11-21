@@ -133,9 +133,16 @@ struct FarmRecords {
     std::vector<std::string> ids, plot_ids;
     std::vector<uint64_t> operator_ids, created_turns;
     std::vector<double> area, food_milli, storage_capacity, loss_remainder, harvest_total;
+    std::vector<uint64_t> crop_epochs, crop_last_turns, crop_growth_counts;
+    std::vector<double> crop_planted_area, crop_seed_used, crop_sow_work, crop_tend_work;
+    std::vector<double> crop_harvest_work, crop_growth_sum, crop_harvested, crop_potential;
+    std::vector<uint8_t> crop_present, crop_epoch_present, crop_last_turn_present;
+    std::vector<uint8_t> crop_potential_present, crop_closed;
+    std::vector<uint8_t> crop_new;
+    std::vector<std::vector<uint8_t>> crop_dirty_order;
     std::vector<uint8_t> employer_present, employer_is_null;
     std::vector<std::vector<Row>> region_rows;
-    std::vector<Row> rows_by_object;
+    std::vector<Row> rows_by_object, rows_by_crop_object;
 };
 
 class World {
@@ -163,9 +170,16 @@ public:
     Row actor_object(uint64_t id) const;
     Row actor_row(Row object) const;
     Row farm_row(Row object) const;
+    Row crop_farm_row(Row object) const;
     void index_region_farms(Row region);
     void register_farm(Row region, Row key, Row object);
     void sync_farm_field(Row farm, std::string_view key, Row value);
+    void sync_crop_field(Row crop, std::string_view key, Row value);
+    void start_crop(Row farm, uint64_t epoch, double planted_area, double seed_used);
+    void set_crop_number(Row farm, std::string_view key, double value);
+    void set_crop_integer(Row farm, std::string_view key, uint64_t value);
+    void set_crop_closed(Row farm, bool value);
+    void flush_crop_records();
     Row employer_slot(Row actor_object) const;
     bool has_actor_role(Row actor, ActorRole role) const;
     bool actor_work_withheld(Row actor) const;
