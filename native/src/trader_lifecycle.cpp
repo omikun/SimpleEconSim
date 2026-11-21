@@ -130,22 +130,17 @@ void make_trader(World& world, Row region, Row actor) {
     Row actor_slot = world.actor_row(actor);
     Row schema = world.source.field(world.source.root, "goods");
     for (auto wallet_name : {"inventory_export", "inventory_foreign"}) {
-        Row wallet = world.attribute(actor, wallet_name);
-        if (wallet == missing || world.source.is_null(wallet)) continue;
-        Row cells = world.source.field(world.resolve(wallet), "items");
         for (uint32_t i = 0; i < world.source.nodes[schema].count; ++i) {
             Row entry = world.source.child(schema, i);
             if (world.source.string(world.source.field(entry, "name")) == "none") continue;
             uint32_t index = world.source.integer(world.source.field(entry, "value"));
-            if (index >= world.source.nodes[cells].count) continue;
-            Row cell = world.source.child(cells, index);
-            if (world.source.nodes[cell].tag == 'i') world.source.set_integer(cell, 0);
-            else world.source.set_number(cell, 0);
-            if (actor_slot != missing) {
-                Row typed_cell = world.actors.inventory_offsets[actor_slot] + index;
-                if (wallet_name == std::string_view("inventory_export"))
-                    world.actors.inventory_export[typed_cell] = 0;
-                else world.actors.inventory_foreign[typed_cell] = 0;
+            if (index >= world.actors.inventory_offsets[actor_slot + 1] - world.actors.inventory_offsets[actor_slot]) continue;
+            if (wallet_name == std::string_view("inventory_export")) {
+                world.actors.inventory_export[world.actors.inventory_offsets[actor_slot] + index] = 0;
+                world.mark_actor_trade_inventory_dirty(actor_slot, index, true);
+            } else {
+                world.actors.inventory_foreign[world.actors.inventory_offsets[actor_slot] + index] = 0;
+                world.mark_actor_trade_inventory_dirty(actor_slot, index, false);
             }
         }
     }

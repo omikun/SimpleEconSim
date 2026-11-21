@@ -48,7 +48,6 @@ private:
     std::vector<Meal> records;
     std::vector<uint8_t> consumers;
     std::vector<uint64_t> last_turn;
-    std::vector<Row> foreign_cells, export_cells;
     std::vector<double> foreign_food, export_food;
     std::vector<double> eaten_units;
     std::vector<std::array<double, 32>> hunger_memory;

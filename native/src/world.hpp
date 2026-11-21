@@ -28,6 +28,8 @@ struct Actors {
     std::vector<uint8_t> actor_state_dirty;
     std::vector<uint32_t> inventory_offsets{0};
     std::vector<double> inventory, cost_basis, inventory_export, inventory_foreign, inventory_transit;
+    std::vector<uint8_t> inventory_export_floating, inventory_foreign_floating;
+    std::vector<uint8_t> inventory_export_dirty, inventory_foreign_dirty;
     std::vector<std::vector<double>> wallet_balances;
     std::vector<std::string> wallet_currencies;
     std::unordered_map<std::string, Row> wallet_currency_rows;
@@ -84,6 +86,8 @@ public:
     void rebuild_employee_index();
     void flush_actor_flags_to_graph();
     void flush_wallets_to_graph();
+    void flush_actor_trade_inventory_to_graph();
+    void mark_actor_trade_inventory_dirty(Row actor, uint32_t good, bool exported, bool floating = false);
     Row region_row(Row object) const;
     Row commodity_id(std::string_view name) const;
     double wallet_balance(Row actor, std::string_view currency) const;

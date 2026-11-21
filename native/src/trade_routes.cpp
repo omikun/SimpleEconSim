@@ -394,19 +394,13 @@ void TradeRoutes::arrive(Row route, Row shipment) {
     bool active = trader_destination != missing && !world.source.is_null(trader_destination) &&
                   world.resolve(trader_destination) == destination;
     if (active) {
-        Row foreign = items(world, field_or_attribute(world, trader, "inventory_foreign"));
-        Row cell = world.source.child(foreign, good_index);
         Row actor = world.actor_row(trader);
         if (actor == missing || good_index >= world.actors.inventory_offsets[actor + 1] -
                 world.actors.inventory_offsets[actor])
             throw std::runtime_error("Arriving trade cargo owner is outside actor inventory");
         auto typed_cell = world.actors.inventory_offsets[actor] + good_index;
         world.actors.inventory_foreign[typed_cell] += world.source.numeric(quantity);
-        if (world.source.nodes[cell].tag == 'i') {
-            world.source.set_integer(cell, static_cast<int64_t>(world.actors.inventory_foreign[typed_cell]));
-        } else {
-            world.source.set_number(cell, world.actors.inventory_foreign[typed_cell]);
-        }
+        world.mark_actor_trade_inventory_dirty(actor, good_index, false);
     } else {
         Row actor = world.actor_row(trader), parked_region = world.region_row(destination);
         const double before = world.parked_inventory(actor, parked_region, good_index);
@@ -885,8 +879,7 @@ void TradeRoutes::post_exports(Row region_index, uint64_t turn, MarketResults* r
                 if (legacy != missing && !world.source.is_null(legacy)) route = world.resolve(legacy);
             }
             if (route == missing) continue;
-            Row exports = items(world, field_or_attribute(world, trader, "inventory_export"));
-            if (exports == missing) continue;
+            if (actor == missing) continue;
             Row pending_ref = field_or_attribute(world, route, "pending");
             if (pending_ref == missing || world.source.is_null(pending_ref)) {
                 pending_ref = world.new_list({});
@@ -899,17 +892,12 @@ void TradeRoutes::post_exports(Row region_index, uint64_t turn, MarketResults* r
                 if (good_name.empty() || good_name == "none" || good_name == "gov" || good_name == "transport") continue;
                 uint64_t index = world.source.integer(good_property(world, good, "value"));
                 if (index >= world.actors.inventory_offsets[actor + 1] - world.actors.inventory_offsets[actor]) continue;
-                Row cell = world.source.child(exports, index);
                 double& export_stock = world.actors.inventory_export[world.actors.inventory_offsets[actor] + index];
                 int64_t quantity = static_cast<int64_t>(export_stock);
                 if (quantity <= 0) continue;
                 auto remove_export_stock = [&](int64_t units) {
                     export_stock -= units;
-                    if (world.source.nodes[cell].tag == 'i') {
-                        world.source.set_integer(cell, static_cast<int64_t>(export_stock));
-                    } else {
-                        world.source.set_number(cell, export_stock);
-                    }
+                    world.mark_actor_trade_inventory_dirty(actor, index, true);
                 };
                 int64_t permitted_quantity = charter_export_quantity(world, region, trader, index, quantity, turn);
                 int64_t export_quantity = quantity;
