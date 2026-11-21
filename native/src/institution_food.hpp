@@ -37,6 +37,7 @@ public:
     void settle_fiscal_reserve(World& world, BankSettlement& banks, Row region, uint64_t turn,
                                RecordWriter& evidence);
     void save(World& world);
+    void begin_turn() { for (auto& region : regions) region.emergency_grain_levy_units = 0; }
     double charitable_stock(const RegionRange& regions) const;
     std::vector<PublicFlow> flows;
 private:
@@ -47,8 +48,15 @@ private:
         double food = 0, charitable_food = 0, granary = 0;
         double reserve_target = 0, min_coverage = 0, max_coverage = 0;
         double granary_capacity = 120;
+        double emergency_granary_capacity = 0, emergency_granary_reserve = 0;
+        double granary_released_units = 0, emergency_grain_levy_units = 0;
+        double food_levy_last_turn = 0, food_aid_last_turn = 0;
+        uint64_t granary_released_turn = UINT64_MAX, granary_emergency_turn = UINT64_MAX;
+        uint64_t food_aid_turn = UINT64_MAX;
         uint32_t child_age = 0;
         bool emergency = false;
+        bool emergency_granary_capacity_present = false, emergency_granary_reserve_present = false;
+        bool food_levy_last_turn_present = false, food_aid_last_turn_present = false;
         double emergency_meal_target = 0;
         bool fiscal_seat = false;
         bool food_site_present = false, charity_site_present = false;

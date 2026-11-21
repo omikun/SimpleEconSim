@@ -131,6 +131,17 @@ InstitutionFood::InstitutionFood(World& world, Funds& accounts) : funds(accounts
             region.emergency = world.flag(government, "emergency_food_policy");
             Row emergency_target = world.attribute(government, "emergency_meal_target");
             region.emergency_meal_target = emergency_target == missing ? 0 : source.numeric(emergency_target);
+            Row levy = world.attribute(government, "food_levy_last_turn");
+            Row aid = world.attribute(government, "food_aid_last_turn");
+            Row aid_turn = world.attribute(government, "_food_aid_turn");
+            region.food_levy_last_turn_present = levy != missing;
+            region.food_aid_last_turn_present = aid != missing;
+            region.food_levy_last_turn = levy == missing ? 0 : source.numeric(levy);
+            region.food_aid_last_turn = aid == missing ? 0 : source.numeric(aid);
+            if (aid_turn != missing && !source.is_null(aid_turn)) {
+                double turn_value = source.numeric(aid_turn);
+                if (turn_value >= 0) region.food_aid_turn = static_cast<uint64_t>(turn_value);
+            }
             Row province = world.attribute(object, "province");
             Row seat = world.attribute(object, "_seat_gov_agent");
             region.fiscal_seat = province == missing || source.is_null(province) ||
@@ -151,6 +162,26 @@ InstitutionFood::InstitutionFood(World& world, Funds& accounts) : funds(accounts
                 source.integer(world.dictionary(log, "food_distributed")), source.integer(world.dictionary(log, "recipients"))));
         }
         region.granary = optional(world, object, "granary_stock", 25);
+        Row handling = world.attribute(object, "granary_handling_capacity");
+        Row reserve = world.attribute(object, "granary_emergency_reserve");
+        region.emergency_granary_capacity_present = handling != missing;
+        region.emergency_granary_reserve_present = reserve != missing;
+        if (handling != missing) region.emergency_granary_capacity = source.numeric(handling);
+        if (reserve != missing) region.emergency_granary_reserve = source.numeric(reserve);
+        Row released_turn = world.attribute(object, "_granary_released_turn");
+        Row released_units = world.attribute(object, "_granary_released_units");
+        if (released_turn != missing && !source.is_null(released_turn)) {
+            double turn_value = source.numeric(released_turn);
+            if (turn_value >= 0) region.granary_released_turn = static_cast<uint64_t>(turn_value);
+            if (released_units != missing) region.granary_released_units = source.numeric(released_units);
+        }
+        Row emergency_turn = world.attribute(object, "_granary_emergency_turn");
+        if (emergency_turn != missing && !source.is_null(emergency_turn)) {
+            double turn_value = source.numeric(emergency_turn);
+            if (turn_value >= 0) region.granary_emergency_turn = static_cast<uint64_t>(turn_value);
+        }
+        Row levy_units = world.attribute(object, "emergency_grain_levy_units");
+        region.emergency_grain_levy_units = levy_units == missing ? 0 : source.numeric(levy_units);
         regions.push_back(region);
     }
     auto bind_unmapped_stock = [&](auto& balances, Row owner, double mapped) {
@@ -282,14 +313,9 @@ void InstitutionFood::release_granary(World& world, Nutrition&, Row row, uint64_
     region.food += released;
     if (released > 0) region.food_site_present = true;
     if (released > 0) {
-        Row tile = world.regions.objects[row];
-        Row released_turn = world.attribute(tile, "_granary_released_turn");
-        Row released_units = world.attribute(tile, "_granary_released_units");
-        double prior = released_turn != missing && !world.source.is_null(released_turn) &&
-                       world.source.numeric(released_turn) == turn && released_units != missing
-            ? world.source.numeric(released_units) : 0;
-        world.set_attribute(tile, "_granary_released_turn", world.source.add_integer(turn));
-        world.set_attribute(tile, "_granary_released_units", world.source.add_number(prior + released));
+        double prior = region.granary_released_turn == turn ? region.granary_released_units : 0;
+        region.granary_released_turn = turn;
+        region.granary_released_units = prior + released;
         flows.push_back({"granary_release", row, missing, released});
     }
 
@@ -297,10 +323,8 @@ void InstitutionFood::release_granary(World& world, Nutrition&, Row row, uint64_
 void InstitutionFood::release_emergency_food(World& world, Nutrition& nutrition, Row row, uint64_t turn) {
     auto& region = regions[row];
     if (region.government == missing) return;
-    Row tile = world.regions.objects[row];
-    Row last = world.attribute(tile, "_granary_emergency_turn");
-    if (last != missing && !world.source.is_null(last) && world.source.numeric(last) == turn) return;
-    world.set_attribute(tile, "_granary_emergency_turn", world.source.add_integer(turn));
+    if (region.granary_emergency_turn == turn) return;
+    region.granary_emergency_turn = turn;
     uint32_t residents = 0;
     double meal_gap = 0;
     for (Row position = world.regions.actor_offsets[row]; position < world.regions.actor_offsets[row + 1]; ++position) {
@@ -316,17 +340,13 @@ void InstitutionFood::release_emergency_food(World& world, Nutrition& nutrition,
         meal_gap += std::max(0.0, std::ceil(nutrition.appetite(actor) - available));
     }
     double gap = std::max(0.0, meal_gap - region.food);
-    Row cap_cell = world.attribute(tile, "granary_handling_capacity");
-    double capacity = cap_cell == missing ? std::max(4.0, std::ceil(residents * 0.5))
-                                           : std::max(0.0, world.source.numeric(cap_cell));
-    Row reserve_cell = world.attribute(tile, "granary_emergency_reserve");
-    double reserve = reserve_cell == missing ? 0 : std::max(0.0, std::floor(world.source.numeric(reserve_cell)));
+    double capacity = region.emergency_granary_capacity_present
+        ? std::max(0.0, region.emergency_granary_capacity)
+        : std::max(4.0, std::ceil(residents * 0.5));
+    double reserve = region.emergency_granary_reserve_present
+        ? std::max(0.0, std::floor(region.emergency_granary_reserve)) : 0;
     double granary = std::max(0.0, std::floor(region.granary));
-    Row released_turn = world.attribute(tile, "_granary_released_turn");
-    Row released_cell = world.attribute(tile, "_granary_released_units");
-    double already = released_turn != missing && !world.source.is_null(released_turn) &&
-                     world.source.numeric(released_turn) == turn && released_cell != missing
-        ? world.source.numeric(released_cell) : 0;
+    double already = region.granary_released_turn == turn ? region.granary_released_units : 0;
     double requested = region.emergency ? std::min({gap, std::max(0.0, capacity - already),
                                                       std::max(0.0, granary - reserve)}) : 0;
     double units = std::min(std::max(0.0, std::floor(requested)), granary);
@@ -334,13 +354,14 @@ void InstitutionFood::release_emergency_food(World& world, Nutrition& nutrition,
         region.granary -= units;
         region.food += units;
         region.food_site_present = true;
-        world.set_attribute(tile, "_granary_released_turn", world.source.add_integer(turn));
-        world.set_attribute(tile, "_granary_released_units", world.source.add_number(already + units));
+        region.granary_released_turn = turn;
+        region.granary_released_units = already + units;
         flows.push_back({"granary_emergency_release", row, missing, units});
     }
     std::string reason = !region.emergency ? "Emergency release disabled" : gap <= 0 ? "Meals covered" :
         granary <= 0 ? "Granary empty" : granary <= reserve ? "Protected grain reserve" :
         capacity < gap ? "Granary handling capacity reached" : "Grain released for meals";
+    Row tile = world.regions.objects[row];
     Row status = world.new_dictionary();
     world.dictionary_put(status, "turn", world.source.add_integer(turn));
     world.dictionary_put(status, "gap", world.source.add_number(gap));
@@ -526,13 +547,9 @@ void InstitutionFood::levy_emergency_food(World& world, Nutrition& nutrition,
     }
     double collected = region.food - inventory_before;
     if (collected <= 0) return;
-    Row government_levy = world.attribute(region.government, "food_levy_last_turn");
-    double previous_levy = government_levy == missing ? 0 : world.source.numeric(government_levy);
-    world.set_attribute(region.government, "food_levy_last_turn", world.source.add_number(previous_levy + collected));
-    Row region_levy = world.attribute(world.regions.objects[row], "emergency_grain_levy_units");
-    double previous_region_levy = region_levy == missing ? 0 : world.source.numeric(region_levy);
-    world.set_attribute(world.regions.objects[row], "emergency_grain_levy_units",
-                        world.source.add_number(previous_region_levy + collected));
+    region.food_levy_last_turn += collected;
+    region.food_levy_last_turn_present = true;
+    region.emergency_grain_levy_units += collected;
     (void)turn;
 }
 void InstitutionFood::retain_export_food(Row row, int64_t quantity) {
@@ -545,11 +562,12 @@ void InstitutionFood::provide_aid(World& world, Nutrition& nutrition, const Acto
     if (region.government == missing) return;
     if (region.emergency) {
         if (!market_farms) throw std::runtime_error("Emergency food policy requires the native food access view");
-        Row aid_turn = world.attribute(region.government, "_food_aid_turn");
-        if (aid_turn == missing || world.source.is_null(aid_turn) || world.source.numeric(aid_turn) != turn) {
-            world.set_attribute(region.government, "food_aid_last_turn", world.source.add_number(0));
-            world.set_attribute(region.government, "food_levy_last_turn", world.source.add_number(0));
-            world.set_attribute(region.government, "_food_aid_turn", world.source.add_integer(turn));
+        if (region.food_aid_turn != turn) {
+            region.food_aid_last_turn = 0;
+            region.food_levy_last_turn = 0;
+            region.food_aid_last_turn_present = true;
+            region.food_levy_last_turn_present = true;
+            region.food_aid_turn = turn;
             for (Row position = world.regions.actor_offsets[row]; position < world.regions.actor_offsets[row + 1]; ++position) {
                 Row actor = world.regions.actor_roster[position];
                 world.set_attribute(world.actors.objects[actor], "food_aid_received_this_turn", world.source.add_number(0));
@@ -584,9 +602,8 @@ void InstitutionFood::provide_aid(World& world, Nutrition& nutrition, const Acto
             total += given;
             flows.push_back({"public_food_aid", row, actor, given});
         }
-        Row aid = world.attribute(region.government, "food_aid_last_turn");
-        double previous = aid == missing ? 0 : world.source.numeric(aid);
-        world.set_attribute(region.government, "food_aid_last_turn", world.source.add_number(previous + total));
+        region.food_aid_last_turn += total;
+        region.food_aid_last_turn_present = true;
     } else {
     selected.clear(); young.clear();
     for (auto i = world.regions.actor_offsets[row]; i < world.regions.actor_offsets[row + 1]; ++i) {
@@ -689,14 +706,34 @@ void InstitutionFood::save(World& world) {
     std::unordered_map<Row, uint64_t> distributed;
     for (Row row = 0; row < regions.size(); ++row) {
         auto& region = regions[row];
+        world.set_attribute(world.regions.objects[row], "emergency_grain_levy_units",
+                            world.source.add_number(region.emergency_grain_levy_units));
         if (region.government == missing) continue;
         if (region.food_site_present) save_stock(world, region.government, region.name, region.food);
+        if (region.food_levy_last_turn_present)
+            world.set_attribute(region.government, "food_levy_last_turn",
+                                world.source.add_number(region.food_levy_last_turn));
+        if (region.food_aid_last_turn_present)
+            world.set_attribute(region.government, "food_aid_last_turn",
+                                world.source.add_number(region.food_aid_last_turn));
+        if (region.food_aid_turn != UINT64_MAX)
+            world.set_attribute(region.government, "_food_aid_turn",
+                                world.source.add_integer(int64_t(region.food_aid_turn)));
         if (region.charity != missing) {
             if (region.charity_site_present) save_stock(world, region.charity, region.name, region.charitable_food);
             distributed[region.charity] += region.charity_distributed;
         }
         Row value = world.source.add_number(region.granary);
         world.set_attribute(world.regions.objects[row], "granary_stock", value);
+        if (region.granary_released_turn != UINT64_MAX) {
+            world.set_attribute(world.regions.objects[row], "_granary_released_turn",
+                                world.source.add_integer(int64_t(region.granary_released_turn)));
+            world.set_attribute(world.regions.objects[row], "_granary_released_units",
+                                world.source.add_number(region.granary_released_units));
+        }
+        if (region.granary_emergency_turn != UINT64_MAX)
+            world.set_attribute(world.regions.objects[row], "_granary_emergency_turn",
+                                world.source.add_integer(int64_t(region.granary_emergency_turn)));
     }
     for (const auto& entry : distributed) {
         Row log = world.field(entry.first, "log");

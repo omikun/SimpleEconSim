@@ -129,8 +129,8 @@ void CoreLoop::step(RecordWriter& evidence) {
     for (Row region = 0; region < world.regions.objects.size(); ++region) {
         world.set_attribute(world.regions.objects[region], "labor_scheduler_last_turn",
                             world.source.add_integer(int64_t(turn)));
-        world.set_attribute(world.regions.objects[region], "emergency_grain_levy_units", world.source.add_integer(0));
     }
+    institutions.begin_turn();
     world.reset_actor_food_levies();
     if (meal_market_preview) market_results.begin();
     if (world.regional_trade_enabled && trade_routes) trade_routes->open_turn();
