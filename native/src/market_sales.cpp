@@ -23,7 +23,8 @@ void MarketSales::refresh(const World& world, uint64_t turn) {
         const uint32_t native_count = row_count(native_sales);
         // A replaced or truncated journal invalidates the row cursors.
         if (economic_count < economic_event_counts[region] || native_count < native_sale_counts[region]) {
-            regions[region].clear();
+            regions[region].rows.clear();
+            regions[region].by_good_turn.clear();
             economic_event_counts[region] = 0;
             native_sale_counts[region] = 0;
         }
@@ -51,29 +52,45 @@ void MarketSales::refresh(const World& world, uint64_t turn) {
                 if (sale_turn < turn && turn - sale_turn >= 4) continue;
                 std::optional<uint64_t> buyer_id;
                 if (buyer != missing && !world.source.is_null(buyer)) buyer_id = world.source.integer(buyer);
-                regions[region].push_back({sale_turn, buyer_id, std::string(world.source.string(good)),
-                                           world.source.numeric(qty)});
+                append(region, {sale_turn, buyer_id, std::string(world.source.string(good)),
+                                world.source.numeric(qty)});
             }
         }
         economic_event_counts[region] = economic_count;
         native_sale_counts[region] = native_count;
-        auto& sales = regions[region];
+        auto& sales = regions[region].rows;
+        const size_t previous_size = sales.size();
         sales.erase(std::remove_if(sales.begin(), sales.end(), [&](const Sale& sale) {
             return sale.turn < turn && turn - sale.turn >= 4;
         }), sales.end());
+        if (sales.size() != previous_size) rebuild_index(region);
+    }
+}
+void MarketSales::append(Row region, Sale sale) {
+    auto& state = regions.at(region);
+    state.rows.push_back(sale);
+    auto& buyers = state.by_good_turn[sale.good][sale.turn];
+    if (sale.buyer) buyers[*sale.buyer] += sale.quantity;
+}
+void MarketSales::rebuild_index(Row region) {
+    auto& state = regions.at(region);
+    state.by_good_turn.clear();
+    for (const Sale& sale : state.rows) {
+        auto& buyers = state.by_good_turn[sale.good][sale.turn];
+        if (sale.buyer) buyers[*sale.buyer] += sale.quantity;
     }
 }
 FundedSales MarketSales::funded(const World& world, const BankSettlement& banks, Row region,
                                 Row seller, std::string_view good, uint64_t turn, double price) const {
-    const auto& sales = regions.at(region);
-    uint64_t latest = 0;
-    bool found = false;
-    for (const auto& sale : sales) if (sale.good == good && sale.turn < turn && turn - sale.turn <= 4 &&
-                                      (!found || sale.turn > latest)) { latest = sale.turn; found = true; }
-    if (!found) return {0, 0};
-    std::unordered_map<uint64_t, double> quantities;
-    for (const auto& sale : sales)
-        if (sale.good == good && sale.turn == latest && sale.buyer) quantities[*sale.buyer] += sale.quantity;
+    if (turn == 0) return {0, 0};
+    const auto& indexed = regions.at(region).by_good_turn;
+    auto by_good = indexed.find(std::string(good));
+    if (by_good == indexed.end()) return {0, 0};
+    auto latest = by_good->second.upper_bound(turn - 1);
+    if (latest == by_good->second.begin()) return {0, 0};
+    --latest;
+    if (turn - latest->first > 4) return {0, 0};
+    const auto& quantities = latest->second;
     OrderedArithmetic units, budget;
     Row bank = world.regions.banks[region];
     // IDs are integer keys in Python's order-independent buyer set; the
