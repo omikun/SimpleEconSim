@@ -121,6 +121,7 @@ Row World::append_actor_columns(Row region, Row person) {
     actors.ids.push_back(id);
     actors.objects.push_back(person);
     actors.regions.push_back(region);
+    actors.employee_slots.emplace_back();
     actor_rows_by_object.resize(source.nodes.size(), missing);
     actor_objects_by_id[id] = person;
     actors.parked_cargo.emplace_back();
@@ -278,6 +279,7 @@ void World::index() {
             require(actors.employers[actor] != missing, "Employer outside world actor table");
         }
     }
+    rebuild_employee_index();
 }
 void World::append_agent(Row region, Row agent) {
     if (region >= regions.objects.size()) throw std::out_of_range("Invalid region row for new agent");
@@ -314,6 +316,7 @@ std::vector<Row> World::sync_actor_roster_from_graph() {
         actors.employers[actor] = employer == missing || source.is_null(employer)
             ? missing : actor_row(resolve(employer));
     }
+    if (!appended.empty()) rebuild_employee_index();
     return appended;
 }
 void World::rebuild_index() {

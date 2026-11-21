@@ -411,6 +411,14 @@ bool World::flag(Row object, std::string_view name) const {
 bool World::actor_work_withheld(Row actor) const {
     return actors.work_withheld.at(actor) != 0;
 }
+void World::rebuild_employee_index() {
+    actors.employee_slots.clear();
+    actors.employee_slots.resize(actors.ids.size());
+    for (Row actor = 0; actor < actors.employers.size(); ++actor) {
+        const Row employer = actors.employers[actor];
+        if (employer != missing) actors.employee_slots.at(employer).push_back(actor);
+    }
+}
 void World::set_attribute(Row object, std::string_view name, Row value) {
     const Row actor = actor_row(object);
     if (actor != missing && name == "employer") {
@@ -419,7 +427,13 @@ void World::set_attribute(Row object, std::string_view name, Row value) {
             employer = actor_row(resolve(value));
             if (employer == missing) throw std::runtime_error("Employer outside world actor table");
         }
+        const Row previous = actors.employers[actor];
+        if (previous != missing) {
+            auto& employees = actors.employee_slots.at(previous);
+            employees.erase(std::remove(employees.begin(), employees.end(), actor), employees.end());
+        }
         actors.employers[actor] = employer;
+        if (employer != missing) actors.employee_slots.at(employer).push_back(actor);
         actors.actor_state_dirty[actor] |= 1 << 6;
         return;
     }
