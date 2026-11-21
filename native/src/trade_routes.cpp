@@ -185,8 +185,7 @@ int64_t TradeRoutes::funded_input_demand(Row region, std::string_view good, uint
         Row actor = world.regions.actor_roster[position];
         Row producer = world.actors.objects[actor];
         if (!world.actors.alive[actor] || !world.flag(producer, "is_corporation")) continue;
-        Row output = field_or_attribute(world, producer, "output");
-        Row recipe = recipe_named(destination, text_or_empty(world, good_property(world, output, "name")));
+        Row recipe = recipe_named(destination, world.actor_output_name(actor));
         if (recipe == missing ||
             text_or_empty(world, good_property(world, field_or_attribute(world, recipe, "input"), "name")) != good)
             continue;

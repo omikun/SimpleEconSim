@@ -264,7 +264,7 @@ Row Reproduction::create_child(Row region, Row parent, Row parent_row, uint64_t 
         bool present = false;
         for (Row position = region_begin; position < region_end; ++position) {
             Row actor = world.regions.actor_roster[position];
-            if (enum_name(world, world.field(world.actors.objects[actor], "output")) == name) {
+            if (world.actor_output_name(actor) == name) {
                 present = true;
                 break;
             }
