@@ -14,7 +14,7 @@ OccupationEntry::OccupationEntry(World& world) {
 void OccupationEntry::append_actor(const World& world, Row row) {
     Row actor = world.actors.objects[row];
     auto output = world.actor_output_name(row);
-    bool primary_missing = world.source.is_null(world.field(actor, "primary_livelihood"));
+    bool primary_missing = !world.actors.has_primary_livelihood[row];
     eligible.push_back(world.flag(actor, "alive") && !world.flag(actor, "is_corporation") && !world.flag(actor, "is_government")
                        && !world.flag(actor, "military_unit_id") && primary_missing && output != "none" && output != "gov");
     Row employer = world.actors.employers[row];

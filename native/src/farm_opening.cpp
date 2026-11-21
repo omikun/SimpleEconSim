@@ -286,8 +286,7 @@ bool FarmOpening::can_operate(const World& world, Row actor, Row region, std::st
     Row object = world.actors.objects[actor];
     if (world.flag(object, "is_native_child")) {
         context = "child livelihood";
-        Row livelihood = world.attribute(object, "primary_livelihood");
-        if (livelihood == missing || world.source.is_null(livelihood)) return false;
+        if (!world.actors.has_primary_livelihood[actor]) return false;
     }
     return profession[actor] == food && field_access[actor] > 0;
     } catch (const std::exception& error) {
