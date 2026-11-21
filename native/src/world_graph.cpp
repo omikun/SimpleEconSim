@@ -555,6 +555,8 @@ void World::set_attribute(Row object, std::string_view name, Row value) {
         return;
     }
     const Row region = region_row(object);
+    if (region != missing && name == "farms")
+        regions.farm_books[region] = value == missing ? missing : value;
     if (region != missing && (name == "cost_of_living" || name == "food_price" || name == "all_goods_price")) {
         const double amount = source.numeric(value);
         set_region_opening_value(region, name == "cost_of_living" ? RegionOpeningValue::CostOfLiving

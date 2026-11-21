@@ -22,7 +22,7 @@ FarmMarketView::FarmMarketView(const World& world, const FarmOpening& farms, uin
                 Row actor = world.regions.actor_roster[position];
                 reserves[actor] = std::max(0.0, source.numeric(fixed_reserve));
             }
-        Row book = world.attribute(tile, "farms");
+        Row book = world.regions.farm_books[region];
         if (book == missing) continue;
         Row entries = source.field(world.resolve(book), "items");
         for (uint32_t i = 0; i < source.nodes[entries].count; ++i) {

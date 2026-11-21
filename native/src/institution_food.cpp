@@ -383,7 +383,7 @@ void InstitutionFood::enforce_storage(World& world, const Households& households
     };
     std::unordered_map<uint64_t, double> person_farm_storage, operator_farm_storage, private_granaries;
     Row tile = world.regions.objects[row];
-    Row farms = world.attribute(tile, "farms");
+    Row farms = world.regions.farm_books[row];
     if (farms != missing && !world.source.is_null(farms)) {
         Row items = world.source.field(world.resolve(farms), "items");
         for (uint32_t i = 0; i < world.source.nodes[items].count; ++i) {

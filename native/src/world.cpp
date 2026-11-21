@@ -362,6 +362,7 @@ void World::index() {
     for (uint32_t region = 0; region < source.nodes[items].count; ++region) {
         Row tile = resolve(source.child(items, region));
         regions.objects.push_back(tile);
+        regions.farm_books.push_back(attribute(tile, "farms"));
         regions.names.emplace_back(source.string(field(tile, "name")));
         region_rows_by_object[tile] = region;
         region_rows_by_name.emplace(regions.names.back(), region);

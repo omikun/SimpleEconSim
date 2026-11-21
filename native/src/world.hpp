@@ -100,6 +100,7 @@ enum ActorRole : uint8_t {
 };
 struct Regions {
     std::vector<Row> objects;
+    std::vector<Row> farm_books;
     std::vector<std::string> names;
     std::vector<Row> banks;
     std::vector<uint8_t> wilderness;
