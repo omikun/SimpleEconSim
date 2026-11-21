@@ -176,6 +176,7 @@ void World::index() {
             }
             actors.inventory_offsets.push_back(actors.inventory.size());
             actors.wallet_balances.emplace_back(actors.wallet_currencies.size(), 0);
+            actors.wallet_currency_order.emplace_back();
             Row wallets = attribute(person, "wallets");
             if (wallets != missing && !source.is_null(wallets)) {
                 Row wallet_entries = source.field(resolve(wallets), "items");
@@ -185,6 +186,7 @@ void World::index() {
                     Row value = source.child(pair, 1);
                     Row column = ensure_wallet_currency(actors, source.string(currency));
                     actors.wallet_balances.back()[column] = source.numeric(value);
+                    actors.wallet_currency_order.back().push_back(column);
                 }
             }
             Row parked = attribute(person, "parked_foreign");
