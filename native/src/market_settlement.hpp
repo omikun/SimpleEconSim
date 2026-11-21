@@ -31,7 +31,7 @@ private:
     TradeMarketSales* trade_sales;
     BankSettlement* bank_accounts;
     std::vector<Row> stock_cells, export_cells, foreign_cells, parked_cells, cost_cells;
-    std::vector<double> costs, exports, foreign, parked, food_purchased;
+    std::vector<double> parked, food_purchased;
     std::vector<uint8_t> changed, changed_export, changed_foreign, changed_parked, changed_food;
     std::vector<uint8_t> bound, touched_flags;
     std::vector<Row> touched;
