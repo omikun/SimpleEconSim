@@ -19,6 +19,7 @@ struct Actors {
     std::vector<uint8_t> cash_floating;
     std::vector<uint8_t> alive;
     std::vector<uint8_t> military;
+    std::vector<uint8_t> business_closed, in_workhouse;
     std::vector<uint8_t> work_withheld;
     // Role and lifecycle flags are authoritative here between import/export.
     // Bits: corporation, government, trader, lord, native child.
