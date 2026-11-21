@@ -1,5 +1,6 @@
 #pragma once
 #include "world.hpp"
+#include <string>
 #include <unordered_map>
 
 namespace coc {
@@ -13,7 +14,10 @@ public:
 private:
     World& world;
     const ActorOrder& actor_order;
-    std::unordered_map<Row, Row> actor_rows;
+    std::vector<Row> actor_row_by_object, region_row_by_object;
+    std::unordered_map<std::string, Row> region_by_name;
+    Row actor_row(Row object) const;
+    Row region_row(Row object) const;
     Row get(Row object, std::string_view key) const;
     double number(Row object, std::string_view key, double fallback = 0) const;
     void set(Row object, std::string_view key, Row value);
