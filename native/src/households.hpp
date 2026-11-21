@@ -15,7 +15,7 @@ public:
     void append_actor(const World& world, Row actor);
     void rebuild(const World& world, Row region, uint64_t turn);
     void prepare(const World& world, uint64_t turn);
-    void record_birth(Row region, Row parent, Row newborn_reference);
+    void record_birth(const World& world, Row region, Row parent, Row newborn_reference);
     std::vector<std::pair<Row, Row>> newborn_entries(Row region) const;
     void save(World& world, const ActorOrder& order) const;
     HouseholdDemand demand(const World& world, const Nutrition& nutrition,
@@ -23,7 +23,13 @@ public:
     double storage_food_need(const World& world, const Nutrition& nutrition, Row person, uint64_t turn) const;
 private:
     struct Family { Row leader; uint64_t created; std::vector<Row> members; };
-    struct Newborn { Row parent; Row reference; Row guardian = missing; };
+    struct Newborn {
+        Row parent, reference;
+        Row guardian = missing;
+        uint64_t id = 0, birth_round = 0;
+        double calorie_need_kcal = 0;
+        bool calorie_need_present = false;
+    };
     std::vector<std::vector<Family>> families;
     std::vector<std::vector<Newborn>> newborns;
     std::vector<std::vector<Row>> sorted_people;
