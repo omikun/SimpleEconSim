@@ -131,6 +131,7 @@ Row World::append_actor_columns(Row region, Row person) {
     require(source.nodes[alive].tag == 't' || source.nodes[alive].tag == 'f', "Invalid alive flag");
     actors.alive.push_back(source.nodes[alive].tag == 't');
     actors.military.push_back(flag(person, "military_unit_id"));
+    actors.work_withheld.push_back(flag(person, "is_striking") || flag(person, "in_revolt"));
     uint8_t roles = 0;
     if (flag(person, "is_corporation")) roles |= CorporationRole;
     if (flag(person, "is_government")) roles |= GovernmentRole;
