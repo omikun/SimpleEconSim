@@ -35,7 +35,7 @@ public:
                        Row region = missing, uint64_t turn = 0);
     double service_public_debt(World& world, Row bank, Row borrower, Row region, uint64_t turn);
 private:
-    struct Deposit { Row account, object; uint64_t actor_id; double balance; };
+    struct Deposit { Row account, object, value_cell; uint64_t actor_id; double balance; bool dirty = false; };
     struct Loan {
         Row object, borrower, bank;
         double principal, rate, interest_paid, principal_paid;
