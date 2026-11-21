@@ -386,6 +386,25 @@ void World::flush_actor_inventory_to_graph() {
         }
     }
 }
+void World::set_actor_cost_basis_graph_number(Row actor, uint32_t good, double value) {
+    const Row cell = actors.inventory_offsets.at(actor) + good;
+    if (cell >= actors.inventory_offsets.at(actor + 1))
+        throw std::out_of_range("Actor cost basis commodity outside schema");
+    actors.cost_basis_graph_values[cell] = value;
+    actors.cost_basis_graph_dirty[cell] = 1;
+}
+void World::flush_actor_cost_basis_to_graph() {
+    for (Row actor = 0; actor < actors.ids.size(); ++actor) {
+        const Row items = source.field(resolve(field(actors.objects[actor], "cost_basis")), "items");
+        const Row begin = actors.inventory_offsets[actor];
+        const Row end = actors.inventory_offsets[actor + 1];
+        for (Row cell = begin; cell < end; ++cell) {
+            if (!actors.cost_basis_graph_dirty[cell]) continue;
+            source.set_number(source.child(items, cell - begin), actors.cost_basis_graph_values[cell]);
+            actors.cost_basis_graph_dirty[cell] = 0;
+        }
+    }
+}
 void World::change_transit_inventory(Row actor, uint32_t good, double amount) {
     Row actor_slot = actor_row(actor);
     if (actor_slot == missing || good >= actors.inventory_offsets[actor_slot + 1] -
