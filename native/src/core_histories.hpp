@@ -47,7 +47,7 @@ private:
         Row source_counters[2], pending_trade[3], trade_flow;
         Row dead_population, dead_starved_population;
         double trade_values[3]{};
-        double initial_cost, workday, average_shift = 8, gdp_this_turn = 0;
+        double initial_cost, average_shift = 8, gdp_this_turn = 0;
         double surplus_this_turn = 0, variable_capital_this_turn = 0;
         bool opened = false;
         uint64_t pending_infants = 0;

@@ -71,7 +71,6 @@ CoreHistories::CoreHistories(World& world, const TurnSchedule& schedule) {
         if (pending_infants != missing) region.pending_infants = source.integer(pending_infants);
         region.faction_support = bind("faction_support_log"); region.faction_grievance = bind("faction_grievance_log");
         region.initial_cost = world.region_opening_value(row, RegionOpeningValue::CostOfLiving);
-        region.workday = source.numeric(world.field(object, "workday_cap"));
         if (region.active) {
             Row factions = world.field(world.field(object, "factions"), "factions");
             Row keys = source.field(world.resolve(factions), "insertion_keys");
@@ -103,7 +102,7 @@ CoreHistories::CoreHistories(World& world, const TurnSchedule& schedule) {
         for (auto pair : {std::make_pair("soil_fertility_log", "soil_fertility"), {"nutrition_density_log", "nutrition_density"},
                           {"pollution_air_log", "pollution_air"}, {"pollution_water_log", "pollution_water"}, {"pollution_soil_log", "pollution_soil"}})
             constant(pair.first, source.numeric(world.field(object, pair.second)));
-        constant("workday_cap_log", region.workday);
+        constant("workday_cap_log", world.regions.workday_cap[row]);
         for (auto name : {"rent_collected_log", "rent_arrears_log", "tribute_collected_log"}) constant(name, 0);
         Row fatalities = world.attribute(object, "disease_fatalities_this_turn");
         constant("disease_fatalities_log", region.active && fatalities != missing ? source.numeric(fatalities) : 0, false);
