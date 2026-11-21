@@ -15,22 +15,13 @@ Households::Households(const World& world) {
     group_by_person.resize(count, missing);
     leader_to_group.resize(count, missing);
     created_by_leader.resize(count, UINT64_MAX);
-    std::unordered_map<Row, Row> by_object;
     std::unordered_map<uint64_t, Row> by_id;
     for (Row actor = 0; actor < count; ++actor) {
-        by_object.emplace(world.actors.objects[actor], actor);
         by_id.emplace(world.actors.ids[actor], actor);
     }
     for (Row actor = 0; actor < count; ++actor) {
-        Row object = world.actors.objects[actor];
-        human.push_back(world.actors.alive[actor] && !world.flag(object, "is_government") && !world.flag(object, "is_corporation"));
-        Row parent = world.field(object, "parent");
-        Row parent_object = source.is_null(parent) ? missing : world.resolve(parent);
-        parent_objects.push_back(parent_object);
-        auto found = by_object.find(parent_object);
-        parents.push_back(found == by_object.end() ? missing : found->second);
-        Row grandparent = parent_object == missing ? missing : world.field(parent_object, "parent");
-        grandparents.push_back(grandparent == missing || source.is_null(grandparent) ? missing : world.resolve(grandparent));
+        human.push_back(world.actors.alive[actor] && !world.has_actor_role(actor, GovernmentRole)
+                        && !world.has_actor_role(actor, CorporationRole));
         if (human.back()) sorted_people[world.actors.regions[actor]].push_back(actor);
     }
     for (Row region = 0; region < families.size(); ++region) {
@@ -58,17 +49,10 @@ Households::Households(const World& world) {
 }
 void Households::append_actor(const World& world, Row actor) {
     if (actor != human.size()) throw std::runtime_error("Household actors must append in slot order");
-    const Row object = world.actors.objects.at(actor);
     const Row region = world.actors.regions.at(actor);
-    human.push_back(world.actors.alive[actor] && !world.flag(object, "is_government")
-                    && !world.flag(object, "is_corporation"));
-    Row parent = world.field(object, "parent");
-    Row parent_object = parent == missing || world.source.is_null(parent) ? missing : world.resolve(parent);
-    parent_objects.push_back(parent_object);
-    parents.push_back(parent_object == missing ? missing : world.actor_row(parent_object));
-    Row grandparent = parent_object == missing ? missing : world.field(parent_object, "parent");
-    grandparents.push_back(grandparent == missing || world.source.is_null(grandparent)
-        ? missing : world.resolve(grandparent));
+    const Row object = world.actors.objects.at(actor);
+    human.push_back(world.actors.alive[actor] && !world.has_actor_role(actor, GovernmentRole)
+                    && !world.has_actor_role(actor, CorporationRole));
     group_by_person.push_back(missing);
     leader_to_group.push_back(missing);
     created_by_leader.push_back(UINT64_MAX);
@@ -177,17 +161,17 @@ void Households::rebuild(const World& world, Row region, uint64_t turn) {
         if (!human[person] || !world.actors.alive[person]) continue;
         Row guardian = missing;
         if (child(world, person, turn)) {
-            Row parent = parents[person];
+            Row parent = world.actors.parent_slots[person];
             // The direct parent check permits a young living parent too.
             if (parent != missing && human[parent] && world.actors.alive[parent]
                     && world.actors.regions[parent] == region) guardian = parent;
             Row old = group_by_person[person];
             if (guardian == missing && old != missing)
                 for (Row member : previous.at(old).members) if (valid_guardian(member)) { guardian = member; break; }
-            if (guardian == missing && parent_objects[person] != missing)
+            if (guardian == missing && world.actors.parent_objects[person] != missing)
                 for (Row kin : people) {
-                    if (kin != person && valid_guardian(kin) && (parent_objects[kin] == parent_objects[person]
-                            || world.actors.objects[kin] == grandparents[person])) { guardian = kin; break; }
+                    if (kin != person && valid_guardian(kin) && (world.actors.parent_objects[kin] == world.actors.parent_objects[person]
+                            || world.actors.objects[kin] == world.actors.grandparent_objects[person])) { guardian = kin; break; }
                 }
         }
         Row leader = guardian == missing ? person : guardian;
@@ -214,12 +198,12 @@ void Households::rebuild(const World& world, Row region, uint64_t turn) {
                 && world.actors.regions[newborn.parent] == region) {
             guardian = newborn.parent;
         } else if (newborn.parent != missing) {
-            Row grandparent_object = grandparents[newborn.parent];
+            Row grandparent_object = world.actors.grandparent_objects[newborn.parent];
             const uint64_t parent_id = world.actors.ids[newborn.parent];
             for (Row candidate : people) {
                 if (!valid_guardian(candidate)) continue;
-                const bool sibling = parents[candidate] != missing
-                    && world.actors.ids[parents[candidate]] == parent_id;
+                const bool sibling = world.actors.parent_slots[candidate] != missing
+                    && world.actors.ids[world.actors.parent_slots[candidate]] == parent_id;
                 const bool aunt_or_uncle = grandparent_object != missing
                     && world.actors.objects[candidate] == grandparent_object;
                 if (sibling || aunt_or_uncle) { guardian = candidate; break; }
