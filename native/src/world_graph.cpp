@@ -1,4 +1,6 @@
 #include "world.hpp"
+#include <algorithm>
+#include <iterator>
 #include <stdexcept>
 
 namespace coc {
@@ -183,6 +185,10 @@ Row World::actor_row(Row object) const {
     object = resolve(object);
     return object < actor_rows_by_object.size() ? actor_rows_by_object[object] : missing;
 }
+Row World::region_row(Row object) const {
+    object = resolve(object);
+    return object < region_rows_by_object.size() ? region_rows_by_object[object] : missing;
+}
 double World::wallet_balance(Row actor, std::string_view currency) const {
     actor = resolve(actor);
     Row actor_row = this->actor_row(actor);
@@ -213,6 +219,69 @@ void World::set_wallet_balance(Row actor, std::string_view currency, double amou
         set_attribute(actor, "wallets", wallets);
     }
     dictionary_put(wallets, currency, source.add_number(value));
+}
+double World::parked_inventory(Row actor, Row region, uint32_t good) const {
+    if (actor >= actors.parked_cargo.size()) return 0;
+    for (const auto& cargo : actors.parked_cargo[actor])
+        if (cargo.region == region) return good < cargo.goods.size() ? cargo.goods[good] : 0;
+    return 0;
+}
+bool World::has_parked_inventory(Row actor, Row region) const {
+    if (actor >= actors.parked_cargo.size()) return false;
+    for (const auto& cargo : actors.parked_cargo[actor]) {
+        if (cargo.region != region) continue;
+        for (double amount : cargo.goods) if (amount != 0) return true;
+        return false;
+    }
+    return false;
+}
+void World::set_parked_inventory(Row actor, Row region, uint32_t good, double amount) {
+    Row actor_slot = actor_row(actor), region_slot = region_row(region);
+    if (actor_slot == missing || region_slot == missing)
+        throw std::runtime_error("Parked cargo owner or region is outside the native tables");
+    auto& rows = actors.parked_cargo[actor_slot];
+    auto found = std::find_if(rows.begin(), rows.end(), [&](const auto& row) { return row.region == region_slot; });
+    if (found == rows.end()) {
+        if (amount <= 0) return;
+        Actors::ParkedCargo cargo;
+        cargo.region = region_slot;
+        cargo.goods.resize(actors.inventory_offsets[actor_slot + 1] - actors.inventory_offsets[actor_slot]);
+        rows.push_back(std::move(cargo));
+        found = std::prev(rows.end());
+    }
+    if (good >= found->goods.size()) throw std::out_of_range("Parked cargo commodity outside actor inventory");
+    const double value = amount > 0 ? amount : 0;
+    found->goods[good] = value;
+    Row parked = attribute(actor, "parked_foreign");
+    if (parked == missing || source.is_null(parked)) {
+        parked = new_dictionary();
+        set_attribute(actor, "parked_foreign", parked);
+    }
+    Row region_name = attribute(region, "name");
+    std::string_view name = source.string(region_name);
+    Row bucket = dictionary_find(parked, name);
+    if (bucket == missing) {
+        const Row length = actors.inventory_offsets[actor_slot + 1] - actors.inventory_offsets[actor_slot];
+        std::vector<Row> zeros;
+        zeros.reserve(length);
+        for (Row i = 0; i < length; ++i) zeros.push_back(source.add_integer(0));
+        bucket = new_list(zeros);
+        dictionary_put(parked, name, bucket);
+    }
+    Row values = source.nodes[resolve(bucket)].tag == 'l' ? resolve(bucket) : source.field(resolve(bucket), "items");
+    Row cell = source.child(values, good);
+    if (source.nodes[cell].tag == 'i') source.set_integer(cell, static_cast<int64_t>(value));
+    else source.set_number(cell, value);
+}
+void World::erase_parked_region(Row actor, Row region) {
+    Row actor_slot = actor_row(actor), region_slot = region_row(region);
+    if (actor_slot == missing || region_slot == missing) return;
+    auto& rows = actors.parked_cargo[actor_slot];
+    rows.erase(std::remove_if(rows.begin(), rows.end(),
+        [&](const auto& cargo) { return cargo.region == region_slot; }), rows.end());
+    Row parked = attribute(actor, "parked_foreign");
+    if (parked != missing && !source.is_null(parked))
+        dictionary_erase(parked, source.string(attribute(region, "name")));
 }
 Row World::graph_root() const {
     return source.field(source.field(source.field(source.root, "state"), "graph"), "root");

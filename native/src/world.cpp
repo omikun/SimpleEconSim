@@ -117,11 +117,15 @@ void World::index() {
     Row items = source.field(tiles, "items");
     std::unordered_map<Row, Row> bank_rows;
     std::unordered_map<Row, Row> actor_rows;
+    std::unordered_map<std::string, Row> region_by_name;
     std::unordered_set<uint64_t> actor_ids;
     actor_rows_by_object.assign(source.nodes.size(), missing);
+    region_rows_by_object.assign(source.nodes.size(), missing);
     for (uint32_t region = 0; region < source.nodes[items].count; ++region) {
         Row tile = resolve(source.child(items, region));
         regions.objects.push_back(tile);
+        region_rows_by_object[tile] = region;
+        region_by_name.emplace(std::string(source.string(field(tile, "name"))), region);
         Row bank = field(field(tile, "_institutions"), "bank");
         if (source.is_null(bank)) {
             regions.banks.push_back(missing);
@@ -132,6 +136,9 @@ void World::index() {
             else ++shared_bank_regions;
             regions.banks.push_back(inserted.first->second);
         }
+    }
+    for (uint32_t region = 0; region < regions.objects.size(); ++region) {
+        Row tile = regions.objects[region];
         Row members = source.field(resolve(field(tile, "agents")), "items");
         for (uint32_t j = 0; j < source.nodes[members].count; ++j) {
             Row person = resolve(source.child(members, j));
@@ -147,6 +154,7 @@ void World::index() {
             actors.ids.push_back(id);
             actors.objects.push_back(person);
             actor_rows_by_object[person] = actor;
+            actors.parked_cargo.emplace_back();
             actors.regions.push_back(region);
             actors.cash.push_back(source.numeric(field(person, "cash")));
             actors.cash_floating.push_back(source.nodes[field(person, "cash")].tag == 'd');
@@ -177,6 +185,22 @@ void World::index() {
                     Row value = source.child(pair, 1);
                     Row column = ensure_wallet_currency(actors, source.string(currency));
                     actors.wallet_balances.back()[column] = source.numeric(value);
+                }
+            }
+            Row parked = attribute(person, "parked_foreign");
+            if (parked != missing && !source.is_null(parked)) {
+                Row entries = source.field(resolve(parked), "items");
+                for (uint32_t k = 0; k < source.nodes[entries].count; ++k) {
+                    Row pair = source.child(entries, k);
+                    auto location = region_by_name.find(std::string(source.string(source.child(pair, 0))));
+                    if (location == region_by_name.end()) continue;
+                    Row stocks = source.field(resolve(source.child(pair, 1)), "items");
+                    Actors::ParkedCargo cargo;
+                    cargo.region = location->second;
+                    cargo.goods.reserve(source.nodes[stocks].count);
+                    for (uint32_t g = 0; g < source.nodes[stocks].count; ++g)
+                        cargo.goods.push_back(source.numeric(source.child(stocks, g)));
+                    actors.parked_cargo.back().push_back(std::move(cargo));
                 }
             }
         }

@@ -391,22 +391,9 @@ void TradeRoutes::arrive(Row route, Row shipment) {
             world.source.set_number(cell, world.actors.inventory_foreign[typed_cell]);
         }
     } else {
-        Row parked = field_or_attribute(world, trader, "parked_foreign");
-        if (parked == missing || world.source.is_null(parked)) {
-            parked = world.new_dictionary();
-            world.set_attribute(trader, "parked_foreign", parked);
-        }
-        Row bucket = world.dictionary_find(parked, text_or_empty(world, dest_name));
-        if (bucket == missing) {
-            std::vector<Row> zeros;
-            for (size_t i = 0; i < goods.size(); ++i) zeros.push_back(world.source.add_integer(0));
-            bucket = world.new_list(zeros);
-            world.dictionary_put(parked, text_or_empty(world, dest_name), bucket);
-        }
-        Row bucket_items = items(world, bucket);
-        Row cell = world.source.child(bucket_items, good_index);
-        world.source.set_integer(cell, static_cast<int64_t>(world.source.integer(cell) +
-                                                              world.source.integer(quantity)));
+        Row actor = world.actor_row(trader), parked_region = world.region_row(destination);
+        const double before = world.parked_inventory(actor, parked_region, good_index);
+        world.set_parked_inventory(trader, destination, good_index, before + world.source.numeric(quantity));
     }
     Row receipt = world.source.add_collection('o', {});
     world.source.put(receipt, "tuple", world.source.add_collection('l', {
@@ -513,24 +500,13 @@ void TradeRoutes::post_parked(Row route, Row trader, Row good, int64_t quantity,
     Row source_name = world.attribute(source, "name");
     const std::string source_text(text_or_empty(world, source_name));
     const std::string good_name(text_or_empty(world, good_property(world, good, "name")));
-    Row parked = field_or_attribute(world, trader, "parked_foreign");
-    Row bucket = parked == missing ? missing : world.dictionary_find(parked, source_text);
-    if (bucket == missing || world.source.is_null(bucket)) return;
-    Row stock = items(world, bucket);
+    Row actor = world.actor_row(trader), source_row = world.region_row(source);
     const uint64_t good_index = world.source.integer(good_property(world, good, "value"));
-    if (good_index >= world.source.nodes[stock].count) return;
-    Row stock_cell = world.source.child(stock, good_index);
-    quantity = std::min<int64_t>(quantity, static_cast<int64_t>(world.source.numeric(stock_cell)));
+    double stock = world.parked_inventory(actor, source_row, good_index);
+    quantity = std::min<int64_t>(quantity, static_cast<int64_t>(stock));
     if (quantity <= 0) return;
-    world.source.set_integer(stock_cell, static_cast<int64_t>(world.source.integer(stock_cell)) - quantity);
-    bool has_stock = false;
-    for (uint32_t i = 0; i < world.source.nodes[stock].count; ++i) {
-        if (world.source.numeric(world.source.child(stock, i)) != 0) {
-            has_stock = true;
-            break;
-        }
-    }
-    if (!has_stock) world.dictionary_erase(parked, source_text);
+    world.set_parked_inventory(trader, source, good_index, stock - quantity);
+    if (!world.has_parked_inventory(actor, source_row)) world.erase_parked_region(trader, source);
 
     Row pending_ref = field_or_attribute(world, route, "pending");
     if (pending_ref == missing || world.source.is_null(pending_ref)) {
@@ -702,34 +678,23 @@ TradeRoutes::AcquisitionBatch TradeRoutes::take_acquisitions(Row trader,
 }
 
 void TradeRoutes::resolve_parked(uint64_t turn) {
-    struct ParkedCargo { Row trader, source, target, stock; };
+    struct ParkedCargo { Row trader, source, target; };
     const auto& regions = world.regions.objects;
     std::vector<std::vector<ParkedCargo>> cargo_by_region(regions.size());
-    {
-        // Build the work list before any writes to the snapshot text storage.
-        std::unordered_map<std::string_view, Row> region_indices;
-        region_indices.reserve(regions.size());
-        for (Row i = 0; i < regions.size(); ++i)
-            region_indices.emplace(text_or_empty(world, world.attribute(regions[i], "name")), i);
-        for (const auto& traders : actor_order.traders_by_region) for (Row actor : traders) {
-            Row trader = world.actors.objects[actor];
-            if (!world.actors.alive[actor]) continue;
-            Row buckets = items(world, field_or_attribute(world, trader, "parked_foreign"));
-            if (buckets == missing || !world.source.nodes[buckets].count) continue;
-            Row source_index = world.actors.regions[actor];
-            Row source = regions[source_index];
-            Row target = field_or_attribute(world, trader, "destination_region");
-            if (target == missing || world.source.is_null(target)) continue;
-            target = world.resolve(target);
-            if (target == source) continue;
-            for (uint32_t i = 0; i < world.source.nodes[buckets].count; ++i) {
-                Row entry = world.source.child(buckets, i);
-                auto parked_at = region_indices.find(world.source.string(world.source.child(entry, 0)));
-                if (parked_at == region_indices.end() || parked_at->second == source_index ||
-                    regions[parked_at->second] == target) continue;
-                Row stock = items(world, world.source.child(entry, 1));
-                if (stock != missing) cargo_by_region[parked_at->second].push_back({trader, source, target, stock});
-            }
+    for (const auto& traders : actor_order.traders_by_region) for (Row actor : traders) {
+        Row trader = world.actors.objects[actor];
+        if (!world.actors.alive[actor]) continue;
+        Row source_index = world.actors.regions[actor];
+        Row source = regions[source_index];
+        Row target = field_or_attribute(world, trader, "destination_region");
+        if (target == missing || world.source.is_null(target)) continue;
+        target = world.resolve(target);
+        if (target == source) continue;
+        for (const auto& cargo : world.actors.parked_cargo[actor]) {
+            if (cargo.region == source_index || regions[cargo.region] == target) continue;
+            bool stocked = false;
+            for (double amount : cargo.goods) if (amount > 0) { stocked = true; break; }
+            if (stocked) cargo_by_region[cargo.region].push_back({trader, source, target});
         }
     }
     for (Row i = 0; i < regions.size(); ++i) {
@@ -739,7 +704,7 @@ void TradeRoutes::resolve_parked(uint64_t turn) {
         Row neighbors = field_or_attribute(world, destination, "neighbors");
         if (routes_map == missing || world.source.is_null(routes_map) ||
             neighbors == missing || world.source.is_null(neighbors)) continue;
-        for (const auto& [trader, source, target, stock] : cargo_by_region[i]) {
+        for (const auto& [trader, source, target] : cargo_by_region[i]) {
             const auto target_name = text_or_empty(world, world.attribute(target, "name"));
             if (world.dictionary_find(neighbors, target_name) == missing) continue;
             Row route = indexed_route(destination, target);
@@ -748,16 +713,15 @@ void TradeRoutes::resolve_parked(uint64_t turn) {
                 if (route_ref == missing || world.source.is_null(route_ref)) continue;
                 route = world.resolve(route_ref);
             }
-            Row costs = items(world, field_or_attribute(world, trader, "cost_basis"));
+            Row actor = world.actor_row(trader);
             for (Row good : goods) {
                 const auto name = text_or_empty(world, good_property(world, good, "name"));
                 if (name == "none" || name == "gov" || name == "transport") continue;
                 uint64_t index = world.source.integer(good_property(world, good, "value"));
-                if (index >= world.source.nodes[stock].count) continue;
-                int64_t quantity = static_cast<int64_t>(world.source.numeric(world.source.child(stock, index)));
+                int64_t quantity = static_cast<int64_t>(world.parked_inventory(actor, i, index));
                 if (quantity <= 0) continue;
-                double cost = costs != missing && index < world.source.nodes[costs].count ?
-                    world.source.numeric(world.source.child(costs, index)) : 0;
+                double cost = index < world.actors.inventory_offsets[actor + 1] - world.actors.inventory_offsets[actor] ?
+                    world.actors.cost_basis[world.actors.inventory_offsets[actor] + index] : 0;
                 if (cost <= 0) cost = std::max(.05, numeric_or(world, recipe_named(source, name), "price", 0));
                 const double local_value = home_value(trader, destination, good);
                 const double target_value = home_value(trader, target, good);
