@@ -599,6 +599,24 @@ void World::set_attribute(Row object, std::string_view name, Row value) {
         actors.hungry_steps_dirty[actor] = 1;
         return;
     }
+    if (actor != missing && name == "food_levied_this_turn") {
+        actors.food_levied_this_turn[actor] = source.is_null(value) ? 0 : source.numeric(value);
+        actors.food_levied_floating[actor] = value != missing && source.nodes[value].tag == 'd';
+        actors.food_turn_state_dirty[actor] |= 1;
+        return;
+    }
+    if (actor != missing && name == "food_levy_cap_this_turn") {
+        actors.food_levy_cap_present[actor] = value != missing && !source.is_null(value);
+        actors.food_levy_cap_this_turn[actor] = actors.food_levy_cap_present[actor] ? source.numeric(value) : 0;
+        actors.food_turn_state_dirty[actor] |= 2;
+        return;
+    }
+    if (actor != missing && name == "food_aid_received_this_turn") {
+        actors.food_aid_received_this_turn[actor] = source.is_null(value) ? 0 : source.numeric(value);
+        actors.food_aid_received_floating[actor] = value != missing && source.nodes[value].tag == 'd';
+        actors.food_turn_state_dirty[actor] |= 4;
+        return;
+    }
     if (actor != missing && name == "employer") {
         Row employer = missing;
         if (!source.is_null(value)) {
@@ -746,6 +764,43 @@ void World::flush_actor_hunger_to_graph() {
         if (!actors.hungry_steps_dirty[actor]) continue;
         source.set_number(actors.hungry_steps_cells[actor], actors.hungry_steps[actor]);
         actors.hungry_steps_dirty[actor] = 0;
+    }
+}
+void World::reset_actor_food_levies() {
+    for (Row actor = 0; actor < actors.food_turn_state_dirty.size(); ++actor) {
+        actors.food_levied_this_turn[actor] = 0;
+        actors.food_levied_floating[actor] = 0;
+        actors.food_levy_cap_this_turn[actor] = 0;
+        actors.food_levy_cap_present[actor] = 0;
+        actors.food_turn_state_dirty[actor] |= 3;
+    }
+}
+void World::flush_actor_food_turn_state_to_graph() {
+    for (Row actor = 0; actor < actors.food_turn_state_dirty.size(); ++actor) {
+        const uint8_t dirty = actors.food_turn_state_dirty[actor];
+        if (!dirty) continue;
+        auto number = [&](uint8_t bit, std::string_view name, Row& cell, double value, bool floating) {
+            if (!(dirty & bit)) return;
+            if (cell == missing) {
+                const Row node = floating ? source.add_number(value) : source.add_integer(int64_t(value));
+                write_attribute(*this, actors.objects[actor], name, node);
+                cell = attribute(actors.objects[actor], name);
+            } else if (floating) source.set_number(cell, value);
+            else source.set_integer(cell, int64_t(value));
+        };
+        number(1, "food_levied_this_turn", actors.food_levied_cells[actor],
+               actors.food_levied_this_turn[actor], actors.food_levied_floating[actor]);
+        if (dirty & 2) {
+            if (!actors.food_levy_cap_present[actor]) {
+                const Row node = source.add_null();
+                write_attribute(*this, actors.objects[actor], "food_levy_cap_this_turn", node);
+                actors.food_levy_cap_cells[actor] = attribute(actors.objects[actor], "food_levy_cap_this_turn");
+            } else number(2, "food_levy_cap_this_turn", actors.food_levy_cap_cells[actor],
+                          actors.food_levy_cap_this_turn[actor], true);
+        }
+        number(4, "food_aid_received_this_turn", actors.food_aid_received_cells[actor],
+               actors.food_aid_received_this_turn[actor], actors.food_aid_received_floating[actor]);
+        actors.food_turn_state_dirty[actor] = 0;
     }
 }
 }

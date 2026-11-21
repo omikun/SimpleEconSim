@@ -511,15 +511,13 @@ void InstitutionFood::levy_emergency_food(World& world, Nutrition& nutrition,
         Row object = world.actors.objects[donor.actor];
         double reserve = protected_food_target(world, households, nutrition, market_farms, donor.actor, true);
         double food = nutrition.food_units(world, donor.actor);
-        Row cap_cell = world.attribute(object, "food_levy_cap_this_turn");
         double cap;
-        if (cap_cell == missing || world.source.is_null(cap_cell)) {
+        if (!world.actors.food_levy_cap_present[donor.actor]) {
             double personal_reserve = world.has_actor_role(donor.actor, CorporationRole) ? 0 : nutrition.appetite(donor.actor);
             cap = std::ceil(std::max(0.0, food - personal_reserve) * 0.25);
             world.set_attribute(object, "food_levy_cap_this_turn", world.source.add_number(cap));
-        } else cap = world.source.numeric(cap_cell);
-        Row levied_cell = world.attribute(object, "food_levied_this_turn");
-        double levied = levied_cell == missing ? 0 : world.source.numeric(levied_cell);
+        } else cap = world.actors.food_levy_cap_this_turn[donor.actor];
+        double levied = world.actors.food_levied_this_turn[donor.actor];
         double taken = std::min({needed, std::max(0.0, food - reserve), std::max(0.0, cap - levied)});
         if (taken <= 0) continue;
         stock(world, donor.actor) -= taken;
@@ -582,8 +580,7 @@ void InstitutionFood::provide_aid(World& world, Nutrition& nutrition, const Acto
             if (given <= 0) continue;
             region.food -= given;
             stock(world, actor) += given;
-            Row received = world.attribute(world.actors.objects[actor], "food_aid_received_this_turn");
-            double prior = received == missing ? 0 : world.source.numeric(received);
+            double prior = world.actors.food_aid_received_this_turn[actor];
             world.set_attribute(world.actors.objects[actor], "food_aid_received_this_turn",
                                 world.source.add_number(prior + given));
             total += given;

@@ -131,10 +131,7 @@ void CoreLoop::step(RecordWriter& evidence) {
                             world.source.add_integer(int64_t(turn)));
         world.set_attribute(world.regions.objects[region], "emergency_grain_levy_units", world.source.add_integer(0));
     }
-    for (Row actor = 0; actor < world.actors.objects.size(); ++actor) {
-        world.set_attribute(world.actors.objects[actor], "food_levied_this_turn", world.source.add_integer(0));
-        world.set_attribute(world.actors.objects[actor], "food_levy_cap_this_turn", world.source.add_null());
-    }
+    world.reset_actor_food_levies();
     if (meal_market_preview) market_results.begin();
     if (world.regional_trade_enabled && trade_routes) trade_routes->open_turn();
     water.allocate(turn);
@@ -451,6 +448,7 @@ void CoreLoop::save() {
     histories.save(world);
     nutrition.save(world);
     world.flush_actor_hunger_to_graph();
+    world.flush_actor_food_turn_state_to_graph();
     consumption.save(world);
     banks.save(world);
     order.save(world);
