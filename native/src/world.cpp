@@ -9,6 +9,15 @@ namespace {
 void require(bool valid, const char* reason) {
     if (!valid) throw std::runtime_error(reason);
 }
+Row ensure_wallet_currency(Actors& actors, std::string_view currency) {
+    auto found = actors.wallet_currency_rows.find(std::string(currency));
+    if (found != actors.wallet_currency_rows.end()) return found->second;
+    Row row = actors.wallet_currencies.size();
+    actors.wallet_currencies.emplace_back(currency);
+    actors.wallet_currency_rows.emplace(actors.wallet_currencies.back(), row);
+    for (auto& balances : actors.wallet_balances) balances.resize(actors.wallet_currencies.size());
+    return row;
+}
 }
 World::World(Snapshot snapshot) : source(std::move(snapshot)) {
     validate();
@@ -109,6 +118,7 @@ void World::index() {
     std::unordered_map<Row, Row> bank_rows;
     std::unordered_map<Row, Row> actor_rows;
     std::unordered_set<uint64_t> actor_ids;
+    actor_rows_by_object.assign(source.nodes.size(), missing);
     for (uint32_t region = 0; region < source.nodes[items].count; ++region) {
         Row tile = resolve(source.child(items, region));
         regions.objects.push_back(tile);
@@ -136,6 +146,7 @@ void World::index() {
             require(actor_ids.insert(id).second, "Duplicate actor ID");
             actors.ids.push_back(id);
             actors.objects.push_back(person);
+            actor_rows_by_object[person] = actor;
             actors.regions.push_back(region);
             actors.cash.push_back(source.numeric(field(person, "cash")));
             actors.cash_floating.push_back(source.nodes[field(person, "cash")].tag == 'd');
@@ -156,6 +167,18 @@ void World::index() {
                 actors.inventory_foreign.push_back(source.numeric(source.child(foreign, k)));
             }
             actors.inventory_offsets.push_back(actors.inventory.size());
+            actors.wallet_balances.emplace_back(actors.wallet_currencies.size(), 0);
+            Row wallets = attribute(person, "wallets");
+            if (wallets != missing && !source.is_null(wallets)) {
+                Row wallet_entries = source.field(resolve(wallets), "items");
+                for (uint32_t k = 0; k < source.nodes[wallet_entries].count; ++k) {
+                    Row pair = source.child(wallet_entries, k);
+                    Row currency = source.child(pair, 0);
+                    Row value = source.child(pair, 1);
+                    Row column = ensure_wallet_currency(actors, source.string(currency));
+                    actors.wallet_balances.back()[column] = source.numeric(value);
+                }
+            }
         }
         regions.actor_offsets.push_back(actors.ids.size());
     }

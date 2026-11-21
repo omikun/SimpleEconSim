@@ -179,6 +179,38 @@ Row World::actor_object(uint64_t id) const {
     auto found = actor_objects_by_id.find(id);
     return found == actor_objects_by_id.end() ? missing : found->second;
 }
+double World::wallet_balance(Row actor, std::string_view currency) const {
+    actor = resolve(actor);
+    if (actor >= actor_rows_by_object.size()) return 0;
+    Row actor_row = actor_rows_by_object[actor];
+    auto currency_row = actors.wallet_currency_rows.find(std::string(currency));
+    if (actor_row == missing || currency_row == actors.wallet_currency_rows.end()) return 0;
+    return actors.wallet_balances[actor_row][currency_row->second];
+}
+void World::set_wallet_balance(Row actor, std::string_view currency, double amount) {
+    actor = resolve(actor);
+    if (actor >= actor_rows_by_object.size() || actor_rows_by_object[actor] == missing)
+        throw std::runtime_error("Wallet owner is outside the native actor table");
+    Row actor_row = actor_rows_by_object[actor];
+    auto found = actors.wallet_currency_rows.find(std::string(currency));
+    Row currency_row;
+    if (found == actors.wallet_currency_rows.end()) {
+        currency_row = actors.wallet_currencies.size();
+        actors.wallet_currencies.emplace_back(currency);
+        actors.wallet_currency_rows.emplace(actors.wallet_currencies.back(), currency_row);
+        for (auto& balances : actors.wallet_balances) balances.resize(actors.wallet_currencies.size());
+    } else {
+        currency_row = found->second;
+    }
+    const double value = amount > 0 ? amount : 0;
+    actors.wallet_balances[actor_row][currency_row] = value;
+    Row wallets = attribute(actor, "wallets");
+    if (wallets == missing || source.is_null(wallets)) {
+        wallets = new_dictionary();
+        set_attribute(actor, "wallets", wallets);
+    }
+    dictionary_put(wallets, currency, source.add_number(value));
+}
 Row World::graph_root() const {
     return source.field(source.field(source.field(source.root, "state"), "graph"), "root");
 }

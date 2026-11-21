@@ -809,8 +809,7 @@ void TradeRoutes::settle_away_trader_food(uint64_t turn, RecordWriter& evidence)
                 const size_t trader_cell = world.actors.inventory_offsets[trader_row] + food_index;
                 double trader_food = world.actors.inventory[trader_cell];
                 if (trader_food >= 8) continue;
-                Row wallets = field_or_attribute(world, trader, "wallets");
-                double balance = use_fx ? numeric_or(world, wallets, currency, 0) : world.actors.cash[trader_row];
+                double balance = use_fx ? world.wallet_balance(trader, currency) : world.actors.cash[trader_row];
                 double affordable = std::floor(balance / price);
                 double to_buy = std::min(8 - trader_food, affordable);
                 double bought = 0;
@@ -824,7 +823,7 @@ void TradeRoutes::settle_away_trader_food(uint64_t turn, RecordWriter& evidence)
                     double take = std::min(seller_food - 2, to_buy - bought);
                     if (take <= 0) continue;
                     const double amount = take * price;
-                    const double wallet_before = numeric_or(world, wallets, currency, 0);
+                    const double wallet_before = world.wallet_balance(trader, currency);
                     AwayFoodSale sale{source, destination, trader_row, seller_row, destination_currency,
                         food_name, turn, take, price, use_fx, world.actors.cash[trader_row], wallet_before,
                         world.actors.cash[seller_row], world.actors.inventory[trader_cell], world.actors.inventory[seller_cell]};
@@ -840,7 +839,7 @@ void TradeRoutes::settle_away_trader_food(uint64_t turn, RecordWriter& evidence)
                     double wallet_after = wallet_before;
                     if (use_fx) {
                         wallet_after = std::max(0.0, wallet_before - amount);
-                        world.dictionary_put(wallets, currency, world.source.add_number(wallet_after));
+                        world.set_wallet_balance(trader, currency, wallet_after);
                     } else {
                         world.actors.cash[trader_row] -= amount;
                         world.actors.cash_floating[trader_row] = 1;
