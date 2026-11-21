@@ -16,6 +16,7 @@ struct Meal {
 class Nutrition {
 public:
     explicit Nutrition(World& world);
+    void append_actor(World& world, Row actor);
     const std::vector<Meal>& consume(World& world, uint64_t turn);
     void save(World& world) const;
     void set_trader(const World& world, Row actor, bool value);

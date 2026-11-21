@@ -13,6 +13,16 @@ Funds::Funds(World& state) : world(state) {
         accounts.push_back({object, actor, world.field(object, "cash"), missing});
     }
 }
+void Funds::append_actor(Row actor) {
+    if (actor >= world.actors.ids.size()) throw std::out_of_range("Invalid actor account slot");
+    const Row object = world.actors.objects[actor];
+    if (object >= actor_account_by_object.size()) actor_account_by_object.resize(world.source.nodes.size(), missing);
+    if (actor_account_by_object[object] != missing) return;
+    const Row account = accounts.size();
+    actor_account_by_object[object] = account;
+    by_object.emplace(object, account);
+    accounts.push_back({object, actor, world.field(object, "cash"), missing});
+}
 Row Funds::bind(Row object) {
     if (object < actor_account_by_object.size() && actor_account_by_object[object] != missing &&
         world.source.nodes[object].tag == 'o') return actor_account_by_object[object];

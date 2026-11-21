@@ -6,6 +6,7 @@ namespace coc {
 class SocialStatus {
 public:
     explicit SocialStatus(const World& world);
+    void append_actor(const World& world, Row actor);
     void update(const World& world, Row region);
     void mark_trader_exited(Row actor) { flags.at(actor) &= ~Trader; }
     void save(World& world) const;

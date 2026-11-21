@@ -30,6 +30,15 @@ Wealth::Wealth(World& world) {
             loan_principles[actor] += source.numeric(world.field(source.child(loans, i), "principle"));
     }
 }
+void Wealth::append_actor(const World& world, Row actor) {
+    if (actor != cached.size()) throw std::runtime_error("Wealth actors must append in slot order");
+    cached.push_back(std::numeric_limits<double>::quiet_NaN());
+    Row loans = world.source.field(world.resolve(world.field(world.actors.objects.at(actor), "loans")), "items");
+    double principal = 0;
+    for (uint32_t i = 0; i < world.source.nodes[loans].count; ++i)
+        principal += world.source.numeric(world.field(world.source.child(loans, i), "principle"));
+    loan_principles.push_back(principal);
+}
 double Wealth::value(World& world, const BankSettlement& banks, Row actor) {
     if (!std::isnan(cached[actor])) return cached[actor];
     double inventory = 0;

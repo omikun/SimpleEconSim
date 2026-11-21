@@ -61,6 +61,34 @@ MarketResults::MarketResults(const World& world) {
             history[actor].erase(history[actor].begin(), history[actor].end() - profitability_lookback_turns);
     }
 }
+void MarketResults::append_actor(const World& world, Row actor) {
+    if (actor != company.size()) throw std::runtime_error("Market result actors must append in slot order");
+    const Row object = world.actors.objects.at(actor);
+    income.push_back(0);
+    costs.push_back(0);
+    company.push_back(world.flag(object, "is_corporation"));
+    history.emplace_back();
+    Row losses = world.attribute(object, "credit_loss_turns");
+    if (losses == missing) losses = world.attribute(object, "credit_unprofitable_borrow_turns");
+    credit_loss_turns.push_back(losses == missing || world.source.is_null(losses)
+        ? 0 : std::max<int64_t>(0, int64_t(world.source.numeric(losses))));
+    Row last = world.attribute(object, "credit_result_turn");
+    const bool has_result = last != missing && !world.source.is_null(last) && world.source.numeric(last) >= 0;
+    credit_result_turn.push_back(has_result ? uint64_t(world.source.numeric(last)) : 0);
+    has_credit_result.push_back(has_result);
+    credit_state_dirty.push_back(0);
+    Row native = world.attribute(object, "native_credit_history");
+    if (native != missing && !world.source.is_null(native)) {
+        Row items = world.source.field(world.resolve(native), "items");
+        for (uint32_t i = 0; i < world.source.nodes[items].count; ++i) {
+            Row pair = world.source.field(world.resolve(world.source.child(items, i)), "items");
+            history.back().push_back({uint64_t(world.source.integer(world.source.child(pair, 0))),
+                                      world.source.numeric(world.source.child(pair, 1))});
+        }
+        if (history.back().size() > profitability_lookback_turns)
+            history.back().erase(history.back().begin(), history.back().end() - profitability_lookback_turns);
+    }
+}
 void MarketResults::begin() {
     std::fill(income.begin(), income.end(), 0);
     std::fill(costs.begin(), costs.end(), 0);

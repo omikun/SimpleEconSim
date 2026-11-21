@@ -11,6 +11,10 @@ ActorTurnTrace::ActorTurnTrace(World& world) {
     }
     opening.resize(world.actors.ids.size());
 }
+void ActorTurnTrace::append_actor(Row actor) {
+    if (actor != opening.size()) throw std::runtime_error("Actor trace rows must append in slot order");
+    opening.push_back({});
+}
 void ActorTurnTrace::begin(World& world, const BankSettlement& banks,
                            const Nutrition& nutrition, uint64_t) {
     std::vector<Row> actor_order(world.actors.ids.size());

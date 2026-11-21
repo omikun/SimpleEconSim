@@ -7,6 +7,7 @@ namespace coc {
 class MarketResults {
 public:
     explicit MarketResults(const World& world);
+    void append_actor(const World& world, Row actor);
     void begin();
     void sale(const World& world, Row buyer, Row seller, double buyer_payment, double seller_receipt,
               bool charge_buyer = false, bool imported = false);

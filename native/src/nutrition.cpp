@@ -34,44 +34,46 @@ Nutrition::Nutrition(World& world) : food(good_id(world, "food")), prepared(good
         cells[f].reserve(count);
     }
     records.reserve(count);
-    last_turn.resize(count, UINT64_MAX);
-    eaten_units.resize(count);
-    hunger_memory.resize(count);
-    memory_sizes.resize(count);
-    memory_cursors.resize(count);
-    for (Row actor = 0; actor < count; ++actor) {
-        Row object = world.actors.objects[actor];
-        for (size_t f = 0; f < NutritionCount; ++f) {
-            Row cell = world.attribute(object, names[f]);
-            if (cell == missing) throw std::runtime_error("Missing nutrition field");
-            cells[f].push_back(cell);
-            double value = world.source.numeric(cell);
-            if (std::abs(value) > 1e12) throw std::runtime_error("Nutrition input outside supported range");
-            columns[f].push_back(value);
-        }
-        consumers.push_back(world.actors.alive[actor] && !world.flag(object, "is_corporation")
-                            && !world.flag(object, "is_government"));
-        if (world.flag(object, "military_unit_id")) consumers.back() = 0;
-        traders.push_back(world.flag(object, "is_trader"));
-        auto begin = world.actors.inventory_offsets[actor];
-        if (begin + std::max(food, prepared) >= world.actors.inventory_offsets[actor + 1])
-            throw std::runtime_error("Inventory shorter than goods schema");
-        foreign_cells.push_back(inventory_cell(world, object, "inventory_foreign", food));
-        export_cells.push_back(inventory_cell(world, object, "inventory_export", food));
-        foreign_food.push_back(world.source.numeric(foreign_cells.back()));
-        export_food.push_back(world.source.numeric(export_cells.back()));
-        Row memory = world.dictionary_find(world.field(object, "memory"), "mem_hunger");
-        if (memory != missing) {
-            Row items = world.source.field(world.resolve(memory), "items");
-            auto size = world.source.nodes[items].count;
-            if (size > 32) throw std::runtime_error("Oversized hunger memory");
-            for (size_t i = 0; i < size; ++i) hunger_memory[actor][i] = world.source.numeric(world.source.child(items, i));
-            memory_sizes[actor] = size;
-            memory_cursors[actor] = size % 32;
-        }
-        Row previous = world.attribute(object, "food_consumed_turn");
-        if (previous != missing && !world.source.is_null(previous)) last_turn[actor] = world.source.integer(previous);
+    for (Row actor = 0; actor < count; ++actor) append_actor(world, actor);
+}
+void Nutrition::append_actor(World& world, Row actor) {
+    if (actor != columns[BaselineNeed].size()) throw std::runtime_error("Nutrition actor rows must append in slot order");
+    Row object = world.actors.objects.at(actor);
+    for (size_t f = 0; f < NutritionCount; ++f) {
+        Row cell = world.attribute(object, names[f]);
+        if (cell == missing) throw std::runtime_error("Missing nutrition field");
+        cells[f].push_back(cell);
+        double value = world.source.numeric(cell);
+        if (std::abs(value) > 1e12) throw std::runtime_error("Nutrition input outside supported range");
+        columns[f].push_back(value);
     }
+    consumers.push_back(world.actors.alive[actor] && !world.flag(object, "is_corporation")
+                        && !world.flag(object, "is_government"));
+    if (world.flag(object, "military_unit_id")) consumers.back() = 0;
+    traders.push_back(world.flag(object, "is_trader"));
+    const auto begin = world.actors.inventory_offsets[actor];
+    if (begin + std::max(food, prepared) >= world.actors.inventory_offsets[actor + 1])
+        throw std::runtime_error("Inventory shorter than goods schema");
+    foreign_cells.push_back(inventory_cell(world, object, "inventory_foreign", food));
+    export_cells.push_back(inventory_cell(world, object, "inventory_export", food));
+    foreign_food.push_back(world.source.numeric(foreign_cells.back()));
+    export_food.push_back(world.source.numeric(export_cells.back()));
+    last_turn.push_back(UINT64_MAX);
+    eaten_units.push_back(0);
+    hunger_memory.push_back({});
+    memory_sizes.push_back(0);
+    memory_cursors.push_back(0);
+    Row memory = world.dictionary_find(world.field(object, "memory"), "mem_hunger");
+    if (memory != missing) {
+        Row items = world.source.field(world.resolve(memory), "items");
+        auto size = world.source.nodes[items].count;
+        if (size > 32) throw std::runtime_error("Oversized hunger memory");
+        for (size_t i = 0; i < size; ++i) hunger_memory[actor][i] = world.source.numeric(world.source.child(items, i));
+        memory_sizes[actor] = size;
+        memory_cursors[actor] = size % 32;
+    }
+    Row previous = world.attribute(object, "food_consumed_turn");
+    if (previous != missing && !world.source.is_null(previous)) last_turn[actor] = world.source.integer(previous);
 }
 double Nutrition::appetite(Row actor) const {
     double reserve = std::max(0.0, columns[EnergyReserve][actor]);
