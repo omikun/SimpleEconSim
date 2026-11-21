@@ -1,5 +1,6 @@
 #include "work_allocation.hpp"
 #include <algorithm>
+#include <string>
 #include <unordered_map>
 
 namespace coc {
@@ -26,7 +27,7 @@ void WorkAllocation::save(World& world) const {
                 Row name = source.child(keys, i);
                 Row farm = world.dictionary(book, source.string(name));
                 for (Row worker : rows[region]) {
-                    if (farm_assignments[worker].find(name) != farm_assignments[worker].end()
+                    if (farm_assignments[worker].find(std::string(source.string(name))) != farm_assignments[worker].end()
                             && std::find(farms[worker].begin(), farms[worker].end(), name) == farms[worker].end())
                         farms[worker].push_back(name);
                 }
@@ -45,7 +46,7 @@ void WorkAllocation::save(World& world) const {
             Row activities = world.new_dictionary();
             world.dictionary_put(activities, "engineering", source.add_number(engineering[actor]));
             if (!withheld[actor]) for (Row farm : farms[actor]) {
-                auto found = farm_assignments[actor].find(farm);
+                auto found = farm_assignments[actor].find(std::string(source.string(farm)));
                 world.dictionary_put(activities, source.string(farm),
                     source.add_number(found == farm_assignments[actor].end() ? 0 : found->second));
             }

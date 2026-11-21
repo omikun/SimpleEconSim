@@ -32,6 +32,11 @@ def reachable_graph(state):
     return dict(root=root, objects=rows)
 
 
+def ordered_records(snapshot_path):
+    records = Path(str(snapshot_path) + '.records.jsonl')
+    return [json.loads(line) for line in records.read_text().splitlines()]
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('input', type=Path)
@@ -67,12 +72,24 @@ def main():
         raise AssertionError('Native execution-cache continuation differs')
     if full['native_execution'] != resumed['native_execution']:
         raise AssertionError('Native execution-cache continuation differs')
+    uninterrupted_events = ordered_records(paths[0])
+    split_events = ordered_records(paths[1]) + ordered_records(paths[2])
+    if uninterrupted_events != split_events:
+        mismatch = next((i for i, pair in enumerate(zip(uninterrupted_events, split_events))
+                         if pair[0] != pair[1]), min(len(uninterrupted_events), len(split_events)))
+        left = uninterrupted_events[mismatch] if mismatch < len(uninterrupted_events) else '<end>'
+        right = split_events[mismatch] if mismatch < len(split_events) else '<end>'
+        raise AssertionError(f'Ordered resumed events differ at row {mismatch}: {left!r} != {right!r}')
     frequent = read_snapshot(paths[3])
     if (reachable_graph(frequent['state']) != left or frequent['native_core_preview'] != full['native_core_preview']
             or frequent['native_execution'] != full['native_execution']):
         raise AssertionError('Saving after each turn changed reachable state or continuation caches')
+    frequent_events = ordered_records(paths[3])
+    if uninterrupted_events != frequent_events:
+        raise AssertionError('Frequent checkpoints changed ordered events')
     report = dict(native_state_equal=True, repeated_save_state_equal=True, reachable_objects=len(left['objects']),
-                  snapshots=results, comparison='Every reachable state field and reference, renumbering only graph object identities. Cached execution state compared separately by actor ID.')
+                  ordered_events_equal=True, event_count=len(uninterrupted_events), snapshots=results,
+                  comparison='Every reachable state field and reference, renumbering only graph object identities. Cached execution state and ordered gameplay events are compared separately.')
     args.output.write_text(json.dumps(report, indent=2) + '\n')
     print(json.dumps(report, indent=2))
 

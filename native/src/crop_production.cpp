@@ -356,7 +356,7 @@ void CropProduction::produce_region(World& world, const Water& water,
         const uint64_t operator_id = world.source.integer(world.dictionary(farm, "operator_id"));
         auto found_actor = actor_rows.find(operator_id);
         Row operator_row = found_actor == actor_rows.end() ? missing : found_actor->second;
-        const double supplied = work.farm_hours(region, key);
+        const double supplied = work.farm_hours(region, world.source.string(key));
         Row history = world.dictionary_find(farm, "work_history");
         if (history == missing || world.source.is_null(history)) {
             history = world.new_dictionary();

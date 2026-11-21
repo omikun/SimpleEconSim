@@ -85,6 +85,9 @@ CoreLoop::CoreLoop(World& state, bool market_preview) : world(state), random(wor
     }
     turn = world.source.integer(world.source.field(world.source.root, "turn"));
     if (turn > uint64_t(INT64_MAX)) throw std::runtime_error("Native turn exceeds supported signed clock");
+    // Rebuilt engines must save the climate state for the current world turn,
+    // not Opening's default turn zero.
+    opening.advance(world, turn);
     Row previous = world.source.find(world.source.root, "native_execution");
     if (previous != missing && world.source.integer(world.source.field(previous, "version")) != 1)
         throw std::runtime_error("Unsupported native execution-cache version");
