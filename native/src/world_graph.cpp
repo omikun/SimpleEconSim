@@ -189,6 +189,10 @@ Row World::region_row(Row object) const {
     object = resolve(object);
     return object < region_rows_by_object.size() ? region_rows_by_object[object] : missing;
 }
+Row World::commodity_id(std::string_view name) const {
+    auto found = commodity_ids.find(std::string(name));
+    return found == commodity_ids.end() ? missing : found->second;
+}
 double World::wallet_balance(Row actor, std::string_view currency) const {
     actor = resolve(actor);
     Row actor_row = this->actor_row(actor);

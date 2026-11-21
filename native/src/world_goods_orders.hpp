@@ -16,7 +16,6 @@ public:
 private:
     Row region;
     std::unordered_map<std::string, Row> recipes;
-    std::unordered_map<std::string, uint32_t> goods;
     std::vector<std::string> ordered_goods;
 };
 }

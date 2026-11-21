@@ -113,6 +113,15 @@ void World::validate() {
 void World::index() {
     Row graph = source.field(source.field(source.root, "state"), "graph");
     Row root = source.field(graph, "root");
+    commodity_ids.clear();
+    Row goods = source.field(source.root, "goods");
+    commodity_ids.reserve(source.nodes[goods].count);
+    for (uint32_t i = 0; i < source.nodes[goods].count; ++i) {
+        Row good = source.child(goods, i);
+        auto inserted = commodity_ids.emplace(std::string(source.string(source.field(good, "name"))),
+            source.integer(source.field(good, "value")));
+        require(inserted.second, "Duplicate commodity name");
+    }
     Row tiles = resolve(dictionary(root, "tiles"));
     Row items = source.field(tiles, "items");
     std::unordered_map<Row, Row> bank_rows;
