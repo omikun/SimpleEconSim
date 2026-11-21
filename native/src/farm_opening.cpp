@@ -420,7 +420,7 @@ void FarmOpening::initialize(World& world, uint64_t turn, const Water& allocatio
     for (Row actor = 0; actor < world.actors.ids.size(); ++actor) {
         auto region = world.actors.regions[actor];
         if (!preinitialized[region] && balanced[region] && human[actor] && profession[actor] != food) {
-            double need = world.source.numeric(world.field(world.actors.objects[actor], "calorie_need_kcal"));
+            double need = world.actors.calorie_need_kcal[actor];
             double pantry = std::max(1.0, std::ceil(need / 500)) * 2;
             world.actors.inventory[world.actors.inventory_offsets[actor] + food] += pantry;
             endowments[region].pantry += pantry;
@@ -435,7 +435,7 @@ void FarmOpening::initialize(World& world, uint64_t turn, const Water& allocatio
     for (Row actor = 0; actor < world.actors.ids.size(); ++actor) {
         if (!human[actor]) continue;
         Row region = world.actors.regions[actor];
-        double need = world.source.numeric(world.field(world.actors.objects[actor], "calorie_need_kcal"));
+        double need = world.actors.calorie_need_kcal[actor];
         endowments[region].ordinary += std::max(1.0, std::ceil(need / 500));
         auto begin = world.actors.inventory_offsets[actor];
         bridge_sum[region].add(world.actors.inventory[begin + food] + world.actors.inventory[begin + prepared], true);

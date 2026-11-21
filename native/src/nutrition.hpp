@@ -4,7 +4,7 @@
 #include <algorithm>
 
 namespace coc {
-enum NutritionField { BaselineNeed, EnergyReserve, Deficit, Surplus, CaloriesEaten, Hunger, NutritionCount };
+enum NutritionField { EnergyReserve, Deficit, Surplus, CaloriesEaten, Hunger, NutritionCount };
 struct Meal {
     uint64_t actor_id;
     uint32_t region;
@@ -23,10 +23,10 @@ public:
     double hunger(Row actor) const { return columns[Hunger][actor]; }
     double reserve(Row actor) const { return columns[EnergyReserve][actor]; }
     double deficit(Row actor) const { return columns[Deficit][actor]; }
-    double baseline_need(Row actor) const { return columns[BaselineNeed][actor]; }
+    double baseline_need(Row actor) const { return world.actors.calorie_need_kcal[actor]; }
     double deficit_fraction(Row actor) const {
         const double reserve_value = std::max(0.0, columns[EnergyReserve][actor]);
-        const double effective_need = std::max(1.0, columns[BaselineNeed][actor])
+        const double effective_need = std::max(1.0, world.actors.calorie_need_kcal[actor])
             * (0.65 + 0.35 * std::min(1.0, reserve_value / 40000.0));
         return std::clamp(columns[Deficit][actor] / effective_need, 0.0, 1.0);
     }
@@ -39,10 +39,10 @@ public:
     }
     double prepared_units(const World& world, Row actor) const { return world.actors.inventory[world.actors.inventory_offsets[actor] + prepared]; }
     double calories_eaten(Row actor) const { return eaten_units[actor] * 500.0; }
-    void set_need(Row actor, double value) { columns[BaselineNeed][actor] = value; }
     void begin_records() { records.clear(); std::fill(eaten_units.begin(), eaten_units.end(), 0.0); }
     const Meal* consume_person(World& world, Row actor, uint64_t turn);
 private:
+    World& world;
     std::array<std::vector<double>, NutritionCount> columns;
     std::array<std::vector<Row>, NutritionCount> cells;
     std::vector<Meal> records;

@@ -153,8 +153,6 @@ void CoreLoop::step(RecordWriter& evidence) {
     }
     opening.advance(world, turn);
     actor_trace.begin(world, banks, nutrition, turn);
-    for (const auto& need : opening.dependent_needs)
-        if (settled[world.actors.regions[need.first]]) nutrition.set_need(need.first, need.second);
     nutrition.begin_records();
     institutions.flows.clear();
     auto pay_deposit_interest = [&](Row region) {
@@ -456,6 +454,7 @@ void CoreLoop::save() {
     random.save(world);
     funds.save();
     world.flush_actor_flags_to_graph();
+    world.flush_actor_calorie_needs_to_graph();
     world.flush_wallets_to_graph();
     world.flush_actor_trade_inventory_to_graph();
     world.flush_actor_inventory_to_graph();
