@@ -109,9 +109,8 @@ MealOrders generate_meal_orders(World& world, const ActorOrder& order,
             double meals = 0; size_t workers = 0;
             for (uint32_t e = 0; e < source.nodes[employees].count; ++e) {
                 Row worker = world.resolve(source.child(employees, e));
-                auto it = std::find(world.actors.objects.begin(), world.actors.objects.end(), worker);
-                if (it == world.actors.objects.end()) continue;
-                Row w = it - world.actors.objects.begin();
+                Row w = world.actor_row(worker);
+                if (w == missing) continue;
                 if (!world.actors.alive[w] || world.actors.employers[w] != actor) continue;
                 ++workers; if (store) meals += nutrition.appetite(w);
             }
@@ -203,9 +202,8 @@ double protected_food_target(const World& world, const Households& households,
             (mode != missing && !world.source.is_null(mode) && world.source.string(mode) == "scrip");
         if (store) for (uint32_t i = 0; i < world.source.nodes[employees].count; ++i) {
             Row employee = world.resolve(world.source.child(employees, i));
-            auto found = std::find(world.actors.objects.begin(), world.actors.objects.end(), employee);
-            if (found == world.actors.objects.end()) continue;
-            Row worker = Row(found - world.actors.objects.begin());
+            Row worker = world.actor_row(employee);
+            if (worker == missing) continue;
             if (world.actors.alive[worker] && world.actors.employers[worker] == actor) meals += nutrition.appetite(worker);
         }
         protected_food = std::ceil(inputs + meals +
