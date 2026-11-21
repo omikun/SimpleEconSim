@@ -98,6 +98,7 @@ enum ActorRole : uint8_t {
 };
 struct Regions {
     std::vector<Row> objects;
+    std::vector<std::string> names;
     std::vector<Row> banks;
     std::vector<uint8_t> wilderness;
     std::vector<double> workday_cap, soil_fertility, pollution_water;
@@ -172,6 +173,8 @@ public:
     void set_actor_cost_basis_graph_number(Row actor, uint32_t good, double value);
     void flush_actor_cost_basis_to_graph();
     Row region_row(Row object) const;
+    std::string_view region_name(Row region) const { return regions.names.at(region); }
+    std::string_view region_name_of(Row object) const;
     Row commodity_id(std::string_view name) const;
     std::string_view commodity_name(Row id) const;
     Row actor_output(Row actor) const { return actors.outputs.at(actor); }

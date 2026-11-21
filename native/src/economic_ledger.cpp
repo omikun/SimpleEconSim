@@ -57,7 +57,7 @@ uint64_t record_economic_event(World& world, Row region, const EconomicEvent& ev
     };
     Row row = economic_event_detail(world, {
         {"id", snapshot.add_integer(id)}, {"turn", snapshot.add_integer(turn)},
-        {"tile", world.attribute(region, "name")}, {"kind", kind},
+        {"tile", snapshot.add_text(world.region_name_of(region))}, {"kind", kind},
         {"payer_id", actor_id(event.payer)}, {"recipient_id", actor_id(event.recipient)},
         {"good", event.good}, {"quantity", snapshot.add_number(event.quantity)},
         {"amount", snapshot.add_number(event.amount)}, {"debt_credit", snapshot.add_number(event.debt_credit)},

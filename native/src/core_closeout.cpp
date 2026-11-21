@@ -32,13 +32,15 @@ CoreCloseout::CoreCloseout(World& world, const TurnSchedule& schedule) {
     }
     // Server pair_orders use global tile order on both axes. The core profile
     // never changes territorial adjacency or dispatches new cargo.
-    for (Row region : world.regions.objects) {
-        if (world.regions.wilderness[world.region_row(region)]) continue;
+    for (Row region_row = 0; region_row < world.regions.objects.size(); ++region_row) {
+        Row region = world.regions.objects[region_row];
+        if (world.regions.wilderness[region_row]) continue;
         Row neighbors = world.field(region, "neighbors");
         Row exchanges = world.field(region, "forex_desks");
-        for (Row other : world.regions.objects) {
-            if (other == region || world.regions.wilderness[world.region_row(other)]) continue;
-            std::string name(source.string(world.field(other, "name")));
+        for (Row other_row = 0; other_row < world.regions.objects.size(); ++other_row) {
+            Row other = world.regions.objects[other_row];
+            if (other == region || world.regions.wilderness[other_row]) continue;
+            const std::string& name = world.regions.names[other_row];
             if (world.dictionary_find(neighbors, name) == missing) continue;
             Row desk = world.dictionary_find(exchanges, name);
             if (desk == missing || source.is_null(desk)) continue;

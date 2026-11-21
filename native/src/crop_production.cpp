@@ -84,7 +84,7 @@ void record_food(World& world, Row region, uint64_t turn, std::string_view kind,
     Row sequence = world.dictionary(accounts, "sequence");
     uint64_t next = world.source.integer(sequence) + 1;
     world.source.set_integer(sequence, next);
-    std::string tile(world.source.string(world.field(world.regions.objects[region], "name")));
+    const std::string tile(world.region_name(region));
     Row event = world.new_dictionary();
     world.dictionary_put(event, "id", world.source.add_text(tile + ":food:" + std::to_string(next)));
     world.dictionary_put(event, "turn", integer(world, turn));
