@@ -190,9 +190,8 @@ int64_t TradeRoutes::funded_input_demand(Row region, std::string_view good, uint
         if (recipe == missing ||
             text_or_empty(world, good_property(world, field_or_attribute(world, recipe, "input"), "name")) != good)
             continue;
-        Row employees = items(world, field_or_attribute(world, producer, "employees"));
         double target = numeric_or(world, recipe, "numInput", 0) * 2 *
-            (1 + (employees == missing ? 0 : world.source.nodes[employees].count));
+            (1 + world.employee_count(actor));
         double stock = world.actors.inventory[world.actors.inventory_offsets[actor] + commodity];
         double shortfall = std::max(0.0, target - stock);
         double affordable = std::max(0.0, world.actors.cash[actor]) / std::max(.05, price);

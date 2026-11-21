@@ -372,7 +372,7 @@ void clear_local_goods(World& world, BankSettlement& banks, const ActorOrder& or
                 double output_units = dict_number(world, output_recipe, "production");
                 if (units > 0 && output_units > 0) {
                     double payroll = std::max(0.0, number(world, object, "wage") *
-                        world.source.nodes[world.source.field(world.resolve(world.field(object, "employees")), "items")].count);
+                        world.employee_count(buyer.actor));
                     double ceiling = std::max(0.0, (output_units * dict_number(world, output_recipe, "price") - payroll) / units);
                     buyer.limit = std::min(buyer.limit, ceiling);
                 }

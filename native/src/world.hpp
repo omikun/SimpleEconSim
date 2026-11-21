@@ -77,6 +77,7 @@ public:
     Row employer_slot(Row actor_object) const;
     bool has_actor_role(Row actor, ActorRole role) const;
     bool actor_work_withheld(Row actor) const;
+    size_t employee_count(Row actor) const;
     void rebuild_employee_index();
     void flush_actor_flags_to_graph();
     Row region_row(Row object) const;

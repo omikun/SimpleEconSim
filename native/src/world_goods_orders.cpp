@@ -49,14 +49,13 @@ GoodsOrderInputs WorldGoodsOrders::inputs(const World& world, const Consumption&
     if (input_id != missing && input_id < world.actors.inventory_offsets[actor + 1] -
             world.actors.inventory_offsets[actor])
         cost = world.actors.cost_basis[world.actors.inventory_offsets[actor] + input_id];
-    Row employee_list = world.source.field(world.resolve(world.field(object, "employees")), "items");
     Row wage = world.attribute(object, "wage");
     auto kind = good == "wood" ? MarketGoodKind::Wood : good == "furniture" ? MarketGoodKind::Furniture : MarketGoodKind::Other;
     return {kind, price, food_price, world.actors.inventory[world.actors.inventory_offsets[actor] + id],
             remaining_cash, consumption.multiplier(actor), desired,
             recipe_number(world, recipe, "numInput"), recipe_number(world, recipe, "production"), cost,
             recipe_number(world, recipe, "setup_units", 1), wage == missing ? 0 : world.source.numeric(wage),
-            int(world.source.nodes[employee_list].count), world.flag(object, "is_corporation"),
+            int(world.employee_count(actor)), world.flag(object, "is_corporation"),
             world.flag(object, "is_government"), world.actors.employers[actor] != missing,
             world.flag(object, "is_lord"), output == good, output == "gov", input_name == good,
             name_of(world, setup) == good, world.flag(object, "business_closed")};
