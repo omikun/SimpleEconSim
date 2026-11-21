@@ -498,11 +498,10 @@ void CoreLoop::save() {
 void CoreLoop::sync_actor_changes() {
     if (!world.actor_roster_dirty) return;
 
-    // Materialize graph-backed lifecycle changes before importing new rows,
-    // matching the former engine-rebuild boundary without recreating the rest
-    // of the engine.
+    // Save parent-ordered births, then append their runtime columns and rebuild
+    // region membership from the order cache instead of rescanning graph lists.
     save();
-    const auto appended = world.sync_actor_roster_from_graph();
+    const auto appended = order.rebuild_roster_from_births(world);
     for (Row actor : appended) {
         funds.append_actor(actor);
         consumption.append_actor(world, actor);

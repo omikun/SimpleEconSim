@@ -12,6 +12,7 @@ public:
     bool is_trader(Row actor) const { return world.has_actor_role(actor, TraderRole); }
     Row position(Row actor) const { return position_by_actor.at(actor); }
     void refresh_roster(World& world);
+    std::vector<Row> rebuild_roster_from_births(World& world);
     void shuffle_region(const World& world, Row region, Random& random);
     void record_birth(World& world, Row parent, Row newborn_reference);
     std::vector<Row> pending_births(const World& world, Row region) const;
