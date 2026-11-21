@@ -44,7 +44,6 @@ CoreHistories::CoreHistories(World& world, const TurnSchedule& schedule) {
     };
     food = commodity("food"); wood = commodity("wood"); furniture = commodity("furniture"); gov = commodity("gov");
     for (Row object : world.actors.objects) {
-        output.push_back(commodity(source.string(source.field(world.field(object, "output"), "name"))));
         std::vector<std::string> illnesses;
         Row items = source.field(world.resolve(world.field(object, "diseases")), "items");
         for (uint32_t i = 0; i < source.nodes[items].count; ++i) illnesses.emplace_back(source.string(source.child(items, i)));
@@ -159,8 +158,8 @@ CoreHistories::CoreHistories(World& world, const TurnSchedule& schedule) {
         regions.push_back(std::move(region));
     }
     scratch.reserve(world.actors.ids.size());
-    start_cash.resize(output.size()); start_deposits.resize(output.size());
-    delta_cash.resize(output.size()); delta_deposits.resize(output.size());
+    start_cash.resize(world.actors.ids.size()); start_deposits.resize(world.actors.ids.size());
+    delta_cash.resize(world.actors.ids.size()); delta_deposits.resize(world.actors.ids.size());
 }
 void CoreHistories::close_world(World& world) {
     for (const auto& region : regions) {
