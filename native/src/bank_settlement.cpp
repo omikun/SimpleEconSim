@@ -50,10 +50,10 @@ BankSettlement::BankSettlement(World& world, Funds& accounts) : funds(accounts) 
         // Canonical snapshots sort dictionary entries and retain the true insertion
         // order separately. Payment caps make the original order consequential.
         Row keys = source.field(world.resolve(world.field(object, "deposits")), "insertion_keys");
-        std::unordered_map<Row, double> balances;
+        std::unordered_map<Row, Row> balance_cells;
         for (uint32_t i = 0; i < source.nodes[deposits].count; ++i) {
             Row pair = source.child(deposits, i);
-            balances.emplace(world.resolve(source.child(pair, 0)), source.numeric(source.child(pair, 1)));
+            balance_cells.emplace(world.resolve(source.child(pair, 0)), source.child(pair, 1));
         }
         bank.deposit_by_object.reserve(source.nodes[keys].count);
         for (uint32_t i = 0; i < source.nodes[keys].count; ++i) {
@@ -61,7 +61,9 @@ BankSettlement::BankSettlement(World& world, Funds& accounts) : funds(accounts) 
             size_t index = bank.deposits.size();
             if (!bank.deposit_by_object.emplace(person, index).second)
                 throw std::runtime_error("Duplicate bank deposit account");
-            bank.deposits.push_back({funds.bind(person), person, source.integer(world.field(person, "id")), balances.at(person)});
+            Row value_cell = balance_cells.at(person);
+            bank.deposits.push_back({funds.bind(person), person, value_cell,
+                source.integer(world.field(person, "id")), source.numeric(value_cell), false});
         }
         for (Row region = 0; region < world.regions.objects.size(); ++region) {
             if (world.regions.banks[region] != banks.size()) continue;
@@ -145,7 +147,8 @@ BankSettlement::Deposit& BankSettlement::account(World& world, Row bank, Row obj
     if (found != accounts.deposit_by_object.end()) return accounts.deposits[found->second];
     size_t index = accounts.deposits.size();
     accounts.deposit_by_object.emplace(object, index);
-    accounts.deposits.push_back({funds.bind(object), object, world.source.integer(world.field(object, "id")), 0});
+    accounts.deposits.push_back({funds.bind(object), object, missing,
+        world.source.integer(world.field(object, "id")), 0, false});
     return accounts.deposits[index];
 }
 double BankSettlement::deposit_balance(Row bank, Row object) const {
@@ -191,6 +194,7 @@ double BankSettlement::move_deposit(World& world, Row row, Row object, double re
     double cash_change = withdrawal ? settled : -settled;
     funds.change(value.account, cash_change);
     value.balance -= cash_change;
+    value.dirty = true;
     bank.total_deposits -= cash_change;
     if (posting.region != missing) {
         auto& source = world.source;
@@ -257,23 +261,24 @@ void BankSettlement::save(World& world) {
         }
         Row bank_loans = source.field(world.resolve(world.field(bank.object, "loans")), "items");
         source.replace_children(bank_loans, loan_references);
-        Row dictionary = world.field(bank.object, "deposits");
-        Row items = world.source.field(world.resolve(dictionary), "items");
-        Row keys = world.source.field(world.resolve(dictionary), "insertion_keys");
-        for (const auto& deposit : bank.deposits) {
-            Row value = missing;
-            for (uint32_t i = 0; i < world.source.nodes[items].count; ++i) {
-                Row pair = world.source.child(items, i);
-                if (world.resolve(world.source.child(pair, 0)) == deposit.object) { value = world.source.child(pair, 1); break; }
-            }
-            if (value != missing) world.source.set_number(value, deposit.balance);
-            else {
+        Row items = missing, keys = missing;
+        for (auto& deposit : bank.deposits) {
+            if (deposit.value_cell != missing) {
+                if (deposit.dirty) source.set_number(deposit.value_cell, deposit.balance);
+            } else {
+                if (items == missing) {
+                    Row dictionary = world.field(bank.object, "deposits");
+                    items = source.field(world.resolve(dictionary), "items");
+                    keys = source.field(world.resolve(dictionary), "insertion_keys");
+                }
                 Row reference = world.source.add_collection('o', {});
                 world.source.put(reference, "ref", world.source.field(deposit.object, "id"));
                 Row amount = world.source.add_number(deposit.balance);
                 world.source.append_child(items, world.source.add_collection('l', {reference, amount}));
                 world.source.append_child(keys, reference);
+                deposit.value_cell = amount;
             }
+            deposit.dirty = false;
         }
     }
     for (Row borrower : dirty_borrowers) {
