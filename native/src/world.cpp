@@ -154,6 +154,17 @@ Row World::append_actor_columns(Row region, Row person) {
     actors.wage_present.push_back(has_wage);
     const Row shift = attribute(person, "shift_hours");
     actors.shift_hours.push_back(shift == missing || source.is_null(shift) ? 8 : source.numeric(shift));
+    actors.company_store_enabled.push_back(flag(person, "company_store_enabled"));
+    const Row pay_mode = attribute(person, "pay_mode");
+    uint8_t pay = PayModeMissing;
+    if (pay_mode != missing) {
+        if (source.is_null(pay_mode)) pay = PayModeNull;
+        else {
+            const auto name = source.string(pay_mode);
+            pay = name == "cash" ? PayModeCash : name == "scrip" ? PayModeScrip : PayModeOther;
+        }
+    }
+    actors.pay_mode.push_back(pay);
     const Row health = attribute(person, "health_attrition");
     actors.health_attrition.push_back(health == missing || source.is_null(health) ? 0 : source.numeric(health));
     const Row engineering = attribute(person, "engineering_work_share");
