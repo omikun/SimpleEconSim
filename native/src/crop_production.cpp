@@ -18,16 +18,6 @@ double attribute(const World& world, Row object, std::string_view key, double fa
     return row == missing || world.source.is_null(row) ? fallback : world.source.numeric(row);
 }
 
-void set_number(World& world, Row object, std::string_view key, double amount) {
-    Row old = world.dictionary_find(object, key);
-    if (old == missing) world.dictionary_put(object, key, number(world, amount));
-    else {
-        world.source.set_number(old, amount);
-        world.sync_farm_field(object, key, old);
-        world.sync_crop_field(object, key, old);
-    }
-}
-
 int64_t milli(double amount) { return std::nearbyint(amount * 1000.0); }
 
 Row ensure_accounts(World& world, Row region) {
@@ -270,12 +260,7 @@ void CropProduction::begin_region(World& world, const FarmOpening& opening, cons
                     item.company == missing ? item.actor : actor_rows.at(world.source.integer(world.field(item.company, "id"))),
                     item.plot, turn);
         double planned_area = std::min(item.area, desired / std::max(.001, yield_per_area * std::max(.001, factor) - seed_per_area));
-        Row plan = world.new_dictionary();
-        world.dictionary_put(plan, "turn", integer(world, turn));
-        world.dictionary_put(plan, "area", number(world, planned_area));
-        world.dictionary_put(plan, "expected_need_share", number(world, share));
-        world.dictionary_put(plan, "expected_stock_at_harvest", number(world, stock_at_harvest));
-        world.dictionary_put(item.farm, "planting_plan", plan);
+        world.set_farm_planting_plan(item.farm, turn, planned_area, share, stock_at_harvest);
 
         release_seed(world, region, item.farm);
         const double seed_need = planned_area * seed_per_area;
@@ -319,15 +304,7 @@ void CropProduction::produce_region(World& world, const Water& water,
         const uint64_t operator_id = world.farms.operator_ids[record];
         Row operator_row = world.farms.operators[record];
         const double supplied = work.farm_hours(region, world.source.string(key));
-        Row history = world.farms.work_histories[record];
-        if (history == missing || world.source.is_null(history)) {
-            history = world.new_dictionary();
-            world.dictionary_put(farm, "work_history", history);
-        }
-        set_number(world, history, std::to_string(turn), supplied);
-        Row history_keys = world.source.field(world.resolve(history), "insertion_keys");
-        while (world.source.nodes[history_keys].count > 30)
-            world.dictionary_erase(history, world.source.string(world.source.child(history_keys, 0)));
+        world.record_farm_work(farm, turn, supplied);
         const double area = world.farms.crop_planted_area[record];
         Row producer = operator_row;
         if (world.farms.employer_present[record] && !world.farms.employer_is_null[record])
