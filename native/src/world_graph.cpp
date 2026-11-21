@@ -505,6 +505,7 @@ bool World::flag(Row object, std::string_view name) const {
         if (name == "military_unit_id") return actors.military.at(actor) != 0;
         if (name == "business_closed") return actors.business_closed.at(actor) != 0;
         if (name == "in_workhouse") return actors.in_workhouse.at(actor) != 0;
+        if (name == "company_store_enabled") return actors.company_store_enabled.at(actor) != 0;
         const uint8_t role = role_for_name(name);
         if (role) return (actors.role_flags.at(actor) & role) != 0;
     }

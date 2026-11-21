@@ -102,9 +102,7 @@ MealOrders generate_meal_orders(World& world, const ActorOrder& order,
         } else {
             const auto& employees = world.actors.employee_slots[actor];
             double inputs = food_input ? 2 * std::max(0.0, input_units) * (1 + employees.size()) : 0;
-            bool store = world.flag(object, "company_store_enabled");
-            Row mode = world.attribute(object, "pay_mode");
-            store = store || (mode != missing && !source.is_null(mode) && source.string(mode) == "scrip");
+            bool store = world.actor_stores_food(actor);
             double meals = 0; size_t workers = 0;
             for (Row worker : employees) {
                 if (!world.actors.alive[worker]) continue;
@@ -193,9 +191,7 @@ double protected_food_target(const World& world, const Households& households,
         const auto& employees = world.actors.employee_slots[actor];
         inputs *= 1 + employees.size();
         double meals = 0;
-        Row mode = world.attribute(object, "pay_mode");
-        bool store = world.flag(object, "company_store_enabled") ||
-            (mode != missing && !world.source.is_null(mode) && world.source.string(mode) == "scrip");
+        bool store = world.actor_stores_food(actor);
         if (store) for (Row worker : employees) {
             if (world.actors.alive[worker]) meals += nutrition.appetite(worker);
         }

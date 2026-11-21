@@ -31,6 +31,7 @@ struct Actors {
     std::vector<double> birth_round, founding_age_offset;
     std::vector<double> wage, shift_hours;
     std::vector<uint8_t> wage_present;
+    std::vector<uint8_t> company_store_enabled, pay_mode;
     std::vector<double> health_attrition, engineering_work_share, subsistence_travel_work;
     std::vector<uint64_t> engineering_work_turn, subsistence_arrival_turn;
     std::vector<double> remaining_cash;
@@ -68,6 +69,7 @@ enum ActorSocialClass : uint8_t {
     SerfClass, TenantClass, DispossessedClass, UnsetSocialClass, ConstableClass,
     OtherSocialClass
 };
+enum ActorPayMode : uint8_t { PayModeMissing, PayModeNull, PayModeCash, PayModeScrip, PayModeOther };
 inline constexpr std::array<std::string_view, 8> actor_social_class_names = {
     "lord", "landlord", "industrialist", "petty_bourgeois", "proletarian",
     "serf", "tenant", "dispossessed"
@@ -151,6 +153,13 @@ public:
         return actors.wage_present.at(actor) ? actors.wage.at(actor) : fallback;
     }
     double actor_shift_hours(Row actor) const { return actors.shift_hours.at(actor); }
+    bool actor_stores_food(Row actor) const {
+        return actors.company_store_enabled.at(actor) || actors.pay_mode.at(actor) == PayModeScrip;
+    }
+    bool actor_pay_mode_allows_cash(Row actor) const {
+        const auto mode = actors.pay_mode.at(actor);
+        return mode == PayModeMissing || mode == PayModeCash;
+    }
     double actor_remaining_cash(Row actor, double fallback) const {
         return actors.remaining_cash_present.at(actor) ? actors.remaining_cash.at(actor) : fallback;
     }

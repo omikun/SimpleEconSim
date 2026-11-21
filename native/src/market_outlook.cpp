@@ -97,15 +97,12 @@ MarketOutlook household_credit_outlook(World& world, const BankSettlement& banks
     double costs = need * food_price + due;
     double interest = banks.loan_interest_due(world, object);
     if (employer_slot != missing) {
-        Row employer = world.actors.objects[employer_slot];
-        Row pay_mode = world.attribute(employer, "pay_mode");
-        if (!world.flag(employer, "alive") || (pay_mode != missing &&
-            (world.source.is_null(pay_mode) || world.source.string(pay_mode) != "cash")))
+        if (!world.actors.alive[employer_slot] || !world.actor_pay_mode_allows_cash(employer_slot))
             return {true, false, 0};
         double pay = world.actor_wage(employer_slot);
         Row agreement = world.attribute(object, "labor_agreement");
         if (agreement != missing && !world.source.is_null(agreement) && world.flag(agreement, "active") &&
-            number(world, agreement, "firm_id", -1) == world.source.numeric(world.field(employer, "id")))
+            number(world, agreement, "firm_id", -1) == double(world.actors.ids[employer_slot]))
             pay = number(world, agreement, "pay_rate");
         return {true, true, pay - costs - interest};
     }
