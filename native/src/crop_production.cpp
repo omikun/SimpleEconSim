@@ -41,7 +41,7 @@ struct Account {
 double balance(World& world, const Account& account, uint32_t food) {
     if (account.actor != missing)
         return world.actors.inventory[world.actors.inventory_offsets[account.actor] + food];
-    return world.farms.food_milli.at(world.farm_row(account.farm)) / 1000.0;
+    return world.farms.food_milli.at(account.farm) / 1000.0;
 }
 
 void write_balance(World& world, const Account& account, uint32_t food, double amount) {
@@ -95,8 +95,7 @@ Row reservation_book(World& world, Row region) {
 }
 
 std::string reservation_key(World& world, Row farm) {
-    Row row = world.farm_row(farm);
-    return world.farms.ids.at(row) + ":food";
+    return world.farms.ids.at(farm) + ":food";
 }
 
 double reserved(World& world, Row region, Row farm) {
@@ -115,7 +114,7 @@ void reserve_seed(World& world, Row region, Row farm, double quantity) {
         world.dictionary_put(book, key, row);
     }
     int64_t requested = std::max<int64_t>(0, milli(quantity));
-    int64_t balance_milli = milli(world.farms.food_milli.at(world.farm_row(farm)) / 1000.0);
+    int64_t balance_milli = milli(world.farms.food_milli.at(farm) / 1000.0);
     Row seed = world.dictionary_find(row, "seed");
     if (seed == missing) world.dictionary_put(row, "seed", integer(world, std::min(requested, balance_milli)));
     else world.source.set_integer(seed, std::min(requested, balance_milli));
@@ -205,7 +204,7 @@ void CropProduction::begin_region(World& world, const FarmOpening& opening, cons
     const uint32_t phase = crop_phase(world, region, turn);
     const uint64_t offset = world.regions.seasonal_phase_offset[region];
     const uint64_t epoch = (turn + offset) / 10;
-    struct FarmRow { Row record, key, farm, actor, company; double area; std::string id, plot; };
+    struct FarmRow { Row record, actor, company; double area; std::string id, plot; };
     std::vector<FarmRow> operations;
     OrderedArithmetic active_area_sum, ordinary_need_sum;
     for (Row position = world.regions.actor_offsets[region]; position < world.regions.actor_offsets[region + 1]; ++position) {
@@ -217,27 +216,19 @@ void CropProduction::begin_region(World& world, const FarmOpening& opening, cons
     }
     for (Row record : world.farms.region_rows[region]) {
         context = "read farm row " + std::to_string(record);
-        Row key = world.farms.keys[record], farm = world.farms.objects[record];
         Row owner = world.farms.operators[record];
         if (owner == missing || world.actors.regions[owner] != region) continue;
         double area = world.farms.area[record];
         Row company = operating_company(world, owner);
         context = "write farm employer " + std::to_string(record);
-        Row resolved_farm = world.resolve(farm);
-        if (world.source.find(resolved_farm, "items") == missing) {
-            Row type = world.source.find(resolved_farm, "type");
-            throw std::runtime_error("farm node tag=" + std::string(1, world.source.nodes[resolved_farm].tag)
-                + " count=" + std::to_string(world.source.nodes[resolved_farm].count)
-                + " type=" + (type == missing ? "<none>" : std::string(world.source.string(type))));
-        }
-        world.set_farm_employer(farm, company == missing, world.actors.ids[owner]);
+        world.set_farm_employer(record, company == missing, world.actors.ids[owner]);
         context = "read farm id " + std::to_string(record);
         const std::string id = world.farms.ids[record];
         context = "read farm plot " + std::to_string(record);
         const std::string plot = world.farms.plot_ids[record];
         context = "check farm operation " + std::to_string(record);
         if (opening.can_operate(world, owner, region, plot)) active_area_sum.add(area, true);
-        operations.push_back({record, key, farm, owner, company, area, id, plot});
+        operations.push_back({record, owner, company, area, id, plot});
     }
     const double active_area = active_area_sum.value();
     const double ordinary_need = ordinary_need_sum.value();
@@ -260,12 +251,12 @@ void CropProduction::begin_region(World& world, const FarmOpening& opening, cons
                     item.company == missing ? item.actor : actor_rows.at(world.source.integer(world.field(item.company, "id"))),
                     item.plot, turn);
         double planned_area = std::min(item.area, desired / std::max(.001, yield_per_area * std::max(.001, factor) - seed_per_area));
-        world.set_farm_planting_plan(item.farm, turn, planned_area, share, stock_at_harvest);
+        world.set_farm_planting_plan(item.record, turn, planned_area, share, stock_at_harvest);
 
-        release_seed(world, region, item.farm);
+        release_seed(world, region, item.record);
         const double seed_need = planned_area * seed_per_area;
         const double missing_seed = std::max(0.0, seed_need - world.farms.food_milli[item.record] / 1000.0);
-        Account farm_account{missing, item.farm, item.id};
+        Account farm_account{missing, item.record, item.id};
         Account operator_account{item.actor, missing, std::to_string(world.actors.ids[item.actor])};
         if (item.company != missing) {
             uint64_t id = world.source.integer(world.field(item.company, "id"));
@@ -295,7 +286,7 @@ void CropProduction::produce_region(World& world, const Water& water,
                               : phase < harvest_end ? "harvest" : "fallow";
     const double crop_yield = attribute(world, world.regions.objects[region], "crop_yield_per_area", 120);
     for (Row record : world.farms.region_rows[region]) {
-        Row key = world.farms.keys[record], farm = world.farms.objects[record];
+        const std::string& key = world.farms.key_names[record];
         if (!world.farms.crop_present[record] || world.farms.crop_closed[record]) continue;
         if (world.farms.crop_last_turn_present[record]
                 && world.farms.crop_last_turns[record] == turn) continue;
@@ -303,8 +294,8 @@ void CropProduction::produce_region(World& world, const Water& water,
         const std::string& id = world.farms.ids[record];
         const uint64_t operator_id = world.farms.operator_ids[record];
         Row operator_row = world.farms.operators[record];
-        const double supplied = work.farm_hours(region, world.source.string(key));
-        world.record_farm_work(farm, turn, supplied);
+        const double supplied = work.farm_hours(region, key);
+        world.record_farm_work(record, turn, supplied);
         const double area = world.farms.crop_planted_area[record];
         Row producer = operator_row;
         if (world.farms.employer_present[record] && !world.farms.employer_is_null[record])
@@ -338,18 +329,18 @@ void CropProduction::produce_region(World& world, const Water& water,
             const double before_harvested = world.farms.crop_harvested[record];
             const double units = std::max(0.0, potential * fraction - before_harvested);
             if (units > 0) {
-                Account farm_account{missing, farm, id};
+                Account farm_account{missing, record, id};
                 const double created = create_food(world, region, turn, food, farm_account, units, "harvest");
                 world.set_crop_number(record, "harvested", before_harvested + created);
-                world.set_farm_number(farm, "harvest_total", world.farms.harvest_total[record] + created);
-                reserve_seed(world, region, farm, world.farms.area[record] * seed_per_area);
+                world.set_farm_number(record, "harvest_total", world.farms.harvest_total[record] + created);
+                reserve_seed(world, region, record, world.farms.area[record] * seed_per_area);
                 if (operator_row != missing) {
                     Row recipient = operating_company(world, operator_row);
                     Row recipient_row = recipient == missing ? operator_row
                         : actor_rows.at(world.source.integer(world.field(recipient, "id")));
                     Account recipient_account{recipient_row, missing, std::to_string(world.actors.ids[recipient_row])};
                     transfer(world, region, turn, food, farm_account, recipient_account,
-                             balance(world, farm_account, food) - reserved(world, region, farm), "harvest_withdrawal");
+                             balance(world, farm_account, food) - reserved(world, region, record), "harvest_withdrawal");
                     EconomicEvent event{};
                     event.kind = "production";
                     event.turn = turn;
