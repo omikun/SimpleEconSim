@@ -23,7 +23,8 @@ double shift_multiplier(double hours) {
                       : std::max(.25, hours / 8);
 }
 double effort(World& world, Row worker, Row firm, uint64_t firm_id, double main_work) {
-    const double firm_hours = scalar(world, firm, "shift_hours", 8);
+    const Row firm_row = world.actor_row(firm);
+    const double firm_hours = firm_row == missing ? 8 : world.actor_shift_hours(firm_row);
     Row contract = world.attribute(worker, "labor_agreement");
     double hours = firm_hours, pace = 1;
     if (contract != missing && !world.source.is_null(contract)) {
@@ -143,7 +144,7 @@ void produce_corporation_actor(World& world, RandomCache& random, const WorkAllo
             ? recipe_for(world, region, enum_name(world, input)) : missing;
         const double input_price = input_recipe == missing ? 0
             : recipe_number(world, input_recipe, "price", 1);
-        const double wage = scalar(world, firm, "wage", 1);
+        const double wage = world.actor_wage(firm_row, 1);
         const double wages_paid = all_employees * wage;
         const double safety_cost = scalar(world, firm, "safety_investment") * all_employees;
         const double surplus = std::max(0.0, units * output_price - inputs_used * input_price

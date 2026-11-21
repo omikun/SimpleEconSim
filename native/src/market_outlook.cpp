@@ -110,7 +110,7 @@ MarketOutlook household_credit_outlook(World& world, const BankSettlement& banks
         if (!world.flag(employer, "alive") || (pay_mode != missing &&
             (world.source.is_null(pay_mode) || world.source.string(pay_mode) != "cash")))
             return {true, false, 0};
-        double pay = number(world, employer, "wage");
+        double pay = world.actor_wage(employer_slot);
         Row agreement = world.attribute(object, "labor_agreement");
         if (agreement != missing && !world.source.is_null(agreement) && world.flag(agreement, "active") &&
             number(world, agreement, "firm_id", -1) == world.source.numeric(world.field(employer, "id")))

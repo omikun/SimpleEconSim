@@ -362,7 +362,6 @@ void clear_local_goods(World& world, BankSettlement& banks, const ActorOrder& or
             continue;
         }
         for (auto& buyer : market.buyers) {
-            Row object = world.actors.objects[buyer.actor];
             auto output = world.actor_output_name(buyer.actor);
             Row output_recipe = recipe_for(world, region, output);
             Row input = output_recipe == missing ? missing : world.dictionary_find(output_recipe, "input");
@@ -370,7 +369,7 @@ void clear_local_goods(World& world, BankSettlement& banks, const ActorOrder& or
                 double units = dict_number(world, output_recipe, "numInput");
                 double output_units = dict_number(world, output_recipe, "production");
                 if (units > 0 && output_units > 0) {
-                    double payroll = std::max(0.0, number(world, object, "wage") *
+                    double payroll = std::max(0.0, world.actor_wage(buyer.actor) *
                         world.employee_count(buyer.actor));
                     double ceiling = std::max(0.0, (output_units * dict_number(world, output_recipe, "price") - payroll) / units);
                     buyer.limit = std::min(buyer.limit, ceiling);

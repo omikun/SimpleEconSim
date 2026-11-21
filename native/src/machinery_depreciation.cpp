@@ -29,7 +29,7 @@ void apply_machinery_depreciation(World& world, Row region, uint64_t turn) {
         if (!world.flag(firm, "is_corporation")) continue;
         const double machinery = number(world, firm, "machinery_level", 1);
         if (machinery <= 0) continue;
-        const double shift = number(world, firm, "shift_hours", 8);
+        const double shift = world.actor_shift_hours(actor);
         const uint64_t interval = shift >= 12 ? 8 : 12;
         if (!turn || turn % interval) continue;
         write_number(world, firm, "machinery_level", std::max(0.0, machinery - 1));

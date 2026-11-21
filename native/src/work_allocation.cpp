@@ -212,9 +212,7 @@ void WorkAllocation::prepare(World& world, Funds& funds, const Nutrition& nutrit
             double payroll = 0;
             for (Row employee = 0; employee < world.actors.ids.size(); ++employee) {
                 if (!world.actors.alive[employee] || world.actors.employers[employee] != payer) continue;
-                Row wage = world.attribute(world.actors.objects[employee], "wage");
-                if (wage != missing && !world.source.is_null(wage))
-                    payroll += std::max(0.0, world.source.numeric(wage));
+                if (world.actors.wage_present[employee]) payroll += std::max(0.0, world.actors.wage[employee]);
             }
             const Row payer_account = funds.bind(world.actors.objects[payer]);
             const double available_cash = std::max(0.0, funds.cash(payer_account) - payroll);
