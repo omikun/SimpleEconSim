@@ -205,6 +205,10 @@ Row World::append_actor_columns(Row region, Row person) {
     actors.hungry_steps.push_back(source.numeric(hungry_steps));
     actors.hungry_steps_cells.push_back(hungry_steps);
     actors.hungry_steps_dirty.push_back(0);
+    const Row retained = attribute(person, "retained_earnings");
+    actors.retained_earnings.push_back(retained == missing || source.is_null(retained)
+        ? 0 : source.numeric(retained));
+    actors.retained_earnings_dirty.push_back(0);
     const Row food_levied = attribute(person, "food_levied_this_turn");
     actors.food_levied_this_turn.push_back(food_levied == missing || source.is_null(food_levied)
         ? 0 : source.numeric(food_levied));
