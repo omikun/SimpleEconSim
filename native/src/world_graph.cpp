@@ -16,6 +16,7 @@ uint8_t role_for_name(std::string_view name) {
 }
 uint8_t dirty_for_name(std::string_view name) {
     if (name == "alive") return 1 << 5;
+    if (name == "employer") return 1 << 6;
     const auto role = role_for_name(name);
     switch (role) {
     case CorporationRole: return 1 << 0;
@@ -252,6 +253,12 @@ Row World::actor_row(Row object) const {
     object = resolve(object);
     return object < actor_rows_by_object.size() ? actor_rows_by_object[object] : missing;
 }
+Row World::employer_slot(Row object) const {
+    const Row actor = actor_row(object);
+    if (actor != missing) return actors.employers.at(actor);
+    const Row employer = attribute(object, "employer");
+    return employer == missing || source.is_null(employer) ? missing : actor_row(resolve(employer));
+}
 bool World::has_actor_role(Row actor, ActorRole role) const {
     return (actors.role_flags.at(actor) & role) != 0;
 }
@@ -402,6 +409,16 @@ bool World::flag(Row object, std::string_view name) const {
 }
 void World::set_attribute(Row object, std::string_view name, Row value) {
     const Row actor = actor_row(object);
+    if (actor != missing && name == "employer") {
+        Row employer = missing;
+        if (!source.is_null(value)) {
+            employer = actor_row(resolve(value));
+            if (employer == missing) throw std::runtime_error("Employer outside world actor table");
+        }
+        actors.employers[actor] = employer;
+        actors.actor_state_dirty[actor] |= 1 << 6;
+        return;
+    }
     const uint8_t dirty = dirty_for_name(name);
     if (actor != missing && dirty) {
         const bool enabled = boolean_value(source, value);
@@ -411,7 +428,7 @@ void World::set_attribute(Row object, std::string_view name, Row value) {
             if (enabled) actors.role_flags[actor] |= role;
             else actors.role_flags[actor] &= static_cast<uint8_t>(~role);
         }
-        actors.role_dirty[actor] |= dirty;
+        actors.actor_state_dirty[actor] |= dirty;
         return;
     }
     write_attribute(*this, object, name, value);
@@ -423,7 +440,7 @@ void World::flush_actor_flags_to_graph() {
         {"is_native_child", NativeChildRole}, {"alive", 0}
     }};
     for (Row actor = 0; actor < actors.objects.size(); ++actor) {
-        const uint8_t dirty = actors.role_dirty[actor];
+        const uint8_t dirty = actors.actor_state_dirty[actor];
         if (!dirty) continue;
         for (size_t i = 0; i < fields.size(); ++i) {
             if (!(dirty & (1 << i))) continue;
@@ -431,7 +448,12 @@ void World::flush_actor_flags_to_graph() {
             const bool value = i == 5 ? actors.alive[actor] != 0 : (actors.role_flags[actor] & role) != 0;
             write_attribute(*this, actors.objects[actor], name, source.add_boolean(value));
         }
-        actors.role_dirty[actor] = 0;
+        if (dirty & (1 << 6)) {
+            Row employer = actors.employers[actor] == missing
+                ? source.add_null() : reference(actors.objects.at(actors.employers[actor]));
+            write_attribute(*this, actors.objects[actor], "employer", employer);
+        }
+        actors.actor_state_dirty[actor] = 0;
     }
 }
 }

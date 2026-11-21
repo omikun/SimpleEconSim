@@ -19,7 +19,7 @@ struct Actors {
     // Role and lifecycle flags are authoritative here between import/export.
     // Bits: corporation, government, trader, lord, native child.
     std::vector<uint8_t> role_flags;
-    std::vector<uint8_t> role_dirty;
+    std::vector<uint8_t> actor_state_dirty;
     std::vector<uint32_t> inventory_offsets{0};
     std::vector<double> inventory, cost_basis, inventory_export, inventory_foreign, inventory_transit;
     std::vector<std::vector<double>> wallet_balances;
@@ -70,6 +70,7 @@ public:
     Row object_of_type(std::string_view type) const;
     Row actor_object(uint64_t id) const;
     Row actor_row(Row object) const;
+    Row employer_slot(Row actor_object) const;
     bool has_actor_role(Row actor, ActorRole role) const;
     void flush_actor_flags_to_graph();
     Row region_row(Row object) const;

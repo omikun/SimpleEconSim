@@ -39,9 +39,9 @@ uint32_t good_index(World& world, std::string_view name) {
 }
 void cleanup_dead_employment(World& world, Row actor) {
     Row object = world.actors.objects[actor];
-    Row employer = world.attribute(object, "employer");
-    if (employer == missing || world.source.is_null(employer)) return;
-    employer = world.resolve(employer);
+    const Row employer_slot = world.employer_slot(object);
+    if (employer_slot == missing) return;
+    Row employer = world.actors.objects[employer_slot];
     Row employees = world.attribute(employer, "employees");
     if (employees != missing && !world.source.is_null(employees)) {
         Row items = world.source.field(world.resolve(employees), "items");

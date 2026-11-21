@@ -59,8 +59,7 @@ SocialStatus::Class SocialStatus::classify(const World& world, Row region, Row p
     }
     Row company = world.attribute(person, "company_owned");
     if (company != missing && !world.source.is_null(company)) return Industrialist;
-    Row employer = world.attribute(person, "employer");
-    if (employer != missing && !world.source.is_null(employer)) return Worker;
+    if (world.employer_slot(person) != missing) return Worker;
     if (world.flag(person, "is_trader")) return Artisan;
     Row plot = world.attribute(person, "assigned_plot_id");
     Row memory = world.attribute(person, "memory");
