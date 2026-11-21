@@ -2,6 +2,7 @@
 #include "ordering.hpp"
 #include <algorithm>
 #include <cmath>
+#include <unordered_map>
 
 namespace coc {
 namespace {
@@ -155,11 +156,16 @@ double import_ask(const World& world, Row destination, Row source, Row trader, R
 std::vector<double> in_transit_inventory(const World& world, Row region) {
     Row tile = world.regions.objects[region];
     Row routes = sequence(world, value(world, tile, "routes"));
-    auto first_actor = world.actors.objects.begin() + world.regions.actor_offsets[region];
-    auto end_actor = world.actors.objects.begin() + world.regions.actor_offsets[region + 1];
     auto first_stock = world.actors.inventory_offsets[world.regions.actor_offsets[region]];
     auto end_stock = world.actors.inventory_offsets[world.regions.actor_offsets[region + 1]];
     Row catalog = world.source.field(world.source.root, "goods");
+    std::unordered_map<std::string_view, uint32_t> commodity_by_name;
+    commodity_by_name.reserve(world.source.nodes[catalog].count);
+    for (uint32_t g = 0; g < world.source.nodes[catalog].count; ++g) {
+        Row entry = world.source.child(catalog, g);
+        commodity_by_name.emplace(world.source.string(world.source.field(entry, "name")),
+                                  world.source.integer(world.source.field(entry, "value")));
+    }
     std::vector<double> holdings;
     auto add_route = [&](Row route) {
         Row shipments = sequence(world, value(world, route, "in_transit"));
@@ -167,21 +173,16 @@ std::vector<double> in_transit_inventory(const World& world, Row region) {
         for (uint32_t i = 0; i < world.source.nodes[shipments].count; ++i) {
             Row parts = sequence(world, world.source.child(shipments, i));
             Row trader = world.resolve(world.source.child(parts, 0));
-            auto found = std::find(first_actor, end_actor, trader);
-            if (found == end_actor) continue;
+            Row actor = world.actor_row(trader);
+            if (actor == missing || world.actors.regions[actor] != region) continue;
             Row good = world.source.child(parts, 1);
             auto name = string_value(world, good, "name");
-            for (uint32_t g = 0; g < world.source.nodes[catalog].count; ++g) {
-                Row entry = world.source.child(catalog, g);
-                if (world.source.string(world.source.field(entry, "name")) != name) continue;
-                auto commodity = world.source.integer(world.source.field(entry, "value"));
-                auto actor = found - world.actors.objects.begin();
-                auto offset = world.actors.inventory_offsets[actor] + commodity;
-                if (offset < world.actors.inventory_offsets[actor + 1]) {
-                    if (holdings.empty()) holdings.resize(end_stock - first_stock);
-                    holdings[offset - first_stock] += world.source.numeric(world.source.child(parts, 2));
-                }
-                break;
+            auto found = commodity_by_name.find(name);
+            if (found == commodity_by_name.end()) continue;
+            auto offset = world.actors.inventory_offsets[actor] + found->second;
+            if (offset < world.actors.inventory_offsets[actor + 1]) {
+                if (holdings.empty()) holdings.resize(end_stock - first_stock);
+                holdings[offset - first_stock] += world.source.numeric(world.source.child(parts, 2));
             }
         }
     };
