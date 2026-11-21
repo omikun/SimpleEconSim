@@ -36,8 +36,6 @@ Charity::Charity(World& world, const TurnSchedule& schedule) {
         institutions.push_back(institution);
     }
     for (Row actor : world.actors.objects) {
-        corporate.push_back(world.flag(actor, "is_corporation"));
-        eligible.push_back(!corporate.back() && !world.flag(actor, "is_trader") && !world.flag(actor, "is_government") && world.flag(actor, "alive"));
         Row value = world.attribute(actor, "retained_earnings");
         retained.push_back(value == missing ? 0 : source.numeric(value));
     }
@@ -45,18 +43,10 @@ Charity::Charity(World& world, const TurnSchedule& schedule) {
     ranked.reserve(world.actors.ids.size());
 }
 void Charity::append_actor(const World& world, Row actor) {
-    if (actor != corporate.size()) throw std::runtime_error("Charity actors must append in slot order");
-    Row object = world.actors.objects.at(actor);
-    corporate.push_back(world.flag(object, "is_corporation"));
-    eligible.push_back(!corporate.back() && !world.flag(object, "is_trader")
-        && !world.flag(object, "is_government") && world.flag(object, "alive"));
+    if (actor != retained.size()) throw std::runtime_error("Charity actors must append in slot order");
+    const Row object = world.actors.objects.at(actor);
     Row earnings = world.attribute(object, "retained_earnings");
     retained.push_back(earnings == missing ? 0 : world.source.numeric(earnings));
-}
-void Charity::set_trader(const World& world, Row actor, bool value) {
-    eligible.at(actor) = !corporate.at(actor) && !value
-        && !world.flag(world.actors.objects.at(actor), "is_government")
-        && world.actors.alive.at(actor);
 }
 void Charity::collect(World& world, BankSettlement& banks, Wealth& wealth, Nutrition& nutrition,
                        const ActorOrder& order, const InstitutionFood& food, size_t group, uint64_t turn) {
@@ -68,7 +58,8 @@ void Charity::collect(World& world, BankSettlement& banks, Wealth& wealth, Nutri
         for (auto i = world.regions.actor_offsets[region]; i < world.regions.actor_offsets[region + 1]; ++i) {
             Row actor = order.rows[i];
             members.push_back(actor);
-            if (world.actors.alive[actor] && !corporate[actor] && nutrition.hunger(actor) > 0) ++institution.hungry;
+            if (world.actors.alive[actor] && !world.has_actor_role(actor, CorporationRole)
+                && nutrition.hunger(actor) > 0) ++institution.hungry;
         }
     }
     double liquid = banks.liquid_cash(world, institution.bank, institution.agent) + banks.deposit_balance(institution.bank, institution.agent);
@@ -85,12 +76,13 @@ void Charity::collect(World& world, BankSettlement& banks, Wealth& wealth, Nutri
         donated += amount;
     };
     for (Row actor : members) {
-        if (!corporate[actor] || retained[actor] <= 0) continue;
+        if (!world.has_actor_role(actor, CorporationRole) || retained[actor] <= 0) continue;
         double amount = std::min(retained[actor] * (emergency ? institution.corporate_emergency : institution.corporate_normal), world.actors.cash[actor]);
         if (amount > 0) { transfer(actor, amount); retained[actor] -= amount; }
     }
     for (Row actor : members) {
-        if (!eligible[actor]) continue;
+        if (!world.actors.alive[actor] || world.has_actor_role(actor, CorporationRole)
+            || world.has_actor_role(actor, TraderRole) || world.has_actor_role(actor, GovernmentRole)) continue;
         wealth.value(world, banks, actor);
         ranked.push_back(actor);
     }
@@ -121,7 +113,7 @@ void Charity::save(World& world) const {
         Row hungry = world.source.add_number(0); world.source.set_integer(hungry, institution.hungry);
         world.set_attribute(institution.object, "_hungry_count", hungry);
     }
-    for (Row actor = 0; actor < retained.size(); ++actor) if (corporate[actor])
+    for (Row actor = 0; actor < retained.size(); ++actor) if (world.has_actor_role(actor, CorporationRole))
         world.set_attribute(world.actors.objects[actor], "retained_earnings", world.source.add_number(retained[actor]));
 }
 }

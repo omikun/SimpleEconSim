@@ -19,7 +19,6 @@ public:
     void save(World& world);
 private:
     std::vector<double> income, costs;
-    std::vector<uint8_t> company;
     std::vector<std::vector<std::pair<uint64_t, double>>> history;
     std::vector<int64_t> credit_loss_turns;
     std::vector<uint64_t> credit_result_turn;
