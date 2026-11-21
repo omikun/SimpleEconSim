@@ -49,8 +49,8 @@ CoreHistories::CoreHistories(World& world, const TurnSchedule& schedule) {
         Row items = source.field(world.resolve(world.field(object, "diseases")), "items");
         for (uint32_t i = 0; i < source.nodes[items].count; ++i) illnesses.emplace_back(source.string(source.child(items, i)));
         diseases.push_back(std::move(illnesses));
-        Row workers = source.field(world.resolve(world.field(object, "employees")), "items");
-        employees.push_back(source.nodes[workers].count);
+        const Row actor = world.actor_row(object);
+        employees.push_back(world.employee_count(actor));
         Row shifts = world.attribute(object, "shift_hours");
         shift_hours.push_back(shifts == missing ? 8 : source.numeric(shifts));
     }
