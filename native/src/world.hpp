@@ -45,6 +45,8 @@ struct Actors {
     std::vector<double> hungry_steps;
     std::vector<Row> hungry_steps_cells;
     std::vector<uint8_t> hungry_steps_dirty;
+    std::vector<double> retained_earnings;
+    std::vector<uint8_t> retained_earnings_dirty;
     std::vector<double> food_levied_this_turn, food_levy_cap_this_turn, food_aid_received_this_turn;
     std::vector<Row> food_levied_cells, food_levy_cap_cells, food_aid_received_cells;
     std::vector<uint8_t> food_levy_cap_present, food_levied_floating, food_aid_received_floating;
@@ -143,6 +145,7 @@ public:
     void flush_actor_hunger_to_graph();
     void reset_actor_food_levies();
     void flush_actor_food_turn_state_to_graph();
+    void flush_actor_retained_earnings_to_graph();
     void flush_wallets_to_graph();
     void flush_actor_trade_inventory_to_graph();
     void mark_actor_trade_inventory_dirty(Row actor, uint32_t good, bool exported, bool floating = false);

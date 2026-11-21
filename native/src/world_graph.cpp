@@ -617,6 +617,11 @@ void World::set_attribute(Row object, std::string_view name, Row value) {
         actors.food_turn_state_dirty[actor] |= 4;
         return;
     }
+    if (actor != missing && name == "retained_earnings") {
+        actors.retained_earnings[actor] = source.is_null(value) ? 0 : source.numeric(value);
+        actors.retained_earnings_dirty[actor] = 1;
+        return;
+    }
     if (actor != missing && name == "employer") {
         Row employer = missing;
         if (!source.is_null(value)) {
@@ -801,6 +806,17 @@ void World::flush_actor_food_turn_state_to_graph() {
         number(4, "food_aid_received_this_turn", actors.food_aid_received_cells[actor],
                actors.food_aid_received_this_turn[actor], actors.food_aid_received_floating[actor]);
         actors.food_turn_state_dirty[actor] = 0;
+    }
+}
+void World::flush_actor_retained_earnings_to_graph() {
+    for (Row actor = 0; actor < actors.retained_earnings_dirty.size(); ++actor) {
+        if (!actors.retained_earnings_dirty[actor]) continue;
+        const Row cell = attribute(actors.objects[actor], "retained_earnings");
+        if (cell == missing) {
+            write_attribute(*this, actors.objects[actor], "retained_earnings",
+                            source.add_number(actors.retained_earnings[actor]));
+        } else source.set_number(cell, actors.retained_earnings[actor]);
+        actors.retained_earnings_dirty[actor] = 0;
     }
 }
 }

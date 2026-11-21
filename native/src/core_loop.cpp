@@ -440,6 +440,7 @@ void CoreLoop::save() {
     work.save(world);
     households.save(world, order);
     charity.save(world);
+    world.flush_actor_retained_earnings_to_graph();
     occupation.save(world);
     world.flush_actor_primary_livelihood_to_graph();
     world.flush_actor_destinations_to_graph();
@@ -512,7 +513,6 @@ void CoreLoop::sync_actor_changes() {
         histories.append_actor(world, actor);
         wealth.append_actor(world, actor);
         work.append_actor(world, actor);
-        charity.append_actor(world, actor);
         market_results.append_actor(world, actor);
         actor_trace.append_actor(actor);
         crops.append_actor(world, actor);

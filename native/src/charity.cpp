@@ -35,18 +35,8 @@ Charity::Charity(World& world, const TurnSchedule& schedule) {
         }
         institutions.push_back(institution);
     }
-    for (Row actor : world.actors.objects) {
-        Row value = world.attribute(actor, "retained_earnings");
-        retained.push_back(value == missing ? 0 : source.numeric(value));
-    }
     members.reserve(world.actors.ids.size());
     ranked.reserve(world.actors.ids.size());
-}
-void Charity::append_actor(const World& world, Row actor) {
-    if (actor != retained.size()) throw std::runtime_error("Charity actors must append in slot order");
-    const Row object = world.actors.objects.at(actor);
-    Row earnings = world.attribute(object, "retained_earnings");
-    retained.push_back(earnings == missing ? 0 : world.source.numeric(earnings));
 }
 void Charity::collect(World& world, BankSettlement& banks, Wealth& wealth, Nutrition& nutrition,
                        const ActorOrder& order, const InstitutionFood& food, size_t group, uint64_t turn) {
@@ -76,9 +66,10 @@ void Charity::collect(World& world, BankSettlement& banks, Wealth& wealth, Nutri
         donated += amount;
     };
     for (Row actor : members) {
-        if (!world.has_actor_role(actor, CorporationRole) || retained[actor] <= 0) continue;
-        double amount = std::min(retained[actor] * (emergency ? institution.corporate_emergency : institution.corporate_normal), world.actors.cash[actor]);
-        if (amount > 0) { transfer(actor, amount); retained[actor] -= amount; }
+        if (!world.has_actor_role(actor, CorporationRole) || world.actors.retained_earnings[actor] <= 0) continue;
+        double amount = std::min(world.actors.retained_earnings[actor] *
+            (emergency ? institution.corporate_emergency : institution.corporate_normal), world.actors.cash[actor]);
+        if (amount > 0) { transfer(actor, amount); world.actors.retained_earnings[actor] -= amount; }
     }
     for (Row actor : members) {
         if (!world.actors.alive[actor] || world.has_actor_role(actor, CorporationRole)
@@ -113,7 +104,8 @@ void Charity::save(World& world) const {
         Row hungry = world.source.add_number(0); world.source.set_integer(hungry, institution.hungry);
         world.set_attribute(institution.object, "_hungry_count", hungry);
     }
-    for (Row actor = 0; actor < retained.size(); ++actor) if (world.has_actor_role(actor, CorporationRole))
-        world.set_attribute(world.actors.objects[actor], "retained_earnings", world.source.add_number(retained[actor]));
+    for (Row actor = 0; actor < world.actors.ids.size(); ++actor) if (world.has_actor_role(actor, CorporationRole))
+        world.set_attribute(world.actors.objects[actor], "retained_earnings",
+                            world.source.add_number(world.actors.retained_earnings[actor]));
 }
 }
