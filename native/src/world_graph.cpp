@@ -540,6 +540,13 @@ void World::rebuild_employee_index() {
 }
 void World::set_attribute(Row object, std::string_view name, Row value) {
     const Row actor = actor_row(object);
+    if (actor != missing && name == "cash") {
+        const double amount = source.numeric(value);
+        const bool floating = actors.cash_floating[actor] || source.nodes[value].tag == 'd'
+            || amount != actors.cash[actor];
+        set_actor_cash(actor, amount, floating);
+        return;
+    }
     if (actor != missing && name == "calorie_need_kcal") {
         actors.calorie_need_kcal[actor] = source.numeric(value);
         actors.calorie_need_dirty[actor] = 1;
@@ -656,6 +663,16 @@ void World::set_attribute(Row object, std::string_view name, Row value) {
         return;
     }
     write_attribute(*this, object, name, value);
+}
+
+void World::set_actor_cash(Row actor, double value, bool floating) {
+    actors.cash.at(actor) = value;
+    actors.cash_floating.at(actor) = floating;
+}
+
+void World::change_actor_cash(Row actor, double amount) {
+    actors.cash.at(actor) += amount;
+    actors.cash_floating.at(actor) = 1;
 }
 void World::flush_actor_flags_to_graph() {
     static constexpr std::array<std::pair<std::string_view, uint8_t>, 6> fields{{

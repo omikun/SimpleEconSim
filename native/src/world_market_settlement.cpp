@@ -93,7 +93,7 @@ double WorldMarketSettlement::settle(const MarketFill& fill, std::optional<uint6
                 (buyer_stock + fill.quantity);
     }
     double amount = fill.quantity * fill.unit_price;
-    buyer_cash -= amount;
+    world.change_actor_cash(fill.buyer, -amount);
     bool foreign_import = fill.imported && market_region != missing;
     Row seller_object = world.actors.objects[fill.seller];
     Row market_tile = foreign_import ? world.regions.objects[market_region] : missing;
@@ -133,8 +133,7 @@ double WorldMarketSettlement::settle(const MarketFill& fill, std::optional<uint6
                 Row actor = world.actor_row(public_agent);
                 if (actor != missing) {
                     double cash_before = world.actors.cash[actor];
-                    world.actors.cash[actor] += public_receipt;
-                    world.actors.cash_floating[actor] = 1;
+                    world.change_actor_cash(actor, public_receipt);
                     payment.government = world.actors.cash[actor] - cash_before;
                 }
             }
@@ -143,9 +142,8 @@ double WorldMarketSettlement::settle(const MarketFill& fill, std::optional<uint6
             world, world.regions.objects[world.actors.regions[fill.seller]], market_tile));
     } else {
         double cash_before = seller_cash;
-        seller_cash += amount;
-        payment.cash = seller_cash - cash_before;
-        world.actors.cash_floating[fill.seller] = 1;
+        world.change_actor_cash(fill.seller, amount);
+        payment.cash = world.actors.cash[fill.seller] - cash_before;
     }
     if (fill.imported && trade_sales != nullptr && market_region != missing) {
         Row source_name = world.attribute(seller_object, "home_region");
@@ -188,7 +186,6 @@ double WorldMarketSettlement::settle(const MarketFill& fill, std::optional<uint6
     if (fill.imported) {
         if (fill.import_parked) changed_parked[fill.seller] = true;
     }
-    world.actors.cash_floating[fill.buyer] = true;
     if (is_food && !buyer_export) {
         world.actors.food_purchased[fill.buyer] += fill.quantity;
         world.actors.food_purchased_dirty[fill.buyer] = 1;

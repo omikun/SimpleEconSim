@@ -39,21 +39,22 @@ Row Funds::bind(Row object) {
     by_object.emplace(object, row);
     return row;
 }
-double& Funds::cash(Row row) {
+double Funds::cash(Row row) const {
     const auto& account = accounts.at(row);
     return account.actor != missing ? world.actors.cash[account.actor] : external_cash[account.external];
 }
 void Funds::change(Row row, double amount) {
-    cash(row) += amount;
     const auto& account = accounts[row];
-    if (account.actor != missing) world.actors.cash_floating[account.actor] = 1;
-    else external_floating[account.external] = 1;
+    if (account.actor != missing) world.change_actor_cash(account.actor, amount);
+    else {
+        external_cash[account.external] += amount;
+        external_floating[account.external] = 1;
+    }
 }
 void Funds::save() const {
     for (const auto& account : accounts) {
         bool floating = account.actor != missing ? world.actors.cash_floating[account.actor] : external_floating[account.external];
         double value = account.actor != missing ? world.actors.cash[account.actor] : external_cash[account.external];
-        if (account.actor != missing && value != world.actors.cash_imported[account.actor]) floating = true;
         if (floating) world.source.set_number(account.cell, value);
         else world.source.set_integer(account.cell, value);
     }

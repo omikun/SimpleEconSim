@@ -21,7 +21,6 @@ struct Actors {
     // Reverse runtime index; employer slots remain the authoritative relation.
     std::vector<std::vector<Row>> employee_slots;
     std::vector<double> cash;
-    std::vector<double> cash_imported;
     std::vector<uint8_t> cash_floating;
     std::vector<double> consumption_multiplier;
     std::vector<Row> consumption_multiplier_cells;
@@ -207,6 +206,8 @@ public:
     Row attribute(Row object, std::string_view name) const;
     bool flag(Row object, std::string_view name) const;
     void set_attribute(Row object, std::string_view name, Row value);
+    void set_actor_cash(Row actor, double value, bool floating = true);
+    void change_actor_cash(Row actor, double amount);
     Row register_actor_runtime(Row region, Row actor);
     void finalize_actor_appends(const std::vector<Row>& actors);
     void rebuild_index();

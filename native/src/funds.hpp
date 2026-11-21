@@ -10,7 +10,7 @@ public:
     explicit Funds(World& world);
     void append_actor(Row actor);
     Row bind(Row object);
-    double& cash(Row account);
+    double cash(Row account) const;
     void change(Row account, double amount);
     void save() const;
 private:
