@@ -389,9 +389,9 @@ void TradeRoutes::arrive(Row route, Row shipment) {
     uint64_t good_index = world.source.integer(good_property(world, commodity, "value"));
     world.change_transit_inventory(trader, good_index, -world.source.numeric(quantity));
     Row dest_name = world.attribute(destination, "name");
-    Row trader_destination = field_or_attribute(world, trader, "destination_region");
-    bool active = trader_destination != missing && !world.source.is_null(trader_destination) &&
-                  world.resolve(trader_destination) == destination;
+    const Row trader_actor = world.actor_row(trader);
+    const Row trader_destination = trader_actor == missing ? missing : world.actors.destination_regions[trader_actor];
+    bool active = trader_destination != missing && world.regions.objects[trader_destination] == destination;
     if (active) {
         Row actor = world.actor_row(trader);
         if (actor == missing || good_index >= world.actors.inventory_offsets[actor + 1] -
@@ -703,9 +703,9 @@ void TradeRoutes::resolve_parked(uint64_t turn) {
         if (!world.actors.alive[actor]) continue;
         Row source_index = world.actors.regions[actor];
         Row source = regions[source_index];
-        Row target = field_or_attribute(world, trader, "destination_region");
-        if (target == missing || world.source.is_null(target)) continue;
-        target = world.resolve(target);
+        const Row target_row = world.actors.destination_regions[actor];
+        if (target_row == missing) continue;
+        Row target = regions[target_row];
         if (target == source) continue;
         for (const auto& cargo : world.actors.parked_cargo[actor]) {
             if (cargo.region == source_index || regions[cargo.region] == target) continue;
@@ -865,10 +865,10 @@ void TradeRoutes::post_exports(Row region_index, uint64_t turn, MarketResults* r
         for (Row actor : actor_order.traders_by_region[region_index]) {
             Row trader = world.actors.objects[actor];
             if (!world.actors.alive[actor]) continue;
-            Row destination = field_or_attribute(world, trader, "destination_region");
+            const Row destination_row = world.actors.destination_regions[actor];
             Row route = missing;
-            if (destination != missing && !world.source.is_null(destination)) {
-                destination = world.resolve(destination);
+            if (destination_row != missing) {
+                Row destination = world.regions.objects[destination_row];
                 route = route_to(region, destination);
             } else {
                 Row legacy = field_or_attribute(world, region, "route");

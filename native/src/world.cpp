@@ -121,6 +121,10 @@ Row World::append_actor_columns(Row region, Row person) {
     actors.ids.push_back(id);
     actors.objects.push_back(person);
     actors.regions.push_back(region);
+    const Row destination = attribute(person, "destination_region");
+    actors.destination_regions.push_back(destination == missing || source.is_null(destination)
+        ? missing : region_row(resolve(destination)));
+    actors.destination_region_dirty.push_back(0);
     Row output = field(person, "output");
     actors.outputs.push_back(source.is_null(output)
         ? missing : commodity_id(source.string(source.field(output, "name"))));

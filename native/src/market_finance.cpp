@@ -115,9 +115,9 @@ void prepare_market_finance(World& world, BankSettlement& banks, const ActorOrde
             double reserve = cost_of_living * 5;
             double liquid = world.actors.cash[actor] + banks.deposit_balance(bank, object);
             if (liquid < reserve) borrow(actor, reserve - liquid);
-            Row destination = world.attribute(object, "destination_region");
-            if (destination != missing && !world.source.is_null(destination)) {
-                Row remote = world.resolve(destination), gov = world.field(world.field(remote, "_institutions"), "gov");
+            const Row destination = world.actors.destination_regions[actor];
+            if (destination != missing) {
+                Row remote = world.regions.objects[destination], gov = world.field(world.field(remote, "_institutions"), "gov");
                 double fee = .95;
                 if (!world.source.is_null(gov)) {
                     if (world.flag(gov, "trader_recycling_enabled")) fee *= 1 - attr(world, gov, "trader_recycling_rate");

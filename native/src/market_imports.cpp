@@ -185,9 +185,8 @@ std::vector<MarketSellOrder> delivered_import_orders(const World& world, const A
         for (Row member = world.regions.actor_offsets[region]; member < world.regions.actor_offsets[region + 1]; ++member) {
             Row actor = order.rows[member], trader = world.actors.objects[actor];
             if (!world.actors.alive[actor] || !world.flag(trader, "is_trader")) continue;
-            Row assigned = value(world, trader, "destination_region");
-            bool active_destination = assigned != missing && !world.source.is_null(assigned) &&
-                                      world.resolve(assigned) == destination;
+            const Row assigned = world.actors.destination_regions[actor];
+            bool active_destination = assigned != missing && assigned == world.region_row(destination);
             std::vector<std::pair<int64_t, bool>> pools;
             if (active_destination) {
                 if (good < world.actors.inventory_offsets[actor + 1] - world.actors.inventory_offsets[actor]) {

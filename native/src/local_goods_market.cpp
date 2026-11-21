@@ -54,8 +54,10 @@ Row recipe_for_tile(const World& world, Row tile, std::string_view good) {
     return missing;
 }
 Row trader_destination(const World& world, Row object, Row tile) {
-    Row destination = world.attribute(object, "destination_region");
-    if (destination == missing || world.source.is_null(destination)) destination = world.attribute(tile, "destination_region");
+    const Row actor = world.actor_row(object);
+    if (actor != missing && world.actors.destination_regions[actor] != missing)
+        return world.regions.objects[world.actors.destination_regions[actor]];
+    Row destination = world.attribute(tile, "destination_region");
     return destination == missing || world.source.is_null(destination) ? missing : world.resolve(destination);
 }
 double destination_fx_rate(const World& world, Row source, Row destination, double fallback) {
@@ -281,8 +283,8 @@ std::vector<LocalGoodsOrders> prepare_local_goods(World& world, BankSettlement& 
                 Row chosen = world.attribute(object, "trade_good");
                 if (chosen != missing && !world.source.is_null(chosen) && name_of(world, chosen) != good) continue;
                 trader_limit = market_resale_limit(world, region, object, good);
-                destination = world.attribute(object, "destination_region");
-                destination = destination == missing || world.source.is_null(destination) ? missing : world.resolve(destination);
+                const Row destination_row = world.actors.destination_regions[actor];
+                destination = destination_row == missing ? missing : world.regions.objects[destination_row];
                 if (destination != missing) {
                     Row remote_recipe = recipe_for_tile(world, destination, good);
                     double fx = destination_fx_rate(world, tile, destination, 1);

@@ -575,6 +575,12 @@ void World::set_attribute(Row object, std::string_view name, Row value) {
         actors.primary_livelihood_dirty[actor] = 1;
         return;
     }
+    if (actor != missing && name == "destination_region") {
+        actors.destination_regions[actor] = value == missing || source.is_null(value)
+            ? missing : region_row(resolve(value));
+        actors.destination_region_dirty[actor] = 1;
+        return;
+    }
     if (actor != missing && name == "employer") {
         Row employer = missing;
         if (!source.is_null(value)) {
@@ -698,6 +704,16 @@ void World::flush_actor_primary_livelihood_to_graph() {
             ? field(actors.objects[actor], "output") : source.add_null();
         write_attribute(*this, actors.objects[actor], "primary_livelihood", value);
         actors.primary_livelihood_dirty[actor] = 0;
+    }
+}
+void World::flush_actor_destinations_to_graph() {
+    for (Row actor = 0; actor < actors.destination_region_dirty.size(); ++actor) {
+        if (!actors.destination_region_dirty[actor]) continue;
+        const Row destination = actors.destination_regions[actor];
+        const Row value = destination == missing ? source.add_null()
+            : reference(regions.objects.at(destination));
+        write_attribute(*this, actors.objects[actor], "destination_region", value);
+        actors.destination_region_dirty[actor] = 0;
     }
 }
 }
