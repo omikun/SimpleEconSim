@@ -363,6 +363,14 @@ void World::index() {
         Row tile = resolve(source.child(items, region));
         regions.objects.push_back(tile);
         regions.farm_books.push_back(attribute(tile, "farms"));
+        regions.seasonal_work_orders.push_back(attribute(tile, "seasonal_work_orders"));
+        regions.pollution_revolt_ids.emplace_back();
+        Row revolt_ids = attribute(tile, "pollution_revolt_ids");
+        if (revolt_ids != missing && !source.is_null(revolt_ids)) {
+            Row rebels = source.field(resolve(revolt_ids), "items");
+            for (uint32_t i = 0; i < source.nodes[rebels].count; ++i)
+                regions.pollution_revolt_ids.back().insert(source.integer(source.child(rebels, i)));
+        }
         regions.names.emplace_back(source.string(field(tile, "name")));
         region_rows_by_object[tile] = region;
         region_rows_by_name.emplace(regions.names.back(), region);

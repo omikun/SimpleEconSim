@@ -39,7 +39,10 @@ WorkAllocation::WorkAllocation(const World& world) {
         rows[region].reserve(world.regions.actor_offsets[region + 1] - world.regions.actor_offsets[region]);
 }
 bool WorkAllocation::withholds_work(const World& world, Row actor) const {
-    return world.actor_work_withheld(actor) || pollution_withheld.at(actor);
+    Row region = world.actors.regions.at(actor);
+    return world.actor_work_withheld(actor)
+        || world.regions.pollution_revolt_ids[region].find(world.actors.ids[actor])
+            != world.regions.pollution_revolt_ids[region].end();
 }
 void WorkAllocation::append_actor(const World& world, Row actor) {
     if (actor != human.size()) throw std::runtime_error("Work allocation actors must append in slot order");
@@ -48,17 +51,10 @@ void WorkAllocation::append_actor(const World& world, Row actor) {
     Row object = world.actors.objects[actor];
     human.push_back(world.actors.alive[actor] && !world.flag(object, "is_corporation") && !world.flag(object, "is_government"));
     excluded.push_back(world.flag(object, "military_unit_id") || world.flag(object, "in_workhouse"));
-    pollution_withheld.push_back(false);
     has_primary.push_back(world.actors.has_primary_livelihood[actor]);
     Row employer = world.actors.employers[actor];
     Row producer = employer == missing ? actor : employer;
     food_profession.push_back(world.actor_output(producer) == world.commodity_id("food"));
-    Row pollution = world.attribute(world.regions.objects[world.actors.regions[actor]], "pollution_revolt_ids");
-    if (pollution != missing) {
-        Row items = world.source.field(world.resolve(pollution), "items");
-        for (uint32_t i = 0; i < world.source.nodes[items].count; ++i)
-            if (world.source.integer(world.source.child(items, i)) == world.actors.ids[actor]) pollution_withheld.back() = true;
-    }
     available.push_back(0);
     engineering.push_back(0);
     main_work.push_back(0);
@@ -181,7 +177,7 @@ void WorkAllocation::prepare(World& world, Funds& funds, const Nutrition& nutrit
         const double food_price = production_detail::recipe_number(world, food_recipe, "price");
         const double wood_price = production_detail::recipe_number(world, wood_recipe, "price");
         const double rate = (4 * food_price + .5 * wood_price) * 10 / 4.5;
-        Row orders = world.attribute(region_object, "seasonal_work_orders");
+        Row orders = world.regions.seasonal_work_orders[region];
         if (orders == missing || world.source.is_null(orders)) {
             orders = world.new_list({});
             world.set_attribute(region_object, "seasonal_work_orders", orders);
