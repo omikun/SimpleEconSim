@@ -374,14 +374,12 @@ void CoreLoop::step(RecordWriter& evidence) {
             institutions.distribute_welfare(world, nutrition, order, region, turn);
             emit_flows(evidence);
             for (Row actor : process_trader_exits(world, region, turn)) {
-                order.set_trader(actor, false);
                 nutrition.set_trader(world, actor, false);
                 charity.set_trader(world, actor, false);
                 histories.mark_trader_exited(actor);
                 social.mark_trader_exited(actor);
             }
             for (Row actor : process_trader_conversions(world, order.rows, region, turn, next_agents_count, cache)) {
-                order.set_trader(actor, true);
                 nutrition.set_trader(world, actor, true);
                 charity.set_trader(world, actor, true);
                 histories.mark_trader_entered(actor);
@@ -463,6 +461,7 @@ void CoreLoop::save() {
     cache.save(world);
     random.save(world);
     funds.save();
+    world.flush_actor_flags_to_graph();
     Row state = world.source.add_collection('o', {});
     Row progress = world.source.add_number(0);
     world.source.set_integer(progress, world.turn);

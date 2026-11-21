@@ -122,7 +122,6 @@ Row World::append_actor_columns(Row region, Row person) {
     actors.objects.push_back(person);
     actors.regions.push_back(region);
     actor_rows_by_object.resize(source.nodes.size(), missing);
-    actor_rows_by_object[person] = actor;
     actor_objects_by_id[id] = person;
     actors.parked_cargo.emplace_back();
     actors.cash.push_back(source.numeric(field(person, "cash")));
@@ -131,6 +130,15 @@ Row World::append_actor_columns(Row region, Row person) {
     const Row alive = field(person, "alive");
     require(source.nodes[alive].tag == 't' || source.nodes[alive].tag == 'f', "Invalid alive flag");
     actors.alive.push_back(source.nodes[alive].tag == 't');
+    uint8_t roles = 0;
+    if (flag(person, "is_corporation")) roles |= CorporationRole;
+    if (flag(person, "is_government")) roles |= GovernmentRole;
+    if (flag(person, "is_trader")) roles |= TraderRole;
+    if (flag(person, "is_lord")) roles |= LordRole;
+    if (flag(person, "is_native_child")) roles |= NativeChildRole;
+    actors.role_flags.push_back(roles);
+    actors.role_dirty.push_back(0);
+    actor_rows_by_object[person] = actor;
 
     const Row stock = source.field(resolve(field(person, "inventory")), "items");
     const Row basis = source.field(resolve(field(person, "cost_basis")), "items");

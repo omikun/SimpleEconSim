@@ -1,9 +1,76 @@
 #include "world.hpp"
 #include <algorithm>
+#include <array>
 #include <iterator>
 #include <stdexcept>
 
 namespace coc {
+namespace {
+uint8_t role_for_name(std::string_view name) {
+    if (name == "is_corporation") return CorporationRole;
+    if (name == "is_government") return GovernmentRole;
+    if (name == "is_trader") return TraderRole;
+    if (name == "is_lord") return LordRole;
+    if (name == "is_native_child") return NativeChildRole;
+    return 0;
+}
+uint8_t dirty_for_name(std::string_view name) {
+    if (name == "alive") return 1 << 5;
+    const auto role = role_for_name(name);
+    switch (role) {
+    case CorporationRole: return 1 << 0;
+    case GovernmentRole: return 1 << 1;
+    case TraderRole: return 1 << 2;
+    case LordRole: return 1 << 3;
+    case NativeChildRole: return 1 << 4;
+    default: return 0;
+    }
+}
+bool boolean_value(const Snapshot& source, Row value) {
+    const auto& node = source.nodes.at(value);
+    if (node.tag == 'n' || node.tag == 'f') return false;
+    if (node.tag == 't') return true;
+    if (node.tag == 's') return !source.string(value).empty();
+    if (node.tag == 'i' || node.tag == 'd') return source.numeric(value) != 0;
+    throw std::runtime_error("Unsupported object-valued boolean attribute");
+}
+void write_attribute(World& world, Row object, std::string_view name, Row value) {
+    auto& source = world.source;
+    Row fields = source.field(world.resolve(object), "fields");
+    if (source.find(fields, name) != missing) {
+        source.put(fields, name, value);
+        return;
+    }
+    Row extras = source.find(fields, "_extra_attrs");
+    if (extras != missing && source.is_null(extras)) {
+        extras = world.new_dictionary();
+        source.put(fields, "_extra_attrs", extras);
+    }
+    if (extras != missing && !source.is_null(extras)) {
+        Row entries = source.field(world.resolve(extras), "items");
+        std::vector<Row> rows;
+        for (uint32_t i = 0; i < source.nodes[entries].count; ++i) {
+            Row entry = source.child(entries, i);
+            if (source.string(source.child(entry, 0)) == name) {
+                source.edges[source.nodes[entry].start + 1] = value;
+                return;
+            }
+            rows.push_back(entry);
+        }
+        Row key = source.add_text(name);
+        rows.push_back(source.add_collection('l', {key, value}));
+        source.replace_children(entries, rows);
+        Row keys = source.field(world.resolve(extras), "insertion_keys");
+        std::vector<Row> ordered;
+        for (uint32_t i = 0; i < source.nodes[keys].count; ++i) ordered.push_back(source.child(keys, i));
+        ordered.push_back(key);
+        source.replace_children(keys, ordered);
+        return;
+    }
+    source.put(fields, name, value);
+}
+}
+
 Row World::dictionary_find(Row object, std::string_view key) const {
     Row entries = source.field(resolve(object), "items");
     for (uint32_t i = 0; i < source.nodes[entries].count; ++i) {
@@ -185,6 +252,9 @@ Row World::actor_row(Row object) const {
     object = resolve(object);
     return object < actor_rows_by_object.size() ? actor_rows_by_object[object] : missing;
 }
+bool World::has_actor_role(Row actor, ActorRole role) const {
+    return (actors.role_flags.at(actor) & role) != 0;
+}
 Row World::region_row(Row object) const {
     object = resolve(object);
     return object < region_rows_by_object.size() ? region_rows_by_object[object] : missing;
@@ -321,48 +391,47 @@ Row World::attribute(Row object, std::string_view name) const {
     return missing;
 }
 bool World::flag(Row object, std::string_view name) const {
+    const Row actor = actor_row(object);
+    if (actor != missing) {
+        if (name == "alive") return actors.alive.at(actor) != 0;
+        const uint8_t role = role_for_name(name);
+        if (role) return (actors.role_flags.at(actor) & role) != 0;
+    }
     Row value = attribute(object, name);
-    if (value == missing) return false;
-    const auto& node = source.nodes[value];
-    if (node.tag == 'n' || node.tag == 'f') return false;
-    if (node.tag == 't') return true;
-    if (node.tag == 's') return !source.string(value).empty();
-    if (node.tag == 'i' || node.tag == 'd') return source.numeric(value) != 0;
-    throw std::runtime_error("Unsupported object-valued boolean attribute");
+    return value == missing ? false : boolean_value(source, value);
 }
 void World::set_attribute(Row object, std::string_view name, Row value) {
-    // Existing slots and attributes retain their original graph location.
-    Row fields = source.field(resolve(object), "fields");
-    if (source.find(fields, name) != missing) {
-        source.put(fields, name, value);
-        return;
-    }
-    Row extras = source.find(fields, "_extra_attrs");
-    if (extras != missing && source.is_null(extras)) {
-        extras = new_dictionary();
-        source.put(fields, "_extra_attrs", extras);
-    }
-    if (extras != missing && !source.is_null(extras)) {
-        Row entries = source.field(resolve(extras), "items");
-        std::vector<Row> rows;
-        for (uint32_t i = 0; i < source.nodes[entries].count; ++i) {
-            Row entry = source.child(entries, i);
-            if (source.string(source.child(entry, 0)) == name) {
-                source.edges[source.nodes[entry].start + 1] = value;
-                return;
-            }
-            rows.push_back(entry);
+    const Row actor = actor_row(object);
+    const uint8_t dirty = dirty_for_name(name);
+    if (actor != missing && dirty) {
+        const bool enabled = boolean_value(source, value);
+        if (name == "alive") actors.alive[actor] = enabled;
+        else {
+            const uint8_t role = role_for_name(name);
+            if (enabled) actors.role_flags[actor] |= role;
+            else actors.role_flags[actor] &= static_cast<uint8_t>(~role);
         }
-        Row key = source.add_text(name);
-        rows.push_back(source.add_collection('l', {key, value}));
-        source.replace_children(entries, rows);
-        Row keys = source.field(resolve(extras), "insertion_keys");
-        std::vector<Row> ordered;
-        for (uint32_t i = 0; i < source.nodes[keys].count; ++i) ordered.push_back(source.child(keys, i));
-        ordered.push_back(key);
-        source.replace_children(keys, ordered);
+        actors.role_dirty[actor] |= dirty;
         return;
     }
-    source.put(fields, name, value);
+    write_attribute(*this, object, name, value);
+}
+void World::flush_actor_flags_to_graph() {
+    static constexpr std::array<std::pair<std::string_view, uint8_t>, 6> fields{{
+        {"is_corporation", CorporationRole}, {"is_government", GovernmentRole},
+        {"is_trader", TraderRole}, {"is_lord", LordRole},
+        {"is_native_child", NativeChildRole}, {"alive", 0}
+    }};
+    for (Row actor = 0; actor < actors.objects.size(); ++actor) {
+        const uint8_t dirty = actors.role_dirty[actor];
+        if (!dirty) continue;
+        for (size_t i = 0; i < fields.size(); ++i) {
+            if (!(dirty & (1 << i))) continue;
+            const auto [name, role] = fields[i];
+            const bool value = i == 5 ? actors.alive[actor] != 0 : (actors.role_flags[actor] & role) != 0;
+            write_attribute(*this, actors.objects[actor], name, source.add_boolean(value));
+        }
+        actors.role_dirty[actor] = 0;
+    }
 }
 }

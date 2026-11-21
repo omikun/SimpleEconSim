@@ -16,6 +16,10 @@ struct Actors {
     std::vector<double> cash;
     std::vector<uint8_t> cash_floating;
     std::vector<uint8_t> alive;
+    // Role and lifecycle flags are authoritative here between import/export.
+    // Bits: corporation, government, trader, lord, native child.
+    std::vector<uint8_t> role_flags;
+    std::vector<uint8_t> role_dirty;
     std::vector<uint32_t> inventory_offsets{0};
     std::vector<double> inventory, cost_basis, inventory_export, inventory_foreign, inventory_transit;
     std::vector<std::vector<double>> wallet_balances;
@@ -23,6 +27,13 @@ struct Actors {
     std::unordered_map<std::string, Row> wallet_currency_rows;
     std::vector<std::vector<Row>> wallet_currency_order;
     std::vector<std::vector<ParkedCargo>> parked_cargo;
+};
+enum ActorRole : uint8_t {
+    CorporationRole = 1 << 0,
+    GovernmentRole = 1 << 1,
+    TraderRole = 1 << 2,
+    LordRole = 1 << 3,
+    NativeChildRole = 1 << 4
 };
 struct Regions {
     std::vector<Row> objects;
@@ -59,6 +70,8 @@ public:
     Row object_of_type(std::string_view type) const;
     Row actor_object(uint64_t id) const;
     Row actor_row(Row object) const;
+    bool has_actor_role(Row actor, ActorRole role) const;
+    void flush_actor_flags_to_graph();
     Row region_row(Row object) const;
     Row commodity_id(std::string_view name) const;
     double wallet_balance(Row actor, std::string_view currency) const;
