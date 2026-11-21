@@ -300,12 +300,23 @@ void World::set_wallet_balance(Row actor, std::string_view currency, double amou
     actors.wallet_balances[actor_slot][currency_row] = value;
     auto& order = actors.wallet_currency_order[actor_slot];
     if (std::find(order.begin(), order.end(), currency_row) == order.end()) order.push_back(currency_row);
-    Row wallets = attribute(actor, "wallets");
-    if (wallets == missing || source.is_null(wallets)) {
-        wallets = new_dictionary();
-        set_attribute(actor, "wallets", wallets);
+    auto& dirty = actors.wallet_dirty_currencies[actor_slot];
+    if (std::find(dirty.begin(), dirty.end(), currency_row) == dirty.end()) dirty.push_back(currency_row);
+}
+void World::flush_wallets_to_graph() {
+    for (Row actor = 0; actor < actors.wallet_dirty_currencies.size(); ++actor) {
+        const auto& dirty = actors.wallet_dirty_currencies[actor];
+        if (dirty.empty()) continue;
+        Row wallets = attribute(actors.objects[actor], "wallets");
+        if (wallets == missing || source.is_null(wallets)) {
+            wallets = new_dictionary();
+            set_attribute(actors.objects[actor], "wallets", wallets);
+        }
+        for (Row currency : dirty)
+            dictionary_put(wallets, actors.wallet_currencies[currency],
+                           source.add_number(actors.wallet_balances[actor][currency]));
+        actors.wallet_dirty_currencies[actor].clear();
     }
-    dictionary_put(wallets, currency, source.add_number(value));
 }
 void World::change_transit_inventory(Row actor, uint32_t good, double amount) {
     Row actor_slot = actor_row(actor);

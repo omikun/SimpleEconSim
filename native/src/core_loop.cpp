@@ -456,6 +456,7 @@ void CoreLoop::save() {
     random.save(world);
     funds.save();
     world.flush_actor_flags_to_graph();
+    world.flush_wallets_to_graph();
     Row state = world.source.add_collection('o', {});
     Row progress = world.source.add_number(0);
     world.source.set_integer(progress, world.turn);
