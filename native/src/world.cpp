@@ -133,6 +133,10 @@ Row World::append_actor_columns(Row region, Row person) {
     actors.consumption_multiplier.push_back(source.numeric(consumption_multiplier));
     actors.consumption_multiplier_cells.push_back(consumption_multiplier);
     actors.consumption_multiplier_dirty.push_back(0);
+    const Row calorie_need = field(person, "calorie_need_kcal");
+    actors.calorie_need_kcal.push_back(source.numeric(calorie_need));
+    actors.calorie_need_cells.push_back(calorie_need);
+    actors.calorie_need_dirty.push_back(0);
     const Row alive = field(person, "alive");
     require(source.nodes[alive].tag == 't' || source.nodes[alive].tag == 'f', "Invalid alive flag");
     actors.alive.push_back(source.nodes[alive].tag == 't');

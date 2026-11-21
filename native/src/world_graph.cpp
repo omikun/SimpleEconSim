@@ -536,6 +536,11 @@ void World::rebuild_employee_index() {
 }
 void World::set_attribute(Row object, std::string_view name, Row value) {
     const Row actor = actor_row(object);
+    if (actor != missing && name == "calorie_need_kcal") {
+        actors.calorie_need_kcal[actor] = source.numeric(value);
+        actors.calorie_need_dirty[actor] = 1;
+        return;
+    }
     if (actor != missing && name == "employer") {
         Row employer = missing;
         if (!source.is_null(value)) {
@@ -600,6 +605,13 @@ void World::flush_actor_flags_to_graph() {
         for (Row employee : actors.employee_slots[employer])
             references.push_back(reference(actors.objects[employee]));
         source.replace_children(items, references);
+    }
+}
+void World::flush_actor_calorie_needs_to_graph() {
+    for (Row actor = 0; actor < actors.calorie_need_dirty.size(); ++actor) {
+        if (!actors.calorie_need_dirty[actor]) continue;
+        source.set_number(actors.calorie_need_cells[actor], actors.calorie_need_kcal[actor]);
+        actors.calorie_need_dirty[actor] = 0;
     }
 }
 }

@@ -8,7 +8,7 @@
 namespace coc {
 namespace {
 constexpr std::array<std::string_view, NutritionCount> names = {
-    "calorie_need_kcal", "energy_reserve_kcal", "calorie_deficit_kcal",
+    "energy_reserve_kcal", "calorie_deficit_kcal",
     "calorie_surplus_kcal", "last_calories_eaten", "hungry_steps"};
 double rounded_appetite(double value) {
     // Both CPython round(x, 3) and the default C locale round the represented
@@ -23,7 +23,7 @@ uint32_t good_id(World& world, std::string_view name) {
     return id;
 }
 }
-Nutrition::Nutrition(World& world) : food(good_id(world, "food")), prepared(good_id(world, "prepared_food")) {
+Nutrition::Nutrition(World& world) : world(world), food(good_id(world, "food")), prepared(good_id(world, "prepared_food")) {
     size_t count = world.actors.ids.size();
     for (size_t f = 0; f < NutritionCount; ++f) {
         columns[f].reserve(count);
@@ -33,7 +33,7 @@ Nutrition::Nutrition(World& world) : food(good_id(world, "food")), prepared(good
     for (Row actor = 0; actor < count; ++actor) append_actor(world, actor);
 }
 void Nutrition::append_actor(World& world, Row actor) {
-    if (actor != columns[BaselineNeed].size()) throw std::runtime_error("Nutrition actor rows must append in slot order");
+    if (actor != columns[EnergyReserve].size()) throw std::runtime_error("Nutrition actor rows must append in slot order");
     Row object = world.actors.objects.at(actor);
     for (size_t f = 0; f < NutritionCount; ++f) {
         Row cell = world.attribute(object, names[f]);
@@ -70,10 +70,10 @@ void Nutrition::append_actor(World& world, Row actor) {
 }
 double Nutrition::appetite(Row actor) const {
     double reserve = std::max(0.0, columns[EnergyReserve][actor]);
-    return rounded_appetite(std::max(1.0, std::ceil(columns[BaselineNeed][actor] / 500.0))
+    return rounded_appetite(std::max(1.0, std::ceil(world.actors.calorie_need_kcal[actor] / 500.0))
            * (1 + 0.25 * std::max(0.0, 1 - reserve / 40000.0)));
 }
-double Nutrition::basic(Row actor) const { return std::max(1.0, std::ceil(columns[BaselineNeed][actor] / 500)); }
+double Nutrition::basic(Row actor) const { return std::max(1.0, std::ceil(world.actors.calorie_need_kcal[actor] / 500)); }
 void Nutrition::refresh_trade_inventory(const World& world, Row actor) {
     const Row begin = world.actors.inventory_offsets.at(actor);
     foreign_food.at(actor) = world.actors.inventory_foreign.at(begin + food);
@@ -86,7 +86,7 @@ const std::vector<Meal>& Nutrition::consume(World& world, uint64_t turn) {
 }
 const Meal* Nutrition::consume_person(World& world, Row actor, uint64_t turn) {
     if (!consumers[actor] || last_turn[actor] == turn) return nullptr;
-    double baseline = columns[BaselineNeed][actor];
+    double baseline = world.actors.calorie_need_kcal[actor];
     double reserve_before = columns[EnergyReserve][actor];
     double reserve = std::max(0.0, reserve_before);
     double factor = 0.65 + 0.35 * std::min(1.0, reserve / 40000.0);
@@ -134,7 +134,7 @@ const Meal* Nutrition::consume_person(World& world, Row actor, uint64_t turn) {
 void Nutrition::save(World& world) const {
     for (Row actor = 0; actor < world.actors.ids.size(); ++actor) {
         if (!consumers[actor] || last_turn[actor] == UINT64_MAX) continue;
-        for (size_t f = 1; f < NutritionCount; ++f) world.source.set_number(cells[f][actor], columns[f][actor]);
+        for (size_t f = 0; f < NutritionCount; ++f) world.source.set_number(cells[f][actor], columns[f][actor]);
         Row turn = world.source.add_number(last_turn[actor]);
         world.source.set_integer(turn, last_turn[actor]);
         world.set_attribute(world.actors.objects[actor], "food_consumed_turn", turn);

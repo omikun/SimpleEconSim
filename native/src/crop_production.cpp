@@ -240,7 +240,7 @@ void CropProduction::begin_region(World& world, const FarmOpening& opening, cons
         Row actor = world.regions.actor_roster[position];
         if (!world.actors.alive[actor] || world.flag(world.actors.objects[actor], "is_corporation")
                 || world.flag(world.actors.objects[actor], "is_government")) continue;
-        double need = world.source.numeric(world.field(world.actors.objects[actor], "calorie_need_kcal"));
+        double need = world.actors.calorie_need_kcal[actor];
         ordinary_need_sum.add(std::max(1.0, std::ceil(need / 500.0)), false);
     }
     for (uint32_t i = 0; i < world.source.nodes[entries].count; ++i) {
