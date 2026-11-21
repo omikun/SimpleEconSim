@@ -45,7 +45,7 @@ void WorkAllocation::save(World& world) const {
         for (Row actor : rows[region]) {
             Row activities = world.new_dictionary();
             world.dictionary_put(activities, "engineering", source.add_number(engineering[actor]));
-            if (!withheld[actor]) for (Row farm : farms[actor]) {
+            if (!withholds_work(world, actor)) for (Row farm : farms[actor]) {
                 auto found = farm_assignments[actor].find(std::string(source.string(farm)));
                 world.dictionary_put(activities, source.string(farm),
                     source.add_number(found == farm_assignments[actor].end() ? 0 : found->second));
