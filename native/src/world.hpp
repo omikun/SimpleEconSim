@@ -16,6 +16,7 @@ struct Actors {
     // Reverse runtime index; employer slots remain the authoritative relation.
     std::vector<std::vector<Row>> employee_slots;
     std::vector<double> cash;
+    std::vector<double> cash_imported;
     std::vector<uint8_t> cash_floating;
     std::vector<uint8_t> alive;
     std::vector<uint8_t> military;
