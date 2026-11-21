@@ -145,8 +145,7 @@ void CoreLoop::step(RecordWriter& evidence) {
         market_farms = std::make_unique<FarmMarketView>(world, farms, turn);
     }
     if (meal_market_preview) {
-        for (Row actor : world.actors.objects)
-            world.set_attribute(actor, "food_purchased", world.source.add_integer(0));
+        world.reset_actor_food_purchased();
     }
     opening.advance(world, turn);
     actor_trace.begin(world, banks, nutrition, turn);
@@ -450,6 +449,7 @@ void CoreLoop::save() {
     nutrition.save(world);
     world.flush_actor_hunger_to_graph();
     world.flush_actor_food_turn_state_to_graph();
+    world.flush_actor_food_purchased_to_graph();
     consumption.save(world);
     banks.save(world);
     order.save(world);
