@@ -53,6 +53,7 @@ void Funds::save() const {
     for (const auto& account : accounts) {
         bool floating = account.actor != missing ? world.actors.cash_floating[account.actor] : external_floating[account.external];
         double value = account.actor != missing ? world.actors.cash[account.actor] : external_cash[account.external];
+        if (account.actor != missing && value != world.actors.cash_imported[account.actor]) floating = true;
         if (floating) world.source.set_number(account.cell, value);
         else world.source.set_integer(account.cell, value);
     }
