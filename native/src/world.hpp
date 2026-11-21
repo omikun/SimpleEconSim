@@ -44,6 +44,7 @@ public:
     Row graph_root() const;
     Row object_of_type(std::string_view type) const;
     Row actor_object(uint64_t id) const;
+    Row actor_row(Row object) const;
     double wallet_balance(Row actor, std::string_view currency) const;
     void set_wallet_balance(Row actor, std::string_view currency, double amount);
     Row new_list(const std::vector<Row>& values);
