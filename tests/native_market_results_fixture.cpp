@@ -17,11 +17,12 @@ int main(int argc, char** argv) {
     coc::MarketResults results(world);
     for (auto turn : {1, 2, 3, 5}) {
         results.begin();
-        if (turn == 1) results.interest(actor, .004);
+        if (turn == 1) results.expense(actor, .004);
         if (turn == 2) results.sale(world, other, actor, 10, 10);
-        if (turn == 3) results.interest(actor, .02);
+        if (turn == 3) results.expense(actor, .02);
         results.seal(world, region, turn);
         results.seal(world, region, turn);
+        results.save(world);
         auto recent = results.recent(actor);
         double expected = turn == 1 ? 0 : turn == 2 ? 5 : turn == 3 ? 9.98 / 3 : 9.98 / 3;
         if (!recent.first || std::abs(recent.second - expected) > 1e-12) return 3;

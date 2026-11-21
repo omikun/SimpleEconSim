@@ -13,7 +13,7 @@ int main(int argc, char** argv) {
     coc::ActorOrder order(world); coc::Households households(world); households.prepare(world, 1);
     coc::Water water(world); water.allocate(1);
     coc::FarmOpening farms(world); farms.initialize(world, 1, water);
-    coc::Opening opening(world); opening.advance(1);
+    coc::Opening opening(world); opening.advance(world, 1);
     coc::Nutrition nutrition(world); coc::Consumption consumption(world);
     for (const auto& need : opening.dependent_needs) nutrition.set_need(need.first, need.second);
     coc::Funds funds(world); coc::BankSettlement banks(world, funds);
