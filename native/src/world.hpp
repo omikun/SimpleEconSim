@@ -77,6 +77,7 @@ public:
     bool flag(Row object, std::string_view name) const;
     void set_attribute(Row object, std::string_view name, Row value);
     void append_agent(Row region, Row agent);
+    std::vector<Row> sync_actor_roster_from_graph();
     void rebuild_index();
 private:
     std::vector<Row> objects;

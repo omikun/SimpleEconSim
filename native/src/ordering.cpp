@@ -21,6 +21,27 @@ void ActorOrder::record_birth(World& world, Row parent, Row newborn_reference) {
     births_by_parent.at(parent).push_back(newborn_reference);
     world.actor_table_dirty = true;
 }
+void ActorOrder::refresh_roster(World& world) {
+    rows = world.regions.actor_roster;
+    position_by_actor.assign(world.actors.ids.size(), missing);
+    references.assign(world.actors.ids.size(), missing);
+    births_by_parent.clear();
+    births_by_parent.resize(world.actors.ids.size());
+    trader_slot.assign(world.actors.ids.size(), 0);
+    traders_by_region.assign(world.regions.objects.size(), {});
+    for (Row position = 0; position < rows.size(); ++position) {
+        const Row actor = rows[position];
+        position_by_actor[actor] = position;
+        trader_slot[actor] = world.flag(world.actors.objects[actor], "is_trader");
+        if (trader_slot[actor]) traders_by_region[world.actors.regions[actor]].push_back(actor);
+    }
+    for (Row region = 0; region < world.regions.objects.size(); ++region) {
+        const Row items = world.source.field(world.resolve(world.field(world.regions.objects[region], "agents")), "items");
+        const Row begin = world.regions.actor_offsets[region], end = world.regions.actor_offsets[region + 1];
+        for (Row position = begin; position < end; ++position)
+            references[rows[position]] = world.source.child(items, uint32_t(position - begin));
+    }
+}
 std::vector<Row> ActorOrder::pending_births(const World& world, Row region) const {
     std::vector<Row> result;
     const Row begin = world.regions.actor_offsets.at(region);
