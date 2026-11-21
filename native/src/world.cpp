@@ -377,6 +377,24 @@ void World::index() {
         };
         regions.crop_yield_per_area.push_back(region_number("crop_yield_per_area", 120));
         regions.scenario_food_yield_modifier.push_back(region_number("scenario_food_yield_modifier", 1));
+        Row modifier_until = attribute(tile, "scenario_food_yield_modifier_until");
+        regions.scenario_food_yield_modifier_until_present.push_back(modifier_until != missing
+            && !source.is_null(modifier_until));
+        regions.scenario_food_yield_modifier_until.push_back(regions.scenario_food_yield_modifier_until_present.back()
+            ? source.integer(modifier_until) : 0);
+        uint64_t input_turn = UINT64_MAX;
+        double input_factor = 1;
+        Row crop_inputs = attribute(tile, "crop_inputs");
+        if (crop_inputs != missing && !source.is_null(crop_inputs)) {
+            Row turn = dictionary_find(crop_inputs, "turn");
+            if (turn != missing) {
+                input_turn = source.integer(turn);
+                Row factor = dictionary_find(crop_inputs, "factor");
+                if (factor != missing) input_factor = source.numeric(factor);
+            }
+        }
+        regions.crop_input_turn.push_back(input_turn);
+        regions.crop_input_factor.push_back(input_factor);
         regions.agricultural_area.push_back(region_number("agricultural_area", 0));
         Row max_agents = attribute(tile, "max_agents");
         regions.max_agents_present.push_back(max_agents != missing && !source.is_null(max_agents));
