@@ -8,10 +8,12 @@
 
 namespace coc {
 class MarketSales;
+class WorkAllocation;
 // Pre-market loan service, working cash and savings for one region.
 void prepare_market_finance(World& world, BankSettlement& banks, const ActorOrder& order,
                             const Households& households, const Nutrition& nutrition,
-                            const Consumption& consumption, Row region, uint64_t turn,
+                            const Consumption& consumption, const WorkAllocation& work,
+                            Row region, uint64_t turn,
                             double cost_of_living, RecordWriter* evidence = nullptr,
                             MarketResults* results = nullptr, const MarketSales* sales = nullptr);
 }

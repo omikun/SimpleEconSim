@@ -22,6 +22,7 @@ WorkAllocation::WorkAllocation(const World& world) {
     farm_operators.resize(workday.size());
     for (Row actor = 0; actor < world.actors.ids.size(); ++actor) {
         actors_by_id.emplace(world.actors.ids[actor], actor);
+        actor_regions.push_back(world.actors.regions[actor]);
         Row object = world.actors.objects[actor];
         human.push_back(world.actors.alive[actor] && !world.flag(object, "is_corporation") && !world.flag(object, "is_government"));
         child.push_back(world.flag(object, "is_native_child"));
@@ -48,8 +49,34 @@ WorkAllocation::WorkAllocation(const World& world) {
     available.resize(human.size()); engineering.resize(human.size());
     main_work.resize(human.size()); used.resize(human.size()); assign_main.resize(human.size());
     farm_assignments.resize(human.size());
+    saved_allocation_turns.resize(rows.size(), UINT64_MAX);
+    saved_main_work.resize(human.size());
+    for (Row region = 0; region < rows.size(); ++region) {
+        Row allocation = world.attribute(world.regions.objects[region], "work_allocations");
+        if (allocation == missing || source.is_null(allocation)) continue;
+        Row clock = world.dictionary_find(allocation, "turn");
+        if (clock == missing || source.numeric(clock) < 0) continue;
+        saved_allocation_turns[region] = source.integer(clock);
+        Row people = world.dictionary_find(allocation, "people");
+        if (people == missing || source.is_null(people)) continue;
+        Row entries = source.field(world.resolve(people), "items");
+        for (uint32_t i = 0; i < source.nodes[entries].count; ++i) {
+            Row pair = source.child(entries, i);
+            auto actor = actors_by_id.find(source.integer(source.child(pair, 0)));
+            if (actor == actors_by_id.end() || world.actors.regions[actor->second] != region) continue;
+            Row activities = world.dictionary_find(source.child(pair, 1), "activities");
+            Row main = world.dictionary_find(activities, "main");
+            saved_main_work[actor->second] = main == missing || source.is_null(main) ? 0 : source.numeric(main);
+        }
+    }
     for (Row region = 0; region < rows.size(); ++region)
         rows[region].reserve(world.regions.actor_offsets[region + 1] - world.regions.actor_offsets[region]);
+}
+double WorkAllocation::forecast_main_hours(Row actor, uint64_t turn) const {
+    Row region = actor_regions.at(actor);
+    if (prepared_turns[region] == turn) return assign_main[actor] ? main_work[actor] : 0;
+    if (saved_allocation_turns[region] == turn) return saved_main_work[actor];
+    return 1;
 }
 double WorkAllocation::farm_hours(Row region, std::string_view farm_id) const {
     double total = 0;

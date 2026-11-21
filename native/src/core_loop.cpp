@@ -188,7 +188,7 @@ void CoreLoop::step(RecordWriter& evidence) {
             histories.begin_region(world, banks, order, region);
             if (meal_market_preview) {
                 if (group.province == missing) pay_deposit_interest(region);
-                prepare_market_finance(world, banks, order, households, nutrition, consumption, region, turn,
+                prepare_market_finance(world, banks, order, households, nutrition, consumption, work, region, turn,
                                        opening.costs[region], &evidence, &market_results, &market_sales);
                 wealth.refresh_loan_principles(world, region);
                 market_price = std::make_unique<WorldMarketPrice>(world, region, "food");

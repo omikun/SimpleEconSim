@@ -1,6 +1,7 @@
 #include "market_finance.hpp"
 #include "farm_opening.hpp"
 #include "opening.hpp"
+#include "work_allocation.hpp"
 #include <fstream>
 #include <iomanip>
 #include <iostream>
@@ -17,7 +18,9 @@ int main(int argc, char** argv) {
     coc::Nutrition nutrition(world); coc::Consumption consumption(world);
     for (const auto& need : opening.dependent_needs) nutrition.set_need(need.first, need.second);
     coc::Funds funds(world); coc::BankSettlement banks(world, funds);
-    coc::prepare_market_finance(world, banks, order, households, nutrition, consumption, region, 1, opening.costs[region]);
+    coc::WorkAllocation work(world);
+    coc::prepare_market_finance(world, banks, order, households, nutrition, consumption, work,
+                                region, 1, opening.costs[region]);
     banks.save(world); funds.save();
     auto bank = world.bank_objects[world.regions.banks[region]];
     std::cout << std::setprecision(17) << "B " << world.source.numeric(world.field(bank, "total_liabilities")) << ' '
