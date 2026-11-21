@@ -2,6 +2,7 @@
 #include "market_credit.hpp"
 #include "market_outlook.hpp"
 #include "gameplay_schema.hpp"
+#include "work_allocation.hpp"
 #include <algorithm>
 #include <cmath>
 #include <stdexcept>
@@ -33,7 +34,8 @@ double price(const World& world, const std::unordered_map<std::string, Row>& all
 }
 void prepare_market_finance(World& world, BankSettlement& banks, const ActorOrder& order,
                             const Households& households, const Nutrition& nutrition,
-                            const Consumption& consumption, Row region, uint64_t turn,
+                            const Consumption& consumption, const WorkAllocation& work,
+                            Row region, uint64_t turn,
                             double cost_of_living, RecordWriter* evidence, MarketResults* results,
                             const MarketSales* sales) {
     Row tile = world.regions.objects.at(region), bank = world.regions.banks.at(region);
@@ -50,7 +52,7 @@ void prepare_market_finance(World& world, BankSettlement& banks, const ActorOrde
         MarketOutlook outlook{false, false, 0};
         if (!world.flag(object, "is_government") && used >= int(max_unprofitable_borrow_turns) &&
             !(recent.first && recent.second > 1e-9))
-            outlook = household_credit_outlook(world, banks, households, nutrition, actor, turn, food, sales);
+            outlook = household_credit_outlook(world, banks, households, nutrition, work, actor, turn, food, sales);
         MarketCreditInputs assessment{banks.lending_capacity(bank), recent.second, outlook.value,
             world.source.numeric(world.field(world.bank_objects[bank], "interest_rate")), used,
             int(max_unprofitable_borrow_turns), world.actors.alive[actor] != 0,

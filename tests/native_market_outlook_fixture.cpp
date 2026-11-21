@@ -1,4 +1,5 @@
 #include "market_outlook.hpp"
+#include "work_allocation.hpp"
 #include <fstream>
 #include <iomanip>
 #include <iostream>
@@ -15,6 +16,7 @@ int main(int argc, char** argv) {
     coc::Households households(world); households.prepare(world, turn);
     coc::Nutrition nutrition(world); coc::Funds funds(world); coc::BankSettlement banks(world, funds);
     coc::MarketSales sales(world);
-    auto value = coc::household_credit_outlook(world, banks, households, nutrition, actor, turn, 1, &sales);
+    coc::WorkAllocation work(world);
+    auto value = coc::household_credit_outlook(world, banks, households, nutrition, work, actor, turn, 1, &sales);
     std::cout << std::setprecision(17) << value.available << ' ' << value.known << ' ' << value.value << '\n';
 }

@@ -1,5 +1,6 @@
 #include "market_outlook.hpp"
 #include "ordered_arithmetic.hpp"
+#include "work_allocation.hpp"
 #include <algorithm>
 #include <cmath>
 #include <string_view>
@@ -22,15 +23,6 @@ Row keyed_good(const World& world, Row dictionary, std::string_view name) {
         if (world.source.nodes[key].tag != 'o') continue;
         Row label = world.source.find(key, "name");
         if (label != missing && world.source.string(label) == name) return world.source.child(pair, 1);
-    }
-    return missing;
-}
-Row keyed_integer(const World& world, Row dictionary, uint64_t key) {
-    if (dictionary == missing || world.source.is_null(dictionary)) return missing;
-    Row items = world.source.field(world.resolve(dictionary), "items");
-    for (uint32_t i = 0; i < world.source.nodes[items].count; ++i) {
-        Row pair = world.source.child(items, i), candidate = world.source.child(pair, 0);
-        if (world.source.numeric(candidate) == double(key)) return world.source.child(pair, 1);
     }
     return missing;
 }
@@ -72,6 +64,7 @@ double access(const World& world, Row region, Row actor, std::string_view resour
 }
 MarketOutlook household_credit_outlook(World& world, const BankSettlement& banks,
                                        const Households& households, const Nutrition& nutrition,
+                                       const WorkAllocation& work,
                                        Row actor, uint64_t turn, double food_price, const MarketSales* sales) {
     Row object = world.actors.objects.at(actor), region = world.actors.regions[actor];
     if (world.flag(object, "is_corporation")) return {false, false, 0};
@@ -173,22 +166,9 @@ MarketOutlook household_credit_outlook(World& world, const BankSettlement& banks
     if (good == "wool" && (text(world, tile, "farming_regime").empty() || text(world, tile, "farming_regime") == "rotation")) terrain *= 1.35;
     double tenure = std::max(0.0, double(turn) - number(world, object, "last_career_switch"));
     double units = recipe_number(world, recipe, "production") * terrain * (1 + std::min(.20, .02 * tenure));
-    // Match main_work(..., default=1): use a current saved allocation when one
-    // exists, and otherwise assume the producer can devote a full shift.
-    double work = 1;
-    Row allocation = world.attribute(tile, "work_allocations");
-    if (allocation != missing && !world.source.is_null(allocation)) {
-        Row clock = world.dictionary_find(allocation, "turn");
-        if (clock != missing && world.source.numeric(clock) == double(turn)) {
-            Row people = world.dictionary_find(allocation, "people");
-            Row person = keyed_integer(world, people, world.actors.ids[actor]);
-            Row activities = world.dictionary_find(person, "activities");
-            Row main = world.dictionary_find(activities, "main");
-            work = main == missing || world.source.is_null(main) ? 0 : world.source.numeric(main);
-        }
-    }
+    double work_hours = work.forecast_main_hours(actor, turn);
     double inventory = world.actors.inventory[world.actors.inventory_offsets[actor] + good_id];
-    double probability = work * std::max(0.0, 1 - inventory / std::max(1.0, recipe_number(world, recipe, "maxinv", 1)));
+    double probability = work_hours * std::max(0.0, 1 - inventory / std::max(1.0, recipe_number(world, recipe, "maxinv", 1)));
     units = std::nearbyint(units) * probability;
     double materials = inputs * probability;
     Row input_recipe = keyed_good(world, recipes, input_name);
