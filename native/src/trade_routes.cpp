@@ -864,7 +864,6 @@ void TradeRoutes::post_exports(Row region_index, uint64_t turn, MarketResults* r
             }
             if (route == missing) continue;
             Row exports = items(world, field_or_attribute(world, trader, "inventory_export"));
-            Row costs = items(world, field_or_attribute(world, trader, "cost_basis"));
             if (exports == missing) continue;
             Row pending_ref = field_or_attribute(world, route, "pending");
             if (pending_ref == missing || world.source.is_null(pending_ref)) {
@@ -877,16 +876,17 @@ void TradeRoutes::post_exports(Row region_index, uint64_t turn, MarketResults* r
                 std::string good_name(text_or_empty(world, good_property(world, good, "name")));
                 if (good_name.empty() || good_name == "none" || good_name == "gov" || good_name == "transport") continue;
                 uint64_t index = world.source.integer(good_property(world, good, "value"));
-                if (index >= world.source.nodes[exports].count) continue;
+                if (index >= world.actors.inventory_offsets[actor + 1] - world.actors.inventory_offsets[actor]) continue;
                 Row cell = world.source.child(exports, index);
-                int64_t quantity = static_cast<int64_t>(world.source.numeric(cell));
+                double& export_stock = world.actors.inventory_export[world.actors.inventory_offsets[actor] + index];
+                int64_t quantity = static_cast<int64_t>(export_stock);
                 if (quantity <= 0) continue;
                 auto remove_export_stock = [&](int64_t units) {
+                    export_stock -= units;
                     if (world.source.nodes[cell].tag == 'i') {
-                        auto stock = static_cast<int64_t>(world.source.integer(cell));
-                        world.source.set_integer(cell, stock - units);
+                        world.source.set_integer(cell, static_cast<int64_t>(export_stock));
                     } else {
-                        world.source.set_number(cell, world.source.numeric(cell) - units);
+                        world.source.set_number(cell, export_stock);
                     }
                 };
                 int64_t permitted_quantity = charter_export_quantity(world, region, trader, index, quantity, turn);
@@ -914,8 +914,7 @@ void TradeRoutes::post_exports(Row region_index, uint64_t turn, MarketResults* r
                 Row shipment_id = world.source.add_text(std::string(text_or_empty(world, route_name)) + ":" + std::to_string(next_id));
                 world.set_attribute(route, "_next_shipment_id", world.source.add_integer(static_cast<int64_t>(next_id + 1)));
                 remove_export_stock(export_quantity);
-                double unit_cost = costs != missing && index < world.source.nodes[costs].count ?
-                    world.source.numeric(world.source.child(costs, index)) : 0;
+                double unit_cost = world.actors.cost_basis[world.actors.inventory_offsets[actor] + index];
                 Row departure_cost = world.source.add_number(unit_cost);
                 AcquisitionBatch acquisition_batch = take_acquisitions(trader, good_name, export_quantity);
                 std::string_view cost_status = unit_cost > 0 ? "trader_cost_basis" : "unknown_cost_basis";

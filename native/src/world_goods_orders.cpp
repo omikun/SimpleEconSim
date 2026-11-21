@@ -52,11 +52,9 @@ GoodsOrderInputs WorldGoodsOrders::inputs(const World& world, const Consumption&
     std::string input_name = name_of(world, input);
     double cost = 0;
     auto input_id = goods.find(input_name);
-    if (input_id != goods.end()) {
-        Row costs = world.source.field(world.resolve(world.field(object, "cost_basis")), "items");
-        if (input_id->second < world.source.nodes[costs].count)
-            cost = world.source.numeric(world.source.child(costs, input_id->second));
-    }
+    if (input_id != goods.end() && input_id->second < world.actors.inventory_offsets[actor + 1] -
+            world.actors.inventory_offsets[actor])
+        cost = world.actors.cost_basis[world.actors.inventory_offsets[actor] + input_id->second];
     Row employee_list = world.source.field(world.resolve(world.field(object, "employees")), "items");
     Row wage = world.attribute(object, "wage");
     auto kind = good == "wood" ? MarketGoodKind::Wood : good == "furniture" ? MarketGoodKind::Furniture : MarketGoodKind::Other;
