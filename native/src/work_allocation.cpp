@@ -49,6 +49,9 @@ WorkAllocation::WorkAllocation(const World& world) {
     for (Row region = 0; region < rows.size(); ++region)
         rows[region].reserve(world.regions.actor_offsets[region + 1] - world.regions.actor_offsets[region]);
 }
+bool WorkAllocation::withholds_work(const World& world, Row actor) const {
+    return world.actor_work_withheld(actor) || pollution_withheld.at(actor);
+}
 void WorkAllocation::append_actor(const World& world, Row actor) {
     if (actor != human.size()) throw std::runtime_error("Work allocation actors must append in slot order");
     actors_by_id.emplace(world.actors.ids[actor], actor);
@@ -56,7 +59,7 @@ void WorkAllocation::append_actor(const World& world, Row actor) {
     Row object = world.actors.objects[actor];
     human.push_back(world.actors.alive[actor] && !world.flag(object, "is_corporation") && !world.flag(object, "is_government"));
     excluded.push_back(world.flag(object, "military_unit_id") || world.flag(object, "in_workhouse"));
-    withheld.push_back(world.actor_work_withheld(actor));
+    pollution_withheld.push_back(false);
     birth.push_back(scalar(world, object, "birth_round"));
     founding_age.push_back(scalar(world, object, "founding_age_offset"));
     health.push_back(scalar(world, object, "health_attrition"));
@@ -72,7 +75,7 @@ void WorkAllocation::append_actor(const World& world, Row actor) {
     if (pollution != missing) {
         Row items = world.source.field(world.resolve(pollution), "items");
         for (uint32_t i = 0; i < world.source.nodes[items].count; ++i)
-            if (world.source.integer(world.source.child(items, i)) == world.actors.ids[actor]) withheld.back() = true;
+            if (world.source.integer(world.source.child(items, i)) == world.actors.ids[actor]) pollution_withheld.back() = true;
     }
     available.push_back(0);
     engineering.push_back(0);
@@ -177,7 +180,7 @@ void WorkAllocation::prepare(World& world, Funds& funds, const Nutrition& nutrit
         }
     }
     for (Row actor : eligible) {
-        if (withheld[actor]) continue;
+        if (withholds_work(world, actor)) continue;
         for (auto& farm : needs) {
             const bool operates = farm.operator_row == actor ||
                 (farm.employer_row != missing && world.actors.employers[actor] == farm.employer_row);
@@ -241,7 +244,7 @@ void WorkAllocation::prepare(World& world, Funds& funds, const Nutrition& nutrit
         double remaining = std::min(offer.quantity, std::max(0.0, farm.requested - farm.supplied));
         for (Row actor : eligible) {
             if (remaining <= 0) break;
-            if (world.actors.employers[actor] != missing || withheld[actor]) continue;
+            if (world.actors.employers[actor] != missing || withholds_work(world, actor)) continue;
             const double supplied = std::min(remaining, std::max(0.0, available[actor] - used[actor]));
             if (supplied <= 0) continue;
             remaining -= supplied;
@@ -274,7 +277,7 @@ void WorkAllocation::prepare(World& world, Funds& funds, const Nutrition& nutrit
         bool food = food_profession[actor];
         if (world.actors.employers[actor] == missing && world.has_actor_role(actor, NativeChildRole) && !has_primary[actor]
                 && !occupation.entered_primary(actor)) food = false;
-        assign_main[actor] = !food && !withheld[actor];
+        assign_main[actor] = !food && !withholds_work(world, actor);
         main_work[actor] = assign_main[actor]
             ? std::max(0.0, available[actor] - used[actor]) : 0;
         used[actor] += main_work[actor];
