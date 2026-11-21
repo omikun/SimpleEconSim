@@ -4,14 +4,21 @@ namespace coc {
 Funds::Funds(World& state) : world(state) {
     accounts.reserve(world.actors.ids.size());
     by_object.reserve(world.actors.ids.size());
+    actor_account_by_object.resize(world.source.nodes.size(), missing);
     for (Row actor = 0; actor < world.actors.ids.size(); ++actor) {
         Row object = world.actors.objects[actor];
-        by_object.emplace(object, accounts.size());
+        Row account = accounts.size();
+        actor_account_by_object[object] = account;
+        by_object.emplace(object, account);
         accounts.push_back({object, actor, world.field(object, "cash"), missing});
     }
 }
 Row Funds::bind(Row object) {
+    if (object < actor_account_by_object.size() && actor_account_by_object[object] != missing &&
+        world.source.nodes[object].tag == 'o') return actor_account_by_object[object];
     object = world.resolve(object);
+    if (object >= actor_account_by_object.size()) actor_account_by_object.resize(world.source.nodes.size(), missing);
+    if (actor_account_by_object[object] != missing) return actor_account_by_object[object];
     auto found = by_object.find(object);
     if (found != by_object.end()) return found->second;
     Row row = accounts.size();
