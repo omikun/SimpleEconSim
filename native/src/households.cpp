@@ -59,6 +59,51 @@ Households::Households(const World& world) {
         }
     }
 }
+void Households::append_actor(const World& world, Row actor) {
+    if (actor != human.size()) throw std::runtime_error("Household actors must append in slot order");
+    const Row object = world.actors.objects.at(actor);
+    const Row region = world.actors.regions.at(actor);
+    human.push_back(world.actors.alive[actor] && !world.flag(object, "is_government")
+                    && !world.flag(object, "is_corporation"));
+    native_child.push_back(world.flag(object, "is_native_child"));
+    birth.push_back(world.source.numeric(world.field(object, "birth_round")));
+    Row parent = world.field(object, "parent");
+    Row parent_object = parent == missing || world.source.is_null(parent) ? missing : world.resolve(parent);
+    parent_objects.push_back(parent_object);
+    parents.push_back(parent_object == missing ? missing : world.actor_row(parent_object));
+    Row grandparent = parent_object == missing ? missing : world.field(parent_object, "parent");
+    grandparents.push_back(grandparent == missing || world.source.is_null(grandparent)
+        ? missing : world.resolve(grandparent));
+    group_by_person.push_back(missing);
+    leader_to_group.push_back(missing);
+    created_by_leader.push_back(UINT64_MAX);
+    if (!human.back()) return;
+
+    auto& people = sorted_people.at(region);
+    auto insertion = std::lower_bound(people.begin(), people.end(), actor,
+        [&](Row left, Row right) { return world.actors.ids[left] < world.actors.ids[right]; });
+    people.insert(insertion, actor);
+    auto& pending = newborns.at(region);
+    auto newborn = std::find_if(pending.begin(), pending.end(), [&](const Newborn& item) {
+        return world.resolve(item.reference) == object;
+    });
+    if (newborn == pending.end()) {
+        needs_initialization[region] = true;
+        return;
+    }
+    const Row guardian = newborn->guardian;
+    auto family = guardian == missing ? families[region].end()
+        : std::find_if(families[region].begin(), families[region].end(),
+            [&](const Family& item) { return item.leader == guardian; });
+    if (family == families[region].end()) {
+        families[region].push_back({actor, uint64_t(std::max(0.0, birth.back())), {actor}});
+        group_by_person[actor] = families[region].size() - 1;
+    } else {
+        family->members.push_back(actor);
+        group_by_person[actor] = size_t(family - families[region].begin());
+    }
+    pending.erase(newborn);
+}
 bool Households::child(Row actor, uint64_t turn) const { return native_child[actor] && turn - birth[actor] < 14; }
 HouseholdDemand Households::demand(const World& world, const Nutrition& nutrition,
                                    Row person, double reserve_turns) const {

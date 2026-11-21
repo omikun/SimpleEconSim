@@ -11,6 +11,7 @@ namespace coc {
 class CoreHistories {
 public:
     CoreHistories(World& world, const TurnSchedule& schedule);
+    void append_actor(const World& world, Row actor);
     void begin_region(World& world, const BankSettlement& banks, const ActorOrder& order, Row region);
     void capture_deltas(World& world, const BankSettlement& banks, Row region);
     void save(World& world) const;
