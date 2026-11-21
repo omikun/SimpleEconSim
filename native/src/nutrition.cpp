@@ -10,10 +10,6 @@ namespace {
 constexpr std::array<std::string_view, NutritionCount> names = {
     "calorie_need_kcal", "energy_reserve_kcal", "calorie_deficit_kcal",
     "calorie_surplus_kcal", "last_calories_eaten", "hungry_steps"};
-Row inventory_cell(World& world, Row actor, std::string_view wallet, uint32_t good) {
-    Row cells = world.source.field(world.resolve(world.field(actor, wallet)), "items");
-    return world.source.child(cells, good);
-}
 double rounded_appetite(double value) {
     // Both CPython round(x, 3) and the default C locale round the represented
     // binary double to the nearest decimal value, with ties to even.
@@ -53,10 +49,8 @@ void Nutrition::append_actor(World& world, Row actor) {
     const auto begin = world.actors.inventory_offsets[actor];
     if (begin + std::max(food, prepared) >= world.actors.inventory_offsets[actor + 1])
         throw std::runtime_error("Inventory shorter than goods schema");
-    foreign_cells.push_back(inventory_cell(world, object, "inventory_foreign", food));
-    export_cells.push_back(inventory_cell(world, object, "inventory_export", food));
-    foreign_food.push_back(world.source.numeric(foreign_cells.back()));
-    export_food.push_back(world.source.numeric(export_cells.back()));
+    foreign_food.push_back(world.actors.inventory_foreign[begin + food]);
+    export_food.push_back(world.actors.inventory_export[begin + food]);
     last_turn.push_back(UINT64_MAX);
     eaten_units.push_back(0);
     hunger_memory.push_back({});
@@ -112,10 +106,12 @@ const Meal* Nutrition::consume_person(World& world, Row actor, uint64_t turn) {
         foreign = std::min(desired - eaten, std::max(0.0, foreign_food[actor]));
         foreign_food[actor] = rounded_appetite(foreign_food[actor] - foreign);
         world.actors.inventory_foreign[begin + food] = foreign_food[actor];
+        world.mark_actor_trade_inventory_dirty(actor, food, false, true);
         eaten += foreign;
         exported = std::min(desired - eaten, std::max(0.0, export_food[actor]));
         export_food[actor] = rounded_appetite(export_food[actor] - exported);
         world.actors.inventory_export[begin + food] = export_food[actor];
+        world.mark_actor_trade_inventory_dirty(actor, food, true, true);
         eaten += exported;
     }
     eaten_units[actor] = eaten;
@@ -139,10 +135,6 @@ void Nutrition::save(World& world) const {
     for (Row actor = 0; actor < world.actors.ids.size(); ++actor) {
         if (!consumers[actor] || last_turn[actor] == UINT64_MAX) continue;
         for (size_t f = 1; f < NutritionCount; ++f) world.source.set_number(cells[f][actor], columns[f][actor]);
-        if (world.source.numeric(foreign_cells[actor]) != foreign_food[actor])
-            world.source.set_number(foreign_cells[actor], foreign_food[actor]);
-        if (world.source.numeric(export_cells[actor]) != export_food[actor])
-            world.source.set_number(export_cells[actor], export_food[actor]);
         Row turn = world.source.add_number(last_turn[actor]);
         world.source.set_integer(turn, last_turn[actor]);
         world.set_attribute(world.actors.objects[actor], "food_consumed_turn", turn);

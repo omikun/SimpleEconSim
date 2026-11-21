@@ -1,6 +1,7 @@
 #include "world.hpp"
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <iterator>
 #include <stdexcept>
 
@@ -316,6 +317,37 @@ void World::flush_wallets_to_graph() {
             dictionary_put(wallets, actors.wallet_currencies[currency],
                            source.add_number(actors.wallet_balances[actor][currency]));
         actors.wallet_dirty_currencies[actor].clear();
+    }
+}
+void World::mark_actor_trade_inventory_dirty(Row actor, uint32_t good, bool exported, bool floating) {
+    const Row cell = actors.inventory_offsets.at(actor) + good;
+    if (cell >= actors.inventory_offsets.at(actor + 1))
+        throw std::out_of_range("Actor trade inventory commodity outside schema");
+    auto& dirty = exported ? actors.inventory_export_dirty : actors.inventory_foreign_dirty;
+    auto& is_floating = exported ? actors.inventory_export_floating : actors.inventory_foreign_floating;
+    dirty.at(cell) = 1;
+    if (floating) is_floating.at(cell) = 1;
+}
+void World::flush_actor_trade_inventory_to_graph() {
+    for (Row actor = 0; actor < actors.ids.size(); ++actor) {
+        const Row object = actors.objects[actor];
+        const Row stock = source.field(resolve(field(object, "inventory_export")), "items");
+        const Row foreign = source.field(resolve(field(object, "inventory_foreign")), "items");
+        const Row begin = actors.inventory_offsets[actor];
+        const Row end = actors.inventory_offsets[actor + 1];
+        for (Row cell = begin; cell < end; ++cell) {
+            const Row good = cell - begin;
+            const auto write = [&](Row list, double amount, bool floating) {
+                Row value = source.child(list, good);
+                if (floating || std::floor(amount) != amount) source.set_number(value, amount);
+                else source.set_integer(value, static_cast<int64_t>(amount));
+            };
+            if (actors.inventory_export_dirty[cell])
+                write(stock, actors.inventory_export[cell], actors.inventory_export_floating[cell]);
+            if (actors.inventory_foreign_dirty[cell])
+                write(foreign, actors.inventory_foreign[cell], actors.inventory_foreign_floating[cell]);
+            actors.inventory_export_dirty[cell] = actors.inventory_foreign_dirty[cell] = 0;
+        }
     }
 }
 void World::change_transit_inventory(Row actor, uint32_t good, double amount) {
