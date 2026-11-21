@@ -11,7 +11,7 @@ CoreCloseout::CoreCloseout(World& world, const TurnSchedule& schedule) {
         if (!group.regions.empty()) {
             Row region = world.regions.objects[group.regions.front()];
             Row value = world.field(world.field(region, "_institutions"), "gov");
-            if (!source.is_null(value) && (group.province != missing || !world.flag(region, "wilderness"))) object = world.resolve(value);
+            if (!source.is_null(value) && (group.provincial || !world.regions.wilderness[group.regions.front()])) object = world.resolve(value);
         }
         if (object == missing) { group_governments.push_back(missing); continue; }
         auto inserted = by_government.emplace(object, governments.size());
@@ -33,11 +33,11 @@ CoreCloseout::CoreCloseout(World& world, const TurnSchedule& schedule) {
     // Server pair_orders use global tile order on both axes. The core profile
     // never changes territorial adjacency or dispatches new cargo.
     for (Row region : world.regions.objects) {
-        if (world.flag(region, "wilderness")) continue;
+        if (world.regions.wilderness[world.region_row(region)]) continue;
         Row neighbors = world.field(region, "neighbors");
         Row exchanges = world.field(region, "forex_desks");
         for (Row other : world.regions.objects) {
-            if (other == region || world.flag(other, "wilderness")) continue;
+            if (other == region || world.regions.wilderness[world.region_row(other)]) continue;
             std::string name(source.string(world.field(other, "name")));
             if (world.dictionary_find(neighbors, name) == missing) continue;
             Row desk = world.dictionary_find(exchanges, name);

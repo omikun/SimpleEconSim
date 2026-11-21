@@ -90,6 +90,7 @@ void Opening::advance(World& world, uint64_t current_turn) {
         costs[row] = std::max(0.1, (4 * price.food + price.wood + 0.25 * price.furniture) * price.multiplier * climate_cost);
     }
     for (size_t i = 0; i < child_rows.size(); ++i) {
+        if (!world.actors.alive[child_rows[i]]) continue;
         double age = turn - birth_turns[i];
         dependent_needs[i].second = age < 5 ? 1000 : age < 14 ? 1500 : 2000;
         world.set_attribute(world.actors.objects[child_rows[i]], "calorie_need_kcal",
@@ -134,6 +135,7 @@ void Opening::save(World& world, const std::vector<uint8_t>* active_regions, boo
              : "Balanced climatic conditions with standard seasonal variability.");
     }
     for (Row row = 0; row < world.actors.ids.size(); ++row) {
+        if (!world.actors.alive[row]) continue;
         Row object = world.actors.objects[row];
         if (!active_regions || active_regions->at(world.actors.regions[row])) {
             integer(world, object, "food_foraged", 0);
@@ -142,6 +144,7 @@ void Opening::save(World& world, const std::vector<uint8_t>* active_regions, boo
         }
     }
     for (size_t i = 0; i < child_rows.size(); ++i) {
+        if (!world.actors.alive[child_rows[i]]) continue;
         if (active_regions && !active_regions->at(world.actors.regions[child_rows[i]])) continue;
         Row object = world.actors.objects[child_rows[i]];
         number(world, object, "calorie_need_kcal", dependent_needs[i].second);

@@ -14,7 +14,6 @@ struct MealOrders {
     std::vector<MarketBuyOrder> buyers;
     std::vector<MarketSellOrder> sellers;
     std::vector<double> trader_food_targets;
-    Row first_actor = missing;
     uint32_t food_good = missing;
 };
 MealOrders generate_meal_orders(World& world, const ActorOrder& order,

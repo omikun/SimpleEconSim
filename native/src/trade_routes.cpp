@@ -774,7 +774,7 @@ void TradeRoutes::settle_away_trader_food(uint64_t turn, RecordWriter& evidence)
         for (uint32_t n = 0; n < world.source.nodes[neighbor_rows].count; ++n) {
             Row pair = world.source.child(neighbor_rows, n);
             Row destination = world.resolve(world.source.child(pair, 1));
-            if (world.flag(destination, "wilderness")) continue;
+            if (world.regions.wilderness[world.region_row(destination)]) continue;
             Row destination_name = world.attribute(destination, "name");
             Row desk = desks == missing || world.source.is_null(desks) ? missing :
                 world.dictionary_find(desks, text_or_empty(world, destination_name));

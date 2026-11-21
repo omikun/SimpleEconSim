@@ -17,10 +17,13 @@ void ActorTurnTrace::append_actor(Row actor) {
 }
 void ActorTurnTrace::begin(World& world, const BankSettlement& banks,
                            const Nutrition& nutrition, uint64_t) {
+    active_at_begin.assign(world.actors.ids.size(), 0);
+    for (Row actor : world.regions.actor_roster) active_at_begin[actor] = 1;
     std::vector<Row> actor_order(world.actors.ids.size());
     for (Row actor = 0; actor < actor_order.size(); ++actor) actor_order[actor] = actor;
     std::sort(actor_order.begin(), actor_order.end(), [&](Row a, Row b) { return world.actors.ids[a] < world.actors.ids[b]; });
     for (Row actor : actor_order) {
+        if (!active_at_begin[actor]) continue;
         Row region = world.actors.regions[actor];
         Row debt = world.attribute(world.actors.objects[actor], "company_debt");
         opening[actor] = {world.actors.cash[actor], banks.deposit_balance(world.regions.banks[region], world.actors.objects[actor]),
@@ -39,6 +42,7 @@ void ActorTurnTrace::save(World& world, const BankSettlement& banks,
         return world.actors.ids[a] < world.actors.ids[b];
     });
     for (Row actor : actor_order) {
+        if (actor >= active_at_begin.size() || !active_at_begin[actor]) continue;
         Row object = world.actors.objects[actor], region = world.actors.regions[actor];
         const auto& start = opening[actor];
         double food = nutrition.food_units(world,actor);

@@ -32,24 +32,14 @@ PhaseResult run_phase(World& world, std::string_view name, uint32_t iterations,
         result.engine_rebuild_seconds += std::chrono::duration<double>(
             std::chrono::steady_clock::now() - rebuild_start).count();
         result.engine_rebuilds = 1;
-        uint64_t completed_random_words = 0;
         auto start = std::chrono::steady_clock::now();
         for (uint32_t i = 0; i < iterations; ++i) {
             engine->step(output);
-            if (world.actor_table_dirty) {
-                engine->save();
-                completed_random_words += engine->random_words();
-                world.rebuild_index();
-                rebuild_start = std::chrono::steady_clock::now();
-                engine = std::make_unique<CoreLoop>(world, name == "meal-market-preview");
-                result.engine_rebuild_seconds += std::chrono::duration<double>(
-                    std::chrono::steady_clock::now() - rebuild_start).count();
-                ++result.engine_rebuilds;
-            }
+            if (world.actor_table_dirty) engine->sync_actor_changes();
             if (save_interval && (i + 1) % save_interval == 0) engine->save();
         }
         engine->save();
-        result.random_words = completed_random_words + engine->random_words();
+        result.random_words = engine->random_words();
         output.close();
         result.seconds = std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count();
     } else if (name == "meals") {

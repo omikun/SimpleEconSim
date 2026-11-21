@@ -18,6 +18,9 @@ Row integer(World& world, uint64_t value) {
 Water::Water(World& world) {
     const auto& source = world.source;
     for (Row object : world.regions.objects) {
+        Row allocation_turn = world.attribute(object, "water_allocation_turn");
+        if (allocation_turn != missing && !source.is_null(allocation_turn))
+            turn = std::max(turn, uint64_t(std::max<int64_t>(0, source.integer(allocation_turn))));
         Region region{};
         region.object = object;
         region.seeded = world.flag(object, "water_rights_initialized");

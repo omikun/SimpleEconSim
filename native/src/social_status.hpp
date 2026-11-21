@@ -9,6 +9,7 @@ public:
     void append_actor(const World& world, Row actor);
     void update(const World& world, Row region);
     void mark_trader_exited(Row actor) { flags.at(actor) &= ~Trader; }
+    void mark_trader_entered(Row actor) { flags.at(actor) |= Trader; }
     void save(World& world) const;
     Row distribution(World& world, const ActorOrder& order, Row region) const;
     std::string_view update_newborn(World& world, Row region, Row newborn) const;

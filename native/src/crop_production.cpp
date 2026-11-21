@@ -215,6 +215,10 @@ CropProduction::CropProduction(World& world) {
         actor_rows.emplace(world.actors.ids[actor], actor);
 }
 
+void CropProduction::append_actor(const World& world, Row actor) {
+    actor_rows[world.actors.ids.at(actor)] = actor;
+}
+
 void CropProduction::begin_region(World& world, const FarmOpening& opening, const Water& water,
                                   Row region, uint64_t turn) {
     std::string context = "region object";

@@ -12,10 +12,10 @@ public:
     void ensure_operations(World& world, uint64_t turn);
     void initialize(World& world, uint64_t turn, const Water& water);
     void save(World& world);
+    void append_actor_state(World& world);
     bool can_operate(const World& world, Row actor, Row region, std::string_view plot_id) const;
     bool initialized = false;
 private:
-    void append_actor_state(World& world);
     struct Plot {
         Row object, region;
         std::string id, tenure;

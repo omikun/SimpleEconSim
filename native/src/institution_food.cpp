@@ -412,7 +412,8 @@ void InstitutionFood::enforce_storage(World& world, const Households& households
         }
     }
     const Row begin = world.regions.actor_offsets[row], end = world.regions.actor_offsets[row + 1];
-    for (Row actor = begin; actor < end; ++actor) {
+    for (Row position = begin; position < end; ++position) {
+        const Row actor = world.regions.actor_roster[position];
         Row object = world.actors.objects[actor];
         bool trader = world.flag(object, "is_trader"), government = world.flag(object, "is_government");
         bool corporation = world.flag(object, "is_corporation");

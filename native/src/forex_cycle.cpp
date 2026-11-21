@@ -33,6 +33,13 @@ ForexCycle::ForexCycle(World& state, const ActorOrder& order) : world(state), ac
     }
 }
 
+void ForexCycle::append_actor(Row actor) {
+    const Row object = world.actors.objects.at(actor);
+    if (actor_row_by_object.size() < world.source.nodes.size())
+        actor_row_by_object.resize(world.source.nodes.size(), missing);
+    actor_row_by_object[object] = actor;
+}
+
 Row ForexCycle::actor_row(Row object) const {
     object = world.resolve(object);
     return object < actor_row_by_object.size() ? actor_row_by_object[object] : missing;

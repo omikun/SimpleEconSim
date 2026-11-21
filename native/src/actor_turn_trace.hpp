@@ -17,6 +17,7 @@ public:
 private:
     struct Start { double cash, deposit, food, company_debt, hunger, reserve; };
     std::vector<Start> opening;
+    std::vector<uint8_t> active_at_begin;
     std::vector<Row> outputs;
 };
 }

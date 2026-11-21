@@ -10,6 +10,7 @@ namespace coc {
 class CropProduction {
 public:
     explicit CropProduction(World& world);
+    void append_actor(const World& world, Row actor);
     void begin_region(World& world, const FarmOpening& farms, const Water& water,
                       Row region, uint64_t turn);
     void produce_region(World& world, const Water& water,

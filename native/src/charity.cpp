@@ -53,6 +53,11 @@ void Charity::append_actor(const World& world, Row actor) {
     Row earnings = world.attribute(object, "retained_earnings");
     retained.push_back(earnings == missing ? 0 : world.source.numeric(earnings));
 }
+void Charity::set_trader(const World& world, Row actor, bool value) {
+    eligible.at(actor) = !corporate.at(actor) && !value
+        && !world.flag(world.actors.objects.at(actor), "is_government")
+        && world.actors.alive.at(actor);
+}
 void Charity::collect(World& world, BankSettlement& banks, Wealth& wealth, Nutrition& nutrition,
                        const ActorOrder& order, const InstitutionFood& food, size_t group, uint64_t turn) {
     auto& institution = institutions.at(group);
