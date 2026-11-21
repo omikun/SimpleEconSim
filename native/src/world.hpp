@@ -5,6 +5,10 @@
 
 namespace coc {
 struct Actors {
+    struct ParkedCargo {
+        Row region = missing;
+        std::vector<double> goods;
+    };
     std::vector<uint64_t> ids;
     std::vector<Row> objects;
     std::vector<Row> regions;
@@ -17,6 +21,7 @@ struct Actors {
     std::vector<std::vector<double>> wallet_balances;
     std::vector<std::string> wallet_currencies;
     std::unordered_map<std::string, Row> wallet_currency_rows;
+    std::vector<std::vector<ParkedCargo>> parked_cargo;
 };
 struct Regions {
     std::vector<Row> objects;
@@ -45,8 +50,13 @@ public:
     Row object_of_type(std::string_view type) const;
     Row actor_object(uint64_t id) const;
     Row actor_row(Row object) const;
+    Row region_row(Row object) const;
     double wallet_balance(Row actor, std::string_view currency) const;
     void set_wallet_balance(Row actor, std::string_view currency, double amount);
+    double parked_inventory(Row actor, Row region, uint32_t good) const;
+    bool has_parked_inventory(Row actor, Row region) const;
+    void set_parked_inventory(Row actor, Row region, uint32_t good, double amount);
+    void erase_parked_region(Row actor, Row region);
     Row new_list(const std::vector<Row>& values);
     Row new_dictionary();
     Row new_dictionary(const std::vector<std::pair<Row, Row>>& entries);
@@ -64,6 +74,7 @@ public:
 private:
     std::vector<Row> objects;
     std::vector<Row> actor_rows_by_object;
+    std::vector<Row> region_rows_by_object;
     std::unordered_map<uint64_t, Row> actor_objects_by_id;
     mutable Row random_cache_object = missing;
     mutable bool random_cache_lookup_done = false;

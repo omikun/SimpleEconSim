@@ -223,15 +223,9 @@ std::vector<MarketSellOrder> delivered_import_orders(const World& world, const A
                     if (stock > 0) pools.push_back({stock, false});
                 }
             }
-            Row parked_map = value(world, trader, "parked_foreign");
-            if (parked_map != missing && !world.source.is_null(parked_map)) {
-                Row bucket = world.dictionary_find(parked_map, destination_text);
-                Row parked_items = bucket == missing ? missing : sequence(world, bucket);
-                if (parked_items != missing && good < world.source.nodes[parked_items].count) {
-                    int64_t stock = static_cast<int64_t>(world.source.numeric(world.source.child(parked_items, good)));
-                    if (stock > 0) pools.push_back({stock, true});
-                }
-            }
+            int64_t parked_stock = static_cast<int64_t>(world.parked_inventory(
+                actor, world.region_row(destination), good));
+            if (parked_stock > 0) pools.push_back({parked_stock, true});
             if (pools.empty()) continue;
             Row lots = sequence(world, value(world, trader, "import_lots"));
             for (const auto& pool : pools) {
