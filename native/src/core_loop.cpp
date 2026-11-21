@@ -444,6 +444,7 @@ void CoreLoop::save() {
     households.save(world, order);
     charity.save(world);
     occupation.save(world);
+    world.flush_actor_primary_livelihood_to_graph();
     social.save(world);
     histories.save(world);
     nutrition.save(world);

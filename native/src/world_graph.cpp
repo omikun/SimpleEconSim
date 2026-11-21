@@ -569,6 +569,11 @@ void World::set_attribute(Row object, std::string_view name, Row value) {
         actors.social_class_dirty[actor] = 1;
         return;
     }
+    if (actor != missing && name == "primary_livelihood") {
+        actors.has_primary_livelihood[actor] = value != missing && !source.is_null(value);
+        actors.primary_livelihood_dirty[actor] = 1;
+        return;
+    }
     if (actor != missing && name == "employer") {
         Row employer = missing;
         if (!source.is_null(value)) {
@@ -683,6 +688,15 @@ void World::flush_actor_social_classes_to_graph() {
         else
             write_attribute(*this, actors.objects[actor], "social_class", source.add_null());
         actors.social_class_dirty[actor] = 0;
+    }
+}
+void World::flush_actor_primary_livelihood_to_graph() {
+    for (Row actor = 0; actor < actors.primary_livelihood_dirty.size(); ++actor) {
+        if (!actors.primary_livelihood_dirty[actor]) continue;
+        const Row value = actors.has_primary_livelihood[actor]
+            ? field(actors.objects[actor], "output") : source.add_null();
+        write_attribute(*this, actors.objects[actor], "primary_livelihood", value);
+        actors.primary_livelihood_dirty[actor] = 0;
     }
 }
 }

@@ -40,6 +40,7 @@ struct Actors {
     std::vector<uint8_t> alive;
     std::vector<uint8_t> military;
     std::vector<uint8_t> company_owned;
+    std::vector<uint8_t> has_primary_livelihood, primary_livelihood_dirty;
     std::vector<uint8_t> business_closed, in_workhouse;
     std::vector<uint8_t> work_withheld;
     // Role and lifecycle flags are authoritative here between import/export.
@@ -122,6 +123,7 @@ public:
     void flush_actor_work_fatigue_to_graph();
     void flush_actor_remaining_cash_to_graph();
     void flush_actor_social_classes_to_graph();
+    void flush_actor_primary_livelihood_to_graph();
     void flush_wallets_to_graph();
     void flush_actor_trade_inventory_to_graph();
     void mark_actor_trade_inventory_dirty(Row actor, uint32_t good, bool exported, bool floating = false);

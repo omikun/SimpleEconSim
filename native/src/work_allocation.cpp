@@ -56,7 +56,7 @@ void WorkAllocation::append_actor(const World& world, Row actor) {
     human.push_back(world.actors.alive[actor] && !world.flag(object, "is_corporation") && !world.flag(object, "is_government"));
     excluded.push_back(world.flag(object, "military_unit_id") || world.flag(object, "in_workhouse"));
     pollution_withheld.push_back(false);
-    has_primary.push_back(!world.source.is_null(world.field(object, "primary_livelihood")));
+    has_primary.push_back(world.actors.has_primary_livelihood[actor]);
     Row employer = world.actors.employers[actor];
     Row producer = employer == missing ? actor : employer;
     food_profession.push_back(world.actor_output(producer) == world.commodity_id("food"));

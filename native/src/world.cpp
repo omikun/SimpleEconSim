@@ -195,6 +195,9 @@ Row World::append_actor_columns(Row region, Row person) {
     actors.military.push_back(flag(person, "military_unit_id"));
     const Row company = attribute(person, "company_owned");
     actors.company_owned.push_back(company != missing && !source.is_null(company));
+    const Row livelihood = field(person, "primary_livelihood");
+    actors.has_primary_livelihood.push_back(livelihood != missing && !source.is_null(livelihood));
+    actors.primary_livelihood_dirty.push_back(0);
     actors.business_closed.push_back(flag(person, "business_closed"));
     actors.in_workhouse.push_back(flag(person, "in_workhouse"));
     actors.work_withheld.push_back(flag(person, "is_striking") || flag(person, "in_revolt"));
