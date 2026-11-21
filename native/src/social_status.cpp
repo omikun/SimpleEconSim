@@ -42,8 +42,10 @@ ActorSocialClass SocialStatus::classify(const World& world, Row region, Row pers
     if (world.flag(person, "is_corporation")) {
         return world.employee_count(world.actor_row(person)) ? IndustrialistClass : ArtisanClass;
     }
-    Row company = world.attribute(person, "company_owned");
-    if (company != missing && !world.source.is_null(company)) return IndustrialistClass;
+    const Row actor = world.actor_row(person);
+    const Row company = actor == missing ? world.attribute(person, "company_owned") : missing;
+    if (actor != missing ? world.actors.company_owned[actor]
+                         : company != missing && !world.source.is_null(company)) return IndustrialistClass;
     if (world.employer_slot(person) != missing) return WorkerClass;
     if (world.flag(person, "is_trader")) return ArtisanClass;
     Row plot = world.attribute(person, "assigned_plot_id");

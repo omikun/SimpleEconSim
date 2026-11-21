@@ -39,6 +39,7 @@ struct Actors {
     std::vector<uint8_t> social_classes, social_class_dirty;
     std::vector<uint8_t> alive;
     std::vector<uint8_t> military;
+    std::vector<uint8_t> company_owned;
     std::vector<uint8_t> business_closed, in_workhouse;
     std::vector<uint8_t> work_withheld;
     // Role and lifecycle flags are authoritative here between import/export.
