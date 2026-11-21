@@ -40,8 +40,12 @@ BankSettlement::BankSettlement(World& world, Funds& accounts) : funds(accounts) 
             Row pair = source.child(deposits, i);
             balances.emplace(world.resolve(source.child(pair, 0)), source.numeric(source.child(pair, 1)));
         }
+        bank.deposit_by_object.reserve(source.nodes[keys].count);
         for (uint32_t i = 0; i < source.nodes[keys].count; ++i) {
             Row person = world.resolve(source.child(keys, i));
+            size_t index = bank.deposits.size();
+            if (!bank.deposit_by_object.emplace(person, index).second)
+                throw std::runtime_error("Duplicate bank deposit account");
             bank.deposits.push_back({funds.bind(person), person, source.integer(world.field(person, "id")), balances.at(person)});
         }
         for (Row region = 0; region < world.regions.objects.size(); ++region) {
@@ -106,13 +110,19 @@ void BankSettlement::settle_interest(World& world, Row row, const std::vector<Ro
 }
 BankSettlement::Deposit& BankSettlement::account(World& world, Row bank, Row object) {
     object = world.resolve(object);
-    for (auto& value : banks.at(bank).deposits) if (value.object == object) return value;
-    banks[bank].deposits.push_back({funds.bind(object), object, world.source.integer(world.field(object, "id")), 0});
-    return banks[bank].deposits.back();
+    auto& accounts = banks.at(bank);
+    auto found = accounts.deposit_by_object.find(object);
+    if (found != accounts.deposit_by_object.end()) return accounts.deposits[found->second];
+    size_t index = accounts.deposits.size();
+    accounts.deposit_by_object.emplace(object, index);
+    accounts.deposits.push_back({funds.bind(object), object, world.source.integer(world.field(object, "id")), 0});
+    return accounts.deposits[index];
 }
 double BankSettlement::deposit_balance(Row bank, Row object) const {
     if (bank == missing) return 0;
-    for (const auto& value : banks.at(bank).deposits) if (value.object == object) return value.balance;
+    const auto& accounts = banks.at(bank);
+    auto found = accounts.deposit_by_object.find(object);
+    if (found != accounts.deposit_by_object.end()) return accounts.deposits[found->second].balance;
     return 0;
 }
 double BankSettlement::accessible_deposits(Row bank, Row object) const {

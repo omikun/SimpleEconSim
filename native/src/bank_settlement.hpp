@@ -1,6 +1,7 @@
 #pragma once
 #include "world.hpp"
 #include "funds.hpp"
+#include <unordered_map>
 
 namespace coc {
 struct InterestPayment { uint32_t bank; uint64_t actor_id; double amount; };
@@ -39,6 +40,7 @@ private:
         double withdrawal_cap;
         std::vector<Row> members;
         std::vector<Deposit> deposits;
+        std::unordered_map<Row, size_t> deposit_by_object;
         double capital, total_deposits, base_rate, rate, earned_interest, loan_interest, liabilities;
         double loan_rate, reserve_fraction, total_interest_earned;
         bool loans_changed = false;
