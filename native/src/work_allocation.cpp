@@ -129,18 +129,13 @@ void WorkAllocation::prepare(World& world, Funds& funds, const Nutrition& nutrit
                                     : phase >= 2 && phase < 6 ? .5 : 0;
         for (Row farm : world.farms.region_rows[region]) {
             Row key = world.farms.keys[farm];
-            Row crop = world.farms.crops[farm];
-            if (crop == missing || !work_per_area) continue;
-            Row closed = world.dictionary_find(crop, "closed");
-            if (closed != missing && world.source.nodes[closed].tag == 't') continue;
-            Row area = world.dictionary_find(crop, "planted_area");
-            if (area == missing) continue;
+            if (!world.farms.crop_present[farm] || world.farms.crop_closed[farm] || !work_per_area) continue;
             Row operator_row = world.farms.operators[farm];
             if (operator_row == missing) continue;
             Row employer_row = world.farms.employers[farm];
             const Row producer = employer_row == missing ? operator_row : employer_row;
             needs.push_back({key, operator_row, employer_row,
-                             world.source.numeric(area) * work_per_area
+                             world.farms.crop_planted_area[farm] * work_per_area
                                 / crop_work_productivity(world, region, producer, phase)});
         }
     }

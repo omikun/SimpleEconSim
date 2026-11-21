@@ -24,12 +24,7 @@ FarmMarketView::FarmMarketView(const World& world, const FarmOpening& farms, uin
             double area = world.farms.area[farm_row];
             const auto& plot = world.farms.plot_ids[farm_row];
             bool operable = farms.can_operate(world, actor, region, plot);
-            Row crop = world.farms.crops[farm_row];
-            bool open_crop = false;
-            if (crop != missing && !source.is_null(crop)) {
-                Row closed = world.dictionary_find(crop, "closed");
-                open_crop = closed == missing || source.nodes[closed].tag == 'f' || source.is_null(closed);
-            }
+            bool open_crop = world.farms.crop_present[farm_row] && !world.farms.crop_closed[farm_row];
             bool independent = !world.farms.employer_present[farm_row]
                 || world.farms.employer_is_null[farm_row];
             if (fixed_reserve == missing && area > 0 && independent && (open_crop || operable))

@@ -91,6 +91,7 @@ void World::dictionary_put(Row object, std::string_view key, Row value) {
         if (source.string(source.child(entry, 0)) == key) {
             source.edges[source.nodes[entry].start + 1] = value;
             sync_farm_field(object, key, value);
+            sync_crop_field(object, key, value);
             auto book = farm_book_regions.find(object);
             if (book != farm_book_regions.end()) register_farm(book->second, source.child(entry, 0), value);
             return;
@@ -106,6 +107,7 @@ void World::dictionary_put(Row object, std::string_view key, Row value) {
     ordered.push_back(name);
     source.replace_children(keys, ordered);
     sync_farm_field(object, key, value);
+    sync_crop_field(object, key, value);
     auto book = farm_book_regions.find(object);
     if (book != farm_book_regions.end()) register_farm(book->second, name, value);
 }
@@ -267,6 +269,166 @@ Row World::farm_row(Row object) const {
     object = resolve(object);
     return object < farms.rows_by_object.size() ? farms.rows_by_object[object] : missing;
 }
+Row World::crop_farm_row(Row object) const {
+    if (object == missing) return missing;
+    object = resolve(object);
+    return object < farms.rows_by_crop_object.size() ? farms.rows_by_crop_object[object] : missing;
+}
+void World::sync_crop_field(Row crop, std::string_view key, Row value) {
+    const Row row = crop_farm_row(crop);
+    if (row == missing) return;
+    auto present = [&](Row cell) { return cell != missing && !source.is_null(cell); };
+    if (key == "epoch") {
+        farms.crop_epoch_present[row] = present(value);
+        farms.crop_epochs[row] = present(value) ? source.integer(value) : 0;
+    } else if (key == "planted_area") {
+        farms.crop_planted_area[row] = present(value) ? source.numeric(value) : 0;
+    } else if (key == "seed_used") {
+        farms.crop_seed_used[row] = present(value) ? source.numeric(value) : 0;
+    } else if (key == "sow_work") {
+        farms.crop_sow_work[row] = present(value) ? source.numeric(value) : 0;
+    } else if (key == "tend_work") {
+        farms.crop_tend_work[row] = present(value) ? source.numeric(value) : 0;
+    } else if (key == "harvest_work") {
+        farms.crop_harvest_work[row] = present(value) ? source.numeric(value) : 0;
+    } else if (key == "growth_sum") {
+        farms.crop_growth_sum[row] = present(value) ? source.numeric(value) : 0;
+    } else if (key == "harvested") {
+        farms.crop_harvested[row] = present(value) ? source.numeric(value) : 0;
+    } else if (key == "growth_count") {
+        farms.crop_growth_counts[row] = present(value) ? source.integer(value) : 0;
+    } else if (key == "potential") {
+        farms.crop_potential_present[row] = present(value);
+        farms.crop_potential[row] = present(value) ? source.numeric(value) : -1;
+    } else if (key == "last_turn") {
+        farms.crop_last_turn_present[row] = present(value);
+        farms.crop_last_turns[row] = present(value) ? source.integer(value) : UINT64_MAX;
+    } else if (key == "closed") {
+        farms.crop_closed[row] = value != missing && source.nodes[value].tag == 't';
+    }
+}
+void World::start_crop(Row farm, uint64_t epoch, double planted_area, double seed_used) {
+    const Row row = farm;
+    if (row >= farms.objects.size()) throw std::out_of_range("Invalid farm row for crop initialization");
+    const Row prior = farms.crops[row];
+    if (prior != missing && prior < farms.rows_by_crop_object.size()
+            && farms.rows_by_crop_object[prior] == row)
+        farms.rows_by_crop_object[prior] = missing;
+    farms.crops[row] = missing;
+    farms.crop_present[row] = 1;
+    farms.crop_new[row] = 1;
+    farms.crop_dirty_order[row].clear();
+    farms.crop_epochs[row] = epoch;
+    farms.crop_epoch_present[row] = 1;
+    farms.crop_last_turns[row] = UINT64_MAX;
+    farms.crop_last_turn_present[row] = 0;
+    farms.crop_growth_counts[row] = 0;
+    farms.crop_planted_area[row] = planted_area;
+    farms.crop_seed_used[row] = seed_used;
+    farms.crop_sow_work[row] = 0;
+    farms.crop_tend_work[row] = 0;
+    farms.crop_harvest_work[row] = 0;
+    farms.crop_growth_sum[row] = 0;
+    farms.crop_harvested[row] = 0;
+    farms.crop_potential[row] = -1;
+    farms.crop_potential_present[row] = 0;
+    farms.crop_closed[row] = 0;
+}
+void World::set_crop_number(Row row, std::string_view key, double value) {
+    if (row >= farms.objects.size()) throw std::out_of_range("Invalid farm row for crop value");
+    static constexpr std::array<std::string_view, 12> keys = {
+        "epoch", "planted_area", "seed_used", "sow_work", "tend_work", "harvest_work",
+        "growth_sum", "harvested", "growth_count", "potential", "last_turn", "closed"};
+    auto it = std::find(keys.begin(), keys.end(), key);
+    if (it == keys.end()) throw std::invalid_argument("Unknown crop field");
+    farms.crop_present[row] = 1;
+    const uint8_t field = uint8_t(it - keys.begin());
+    if (!farms.crop_new[row]
+            && std::find(farms.crop_dirty_order[row].begin(), farms.crop_dirty_order[row].end(), field)
+                == farms.crop_dirty_order[row].end())
+        farms.crop_dirty_order[row].push_back(field);
+    if (key == "planted_area") farms.crop_planted_area[row] = value;
+    else if (key == "seed_used") farms.crop_seed_used[row] = value;
+    else if (key == "sow_work") farms.crop_sow_work[row] = value;
+    else if (key == "tend_work") farms.crop_tend_work[row] = value;
+    else if (key == "harvest_work") farms.crop_harvest_work[row] = value;
+    else if (key == "growth_sum") farms.crop_growth_sum[row] = value;
+    else if (key == "harvested") farms.crop_harvested[row] = value;
+    else if (key == "potential") {
+        farms.crop_potential[row] = value;
+        farms.crop_potential_present[row] = 1;
+    } else throw std::invalid_argument("Crop field is not numeric");
+}
+void World::set_crop_integer(Row row, std::string_view key, uint64_t value) {
+    if (row >= farms.objects.size()) throw std::out_of_range("Invalid farm row for crop integer");
+    static constexpr std::array<std::string_view, 12> keys = {
+        "epoch", "planted_area", "seed_used", "sow_work", "tend_work", "harvest_work",
+        "growth_sum", "harvested", "growth_count", "potential", "last_turn", "closed"};
+    auto it = std::find(keys.begin(), keys.end(), key);
+    if (it == keys.end()) throw std::invalid_argument("Unknown crop field");
+    farms.crop_present[row] = 1;
+    const uint8_t field = uint8_t(it - keys.begin());
+    if (!farms.crop_new[row]
+            && std::find(farms.crop_dirty_order[row].begin(), farms.crop_dirty_order[row].end(), field)
+                == farms.crop_dirty_order[row].end())
+        farms.crop_dirty_order[row].push_back(field);
+    if (key == "epoch") {
+        farms.crop_epochs[row] = value;
+        farms.crop_epoch_present[row] = 1;
+    } else if (key == "growth_count") farms.crop_growth_counts[row] = value;
+    else if (key == "last_turn") {
+        farms.crop_last_turns[row] = value;
+        farms.crop_last_turn_present[row] = 1;
+    } else throw std::invalid_argument("Crop field is not integer");
+}
+void World::set_crop_closed(Row row, bool value) {
+    if (row >= farms.objects.size()) throw std::out_of_range("Invalid farm row for crop closed flag");
+    farms.crop_present[row] = 1;
+    if (!farms.crop_new[row] && std::find(farms.crop_dirty_order[row].begin(), farms.crop_dirty_order[row].end(), 11)
+            == farms.crop_dirty_order[row].end())
+        farms.crop_dirty_order[row].push_back(11);
+    farms.crop_closed[row] = value;
+}
+void World::flush_crop_records() {
+    static constexpr std::array<std::string_view, 12> keys = {
+        "epoch", "planted_area", "seed_used", "sow_work", "tend_work", "harvest_work",
+        "growth_sum", "harvested", "growth_count", "potential", "last_turn", "closed"};
+    auto write = [&](Row row, Row crop, uint8_t field) {
+        const auto key = keys[field];
+        Row value = missing;
+        switch (field) {
+        case 0: value = farms.crop_epoch_present[row] ? source.add_integer(farms.crop_epochs[row]) : source.add_null(); break;
+        case 1: value = source.add_number(farms.crop_planted_area[row]); break;
+        case 2: value = source.add_number(farms.crop_seed_used[row]); break;
+        case 3: value = source.add_number(farms.crop_sow_work[row]); break;
+        case 4: value = source.add_number(farms.crop_tend_work[row]); break;
+        case 5: value = source.add_number(farms.crop_harvest_work[row]); break;
+        case 6: value = source.add_number(farms.crop_growth_sum[row]); break;
+        case 7: value = source.add_number(farms.crop_harvested[row]); break;
+        case 8: value = source.add_integer(farms.crop_growth_counts[row]); break;
+        case 9: value = farms.crop_potential_present[row] ? source.add_number(farms.crop_potential[row]) : source.add_null(); break;
+        case 10: value = farms.crop_last_turn_present[row] ? source.add_integer(farms.crop_last_turns[row]) : source.add_null(); break;
+        case 11: value = source.add_boolean(farms.crop_closed[row]); break;
+        }
+        dictionary_put(crop, key, value);
+    };
+    for (Row row = 0; row < farms.objects.size(); ++row) {
+        if (!farms.crop_present[row] || (!farms.crop_new[row] && farms.crop_dirty_order[row].empty())) continue;
+        Row crop = farms.crops[row];
+        if (farms.crop_new[row] || crop == missing) {
+            crop = new_dictionary();
+            dictionary_put(farms.objects[row], "crop", crop);
+            farms.crops[row] = crop;
+        }
+        if (farms.crop_new[row]) {
+            for (uint8_t field = 0; field < keys.size(); ++field) write(row, crop, field);
+        } else {
+            for (uint8_t field : farms.crop_dirty_order[row]) write(row, crop, field);
+        }
+        farms.crop_new[row] = 0;
+        farms.crop_dirty_order[row].clear();
+    }
+}
 void World::sync_farm_field(Row farm, std::string_view key, Row value) {
     const Row row = farm_row(farm);
     if (row == missing) return;
@@ -296,7 +458,21 @@ void World::sync_farm_field(Row farm, std::string_view key, Row value) {
     } else if (key == "created_turn") {
         farms.created_turns[row] = value == missing || source.is_null(value) ? 0 : source.integer(value);
     } else if (key == "crop") {
+        const Row prior = farms.crops[row];
+        if (prior != missing && prior < farms.rows_by_crop_object.size()
+                && farms.rows_by_crop_object[prior] == row)
+            farms.rows_by_crop_object[prior] = missing;
         farms.crops[row] = value == missing || source.is_null(value) ? missing : resolve(value);
+        farms.crop_present[row] = value != missing && !source.is_null(value);
+        if (farms.crop_present[row]) {
+            farms.rows_by_crop_object.resize(source.nodes.size(), missing);
+            const Row crop = farms.crops[row];
+            farms.rows_by_crop_object[crop] = row;
+            if (!farms.crop_new[row])
+                for (auto name : {"epoch", "planted_area", "seed_used", "sow_work", "tend_work", "harvest_work",
+                                  "growth_sum", "harvested", "growth_count", "potential", "last_turn", "closed"})
+                    sync_crop_field(crop, name, dictionary_find(crop, name));
+        }
     } else if (key == "work_history") {
         farms.work_histories[row] = value == missing || source.is_null(value) ? missing : resolve(value);
     }
@@ -326,6 +502,24 @@ void World::register_farm(Row region, Row key, Row object) {
         farms.harvest_total.push_back(0);
         farms.employer_present.push_back(0);
         farms.employer_is_null.push_back(1);
+        farms.crop_epochs.push_back(0);
+        farms.crop_last_turns.push_back(UINT64_MAX);
+        farms.crop_growth_counts.push_back(0);
+        farms.crop_planted_area.push_back(0);
+        farms.crop_seed_used.push_back(0);
+        farms.crop_sow_work.push_back(0);
+        farms.crop_tend_work.push_back(0);
+        farms.crop_harvest_work.push_back(0);
+        farms.crop_growth_sum.push_back(0);
+        farms.crop_harvested.push_back(0);
+        farms.crop_potential.push_back(-1);
+        farms.crop_present.push_back(0);
+        farms.crop_epoch_present.push_back(0);
+        farms.crop_last_turn_present.push_back(0);
+        farms.crop_potential_present.push_back(0);
+        farms.crop_closed.push_back(0);
+        farms.crop_new.push_back(0);
+        farms.crop_dirty_order.emplace_back();
         farms.rows_by_object[object] = row;
         for (auto name : {"id", "plot_id", "operator_id", "employer_id", "area", "food_milli",
                           "storage_capacity", "loss_remainder", "harvest_total", "created_turn", "crop", "work_history"})

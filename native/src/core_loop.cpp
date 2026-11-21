@@ -436,6 +436,7 @@ void CoreLoop::save() {
     institutions.save(world);
     water.save(world);
     farms.save(world);
+    world.flush_crop_records();
     work.save(world);
     households.save(world, order);
     charity.save(world);
