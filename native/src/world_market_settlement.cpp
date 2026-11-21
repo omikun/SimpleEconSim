@@ -142,13 +142,11 @@ double WorldMarketSettlement::settle(const MarketFill& fill, std::optional<uint6
         double public_receipt = payment.tariff - payment.rebate;
         if (public_receipt > 0 && government != missing && !world.source.is_null(government)) {
             Row public_agent = world.resolve(world.field(government, "agent"));
-            Row cash_cell = world.field(public_agent, "cash");
             if (bank_accounts) {
                 Row bank = world.regions.banks[market_region];
                 double cash_before = bank_accounts->liquid_cash(world, bank, public_agent);
                 bank_accounts->change_cash(world, bank, public_agent, public_receipt);
                 double cash_after = bank_accounts->liquid_cash(world, bank, public_agent);
-                world.source.set_number(cash_cell, cash_after);
                 payment.government = cash_after - cash_before;
             } else {
                 Row actor = world.actor_row(public_agent);
@@ -156,7 +154,6 @@ double WorldMarketSettlement::settle(const MarketFill& fill, std::optional<uint6
                     double cash_before = world.actors.cash[actor];
                     world.actors.cash[actor] += public_receipt;
                     world.actors.cash_floating[actor] = 1;
-                    world.source.set_number(cash_cell, world.actors.cash[actor]);
                     payment.government = world.actors.cash[actor] - cash_before;
                 }
             }
@@ -230,7 +227,6 @@ void WorldMarketSettlement::save() {
         world.source.set_number(stock_cells[actor], world.actors.inventory[world.actors.inventory_offsets[actor] + good]);
         const Row cell = world.actors.inventory_offsets[actor] + good;
         world.source.set_number(cost_cells[actor], world.actors.cost_basis[cell]);
-        world.source.set_number(world.field(world.actors.objects[actor], "cash"), world.actors.cash[actor]);
         if (changed_food[actor])
             world.set_attribute(world.actors.objects[actor], "food_purchased", world.source.add_integer(food_purchased[actor]));
     }

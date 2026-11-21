@@ -239,9 +239,7 @@ void InstitutionFood::settle_food_purchase(World& world, size_t row, const Publi
     world.actors.cash_floating[seller] = 1;
     double& seller_stock = stock(world, seller);
     seller_stock = std::round((seller_stock - quantity) * 1000) / 1000;
-    Row cash = world.field(world.actors.objects[seller], "cash");
     Row inventory = world.source.field(world.resolve(world.field(world.actors.objects[seller], "inventory")), "items");
-    world.source.set_number(cash, world.actors.cash[seller]);
     world.source.set_number(world.source.child(inventory, food_good), seller_stock);
     double stored = std::round(quantity * 1000) / 1000;
     if (order.charity) {
