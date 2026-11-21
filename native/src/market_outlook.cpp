@@ -85,7 +85,7 @@ MarketOutlook household_credit_outlook(World& world, const BankSettlement& banks
         world.flag(object, "is_trader") || world.flag(object, "is_lord") ||
         world.flag(object, "in_workhouse") || world.flag(object, "military_unit_id") || constable)
         return {true, false, 0};
-    Row employer = world.field(object, "employer");
+    const Row employer_slot = world.actors.employers[actor];
     double due = 0;
     Row claims = world.attribute(world.regions.objects[region], "cash_obligations");
     if (claims != missing && !world.source.is_null(claims)) {
@@ -104,8 +104,8 @@ MarketOutlook household_credit_outlook(World& world, const BankSettlement& banks
     double need = households.demand(world, nutrition, actor, 0).ordinary;
     double costs = need * food_price + due;
     double interest = banks.loan_interest_due(world, object);
-    if (!world.source.is_null(employer)) {
-        employer = world.resolve(employer);
+    if (employer_slot != missing) {
+        Row employer = world.actors.objects[employer_slot];
         Row pay_mode = world.attribute(employer, "pay_mode");
         if (!world.flag(employer, "alive") || (pay_mode != missing &&
             (world.source.is_null(pay_mode) || world.source.string(pay_mode) != "cash")))

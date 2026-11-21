@@ -86,9 +86,10 @@ bool has_arbitrage_neighbor(const World& world, Row region) {
 }
 
 void remove_from_employer(World& world, Row worker) {
-    Row employer = world.attribute(worker, "employer");
-    if (employer == missing || world.source.is_null(employer)) return;
-    employer = world.resolve(employer);
+    const Row worker_slot = world.actor_row(worker);
+    const Row employer_slot = worker_slot == missing ? missing : world.actors.employers[worker_slot];
+    if (employer_slot == missing) return;
+    Row employer = world.actors.objects[employer_slot];
     Row employees = world.attribute(employer, "employees");
     if (employees != missing && !world.source.is_null(employees)) {
         Row items = world.source.field(world.resolve(employees), "items");

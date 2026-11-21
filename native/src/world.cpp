@@ -137,7 +137,7 @@ Row World::append_actor_columns(Row region, Row person) {
     if (flag(person, "is_lord")) roles |= LordRole;
     if (flag(person, "is_native_child")) roles |= NativeChildRole;
     actors.role_flags.push_back(roles);
-    actors.role_dirty.push_back(0);
+    actors.actor_state_dirty.push_back(0);
     actor_rows_by_object[person] = actor;
 
     const Row stock = source.field(resolve(field(person, "inventory")), "items");
@@ -307,7 +307,7 @@ std::vector<Row> World::sync_actor_roster_from_graph() {
     }
     regions.actor_roster.swap(roster);
     regions.actor_offsets.swap(offsets);
-    for (Row actor = 0; actor < actors.objects.size(); ++actor) {
+    for (Row actor : appended) {
         const Row employer = field(actors.objects[actor], "employer");
         actors.employers[actor] = employer == missing || source.is_null(employer)
             ? missing : actor_row(resolve(employer));

@@ -64,9 +64,9 @@ MealOrders generate_meal_orders(World& world, const ActorOrder& order,
         double input_units = recipe == missing ? 0 : recipe_number(recipe, "numInput");
         Row input = recipe == missing ? missing : world.dictionary_find(recipe, "input");
         bool food_input = good_name(world, input) == "food";
-        Row employer = world.field(object, "employer");
         double seed = farms.seed_gap(actor);
-        double independent_inputs = seed + (source.is_null(employer) && food_input ? 2 * std::max(0.0, input_units) : 0);
+        double independent_inputs = seed + (world.actors.employers[actor] == missing && food_input
+            ? 2 * std::max(0.0, input_units) : 0);
         double stock = nutrition.food_units(world, actor), quantity = 0, protected_food = 0;
         double ceiling = std::numeric_limits<double>::infinity();
         double budget = world.actors.cash[actor];
@@ -79,7 +79,7 @@ MealOrders generate_meal_orders(World& world, const ActorOrder& order,
             fund(16 * reference);
         }
         if (government) {
-            if (source.is_null(employer) && stock >= 1)
+            if (world.actors.employers[actor] == missing && stock >= 1)
                 result.sellers.push_back({actor, world.actors.ids[actor], int64_t(stock), std::max(.05, reference)});
             continue;
         }
@@ -220,8 +220,7 @@ double protected_food_target(const World& world, const Households& households,
             Row pair = world.source.child(recipes, i);
             if (good_name(world, world.source.child(pair, 0)) == output) { output_recipe = world.source.child(pair, 1); break; }
         }
-        Row employer = world.field(object, "employer");
-        if ((employer == missing || world.source.is_null(employer)) && output_recipe != missing &&
+        if (world.actors.employers[actor] == missing && output_recipe != missing &&
             good_name(world, world.dictionary_find(output_recipe, "input")) == "food")
             independent += 2 * recipe_number(world, output_recipe, "numInput");
         double other_food = demand.available - std::max(0.0, stock);
