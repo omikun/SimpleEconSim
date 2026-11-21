@@ -2,14 +2,12 @@
 #include <unordered_set>
 
 namespace coc {
-ActorOrder::ActorOrder(World& world) : rows(world.regions.actor_roster), position_by_actor(rows.size()) {
+ActorOrder::ActorOrder(World& state) : world(state), rows(world.regions.actor_roster), position_by_actor(rows.size()) {
     for (Row position = 0; position < rows.size(); ++position) position_by_actor[rows[position]] = position;
     births_by_parent.resize(rows.size());
-    trader_slot.resize(rows.size());
     traders_by_region.resize(world.regions.objects.size());
     for (Row actor = 0; actor < rows.size(); ++actor) {
-        trader_slot[actor] = world.flag(world.actors.objects[actor], "is_trader");
-        if (trader_slot[actor]) traders_by_region[world.actors.regions[actor]].push_back(actor);
+        if (is_trader(actor)) traders_by_region[world.actors.regions[actor]].push_back(actor);
     }
     references.reserve(rows.size());
     for (Row object : world.regions.objects) {
@@ -27,13 +25,11 @@ void ActorOrder::refresh_roster(World& world) {
     references.assign(world.actors.ids.size(), missing);
     births_by_parent.clear();
     births_by_parent.resize(world.actors.ids.size());
-    trader_slot.assign(world.actors.ids.size(), 0);
     traders_by_region.assign(world.regions.objects.size(), {});
     for (Row position = 0; position < rows.size(); ++position) {
         const Row actor = rows[position];
         position_by_actor[actor] = position;
-        trader_slot[actor] = world.flag(world.actors.objects[actor], "is_trader");
-        if (trader_slot[actor]) traders_by_region[world.actors.regions[actor]].push_back(actor);
+        if (is_trader(actor)) traders_by_region[world.actors.regions[actor]].push_back(actor);
     }
     for (Row region = 0; region < world.regions.objects.size(); ++region) {
         const Row items = world.source.field(world.resolve(world.field(world.regions.objects[region], "agents")), "items");
@@ -65,7 +61,7 @@ void ActorOrder::shuffle_region(const World& world, Row region, Random& random) 
     auto& traders = traders_by_region[region];
     traders.clear();
     for (auto i = begin; i < end; ++i)
-        if (trader_slot[rows[i]]) traders.push_back(rows[i]);
+        if (is_trader(rows[i])) traders.push_back(rows[i]);
 }
 void ActorOrder::save(World& world) const {
     for (Row region = 0; region < world.regions.objects.size(); ++region) {
