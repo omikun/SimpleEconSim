@@ -57,7 +57,6 @@ private:
     };
     Funds& funds;
     std::vector<Region> regions;
-    std::vector<uint8_t> military;
     std::vector<double> birth_turns;
     std::unordered_map<Row, std::pair<uint64_t, uint64_t>> charity_log_opening;
     std::unordered_map<Row, int64_t> charity_unmapped_milli;

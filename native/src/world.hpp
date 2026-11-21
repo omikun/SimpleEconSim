@@ -16,6 +16,7 @@ struct Actors {
     std::vector<double> cash;
     std::vector<uint8_t> cash_floating;
     std::vector<uint8_t> alive;
+    std::vector<uint8_t> military;
     // Role and lifecycle flags are authoritative here between import/export.
     // Bits: corporation, government, trader, lord, native child.
     std::vector<uint8_t> role_flags;
