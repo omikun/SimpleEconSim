@@ -135,17 +135,15 @@ void clear_transport(World& world, MarketResults& results, const ActorOrder& ord
                     world.source.integer(world.source.field(entry, "value"))];
             }
             double needed = cargo > 0 ? std::max(1.0, std::ceil(cargo / capacity)) : 0;
-            double remaining = number(world, object, "remainingCash", world.actors.cash[actor]);
+            double remaining = world.actor_remaining_cash(actor, world.actors.cash[actor]);
             double spendable = std::max(0.0, remaining - number(world, tile, "cost_of_living") * 5);
             int64_t bid = int64_t(std::max(0.0, std::min({needed, max_inventory,
                 std::floor(spendable / std::max(.001, price))})));
             if (bid > 0) {
                 bids_total += bid;
                 buyers.push_back({actor, world.actors.ids[actor], bid, price, world.actors.cash[actor]});
-                Row cash = world.attribute(object, "remainingCash");
                 double reserved = std::max(0.0, remaining - bid * price);
-                if (cash == missing) world.set_attribute(object, "remainingCash", world.source.add_number(reserved));
-                else world.source.set_number(cash, reserved);
+                world.set_attribute(object, "remainingCash", world.source.add_number(reserved));
             }
         } else if (world.actor_output_name(actor) == "transport") {
             int64_t offer = integer_quantity(world.actors.inventory[world.actors.inventory_offsets[actor] + transport]);
@@ -267,7 +265,7 @@ std::vector<LocalGoodsOrders> prepare_local_goods(World& world, BankSettlement& 
             Row actor = order.rows[member];
             Row object = world.actors.objects[actor];
             if (!world.actors.alive[actor] || world.flag(object, "military_unit_id")) continue;
-            double cash_left = number(world, object, "remainingCash", world.actors.cash[actor]);
+            double cash_left = world.actor_remaining_cash(actor, world.actors.cash[actor]);
             double deposit = banks.deposit_balance(bank, object);
             if (deposit > 0 && cash_left < reference * desired) {
                 double withdrawal = std::min(deposit, reference * desired - cash_left);
@@ -313,10 +311,8 @@ std::vector<LocalGoodsOrders> prepare_local_goods(World& world, BankSettlement& 
                 offer = integer_quantity(goods_offer(inputs));
             }
             if (bid > 0 && !world.flag(object, "business_closed")) {
-                Row remaining = world.attribute(object, "remainingCash");
                 double reserved = std::max(0.0, cash_left - bid * reference);
-                if (remaining == missing) world.set_attribute(object, "remainingCash", world.source.add_number(reserved));
-                else world.source.set_number(remaining, reserved);
+                world.set_attribute(object, "remainingCash", world.source.add_number(reserved));
                 market.bids += bid;
                 market.buyers.push_back({actor, world.actors.ids[actor], bid, trader_limit, cash_left});
             }

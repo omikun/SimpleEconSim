@@ -75,7 +75,7 @@ MealOrders generate_meal_orders(World& world, const ActorOrder& order,
             if (withdrawal > 0) banks.withdraw(world, bank, object, withdrawal, {region, turn, "fund_market_bid"});
         };
         if (early) {
-            budget = number(world, object, "remainingCash", budget);
+            budget = world.actor_remaining_cash(actor, budget);
             fund(16 * reference);
         }
         if (government) {

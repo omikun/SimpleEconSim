@@ -549,6 +549,13 @@ void World::set_attribute(Row object, std::string_view name, Row value) {
         actors.work_fatigue_dirty[actor] = 1;
         return;
     }
+    if (actor != missing && name == "remainingCash") {
+        const bool present = !source.is_null(value);
+        actors.remaining_cash_present[actor] = present;
+        actors.remaining_cash[actor] = present ? source.numeric(value) : 0;
+        actors.remaining_cash_dirty[actor] = 1;
+        return;
+    }
     if (actor != missing && name == "employer") {
         Row employer = missing;
         if (!source.is_null(value)) {
@@ -632,6 +639,22 @@ void World::flush_actor_work_fatigue_to_graph() {
             actors.work_fatigue_cells[actor] = attribute(actors.objects[actor], "work_fatigue");
         } else source.set_number(cell, actors.work_fatigue[actor]);
         actors.work_fatigue_dirty[actor] = 0;
+    }
+}
+void World::flush_actor_remaining_cash_to_graph() {
+    for (Row actor = 0; actor < actors.remaining_cash_dirty.size(); ++actor) {
+        if (!actors.remaining_cash_dirty[actor]) continue;
+        const Row cell = actors.remaining_cash_cells[actor];
+        if (!actors.remaining_cash_present[actor]) {
+            const Row value = source.add_null();
+            write_attribute(*this, actors.objects[actor], "remainingCash", value);
+            actors.remaining_cash_cells[actor] = attribute(actors.objects[actor], "remainingCash");
+        } else if (cell == missing) {
+            const Row value = source.add_number(actors.remaining_cash[actor]);
+            write_attribute(*this, actors.objects[actor], "remainingCash", value);
+            actors.remaining_cash_cells[actor] = attribute(actors.objects[actor], "remainingCash");
+        } else source.set_number(cell, actors.remaining_cash[actor]);
+        actors.remaining_cash_dirty[actor] = 0;
     }
 }
 }
