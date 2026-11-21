@@ -155,6 +155,9 @@ Row World::append_actor_columns(Row region, Row person) {
             source.nodes[foreign].count == goods_count, "Actor inventory column length mismatch");
     for (uint32_t good = 0; good < goods_count; ++good) {
         actors.inventory.push_back(source.numeric(source.child(stock, good)));
+        actors.inventory_graph_values.push_back(source.numeric(source.child(stock, good)));
+        actors.inventory_graph_floating.push_back(source.nodes[source.child(stock, good)].tag == 'd');
+        actors.inventory_graph_dirty.push_back(0);
         actors.cost_basis.push_back(source.numeric(source.child(basis, good)));
         actors.inventory_export.push_back(source.numeric(source.child(exported, good)));
         actors.inventory_foreign.push_back(source.numeric(source.child(foreign, good)));

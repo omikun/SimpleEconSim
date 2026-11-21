@@ -86,15 +86,14 @@ void Consumption::save(World& world) const {
     for (Row actor = 0; actor < world.actors.ids.size(); ++actor) {
         Row multiplier = world.field(world.actors.objects[actor], "consumption_multiplier");
         if (world.source.numeric(multiplier) != multipliers[actor]) world.source.set_number(multiplier, multipliers[actor]);
-        Row items = world.source.field(world.resolve(world.field(world.actors.objects[actor], "inventory")), "items");
         auto begin = world.actors.inventory_offsets[actor];
         auto end = world.actors.inventory_offsets[actor + 1];
         for (auto index = begin; index < end; ++index) {
-            Row cell = world.source.child(items, index - begin);
             double value = world.actors.inventory[index];
-            if (world.source.numeric(cell) != value) {
-                if (std::floor(value) == value) world.source.set_integer(cell, value);
-                else world.source.set_number(cell, value);
+            const auto good = static_cast<uint32_t>(index - begin);
+            if (world.actor_inventory_graph_value(actor, good) != value) {
+                if (std::floor(value) == value) world.set_actor_inventory_graph_integer(actor, good, static_cast<int64_t>(value));
+                else world.set_actor_inventory_graph_number(actor, good, value);
             }
         }
     }

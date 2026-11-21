@@ -67,10 +67,9 @@ void write_balance(World& world, const Account& account, uint32_t food, double a
         double units = stored / 1000.0;
         size_t cell = world.actors.inventory_offsets[account.actor] + food;
         world.actors.inventory[cell] = units;
-        Row inventory = world.source.field(world.resolve(world.field(world.actors.objects[account.actor], "inventory")), "items");
-        Row row = world.source.child(inventory, food);
-        if (world.source.nodes[row].tag == 'i') world.source.set_integer(row, stored);
-        else world.source.set_number(row, units);
+        if (world.actor_inventory_graph_is_floating(account.actor, food))
+            world.set_actor_inventory_graph_number(account.actor, food, units);
+        else world.set_actor_inventory_graph_integer(account.actor, food, stored);
     } else {
         Row row = world.dictionary(account.farm, "food_milli");
         world.source.set_integer(row, stored);

@@ -350,6 +350,42 @@ void World::flush_actor_trade_inventory_to_graph() {
         }
     }
 }
+double World::actor_inventory_graph_value(Row actor, uint32_t good) const {
+    return actors.inventory_graph_values.at(actors.inventory_offsets.at(actor) + good);
+}
+bool World::actor_inventory_graph_is_floating(Row actor, uint32_t good) const {
+    return actors.inventory_graph_floating.at(actors.inventory_offsets.at(actor) + good) != 0;
+}
+void World::set_actor_inventory_graph_number(Row actor, uint32_t good, double value) {
+    const Row cell = actors.inventory_offsets.at(actor) + good;
+    if (cell >= actors.inventory_offsets.at(actor + 1))
+        throw std::out_of_range("Actor inventory commodity outside schema");
+    actors.inventory_graph_values[cell] = value;
+    actors.inventory_graph_floating[cell] = 1;
+    actors.inventory_graph_dirty[cell] = 1;
+}
+void World::set_actor_inventory_graph_integer(Row actor, uint32_t good, int64_t value) {
+    const Row cell = actors.inventory_offsets.at(actor) + good;
+    if (cell >= actors.inventory_offsets.at(actor + 1))
+        throw std::out_of_range("Actor inventory commodity outside schema");
+    actors.inventory_graph_values[cell] = static_cast<double>(value);
+    actors.inventory_graph_floating[cell] = 0;
+    actors.inventory_graph_dirty[cell] = 1;
+}
+void World::flush_actor_inventory_to_graph() {
+    for (Row actor = 0; actor < actors.ids.size(); ++actor) {
+        const Row items = source.field(resolve(field(actors.objects[actor], "inventory")), "items");
+        const Row begin = actors.inventory_offsets[actor];
+        const Row end = actors.inventory_offsets[actor + 1];
+        for (Row cell = begin; cell < end; ++cell) {
+            if (!actors.inventory_graph_dirty[cell]) continue;
+            const Row value = source.child(items, cell - begin);
+            if (actors.inventory_graph_floating[cell]) source.set_number(value, actors.inventory_graph_values[cell]);
+            else source.set_integer(value, static_cast<int64_t>(actors.inventory_graph_values[cell]));
+            actors.inventory_graph_dirty[cell] = 0;
+        }
+    }
+}
 void World::change_transit_inventory(Row actor, uint32_t good, double amount) {
     Row actor_slot = actor_row(actor);
     if (actor_slot == missing || good >= actors.inventory_offsets[actor_slot + 1] -
