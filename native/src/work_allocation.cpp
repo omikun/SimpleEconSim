@@ -134,11 +134,7 @@ void WorkAllocation::prepare(World& world, Funds& funds, const Nutrition& nutrit
     }
     if (book != missing && world.production_enabled) {
         Row keys = world.source.field(world.resolve(book), "insertion_keys");
-        uint64_t phase_offset = 0;
-        Row offset = world.attribute(region_object, "seasonal_phase_offset");
-        if (offset != missing && !world.source.is_null(offset))
-            phase_offset = world.source.integer(offset);
-        const uint32_t phase = uint32_t((turn + phase_offset) % 10);
+        const uint32_t phase = uint32_t((turn + world.regions.seasonal_phase_offset[region]) % 10);
         const double work_per_area = phase < 2 ? .5 : phase >= 6 && phase < 8 ? .75
                                     : phase >= 2 && phase < 6 ? .5 : 0;
         for (uint32_t i = 0; i < world.source.nodes[keys].count; ++i) {

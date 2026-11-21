@@ -27,16 +27,13 @@ private:
     std::vector<Farm> farms;
     struct Endowment { double before = 0, harvest = 0, pantry = 0, seed = 0, area = 0, private_bridge = 0, ordinary = 0, cycle = 0; };
     std::vector<Endowment> endowments;
-    std::vector<uint8_t> preinitialized;
     std::vector<uint8_t> saved;
     uint64_t opening_turn = 0;
     std::vector<Plot> plots;
-    std::vector<double> field_access, areas;
+    std::vector<double> field_access;
     std::vector<uint8_t> human;
     std::vector<uint32_t> profession;
     std::vector<std::string> assigned;
-    std::vector<uint8_t> balanced;
-    std::vector<uint32_t> phase_offsets;
     uint32_t food;
 };
 }

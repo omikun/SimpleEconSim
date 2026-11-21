@@ -38,10 +38,7 @@ double secular_yield(uint64_t turn) {
 }
 
 uint32_t crop_phase(const World& world, Row region, uint64_t turn) {
-    Row offset = world.attribute(world.regions.objects[region], "seasonal_phase_offset");
-    uint64_t shift = offset == missing || world.source.is_null(offset)
-        ? 0 : world.source.integer(offset);
-    return uint32_t((turn + shift) % 10);
+    return uint32_t((turn + world.regions.seasonal_phase_offset[region]) % 10);
 }
 
 double crop_work_productivity(const World& world, Row region, Row producer, uint32_t phase) {

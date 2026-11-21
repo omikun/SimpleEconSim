@@ -151,7 +151,6 @@ InstitutionFood::InstitutionFood(World& world, Funds& accounts) : funds(accounts
                 source.integer(world.dictionary(log, "food_distributed")), source.integer(world.dictionary(log, "recipients"))));
         }
         region.granary = optional(world, object, "granary_stock", 25);
-        region.phase_offset = optional(world, object, "seasonal_phase_offset", 0);
         regions.push_back(region);
     }
     auto bind_unmapped_stock = [&](auto& balances, Row owner, double mapped) {
@@ -275,7 +274,7 @@ double InstitutionFood::charitable_stock(const RegionRange& rows) const {
 void InstitutionFood::release_granary(World& world, Nutrition&, Row row, uint64_t turn) {
     auto& region = regions[row];
     if (region.government == missing) return;
-    auto phase = (turn + region.phase_offset) % 10;
+    auto phase = (turn + world.regions.seasonal_phase_offset[row]) % 10;
     double released = 0;
     if ((phase == 9 || phase == 0 || phase == 1) && region.granary > 2)
         released = std::min({4.0, std::floor(region.granary * 0.20), std::floor(region.granary)});

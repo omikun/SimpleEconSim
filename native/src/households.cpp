@@ -34,8 +34,7 @@ Households::Households(const World& world) {
         if (human.back()) sorted_people[world.actors.regions[actor]].push_back(actor);
     }
     for (Row region = 0; region < families.size(); ++region) {
-        Row version = world.attribute(world.regions.objects[region], "food_economy_version");
-        needs_initialization.push_back(version == missing || source.numeric(version) != 2);
+        needs_initialization.push_back(!world.regions.food_economy_v2[region]);
         auto& people = sorted_people[region];
         std::sort(people.begin(), people.end(), [&](Row a, Row b) { return world.actors.ids[a] < world.actors.ids[b]; });
         Row old = world.attribute(world.regions.objects[region], "households");

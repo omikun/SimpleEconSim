@@ -102,6 +102,10 @@ struct Regions {
     std::vector<uint8_t> wilderness;
     std::vector<double> workday_cap, soil_fertility, pollution_water;
     std::vector<double> food_terrain, crop_yield_per_area, scenario_food_yield_modifier;
+    std::vector<double> agricultural_area;
+    std::vector<uint64_t> seasonal_phase_offset;
+    std::vector<uint8_t> food_economy_v2, food_opening_balanced, food_economy_version_dirty;
+    std::vector<Row> food_economy_version_cells;
     std::vector<double> cost_of_living, food_price, all_goods_price;
     std::vector<Row> cost_of_living_cells, food_price_cells, all_goods_price_cells;
     std::vector<uint8_t> opening_price_dirty;
@@ -217,6 +221,8 @@ public:
     double region_opening_value(Row region, RegionOpeningValue field) const;
     void set_region_opening_value(Row region, RegionOpeningValue field, double value);
     void flush_region_opening_values_to_graph();
+    void set_region_food_economy_version(Row region, bool initialized);
+    void flush_region_food_economy_version_to_graph();
     Row register_actor_runtime(Row region, Row actor);
     void finalize_actor_appends(const std::vector<Row>& actors);
     void rebuild_index();

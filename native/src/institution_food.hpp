@@ -47,7 +47,7 @@ private:
         double food = 0, charitable_food = 0, granary = 0;
         double reserve_target = 0, min_coverage = 0, max_coverage = 0;
         double granary_capacity = 120;
-        uint32_t child_age = 0, phase_offset = 0;
+        uint32_t child_age = 0;
         bool emergency = false;
         double emergency_meal_target = 0;
         bool fiscal_seat = false;

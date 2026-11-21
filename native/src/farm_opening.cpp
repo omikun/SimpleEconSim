@@ -35,12 +35,8 @@ FarmOpening::FarmOpening(World& world) : food(commodity(world, "food")) {
     std::unordered_map<std::string, size_t> plot_rows;
     for (Row row = 0; row < world.regions.objects.size(); ++row) {
         Row region = world.regions.objects[row];
-        areas.push_back(number(world, region, "agricultural_area", 0));
         endowments.push_back({});
-        preinitialized.push_back(number(world, region, "food_economy_version", 0) == 2);
         saved.push_back(false);
-        balanced.push_back(text(world, region, "food_opening_mode", "authored") == "balanced");
-        phase_offsets.push_back(number(world, region, "seasonal_phase_offset", 0));
         Row list = source.field(world.resolve(world.field(world.field(region, "tenure"), "plots")), "items");
         for (uint32_t i = 0; i < source.nodes[list].count; ++i) {
             Row object = world.resolve(source.child(list, i));
@@ -219,9 +215,7 @@ void FarmOpening::settle_succession(World& world, const ActorOrder& order,
                                     source.add_text(source.string(world.dictionary(farm, "plot_id"))));
         }
 
-        Row offset_node = world.attribute(tile, "seasonal_phase_offset");
-        uint64_t offset = offset_node == missing || source.is_null(offset_node)
-            ? 0 : source.integer(offset_node);
+        uint64_t offset = world.regions.seasonal_phase_offset[region];
         uint64_t seasonal_turn = turn + offset;
         uint64_t epoch = seasonal_turn / 10;
         if (seasonal_turn % 10 >= 2) continue;
@@ -250,7 +244,7 @@ void FarmOpening::settle_succession(World& world, const ActorOrder& order,
                 selected_count += selected;
             }
             const double count = double(std::max<size_t>(1, selected_count));
-            const double area_each = areas[region] * plot.fraction / count;
+            const double area_each = world.regions.agricultural_area[region] * plot.fraction / count;
             const double storage_each = storage_total / count;
             for (const auto& operation : operations) {
                 world.dictionary_put(operation.farm, "area", source.add_number(operation.selected ? area_each : 0));
@@ -317,7 +311,7 @@ void FarmOpening::ensure_operations(World& world, uint64_t turn) {
                     && (assigned[actor] == plot.id || tenant) && !existing_operators.count(id))
                 newcomers.push_back(actor);
         }
-        const double vacant = std::max(0.0, areas[plot.region] * plot.fraction - allocated);
+        const double vacant = std::max(0.0, world.regions.agricultural_area[plot.region] * plot.fraction - allocated);
         if (newcomers.empty() || (vacant <= .001 && plot.tenure != "COMMONS")) continue;
         const double each = vacant / newcomers.size();
         for (Row actor : newcomers) {
@@ -346,11 +340,11 @@ void FarmOpening::initialize(World& world, uint64_t turn, const Water& allocatio
     for (Row actor = 0; actor < world.actors.ids.size(); ++actor) {
         auto region = world.actors.regions[actor];
         endowments[region].before += world.actors.inventory[world.actors.inventory_offsets[actor] + food];
-        if (!preinitialized[region] && balanced[region] && human[actor])
+        if (!world.regions.food_economy_v2[region] && world.regions.food_opening_balanced[region] && human[actor])
             world.actors.inventory[world.actors.inventory_offsets[actor] + food] = 0;
     }
     for (const auto& plot : plots) {
-        if (preinitialized[plot.region]) continue;
+        if (world.regions.food_economy_v2[plot.region]) continue;
         std::vector<Row> candidates;
         auto region = plot.region;
         for (auto position = world.regions.actor_offsets[region]; position < world.regions.actor_offsets[region + 1]; ++position) {
@@ -369,9 +363,9 @@ void FarmOpening::initialize(World& world, uint64_t turn, const Water& allocatio
         auto growers = std::count_if(candidates.begin(), candidates.end(), [&](Row actor) {
             return profession[actor] == food || (plot.tenure == "ENCLOSED" && world.actors.ids[actor] == plot.controller);
         });
-        double each = areas[region] * plot.fraction / std::max<size_t>(1, candidates.size());
+        double each = world.regions.agricultural_area[region] * plot.fraction / std::max<size_t>(1, candidates.size());
         double growing_area = plot.tenure == "COMMONS" || plot.tenure == "ENCLOSED"
-                            ? areas[region] * plot.fraction / std::max<int64_t>(1, growers) : each;
+                            ? world.regions.agricultural_area[region] * plot.fraction / std::max<int64_t>(1, growers) : each;
         double water = std::clamp(allocation.allocation(region, plot.id), 0.25, 1.25);
         double anomaly = 0.5 * std::sin(2 * std::acos(-1.0) * ((turn % 80) / 80.0));
         double climate = anomaly > 0.15 ? std::max(1.0, 1 + anomaly * 0.5) : anomaly < -0.15 ? std::max(0.65, 1 + anomaly * 0.70) : 1;
@@ -380,7 +374,7 @@ void FarmOpening::initialize(World& world, uint64_t turn, const Water& allocatio
             bool operates = profession[actor] == food || (plot.tenure == "ENCLOSED" && world.actors.ids[actor] == plot.controller);
             double area = (plot.tenure == "COMMONS" || plot.tenure == "ENCLOSED") ? (operates ? growing_area : 0) : each;
             Farm farm{region, actor, plot.id, area, area * 120.0 * 1.5, 0, 0};
-            if (balanced[region] && operates) {
+            if (world.regions.food_opening_balanced[region] && operates) {
                 double soil = std::max(0.0, world.regions.soil_fertility[region]);
                 double pollution = std::max(0.4, 1 - std::max(0.0, world.regions.pollution_water[region] - 10) * 0.01);
                 double factor = world.regions.food_terrain[region] * soil * water
@@ -394,7 +388,7 @@ void FarmOpening::initialize(World& world, uint64_t turn, const Water& allocatio
                 world.actors.inventory[world.actors.inventory_offsets[actor] + food] += withdrawn / 1000.0;
                 endowments[region].harvest += milli(gross) / 1000.0;
                 endowments[region].seed += farm.seed / 1000.0;
-            } else if (!balanced[region] && profession[actor] == food) {
+            } else if (!world.regions.food_opening_balanced[region] && profession[actor] == food) {
                 double& stock = world.actors.inventory[world.actors.inventory_offsets[actor] + food];
                 farm.grain = std::min(milli(std::min(stock / 4, area * 6)), milli(stock));
                 stock = (milli(stock) - farm.grain) / 1000.0;
@@ -407,7 +401,8 @@ void FarmOpening::initialize(World& world, uint64_t turn, const Water& allocatio
     }
     for (Row actor = 0; actor < world.actors.ids.size(); ++actor) {
         auto region = world.actors.regions[actor];
-        if (!preinitialized[region] && balanced[region] && human[actor] && profession[actor] != food) {
+        if (!world.regions.food_economy_v2[region] && world.regions.food_opening_balanced[region]
+            && human[actor] && profession[actor] != food) {
             double need = world.actors.calorie_need_kcal[actor];
             double pantry = std::max(1.0, std::ceil(need / 500)) * 2;
             world.actors.inventory[world.actors.inventory_offsets[actor] + food] += pantry;

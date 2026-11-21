@@ -223,9 +223,7 @@ void CropProduction::begin_region(World& world, const FarmOpening& opening, cons
     if (book == missing || world.source.is_null(book)) return;
     context = "farm entries";
     const uint32_t phase = crop_phase(world, region, turn);
-    Row offset_node = world.attribute(tile, "seasonal_phase_offset");
-    const uint64_t offset = offset_node == missing || world.source.is_null(offset_node)
-        ? 0 : world.source.integer(offset_node);
+    const uint64_t offset = world.regions.seasonal_phase_offset[region];
     const uint64_t epoch = (turn + offset) / 10;
     Row entries = world.source.field(world.resolve(book), "items");
     struct FarmRow { Row key, farm, actor, company; double area; std::string id, plot; };
