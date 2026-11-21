@@ -205,6 +205,22 @@ Row World::append_actor_columns(Row region, Row person) {
     actors.hungry_steps.push_back(source.numeric(hungry_steps));
     actors.hungry_steps_cells.push_back(hungry_steps);
     actors.hungry_steps_dirty.push_back(0);
+    const Row food_levied = attribute(person, "food_levied_this_turn");
+    actors.food_levied_this_turn.push_back(food_levied == missing || source.is_null(food_levied)
+        ? 0 : source.numeric(food_levied));
+    actors.food_levied_cells.push_back(food_levied);
+    actors.food_levied_floating.push_back(food_levied != missing && source.nodes[food_levied].tag == 'd');
+    const Row food_cap = attribute(person, "food_levy_cap_this_turn");
+    const bool has_food_cap = food_cap != missing && !source.is_null(food_cap);
+    actors.food_levy_cap_this_turn.push_back(has_food_cap ? source.numeric(food_cap) : 0);
+    actors.food_levy_cap_cells.push_back(food_cap);
+    actors.food_levy_cap_present.push_back(has_food_cap);
+    const Row food_aid = attribute(person, "food_aid_received_this_turn");
+    actors.food_aid_received_this_turn.push_back(food_aid == missing || source.is_null(food_aid)
+        ? 0 : source.numeric(food_aid));
+    actors.food_aid_received_cells.push_back(food_aid);
+    actors.food_aid_received_floating.push_back(food_aid != missing && source.nodes[food_aid].tag == 'd');
+    actors.food_turn_state_dirty.push_back(0);
     const Row social_class = attribute(person, "social_class");
     Row social_name = social_class;
     if (social_class != missing && !source.is_null(social_class) && source.nodes[social_class].tag == 'o')
