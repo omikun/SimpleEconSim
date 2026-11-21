@@ -219,7 +219,7 @@ void CropProduction::begin_region(World& world, const FarmOpening& opening, cons
     try {
     Row tile = world.regions.objects[region];
     context = "farm book";
-    Row book = world.attribute(tile, "farms");
+    Row book = world.regions.farm_books[region];
     if (book == missing || world.source.is_null(book)) return;
     context = "farm entries";
     const uint32_t phase = crop_phase(world, region, turn);
@@ -332,7 +332,7 @@ void CropProduction::begin_region(World& world, const FarmOpening& opening, cons
 void CropProduction::produce_region(World& world, const Water& water,
                                     const WorkAllocation& work, CoreHistories& histories,
                                     Row region, uint64_t turn, RecordWriter& evidence) {
-    Row book = world.attribute(world.regions.objects[region], "farms");
+    Row book = world.regions.farm_books[region];
     if (book == missing || world.source.is_null(book)) return;
     const uint32_t phase = crop_phase(world, region, turn);
     const std::string label = phase < sow_end ? "sow" : phase < tend_end ? "tend"

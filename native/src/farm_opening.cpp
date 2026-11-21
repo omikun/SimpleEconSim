@@ -150,7 +150,7 @@ void FarmOpening::settle_succession(World& world, const ActorOrder& order,
     for (Row region = 0; region < world.regions.objects.size(); ++region) {
         if (region_filter != missing && region != region_filter) continue;
         Row tile = world.regions.objects[region];
-        Row farms = world.attribute(tile, "farms");
+        Row farms = world.regions.farm_books[region];
         if (farms == missing || source.is_null(farms)) continue;
         Row entries = source.field(world.resolve(farms), "items");
         for (uint32_t i = 0; i < source.nodes[entries].count; ++i) {
@@ -282,7 +282,7 @@ void FarmOpening::ensure_operations(World& world, uint64_t turn) {
     for (const auto& plot : plots) {
         if (plot.tenure == "ENCLOSED") continue;
         Row region_object = world.regions.objects[plot.region];
-        Row book = world.attribute(region_object, "farms");
+        Row book = world.regions.farm_books[plot.region];
         if (book == missing || source.is_null(book)) {
             book = world.new_dictionary();
             world.set_attribute(region_object, "farms", book);

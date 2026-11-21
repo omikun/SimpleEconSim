@@ -17,7 +17,7 @@ void WorkAllocation::save(World& world) const {
         if (prepared_turns[region] == UINT64_MAX) continue;
         Row object = world.regions.objects[region];
         std::vector<std::vector<Row>> farms(world.actors.ids.size());
-        Row book = world.attribute(object, "farms");
+        Row book = world.regions.farm_books[region];
         if (book != missing) {
             for (const auto& [name, operator_row] : farm_operators[region]) {
                 if (world.actors.regions[operator_row] == region) farms[operator_row].push_back(name);

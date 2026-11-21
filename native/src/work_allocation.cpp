@@ -121,7 +121,7 @@ void WorkAllocation::prepare(World& world, Funds& funds, const Nutrition& nutrit
     std::vector<FarmNeed> needs;
     std::vector<SeasonalOrder> seasonal_orders;
     Row region_object = world.regions.objects[region];
-    Row book = world.attribute(region_object, "farms");
+    Row book = world.regions.farm_books[region];
     farm_operators[region].clear();
     if (book != missing && !world.source.is_null(book)) {
         Row keys = world.source.field(world.resolve(book), "insertion_keys");
