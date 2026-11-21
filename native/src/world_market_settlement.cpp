@@ -151,13 +151,13 @@ double WorldMarketSettlement::settle(const MarketFill& fill, std::optional<uint6
                 world.source.set_number(cash_cell, cash_after);
                 payment.government = cash_after - cash_before;
             } else {
-                for (Row actor = 0; actor < world.actors.objects.size(); ++actor) if (world.actors.objects[actor] == public_agent) {
+                Row actor = world.actor_row(public_agent);
+                if (actor != missing) {
                     double cash_before = world.actors.cash[actor];
                     world.actors.cash[actor] += public_receipt;
                     world.actors.cash_floating[actor] = 1;
                     world.source.set_number(cash_cell, world.actors.cash[actor]);
                     payment.government = world.actors.cash[actor] - cash_before;
-                    break;
                 }
             }
         }

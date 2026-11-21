@@ -82,13 +82,9 @@ double settle_estate(World& world, BankSettlement& banks, InstitutionFood& insti
         uint64_t id = source.integer(id_cell);
         if (std::find(seen.begin(), seen.end(), id) != seen.end()) continue;
         seen.push_back(id);
-        bool indexed = false;
-        for (Row row = 0; row < world.actors.objects.size(); ++row)
-            if (world.actors.objects[row] == person) {
-                if (world.actors.alive[row]) heirs.push_back({row, person});
-                indexed = true;
-                break;
-            }
+        Row row = world.actor_row(person);
+        bool indexed = row != missing;
+        if (indexed && world.actors.alive[row]) heirs.push_back({row, person});
         // Births append to the graph during this turn, while the hot actor
         // columns are rebuilt at the next phase boundary. They remain valid
         // estate heirs even though they have no indexed actor row yet.
@@ -147,11 +143,8 @@ double settle_estate(World& world, BankSettlement& banks, InstitutionFood& insti
         if (!source.is_null(government))
             gov_agent = world.resolve(world.field(world.resolve(government), "agent"));
         Row gov_inventory = missing;
-        if (gov_agent != missing) for (Row row = 0; row < world.actors.objects.size(); ++row)
-            if (world.actors.objects[row] == gov_agent) {
-                gov_inventory = world.actors.inventory_offsets[row];
-                break;
-            }
+        Row gov_row = gov_agent == missing ? missing : world.actor_row(gov_agent);
+        if (gov_row != missing) gov_inventory = world.actors.inventory_offsets[gov_row];
         const auto food = good_index(world, "food");
         for (uint32_t good = 0; good < end - begin; ++good) {
             double amount = world.actors.inventory[begin + good];
