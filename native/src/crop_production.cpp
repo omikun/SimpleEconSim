@@ -198,12 +198,13 @@ double season_growth(uint32_t phase) {
 }
 
 CropProduction::CropProduction(World& world) {
+    food = world.commodity_id("food");
     Row goods = world.source.field(world.source.root, "goods");
     for (uint32_t i = 0; i < world.source.nodes[goods].count; ++i) {
         Row item = world.source.child(goods, i);
         if (world.source.string(world.source.field(item, "name")) == "food") {
-            food = world.source.integer(world.source.field(item, "value"));
             food_name = world.source.field(item, "name");
+            break;
         }
     }
     if (food == UINT32_MAX) throw std::runtime_error("Missing crop food commodity");

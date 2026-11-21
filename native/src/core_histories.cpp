@@ -34,13 +34,10 @@ CoreHistories::CoreHistories(World& world, const TurnSchedule& schedule) {
     for (uint8_t wilderness : world.regions.wilderness) active.push_back(!wilderness);
     for (const auto& group : schedule.groups) if (group.provincial)
         for (Row row : group.regions) active[row] = true;
-    Row schema = source.field(source.root, "goods");
     auto commodity = [&](std::string_view name) -> uint32_t {
-        for (uint32_t i = 0; i < source.nodes[schema].count; ++i) {
-            Row item = source.child(schema, i);
-            if (source.string(source.field(item, "name")) == name) return source.integer(source.field(item, "value"));
-        }
-        throw std::runtime_error("Unknown history commodity");
+        Row id = world.commodity_id(name);
+        if (id == missing) throw std::runtime_error("Unknown history commodity");
+        return id;
     };
     food = commodity("food"); wood = commodity("wood"); furniture = commodity("furniture"); gov = commodity("gov");
     for (Row object : world.actors.objects) {
