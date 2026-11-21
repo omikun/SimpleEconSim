@@ -36,6 +36,7 @@ struct Actors {
     std::vector<double> remaining_cash;
     std::vector<Row> remaining_cash_cells;
     std::vector<uint8_t> remaining_cash_present, remaining_cash_dirty;
+    std::vector<uint8_t> social_classes, social_class_dirty;
     std::vector<uint8_t> alive;
     std::vector<uint8_t> military;
     std::vector<uint8_t> business_closed, in_workhouse;
@@ -58,6 +59,15 @@ struct Actors {
     std::vector<std::vector<Row>> wallet_currency_order;
     std::vector<std::vector<Row>> wallet_dirty_currencies;
     std::vector<std::vector<ParkedCargo>> parked_cargo;
+};
+enum ActorSocialClass : uint8_t {
+    LordClass, LandlordClass, IndustrialistClass, ArtisanClass, WorkerClass,
+    SerfClass, TenantClass, DispossessedClass, UnsetSocialClass, ConstableClass,
+    OtherSocialClass
+};
+inline constexpr std::array<std::string_view, 8> actor_social_class_names = {
+    "lord", "landlord", "industrialist", "petty_bourgeois", "proletarian",
+    "serf", "tenant", "dispossessed"
 };
 enum ActorRole : uint8_t {
     CorporationRole = 1 << 0,
@@ -110,6 +120,7 @@ public:
     void flush_actor_calorie_needs_to_graph();
     void flush_actor_work_fatigue_to_graph();
     void flush_actor_remaining_cash_to_graph();
+    void flush_actor_social_classes_to_graph();
     void flush_wallets_to_graph();
     void flush_actor_trade_inventory_to_graph();
     void mark_actor_trade_inventory_dirty(Row actor, uint32_t good, bool exported, bool floating = false);

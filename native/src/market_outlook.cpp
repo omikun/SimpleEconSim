@@ -72,15 +72,7 @@ MarketOutlook household_credit_outlook(World& world, const BankSettlement& banks
     double offset = world.actors.founding_age_offset[actor];
     double age = world.flag(object, "is_native_child") ? elapsed :
                  birth < 0 ? std::max(0.0, double(turn) - birth) : (offset > 0 ? offset : 22) + elapsed;
-    Row social = world.attribute(object, "social_class");
-    bool constable = false;
-    if (social != missing && !world.source.is_null(social)) {
-        if (world.source.nodes[social].tag == 's') constable = world.source.string(social) == "constable";
-        else if (world.source.nodes[social].tag == 'o') {
-            Row name = world.source.find(social, "name");
-            constable = name != missing && world.source.string(name) == "constable";
-        }
-    }
+    const bool constable = world.actors.social_classes.at(actor) == ConstableClass;
     if (!world.actors.alive[actor] || age < 14 || world.flag(object, "is_government") ||
         world.flag(object, "is_trader") || world.flag(object, "is_lord") ||
         world.flag(object, "in_workhouse") || world.flag(object, "military_unit_id") || constable)

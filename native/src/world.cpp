@@ -173,6 +173,22 @@ Row World::append_actor_columns(Row region, Row person) {
     actors.remaining_cash_cells.push_back(remaining_cash);
     actors.remaining_cash_present.push_back(has_remaining_cash);
     actors.remaining_cash_dirty.push_back(0);
+    const Row social_class = attribute(person, "social_class");
+    Row social_name = social_class;
+    if (social_class != missing && !source.is_null(social_class) && source.nodes[social_class].tag == 'o')
+        social_name = source.find(social_class, "name");
+    uint8_t social_id = UnsetSocialClass;
+    if (social_name != missing && !source.is_null(social_name) && source.nodes[social_name].tag == 's') {
+        const auto name = source.string(social_name);
+        if (name == "constable") social_id = ConstableClass;
+        else {
+            for (uint8_t i = 0; i < actor_social_class_names.size(); ++i)
+                if (name == actor_social_class_names[i]) { social_id = i; break; }
+            if (social_id == UnsetSocialClass) social_id = OtherSocialClass;
+        }
+    }
+    actors.social_classes.push_back(social_id);
+    actors.social_class_dirty.push_back(0);
     const Row alive = field(person, "alive");
     require(source.nodes[alive].tag == 't' || source.nodes[alive].tag == 'f', "Invalid alive flag");
     actors.alive.push_back(source.nodes[alive].tag == 't');

@@ -508,7 +508,6 @@ void CoreLoop::sync_actor_changes() {
         occupation.append_actor(world, actor);
         opening.append_actor(world, actor);
         histories.append_actor(world, actor);
-        social.append_actor(actor);
         wealth.append_actor(world, actor);
         work.append_actor(world, actor);
         charity.append_actor(world, actor);
