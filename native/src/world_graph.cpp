@@ -401,6 +401,7 @@ bool World::flag(Row object, std::string_view name) const {
     const Row actor = actor_row(object);
     if (actor != missing) {
         if (name == "alive") return actors.alive.at(actor) != 0;
+        if (name == "military_unit_id") return actors.military.at(actor) != 0;
         const uint8_t role = role_for_name(name);
         if (role) return (actors.role_flags.at(actor) & role) != 0;
     }
