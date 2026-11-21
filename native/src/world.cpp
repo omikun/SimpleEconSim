@@ -54,7 +54,7 @@ void World::validate() {
             || profile == "isolate:production" || profile == "isolate:household_lifecycle"
             || profile == "production_population" || profile == "native_preview",
             "Unsupported native gameplay profile");
-    source.integer(source.field(source.root, "turn"));
+    turn = source.integer(source.field(source.root, "turn"));
     Row flags = source.field(source.root, "flags");
     require(source.nodes[flags].count == gameplay_names.size() * 2, "Gameplay flag count mismatch");
     std::unordered_set<std::string_view> names;

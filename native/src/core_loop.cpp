@@ -17,6 +17,7 @@ namespace coc {
 double CoreLoop::buy_public_food(Row region, double price, const FarmMarketView& market_farms,
                                 const std::vector<int64_t>& seller_asks, RecordWriter& evidence) {
     constexpr double desired = 16;
+    const uint64_t turn = world.turn;
     Row first_actor = world.regions.actor_offsets[region];
     Row end_actor = world.regions.actor_offsets[region + 1];
     Row bank = world.regions.banks[region];
@@ -84,11 +85,10 @@ CoreLoop::CoreLoop(World& state, bool market_preview) : world(state), random(wor
         }
         if (food_good == UINT32_MAX) throw std::runtime_error("Missing market food commodity");
     }
-    turn = world.source.integer(world.source.field(world.source.root, "turn"));
-    if (turn > uint64_t(INT64_MAX)) throw std::runtime_error("Native turn exceeds supported signed clock");
+    if (world.turn > uint64_t(INT64_MAX)) throw std::runtime_error("Native turn exceeds supported signed clock");
     // Rebuilt engines must save the climate state for the current world turn,
     // not Opening's default turn zero.
-    opening.advance(world, turn);
+    opening.advance(world, world.turn);
     Row previous = world.source.find(world.source.root, "native_execution");
     if (previous != missing && world.source.integer(world.source.field(previous, "version")) != 1)
         throw std::runtime_error("Unsupported native execution-cache version");
@@ -123,8 +123,9 @@ CoreLoop::CoreLoop(World& state, bool market_preview) : world(state), random(wor
     group_members.reserve(world.actors.ids.size());
 }
 void CoreLoop::step(RecordWriter& evidence) {
-    if (turn == uint64_t(INT64_MAX)) throw std::runtime_error("Native turn clock exhausted");
-    ++turn;
+    if (world.turn == uint64_t(INT64_MAX)) throw std::runtime_error("Native turn clock exhausted");
+    ++world.turn;
+    const uint64_t turn = world.turn;
     for (Row region = 0; region < world.regions.objects.size(); ++region) {
         world.set_attribute(world.regions.objects[region], "labor_scheduler_last_turn",
                             world.source.add_integer(int64_t(turn)));
@@ -437,7 +438,7 @@ void CoreLoop::step(RecordWriter& evidence) {
 }
 void CoreLoop::emit_flows(RecordWriter& evidence) {
     for (const auto& flow : institutions.flows) {
-        evidence << "{\"turn\":" << turn << ",\"kind\":\"" << flow.kind << "\",\"region\":" << flow.region << ",\"actor_id\":";
+        evidence << "{\"turn\":" << world.turn << ",\"kind\":\"" << flow.kind << "\",\"region\":" << flow.region << ",\"actor_id\":";
         if (flow.actor == missing) evidence << "null";
         else evidence << world.actors.ids[flow.actor];
         evidence << ",\"amount\":" << flow.units << "}\n";
@@ -464,7 +465,7 @@ void CoreLoop::save() {
     funds.save();
     Row state = world.source.add_collection('o', {});
     Row progress = world.source.add_number(0);
-    world.source.set_integer(progress, turn);
+    world.source.set_integer(progress, world.turn);
     world.source.put(state, "iterations", progress);
     std::vector<uint8_t> in_roster(world.actors.ids.size());
     for (Row actor : world.regions.actor_roster) in_roster.at(actor) = 1;
@@ -486,7 +487,7 @@ void CoreLoop::save() {
     world.source.put(world.source.root, "native_execution", state);
     state = world.source.add_collection('o', {});
     world.source.put(state, "iterations", progress);
-    world.source.set_integer(world.source.field(world.source.root, "turn"), turn);
+    world.source.set_integer(world.source.field(world.source.root, "turn"), world.turn);
     Row extra = world.dictionary(world.graph_root(), "extra");
     world.dictionary_put(extra, "turn", progress);
     world.source.put(state, "status", world.source.add_text(meal_market_preview ? "incomplete meal-market preview" : "incomplete core integration"));

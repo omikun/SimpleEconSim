@@ -34,7 +34,6 @@ public:
     void step(RecordWriter& evidence);
     void save();
     void sync_actor_changes();
-    uint64_t turn = 0;
     uint64_t random_words() const { return random.words_used; }
 private:
     World& world;
