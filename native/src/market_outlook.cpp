@@ -117,7 +117,7 @@ MarketOutlook household_credit_outlook(World& world, const BankSettlement& banks
             pay = number(world, agreement, "pay_rate");
         return {true, true, pay - costs - interest};
     }
-    std::string good = enum_name(world, world.field(object, "output"));
+    std::string good(world.actor_output_name_for_object(object));
     if (good == "food" || !sales) return {false, false, 0};
     Row tile = world.regions.objects[region], recipes = world.field(tile, "recipes");
     Row recipe = keyed_good(world, recipes, good);

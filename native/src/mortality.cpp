@@ -9,13 +9,6 @@ double number(World& world, Row object, std::string_view name, double fallback =
     Row value = world.attribute(object, name);
     return value == missing || world.source.is_null(value) ? fallback : world.source.numeric(value);
 }
-std::string_view good_name(World& world, Row value) {
-    value = world.resolve(value);
-    if (world.source.nodes[value].tag == 's') return world.source.string(value);
-    if (world.source.nodes[value].tag != 'o') return {};
-    Row name = world.source.find(value, "name");
-    return name == missing ? std::string_view{} : world.source.string(name);
-}
 bool last_of_profession(World& world, Row region, Row actor_row, std::string_view output) {
     if (world.flag(world.actors.objects[actor_row], "is_trader")
             || output == "gov") return false;
@@ -24,18 +17,13 @@ bool last_of_profession(World& world, Row region, Row actor_row, std::string_vie
         if (row == actor_row || !world.actors.alive[row]) continue;
         Row person = world.actors.objects[row];
         if (world.flag(person, "is_trader")) continue;
-        if (good_name(world, world.field(person, "output")) == output) return false;
+        if (world.actor_output_name(row) == output) return false;
     }
     return true;
 }
 uint32_t good_index(World& world, std::string_view name) {
-    Row goods = world.source.field(world.source.root, "goods");
-    for (uint32_t i = 0; i < world.source.nodes[goods].count; ++i) {
-        Row good = world.source.child(goods, i);
-        if (world.source.string(world.source.field(good, "name")) == name)
-            return world.source.integer(world.source.field(good, "value"));
-    }
-    return UINT32_MAX;
+    Row good = world.commodity_id(name);
+    return good == missing ? UINT32_MAX : uint32_t(good);
 }
 void cleanup_dead_employment(World& world, Row actor) {
     Row object = world.actors.objects[actor];
@@ -157,16 +145,7 @@ double settle_estate(World& world, BankSettlement& banks, InstitutionFood& insti
         if (!heirs.empty()) {
             std::vector<Heir> recipients;
             for (const auto& heir : heirs) {
-                Row output = world.field(heir.person, "output");
-                Row schema = source.field(source.root, "goods");
-                for (uint32_t j = 0; j < source.nodes[schema].count; ++j) {
-                    Row entry = source.child(schema, j);
-                    if (source.string(source.field(entry, "name")) == good_name(world, output)
-                            && source.integer(source.field(entry, "value")) == good) {
-                        recipients.push_back(heir);
-                        break;
-                    }
-                }
+                if (world.actor_output_for_object(heir.person) == good) recipients.push_back(heir);
             }
             if (recipients.empty()) {
                 recipients = heirs;
@@ -255,8 +234,8 @@ bool Mortality::attempt(Row region, Row actor_row, uint64_t turn,
         const double attrition = std::max(0.0, number(world, object, "health_attrition"));
         if (attrition > 0) probability *= 1.0 + std::min(3.0, attrition * 1.5);
 
-        Row output = world.field(object, "output");
-        if (last_of_profession(world, region, actor_row, good_name(world, output))) return false;
+        if (last_of_profession(world, region, actor_row,
+                               world.actor_output_name(actor_row))) return false;
         died = random.uniform() <= probability;
     }
 

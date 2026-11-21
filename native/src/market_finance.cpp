@@ -93,7 +93,7 @@ void prepare_market_finance(World& world, BankSettlement& banks, const ActorOrde
             if (!meal.dependent_order)
                 fund(actor, meal.meal_gap * std::max(0.0, food) * 1.75, "food_purchase_liquidity");
         }
-        auto output = name_of(world, world.field(object, "output"));
+        std::string output(world.actor_output_name(actor));
         auto recipe = all.find(output);
         if (recipe != all.end()) {
             Row units = world.dictionary_find(recipe->second, "numInput");

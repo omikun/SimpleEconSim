@@ -147,7 +147,7 @@ void clear_transport(World& world, MarketResults& results, const ActorOrder& ord
                 if (cash == missing) world.set_attribute(object, "remainingCash", world.source.add_number(reserved));
                 else world.source.set_number(cash, reserved);
             }
-        } else if (name_of(world, world.field(object, "output")) == "transport") {
+        } else if (world.actor_output_name(actor) == "transport") {
             int64_t offer = integer_quantity(world.actors.inventory[world.actors.inventory_offsets[actor] + transport]);
             if (offer > 0) { asks_total += offer; sellers.push_back({actor, world.actors.ids[actor], offer, price}); }
         }
@@ -244,12 +244,11 @@ std::vector<LocalGoodsOrders> prepare_local_goods(World& world, BankSettlement& 
         for (Row member = world.regions.actor_offsets[region]; !active && member < world.regions.actor_offsets[region + 1]; ++member) {
             Row actor = order.rows[member];
             if (!world.actors.alive[actor]) continue;
-            Row object = world.actors.objects[actor];
-            if (name_of(world, world.field(object, "output")) == good ||
+            if (world.actor_output_name(actor) == good ||
                 world.actors.inventory[world.actors.inventory_offsets[actor] + commodity] > 0) {
                 active = true; break;
             }
-            Row output_recipe = recipe_for(world, region, name_of(world, world.field(object, "output")));
+            Row output_recipe = recipe_for(world, region, world.actor_output_name(actor));
             if (output_recipe != missing && name_of(world, world.dictionary_find(output_recipe, "input")) == good) {
                 active = true; break;
             }
@@ -364,7 +363,7 @@ void clear_local_goods(World& world, BankSettlement& banks, const ActorOrder& or
         }
         for (auto& buyer : market.buyers) {
             Row object = world.actors.objects[buyer.actor];
-            auto output = name_of(world, world.field(object, "output"));
+            auto output = world.actor_output_name(buyer.actor);
             Row output_recipe = recipe_for(world, region, output);
             Row input = output_recipe == missing ? missing : world.dictionary_find(output_recipe, "input");
             if (name_of(world, input) == good && output_recipe != missing) {

@@ -51,9 +51,9 @@ FarmMarketView::FarmMarketView(const World& world, const FarmOpening& farms, uin
             Row funder = actor;
             Row company = world.attribute(world.actors.objects[actor], "company_owned");
             if (company != missing && !source.is_null(company)) {
-                Row object = world.resolve(company), output = world.field(object, "output");
-                if (!source.is_null(output) && source.string(source.field(output, "name")) == "food" &&
-                    !world.flag(object, "business_closed")) {
+                Row object = world.resolve(company), company_row = world.actor_row(object);
+                if (company_row != missing && world.actor_output(company_row) == world.commodity_id("food") &&
+                    !world.actors.business_closed[company_row]) {
                     auto owner = by_object.find(object);
                     if (owner == by_object.end()) continue;
                     funder = owner->second;

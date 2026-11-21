@@ -38,7 +38,7 @@ GoodsOrderInputs WorldGoodsOrders::inputs(const World& world, const Consumption&
         throw std::runtime_error("Unsupported local goods order commodity");
     Row object = world.actors.objects[actor];
     if (world.flag(object, "is_trader")) throw std::runtime_error("Trader goods orders require route valuation");
-    std::string output = name_of(world, world.field(object, "output"));
+    std::string output(world.actor_output_name_for_object(object));
     auto found = recipes.find(output);
     Row recipe = found == recipes.end() ? missing : found->second;
     Row input = recipe == missing ? missing : world.dictionary_find(recipe, "input");

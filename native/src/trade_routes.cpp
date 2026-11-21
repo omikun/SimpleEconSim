@@ -803,9 +803,8 @@ void TradeRoutes::settle_away_trader_food(uint64_t turn, RecordWriter& evidence)
                 double bought = 0;
                 for (Row seller_member = destination_begin; seller_member < destination_end && bought < to_buy; ++seller_member) {
                     Row seller_row = actor_order.rows[seller_member];
-                    Row seller = world.actors.objects[seller_row];
                     if (actor_order.is_trader(seller_row) ||
-                        text_or_empty(world, good_property(world, world.field(seller, "output"), "name")) != "food") continue;
+                        world.actor_output(seller_row) != world.commodity_id("food")) continue;
                     const size_t seller_cell = world.actors.inventory_offsets[seller_row] + food_index;
                     double seller_food = world.actors.inventory[seller_cell];
                     double take = std::min(seller_food - 2, to_buy - bought);
