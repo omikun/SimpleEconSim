@@ -37,7 +37,9 @@ double effort(World& world, Row worker, Row firm, uint64_t firm_id, double main_
     }
     hours = std::clamp(hours, 0.0, 16.0);
     pace = std::clamp(pace, .25, 2.0);
-    const double stored_fatigue = scalar(world, worker, "work_fatigue");
+    const Row worker_row = world.actor_row(worker);
+    if (worker_row == missing) throw std::runtime_error("Corporate worker outside actor index");
+    const double stored_fatigue = world.actors.work_fatigue[worker_row];
     const double fatigue = std::clamp(stored_fatigue, 0.0, 4.0);
     const double pace_factor = std::min(1.25, pace) + std::max(0.0, pace - 1.25) * .15;
     const double result = shift_multiplier(hours) * pace_factor * std::max(.4, 1 - fatigue * .20)

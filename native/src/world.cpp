@@ -140,6 +140,10 @@ Row World::append_actor_columns(Row region, Row person) {
     actors.calorie_need_kcal.push_back(source.numeric(calorie_need));
     actors.calorie_need_cells.push_back(calorie_need);
     actors.calorie_need_dirty.push_back(0);
+    const Row fatigue = attribute(person, "work_fatigue");
+    actors.work_fatigue.push_back(fatigue == missing || source.is_null(fatigue) ? 0 : source.numeric(fatigue));
+    actors.work_fatigue_cells.push_back(fatigue);
+    actors.work_fatigue_dirty.push_back(0);
     const Row alive = field(person, "alive");
     require(source.nodes[alive].tag == 't' || source.nodes[alive].tag == 'f', "Invalid alive flag");
     actors.alive.push_back(source.nodes[alive].tag == 't');
