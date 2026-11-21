@@ -89,17 +89,6 @@ void remove_from_employer(World& world, Row worker) {
     const Row worker_slot = world.actor_row(worker);
     const Row employer_slot = worker_slot == missing ? missing : world.actors.employers[worker_slot];
     if (employer_slot == missing) return;
-    Row employer = world.actors.objects[employer_slot];
-    Row employees = world.attribute(employer, "employees");
-    if (employees != missing && !world.source.is_null(employees)) {
-        Row items = world.source.field(world.resolve(employees), "items");
-        std::vector<Row> retained;
-        for (uint32_t i = 0; i < world.source.nodes[items].count; ++i) {
-            Row reference = world.source.child(items, i);
-            if (world.resolve(reference) != worker) retained.push_back(reference);
-        }
-        world.source.replace_children(items, retained);
-    }
     Row agreement = world.attribute(worker, "labor_agreement");
     if (agreement != missing && !world.source.is_null(agreement))
         world.set_attribute(world.resolve(agreement), "active", world.source.add_boolean(false));
