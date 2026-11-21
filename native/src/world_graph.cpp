@@ -554,6 +554,10 @@ void World::set_attribute(Row object, std::string_view name, Row value) {
             : name == "food_price" ? RegionOpeningValue::FoodPrice : RegionOpeningValue::AllGoodsPrice, amount);
         return;
     }
+    if (region != missing && name == "food_economy_version") {
+        set_region_food_economy_version(region, !source.is_null(value) && source.numeric(value) == 2);
+        return;
+    }
     if (actor != missing && name == "calorie_need_kcal") {
         actors.calorie_need_kcal[actor] = source.numeric(value);
         actors.calorie_need_dirty[actor] = 1;
@@ -726,6 +730,22 @@ void World::flush_region_opening_values_to_graph() {
             } else source.set_number(*cell, value);
         }
         regions.opening_price_dirty[region] = 0;
+    }
+}
+void World::set_region_food_economy_version(Row region, bool initialized) {
+    regions.food_economy_v2.at(region) = initialized;
+    regions.food_economy_version_dirty.at(region) = 1;
+}
+void World::flush_region_food_economy_version_to_graph() {
+    for (Row region = 0; region < regions.objects.size(); ++region) {
+        if (!regions.food_economy_version_dirty[region]) continue;
+        Row& cell = regions.food_economy_version_cells[region];
+        const int64_t value = regions.food_economy_v2[region] ? 2 : 0;
+        if (cell == missing) {
+            cell = source.add_integer(value);
+            write_attribute(*this, regions.objects[region], "food_economy_version", cell);
+        } else source.set_integer(cell, value);
+        regions.food_economy_version_dirty[region] = 0;
     }
 }
 void World::flush_actor_flags_to_graph() {

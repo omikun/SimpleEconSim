@@ -13,8 +13,7 @@ FarmMarketView::FarmMarketView(const World& world, const FarmOpening& farms, uin
     }
     for (Row region = 0; region < world.regions.objects.size(); ++region) {
         Row tile = world.regions.objects[region];
-        Row offset = world.attribute(tile, "seasonal_phase_offset");
-        uint64_t phase = (turn + (offset == missing ? 0 : source.integer(offset))) % 10;
+        uint64_t phase = (turn + world.regions.seasonal_phase_offset[region]) % 10;
         double until = phase == 6 ? 1 : (6 + 10 - phase) % 10;
         if (!until) until = 10;
         Row fixed_reserve = world.attribute(tile, "household_food_reserve_turns");

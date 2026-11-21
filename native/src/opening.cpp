@@ -129,6 +129,7 @@ void Opening::save(World& world, const std::vector<uint8_t>* active_regions, boo
              : "Balanced climatic conditions with standard seasonal variability.");
     }
     world.flush_region_opening_values_to_graph();
+    world.flush_region_food_economy_version_to_graph();
     for (Row row = 0; row < world.actors.ids.size(); ++row) {
         if (!world.actors.alive[row]) continue;
         Row object = world.actors.objects[row];

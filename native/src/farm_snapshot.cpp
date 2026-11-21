@@ -19,7 +19,7 @@ void boolean(World& world, Row dict, std::string_view key, bool value) {
 void FarmOpening::save(World& world) {
     for (Row region = 0; region < world.regions.objects.size(); ++region) {
         if (saved[region]) continue;
-        if (preinitialized[region]) {
+        if (world.regions.food_economy_v2[region]) {
             saved[region] = true;
             continue;
         }
@@ -48,7 +48,7 @@ void FarmOpening::save(World& world) {
         }
         Row object = world.regions.objects[region];
         world.set_attribute(object, "farms", book);
-        world.set_attribute(object, "food_economy_version", integer(world, 2));
+        world.set_region_food_economy_version(region, true);
         Row accounts = world.attribute(object, "food_accounts");
         if (accounts == missing) {
             accounts = world.new_dictionary();
@@ -60,9 +60,10 @@ void FarmOpening::save(World& world) {
         world.dictionary_put(accounts, "reservations", reservations);
         const auto& endowment = endowments[region];
         Row initialization = world.new_dictionary();
-        world.dictionary_put(initialization, "mode", world.source.add_text(balanced[region] ? "balanced" : "authored"));
+        world.dictionary_put(initialization, "mode", world.source.add_text(
+            world.regions.food_opening_balanced[region] ? "balanced" : "authored"));
         world.dictionary_put(initialization, "turn", integer(world, opening_turn));
-        auto phase = (opening_turn + phase_offsets[region]) % 10;
+        auto phase = (opening_turn + world.regions.seasonal_phase_offset[region]) % 10;
         world.dictionary_put(initialization, "phase", integer(world, phase));
         num(world, initialization, "prior_private_stock", endowment.before);
         num(world, initialization, "synthetic_prior_harvest", endowment.harvest);
@@ -79,7 +80,8 @@ void FarmOpening::save(World& world) {
         num(world, feasibility, "bridge_requirement_before_first_harvest", endowment.ordinary * until);
         boolean(world, feasibility, "private_bridge_sufficient", endowment.private_bridge >= endowment.ordinary * until);
         boolean(world, feasibility, "land_ceiling_sufficient", endowment.cycle >= endowment.ordinary * 10);
-        boolean(world, feasibility, "balanced_mode_requires_postharvest_phase", !balanced[region] || phase == 7 || phase == 8 || phase == 9);
+        boolean(world, feasibility, "balanced_mode_requires_postharvest_phase",
+                !world.regions.food_opening_balanced[region] || phase == 7 || phase == 8 || phase == 9);
         world.dictionary_put(initialization, "feasibility", feasibility);
         world.set_attribute(object, "food_initialization", initialization);
         saved[region] = true;

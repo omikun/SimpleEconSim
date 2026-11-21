@@ -376,6 +376,18 @@ void World::index() {
         };
         regions.crop_yield_per_area.push_back(region_number("crop_yield_per_area", 120));
         regions.scenario_food_yield_modifier.push_back(region_number("scenario_food_yield_modifier", 1));
+        regions.agricultural_area.push_back(region_number("agricultural_area", 0));
+        Row phase_offset = attribute(tile, "seasonal_phase_offset");
+        regions.seasonal_phase_offset.push_back(phase_offset == missing || source.is_null(phase_offset)
+            ? 0 : source.integer(phase_offset));
+        Row economy_version = attribute(tile, "food_economy_version");
+        regions.food_economy_version_cells.push_back(economy_version);
+        regions.food_economy_v2.push_back(economy_version != missing && !source.is_null(economy_version)
+            && source.numeric(economy_version) == 2);
+        regions.food_economy_version_dirty.push_back(0);
+        Row opening_mode = attribute(tile, "food_opening_mode");
+        regions.food_opening_balanced.push_back(opening_mode != missing && !source.is_null(opening_mode)
+            && source.nodes[opening_mode].tag == 's' && source.string(opening_mode) == "balanced");
         auto opening_value = [&](std::string_view name) {
             Row cell = attribute(tile, name);
             return std::pair<Row, double>{cell, cell == missing || source.is_null(cell) ? 0 : source.numeric(cell)};
