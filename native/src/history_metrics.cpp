@@ -17,8 +17,7 @@ void CoreHistories::append_actor(const World& world, Row actor) {
     for (uint32_t i = 0; i < world.source.nodes[items].count; ++i)
         illnesses.emplace_back(world.source.string(world.source.child(items, i)));
     diseases.push_back(std::move(illnesses));
-    Row workers = world.source.field(world.resolve(world.field(object, "employees")), "items");
-    employees.push_back(world.source.nodes[workers].count);
+    employees.push_back(world.employee_count(actor));
     Row shifts = world.attribute(object, "shift_hours");
     shift_hours.push_back(shifts == missing ? 8 : world.source.numeric(shifts));
     start_cash.push_back(0);

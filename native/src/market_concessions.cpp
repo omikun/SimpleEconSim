@@ -147,8 +147,8 @@ void review_petition(World& world, Funds& funds, Row region, Row petition, uint6
     double cash = government ? funds.cash(funds.bind(world.field(gov, "agent"))) : 0;
     double legitimacy = number(world, world.attribute(tile, "government_legitimacy"), .5);
     double food_pressure = std::max(0.0, number(world, world.attribute(tile, "unrest_level")));
-    Row employees = sponsor == missing ? missing : list_items(world, world.attribute(sponsor, "employees"));
-    double jobs = employees == missing ? 0 : source.nodes[employees].count;
+    Row sponsor_slot = sponsor == missing ? missing : world.actor_row(sponsor);
+    double jobs = sponsor_slot == missing ? 0 : world.employee_count(sponsor_slot);
     Row quote = recipe(world, tile, good);
     double food_cost = good == "food" && quote != missing ? std::max(0.0, value(world, quote, "price") - 1.25) : 0;
     double strategic = good == "food" || good == "iron" || good == "coal" ? .15 : .05;
