@@ -40,6 +40,7 @@ private:
     std::unordered_map<Row, Row> shipment_goods;
     std::vector<Row> routes;
     std::unordered_map<Row, Row> region_by_object;
+    std::unordered_map<std::string, Row> region_by_name;
     std::unordered_map<uint64_t, Row> route_by_pair;
     Row good_named(std::string_view name) const;
     Row shipment_good(Row good);
