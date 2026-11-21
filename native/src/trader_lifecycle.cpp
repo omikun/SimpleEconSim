@@ -162,7 +162,6 @@ void make_trader(World& world, Row region, Row actor) {
     world.set_attribute(actor, "trade_acquisition_lots", world.new_list({}));
     world.clear_parked_inventory(actor);
     world.set_attribute(actor, "parked_foreign", world.new_dictionary());
-    world.actor_table_dirty = true;
 }
 }
 
@@ -194,7 +193,6 @@ std::vector<Row> process_trader_exits(World& world, Row region, uint64_t turn) {
                 + std::to_string(world.actors.ids[actor]) + " " + context + ": " + error.what());
         }
     }
-    if (!exited.empty()) world.actor_table_dirty = true;
     return exited;
 }
 
