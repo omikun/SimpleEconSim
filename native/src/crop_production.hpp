@@ -11,6 +11,7 @@ class CropProduction {
 public:
     explicit CropProduction(World& world);
     void append_actor(const World& world, Row actor);
+    void spoil_region(World& world, Row region, uint64_t turn);
     void begin_region(World& world, const FarmOpening& farms, const Water& water,
                       Row region, uint64_t turn);
     void produce_region(World& world, const Water& water,
@@ -18,6 +19,7 @@ public:
                         Row region, uint64_t turn, RecordWriter& evidence);
 private:
     uint32_t food = UINT32_MAX;
+    uint32_t prepared_food = UINT32_MAX;
     Row food_name = missing;
     std::unordered_map<uint64_t, Row> actor_rows;
 };

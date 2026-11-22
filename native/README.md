@@ -69,6 +69,11 @@ applies living-descendant deductions. Receipts follow the Python national,
 provincial, and municipal split rules and enter each government's income
 history. Detailed tax calculation traces remain unported.
 
+The `isolate:food_spoilage` profile applies perishable stock loss at the start
+of each region turn: 0.1% for household food, 2% for prepared food, and 0.05%
+for farm grain, with thousandth-unit carry remainders and `storage_loss` food
+account entries. Compare it with Python using `scripts/compare_native_core.py --food-spoilage`.
+
 The `native_preview` profile combines every gameplay gate currently wired into
 the integrated C++ turn loop: local markets, regional trade, forex, production,
 and household lifecycle. Run it with `scripts/compare_native_core.py

@@ -208,6 +208,7 @@ public:
     bool production_enabled = false;
     bool household_lifecycle_enabled = false;
     bool taxation_enabled = false;
+    bool food_spoilage_enabled = false;
     bool actor_roster_dirty = false;
     uint64_t turn = 0;
     Actors actors;
