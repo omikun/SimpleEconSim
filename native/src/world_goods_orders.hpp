@@ -2,7 +2,6 @@
 #include "consumption.hpp"
 #include "market_goods_orders.hpp"
 #include <string>
-#include <unordered_map>
 
 namespace coc {
 // Cold recipe lookup happens once per region; actor stocks remain in columns.
@@ -15,7 +14,7 @@ public:
                             double remaining_cash, double desired) const;
 private:
     Row region;
-    std::unordered_map<std::string, Row> recipes;
+    std::vector<Row> recipes_by_good;
     std::vector<std::string> ordered_goods;
 };
 }
