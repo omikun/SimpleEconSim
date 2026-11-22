@@ -9,19 +9,19 @@ namespace {
 void require(bool valid, const char* reason) {
     if (!valid) throw std::runtime_error(reason);
 }
-Row ensure_wallet_currency(Actors& actors, std::string_view currency) {
-    auto found = actors.wallet_currency_rows.find(std::string(currency));
-    if (found != actors.wallet_currency_rows.end()) return found->second;
-    Row row = actors.wallet_currencies.size();
-    actors.wallet_currencies.emplace_back(currency);
-    actors.wallet_currency_rows.emplace(actors.wallet_currencies.back(), row);
-    for (auto& balances : actors.wallet_balances) balances.resize(actors.wallet_currencies.size());
-    return row;
-}
 }
 World::World(Snapshot snapshot) : source(std::move(snapshot)) {
     validate();
     index();
+}
+Row World::wallet_currency_row(std::string_view currency) {
+    auto found = actors.wallet_currency_rows.find(std::string(currency));
+    if (found != actors.wallet_currency_rows.end()) return found->second;
+    const Row row = actors.wallet_currencies.size();
+    actors.wallet_currencies.emplace_back(currency);
+    actors.wallet_currency_rows.emplace(actors.wallet_currencies.back(), row);
+    actors.ensure_wallet_capacity(actors.ids.size(), actors.wallet_currencies.size());
+    return row;
 }
 Row World::resolve(Row row) const {
     if (source.nodes.at(row).tag != 'o') return row;
@@ -302,7 +302,7 @@ Row World::append_actor_columns(Row region, Row person) {
         actors.inventory_transit.push_back(0);
     }
     actors.inventory_offsets.push_back(actors.inventory.size());
-    actors.wallet_balances.emplace_back(actors.wallet_currencies.size(), 0);
+    actors.ensure_wallet_capacity(actors.ids.size(), actors.wallet_currencies.size());
     actors.wallet_currency_order.emplace_back();
     actors.wallet_dirty_currencies.emplace_back();
     const Row wallets = attribute(person, "wallets");
@@ -311,8 +311,8 @@ Row World::append_actor_columns(Row region, Row person) {
         for (uint32_t i = 0; i < source.nodes[entries].count; ++i) {
             const Row pair = source.child(entries, i);
             const Row currency = source.child(pair, 0), value = source.child(pair, 1);
-            const Row column = ensure_wallet_currency(actors, source.string(currency));
-            actors.wallet_balances.back()[column] = source.numeric(value);
+            const Row column = wallet_currency_row(source.string(currency));
+            actors.wallet_balances[actors.wallet_cell(actors.ids.size() - 1, column)] = source.numeric(value);
             actors.wallet_currency_order.back().push_back(column);
         }
     }

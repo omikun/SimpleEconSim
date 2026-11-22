@@ -74,12 +74,35 @@ struct Actors {
     std::vector<uint8_t> cost_basis_graph_dirty;
     std::vector<uint8_t> inventory_export_floating, inventory_foreign_floating;
     std::vector<uint8_t> inventory_export_dirty, inventory_foreign_dirty;
-    std::vector<std::vector<double>> wallet_balances;
+    // Row-major actor-by-currency matrix. wallet_stride grows geometrically
+    // when a new currency appears, avoiding one allocation per actor.
+    std::vector<double> wallet_balances;
+    size_t wallet_stride = 0;
     std::vector<std::string> wallet_currencies;
     std::unordered_map<std::string, Row> wallet_currency_rows;
     std::vector<std::vector<Row>> wallet_currency_order;
     std::vector<std::vector<Row>> wallet_dirty_currencies;
     std::vector<std::vector<ParkedCargo>> parked_cargo;
+
+    void ensure_wallet_capacity(size_t actor_count, size_t currency_count) {
+        if (currency_count > wallet_stride) {
+            size_t new_stride = wallet_stride ? wallet_stride : 4;
+            while (new_stride < currency_count) new_stride *= 2;
+            const size_t old_rows = wallet_stride ? wallet_balances.size() / wallet_stride : 0;
+            std::vector<double> expanded(actor_count * new_stride, 0);
+            for (size_t actor = 0; actor < old_rows && actor < actor_count; ++actor)
+                for (size_t currency = 0; currency < wallet_stride; ++currency)
+                    expanded[actor * new_stride + currency] = wallet_balances[actor * wallet_stride + currency];
+            wallet_balances.swap(expanded);
+            wallet_stride = new_stride;
+        } else if (wallet_balances.size() < actor_count * wallet_stride) {
+            wallet_balances.resize(actor_count * wallet_stride, 0);
+        }
+    }
+
+    size_t wallet_cell(size_t actor, size_t currency) const {
+        return actor * wallet_stride + currency;
+    }
 };
 enum ActorSocialClass : uint8_t {
     LordClass, LandlordClass, IndustrialistClass, ArtisanClass, WorkerClass,
@@ -256,6 +279,7 @@ public:
     }
     double wallet_balance(Row actor, std::string_view currency) const;
     const std::vector<Row>& wallet_order(Row actor) const;
+    Row wallet_currency_row(std::string_view currency);
     void set_wallet_balance(Row actor, std::string_view currency, double amount);
     void change_transit_inventory(Row actor, uint32_t good, double amount);
     double parked_inventory(Row actor, Row region, uint32_t good) const;
