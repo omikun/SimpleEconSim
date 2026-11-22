@@ -104,7 +104,10 @@ double WorldMarketSettlement::settle(const MarketFill& fill, std::optional<uint6
     double seller_proceeds = amount;
     SalePayment payment;
     if (cross_currency) {
-        const double before = world.wallet_balance(seller_object, market_currency);
+        const Row market_currency_row = world.regions.home_currency_rows[market_region];
+        const double before = market_currency_row == missing
+            ? world.wallet_balance(seller_object, market_currency)
+            : world.wallet_balance_column(seller_object, market_currency_row);
         double statutory = 0, drawback = 0;
         Row institutions = world.attribute(market_tile, "_institutions");
         Row government = world.attribute(institutions, "gov");
@@ -118,7 +121,8 @@ double WorldMarketSettlement::settle(const MarketFill& fill, std::optional<uint6
         payment.rebate = payment.tariff * drawback;
         double proceeds = amount - payment.tariff + payment.rebate;
         double after = before + proceeds;
-        world.set_wallet_balance(seller_object, market_currency, after);
+        if (market_currency_row == missing) world.set_wallet_balance(seller_object, market_currency, after);
+        else world.set_wallet_balance_column(seller_object, market_currency_row, after);
         payment.wallet = after - before;
         double public_receipt = payment.tariff - payment.rebate;
         if (public_receipt > 0 && government != missing && !world.source.is_null(government)) {

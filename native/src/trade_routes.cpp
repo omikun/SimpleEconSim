@@ -788,6 +788,7 @@ void TradeRoutes::settle_away_trader_food(uint64_t turn, RecordWriter& evidence)
             const size_t destination_index = destination_row->second;
             const auto destination_begin = world.regions.actor_offsets[destination_index];
             const auto destination_end = world.regions.actor_offsets[destination_index + 1];
+            const Row currency_column = world.regions.home_currency_rows[destination_index];
             for (Row trader_row : actor_order.traders_by_region[source_index]) {
                 Row trader = world.actors.objects[trader_row];
                 if (!world.actors.alive[trader_row] ||
@@ -796,7 +797,9 @@ void TradeRoutes::settle_away_trader_food(uint64_t turn, RecordWriter& evidence)
                 const size_t trader_cell = world.actors.inventory_offsets[trader_row] + food_index;
                 double trader_food = world.actors.inventory[trader_cell];
                 if (trader_food >= 8) continue;
-                double balance = use_fx ? world.wallet_balance(trader, currency) : world.actors.cash[trader_row];
+                double balance = !use_fx ? world.actors.cash[trader_row]
+                    : currency_column == missing ? world.wallet_balance(trader, currency)
+                    : world.wallet_balance_column(trader, currency_column);
                 double affordable = std::floor(balance / price);
                 double to_buy = std::min(8 - trader_food, affordable);
                 double bought = 0;
@@ -809,7 +812,9 @@ void TradeRoutes::settle_away_trader_food(uint64_t turn, RecordWriter& evidence)
                     double take = std::min(seller_food - 2, to_buy - bought);
                     if (take <= 0) continue;
                     const double amount = take * price;
-                    const double wallet_before = world.wallet_balance(trader, currency);
+                    const double wallet_before = currency_column == missing
+                        ? world.wallet_balance(trader, currency)
+                        : world.wallet_balance_column(trader, currency_column);
                     AwayFoodSale sale{source, destination, trader_row, seller_row, destination_currency,
                         food_name, turn, take, price, use_fx, world.actors.cash[trader_row], wallet_before,
                         world.actors.cash[seller_row], world.actors.inventory[trader_cell], world.actors.inventory[seller_cell]};
@@ -821,7 +826,9 @@ void TradeRoutes::settle_away_trader_food(uint64_t turn, RecordWriter& evidence)
                     double wallet_after = wallet_before;
                     if (use_fx) {
                         wallet_after = std::max(0.0, wallet_before - amount);
-                        world.set_wallet_balance(trader, currency, wallet_after);
+                        if (currency_column == missing)
+                            world.set_wallet_balance(trader, currency, wallet_after);
+                        else world.set_wallet_balance_column(trader, currency_column, wallet_after);
                     } else {
                         world.change_actor_cash(trader_row, -amount);
                     }
