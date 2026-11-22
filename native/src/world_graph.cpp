@@ -758,7 +758,7 @@ double World::wallet_balance(Row actor, std::string_view currency) const {
     Row actor_row = this->actor_row(actor);
     auto currency_row = actors.wallet_currency_rows.find(std::string(currency));
     if (actor_row == missing || currency_row == actors.wallet_currency_rows.end()) return 0;
-    return actors.wallet_balances[actor_row][currency_row->second];
+    return actors.wallet_balances[actors.wallet_cell(actor_row, currency_row->second)];
 }
 const std::vector<Row>& World::wallet_order(Row actor) const {
     static const std::vector<Row> empty;
@@ -769,18 +769,9 @@ void World::set_wallet_balance(Row actor, std::string_view currency, double amou
     Row actor_slot = this->actor_row(actor);
     if (actor_slot == missing)
         throw std::runtime_error("Wallet owner is outside the native actor table");
-    auto found = actors.wallet_currency_rows.find(std::string(currency));
-    Row currency_row;
-    if (found == actors.wallet_currency_rows.end()) {
-        currency_row = actors.wallet_currencies.size();
-        actors.wallet_currencies.emplace_back(currency);
-        actors.wallet_currency_rows.emplace(actors.wallet_currencies.back(), currency_row);
-        for (auto& balances : actors.wallet_balances) balances.resize(actors.wallet_currencies.size());
-    } else {
-        currency_row = found->second;
-    }
+    const Row currency_row = wallet_currency_row(currency);
     const double value = amount > 0 ? amount : 0;
-    actors.wallet_balances[actor_slot][currency_row] = value;
+    actors.wallet_balances[actors.wallet_cell(actor_slot, currency_row)] = value;
     auto& order = actors.wallet_currency_order[actor_slot];
     if (std::find(order.begin(), order.end(), currency_row) == order.end()) order.push_back(currency_row);
     auto& dirty = actors.wallet_dirty_currencies[actor_slot];
@@ -797,7 +788,7 @@ void World::flush_wallets_to_graph() {
         }
         for (Row currency : dirty)
             dictionary_put(wallets, actors.wallet_currencies[currency],
-                           source.add_number(actors.wallet_balances[actor][currency]));
+                           source.add_number(actors.wallet_balances[actors.wallet_cell(actor, currency)]));
         actors.wallet_dirty_currencies[actor].clear();
     }
 }
