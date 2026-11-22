@@ -56,6 +56,11 @@ void CoreCloseout::record_inheritance(Row region, double amount) {
     Row government = region_governments[region];
     if (government != missing) governments.at(government).pending[2] += amount;
 }
+void CoreCloseout::record_tax(Row region, double amount) {
+    if (amount <= 0 || region >= region_governments.size()) return;
+    Row government = region_governments[region];
+    if (government != missing) governments.at(government).pending[0] += amount;
+}
 void CoreCloseout::seal_group(World& world, size_t group, uint64_t turn) {
     Row index = group_governments.at(group);
     if (index == missing) return;

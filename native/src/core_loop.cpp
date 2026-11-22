@@ -333,7 +333,9 @@ void CoreLoop::step(RecordWriter& evidence) {
             }
             institutions.release_emergency_food(world, nutrition, region, turn);
             histories.capture_deltas(world, banks, region);
-            institutions.settle_fiscal_reserve(world, banks, region, turn, evidence);
+            const double income_tax = institutions.settle_fiscal_reserve(
+                world, banks, region, turn, histories, wealth, evidence);
+            closeout.record_tax(region, income_tax);
             if (turn % 10 == 0) {
                 wealth.refresh_loan_principles(world, region);
                 for (auto i = world.regions.actor_offsets[region]; i < world.regions.actor_offsets[region + 1]; ++i) {

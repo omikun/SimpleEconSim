@@ -6,6 +6,8 @@
 #include "households.hpp"
 #include "farm_market_view.hpp"
 #include "schedule.hpp"
+#include "core_histories.hpp"
+#include "wealth.hpp"
 #include <optional>
 #include <unordered_map>
 
@@ -34,8 +36,8 @@ public:
                               Row seller, double quantity, double price);
     void receive_charity_food(World& world, Row region, double quantity);
     void deposit_market_cash(World& world, BankSettlement& banks, Row region, bool charity, uint64_t turn);
-    void settle_fiscal_reserve(World& world, BankSettlement& banks, Row region, uint64_t turn,
-                               RecordWriter& evidence);
+    double settle_fiscal_reserve(World& world, BankSettlement& banks, Row region, uint64_t turn,
+                                 CoreHistories& histories, Wealth& wealth, RecordWriter& evidence);
     void save(World& world);
     void begin_turn() { for (auto& region : regions) region.emergency_grain_levy_units = 0; }
     double charitable_stock(const RegionRange& regions) const;
