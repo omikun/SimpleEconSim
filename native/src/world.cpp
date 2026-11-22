@@ -267,7 +267,9 @@ Row World::append_actor_columns(Row region, Row person) {
     actors.primary_livelihood_dirty.push_back(0);
     actors.business_closed.push_back(flag(person, "business_closed"));
     actors.in_workhouse.push_back(flag(person, "in_workhouse"));
-    actors.work_withheld.push_back(flag(person, "is_striking") || flag(person, "in_revolt"));
+    const auto& revolt_ids = regions.pollution_revolt_ids.at(region);
+    actors.work_withheld.push_back(flag(person, "is_striking") || flag(person, "in_revolt")
+        || revolt_ids.find(id) != revolt_ids.end());
     uint8_t roles = 0;
     if (flag(person, "is_corporation")) roles |= CorporationRole;
     if (flag(person, "is_government")) roles |= GovernmentRole;

@@ -39,10 +39,7 @@ WorkAllocation::WorkAllocation(const World& world) {
         rows[region].reserve(world.regions.actor_offsets[region + 1] - world.regions.actor_offsets[region]);
 }
 bool WorkAllocation::withholds_work(const World& world, Row actor) const {
-    Row region = world.actors.regions.at(actor);
-    return world.actor_work_withheld(actor)
-        || world.regions.pollution_revolt_ids[region].find(world.actors.ids[actor])
-            != world.regions.pollution_revolt_ids[region].end();
+    return world.actor_work_withheld(actor);
 }
 void WorkAllocation::append_actor(const World& world, Row actor) {
     if (actor != human.size()) throw std::runtime_error("Work allocation actors must append in slot order");
