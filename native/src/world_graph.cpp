@@ -759,6 +759,16 @@ Row World::region_row(Row object) const {
     object = resolve(object);
     return object < region_rows_by_object.size() ? region_rows_by_object[object] : missing;
 }
+Row World::region_recipe(Row region, Row good) const {
+    if (region >= regions.objects.size() || good == missing || good >= regions.recipe_stride)
+        return missing;
+    return regions.recipe_rows[region * regions.recipe_stride + good];
+}
+Row World::region_recipe_key(Row region, Row good) const {
+    if (region >= regions.objects.size() || good == missing || good >= regions.recipe_stride)
+        return missing;
+    return regions.recipe_key_rows[region * regions.recipe_stride + good];
+}
 std::string_view World::region_name_of(Row object) const {
     const Row region = region_row(object);
     if (region != missing) return region_name(region);

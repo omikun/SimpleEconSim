@@ -27,21 +27,16 @@ Consumption::Consumption(World& world) : world(world) {
 void Consumption::append_actor(const World& world, Row actor) {
     if (actor != output_goods.size()) throw std::runtime_error("Consumption actor rows must append in slot order");
     const Row output = world.actor_output(actor);
-    const auto name = world.commodity_name(output);
     Row none = world.commodity_id("none");
     if (output == missing || none == missing) throw std::runtime_error("Missing consumption recipe commodity");
     output_goods.push_back(output);
     uint32_t input_good = none;
     const double multiplier = world.actors.consumption_multiplier.at(actor);
     if (multiplier < 0 || multiplier > 1e6) throw std::runtime_error("Invalid consumption multiplier");
-    Row region = world.regions.objects[world.actors.regions[actor]];
-    Row recipes = world.source.field(world.resolve(world.field(region, "recipes")), "items");
+    Row region = world.actors.regions[actor];
+    Row recipe = world.region_recipe(region, output);
     uint32_t quantity = 0;
-    for (uint32_t i = 0; i < world.source.nodes[recipes].count; ++i) {
-        Row pair = world.source.child(recipes, i);
-        Row good = world.source.child(pair, 0);
-        if (world.source.string(world.source.field(good, "name")) != name) continue;
-        Row recipe = world.source.child(pair, 1);
+    if (recipe != missing) {
         Row input = world.dictionary_find(recipe, "input");
         if (input != missing && !world.source.is_null(input)) {
             input_good = world.commodity_id(world.source.string(world.source.field(input, "name")));

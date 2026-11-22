@@ -7,7 +7,6 @@
 #include <cmath>
 #include <limits>
 #include <stdexcept>
-#include <unordered_map>
 
 namespace coc {
 namespace {
@@ -32,17 +31,11 @@ MealOrders generate_meal_orders(World& world, const ActorOrder& order,
     Row tile = world.regions.objects.at(region), bank = world.regions.banks.at(region);
     if (bank == missing) throw std::runtime_error("Food market requires a regional bank");
     auto& source = world.source;
-    Row recipes = source.field(world.resolve(world.field(tile, "recipes")), "items");
-    std::unordered_map<std::string, Row> by_good;
-    for (uint32_t i = 0; i < source.nodes[recipes].count; ++i) {
-        Row pair = source.child(recipes, i);
-        by_good.emplace(std::string(good_name(world, source.child(pair, 0))), source.child(pair, 1));
-    }
     auto recipe_number = [&](Row recipe, std::string_view key, double fallback = 0.0) {
         Row value = world.dictionary_find(recipe, key);
         return value == missing || source.is_null(value) ? fallback : source.numeric(value);
     };
-    double max_inventory = recipe_number(by_good.at("food"), "maxinv", 10);
+    double max_inventory = recipe_number(world.region_recipe(region, world.commodity_id("food")), "maxinv", 10);
     double lower = number(world, tile, "ASK_URGENCY_MIN", .7);
     double upper = number(world, tile, "ASK_URGENCY_MAX", 1.8);
     MealOrders result;
@@ -59,8 +52,7 @@ MealOrders generate_meal_orders(World& world, const ActorOrder& order,
         bool closed = world.flag(object, "business_closed");
         if (company && closed && !early) continue;
         std::string output(world.actor_output_name(actor));
-        auto found = by_good.find(output);
-        Row recipe = found == by_good.end() ? missing : found->second;
+        Row recipe = world.region_recipe(region, world.actor_output(actor));
         double input_units = recipe == missing ? 0 : recipe_number(recipe, "numInput");
         Row input = recipe == missing ? missing : world.dictionary_find(recipe, "input");
         bool food_input = good_name(world, input) == "food";
@@ -178,14 +170,8 @@ double protected_food_target(const World& world, const Households& households,
     double stock = nutrition.food_units(world, actor);
     double protected_food = 0;
     if (world.flag(object, "is_corporation")) {
-        Row recipe = world.field(world.regions.objects[region], "recipes");
-        std::string output(world.actor_output_name(actor));
-        Row output_recipe = missing;
-        Row recipes = world.source.field(world.resolve(recipe), "items");
-        for (uint32_t i = 0; i < world.source.nodes[recipes].count; ++i) {
-            Row pair = world.source.child(recipes, i);
-            if (good_name(world, world.source.child(pair, 0)) == output) { output_recipe = world.source.child(pair, 1); break; }
-        }
+        Row region = world.actors.regions[actor];
+        Row output_recipe = world.region_recipe(region, world.actor_output(actor));
         double inputs = 0;
         if (output_recipe != missing && good_name(world, world.dictionary_find(output_recipe, "input")) == "food")
             inputs = 2 * recipe_number(world, output_recipe, "numInput");
@@ -204,14 +190,7 @@ double protected_food_target(const World& world, const Households& households,
         double reserve = emergency ? 0 : farms.reserve_turns(actor);
         auto demand = households.demand(world, nutrition, actor, reserve);
         double independent = farms.seed_gap(actor);
-        Row recipe = world.field(world.regions.objects[region], "recipes");
-        std::string output(world.actor_output_name(actor));
-        Row output_recipe = missing;
-        Row recipes = world.source.field(world.resolve(recipe), "items");
-        for (uint32_t i = 0; i < world.source.nodes[recipes].count; ++i) {
-            Row pair = world.source.child(recipes, i);
-            if (good_name(world, world.source.child(pair, 0)) == output) { output_recipe = world.source.child(pair, 1); break; }
-        }
+        Row output_recipe = world.region_recipe(region, world.actor_output(actor));
         if (world.actors.employers[actor] == missing && output_recipe != missing &&
             good_name(world, world.dictionary_find(output_recipe, "input")) == "food")
             independent += 2 * recipe_number(world, output_recipe, "numInput");

@@ -57,16 +57,9 @@ std::string_view enum_name(const World& world, Row value) {
 }
 
 double recipe_price(const World& world, Row region, std::string_view good) {
-    Row recipes = world.attribute(region, "recipes");
-    if (recipes == missing || world.source.is_null(recipes)) return 0;
-    Row items = world.source.field(world.resolve(recipes), "items");
-    for (uint32_t i = 0; i < world.source.nodes[items].count; ++i) {
-        Row entry = world.source.child(items, i);
-        if (enum_name(world, world.source.child(entry, 0)) != good) continue;
-        Row price = world.dictionary(world.source.child(entry, 1), "price");
-        return price == missing || world.source.is_null(price) ? 0 : world.source.numeric(price);
-    }
-    return 0;
+    Row row = world.region_row(region), recipe = world.region_recipe(row, world.commodity_id(good));
+    Row price = recipe == missing ? missing : world.dictionary(recipe, "price");
+    return price == missing || world.source.is_null(price) ? 0 : world.source.numeric(price);
 }
 
 bool has_arbitrage_neighbor(const World& world, Row region) {

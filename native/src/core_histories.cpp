@@ -117,7 +117,6 @@ CoreHistories::CoreHistories(World& world, const TurnSchedule& schedule) {
             constant("workhouse_inmates_log", confined, false);
         }
         Row goods = source.field(world.resolve(world.field(object, "goods")), "items");
-        Row recipes = source.field(world.resolve(world.field(object, "recipes")), "items");
         for (uint32_t i = 0; i <= source.nodes[goods].count; ++i) {
             bool is_trader = i == source.nodes[goods].count;
             auto name = is_trader ? std::string_view("trader") : source.string(source.field(source.child(goods, i), "name"));
@@ -128,12 +127,7 @@ CoreHistories::CoreHistories(World& world, const TurnSchedule& schedule) {
             good.inventory = series("inventory_log"); good.per_capita = series("per_capita_inventory"); good.gini = series("gini_log");
             good.price = name == "gov" || is_trader ? missing : series("price_log");
             good.production = name == "gov" ? missing : series("production_log"); good.gdp = name == "gov" ? missing : series("gdp_by_profession_log");
-            good.recipe = missing;
-            if (!is_trader) for (uint32_t j = 0; j < source.nodes[recipes].count; ++j) {
-                Row entry = source.child(recipes, j);
-                if (source.string(source.field(source.child(entry, 0), "name")) == name)
-                    good.recipe = source.child(entry, 1);
-            }
+            good.recipe = is_trader ? missing : world.region_recipe(row, commodity(name));
             if (!region.active && name != "gov" && !is_trader)
                 for (auto history : {"demand_ratio_log", "demand_log", "supply_log", "sold_log"})
                     region.constants.push_back({series(history), 0, false});

@@ -75,6 +75,9 @@ region rows and flattened inventories with offsets. Region ranges are offsets
 into the actor rows. Shared bank references map to one bank row. Import-only
 hash maps are released after indexing. Unconverted fields remain in the cold
 graph for later phase migrations. Numeric scalar types remain intact there.
+Immutable regional recipe rows and their enum-key handles are indexed once into
+a dense region-by-commodity table, so production, consumption, financing and
+market code share direct row lookups instead of rescanning recipe dictionaries.
 
 `roundtrip` reconstructs the interchange from decoded native nodes and writes
 materialized columns for verification.

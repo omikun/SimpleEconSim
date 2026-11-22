@@ -288,15 +288,7 @@ Row Reproduction::create_child(Row region, Row parent, Row parent_row, uint64_t 
             output = world.field(parent, "output");
     }
     const auto output_name = enum_name(world, output);
-    Row recipes = world.attribute(region_object, "recipes");
-    Row recipe = missing;
-    Row recipe_items = world.source.field(world.resolve(recipes), "items");
-    for (uint32_t i = 0; i < world.source.nodes[recipe_items].count; ++i) {
-        Row entry = world.source.child(recipe_items, i);
-        if (enum_name(world, world.source.child(entry, 0)) == output_name) {
-            recipe = world.source.child(entry, 1); break;
-        }
-    }
+    Row recipe = world.region_recipe(world.region_row(region_object), world.commodity_id(output_name));
     Row production = world.attribute(region_object, "production_log");
     if (production == missing || world.source.nodes[world.resolve(production)].tag != 'o')
         throw std::runtime_error("production_log is not a dictionary (tag " + std::string(1,

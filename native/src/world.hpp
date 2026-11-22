@@ -143,6 +143,8 @@ struct Regions {
         bool completed = false;
     };
     std::vector<Row> objects;
+    size_t recipe_stride = 0;
+    std::vector<Row> recipe_rows, recipe_key_rows;
     std::vector<Row> seasonal_work_orders;
     std::vector<std::vector<SeasonalWorkOrder>> seasonal_work_order_records;
     std::vector<std::unordered_set<uint64_t>> pollution_revolt_ids;
@@ -272,6 +274,8 @@ public:
     void set_actor_cost_basis_graph_number(Row actor, uint32_t good, double value);
     void flush_actor_cost_basis_to_graph();
     Row region_row(Row object) const;
+    Row region_recipe(Row region, Row good) const;
+    Row region_recipe_key(Row region, Row good) const;
     std::string_view region_name(Row region) const { return regions.names.at(region); }
     std::string_view region_name_of(Row object) const;
     Row commodity_id(std::string_view name) const;

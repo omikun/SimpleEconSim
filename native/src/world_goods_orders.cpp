@@ -17,17 +17,8 @@ double recipe_number(const World& world, Row recipe, std::string_view key, doubl
 }
 }
 WorldGoodsOrders::WorldGoodsOrders(const World& world, Row row)
-    : region(row), recipes_by_good(
-        world.source.nodes[world.source.field(world.source.root, "goods")].count, missing) {
+    : region(row) {
     Row tile = world.regions.objects.at(region);
-    Row entries = world.source.field(world.resolve(world.field(tile, "recipes")), "items");
-    for (uint32_t i = 0; i < world.source.nodes[entries].count; ++i) {
-        Row pair = world.source.child(entries, i);
-        auto name = name_of(world, world.source.child(pair, 0));
-        const Row good = world.commodity_id(name);
-        if (good != missing && good < recipes_by_good.size())
-            recipes_by_good[good] = world.source.child(pair, 1);
-    }
     Row catalogue = world.source.field(world.resolve(world.field(tile, "goods")), "items");
     for (uint32_t i = 0; i < world.source.nodes[catalogue].count; ++i)
         ordered_goods.push_back(name_of(world, world.source.child(catalogue, i)));
@@ -44,8 +35,7 @@ GoodsOrderInputs WorldGoodsOrders::inputs(const World& world, const Consumption&
     if (world.flag(object, "is_trader")) throw std::runtime_error("Trader goods orders require route valuation");
     const Row output_good = world.actor_output(actor);
     const std::string output(world.commodity_name(output_good));
-    Row recipe = output_good == missing || output_good >= recipes_by_good.size()
-        ? missing : recipes_by_good[output_good];
+    Row recipe = world.region_recipe(region, output_good);
     Row input = recipe == missing ? missing : world.dictionary_find(recipe, "input");
     Row setup = recipe == missing ? missing : world.dictionary_find(recipe, "setup_good");
     std::string input_name = name_of(world, input);

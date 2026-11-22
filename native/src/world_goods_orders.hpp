@@ -14,7 +14,6 @@ public:
                             double remaining_cash, double desired) const;
 private:
     Row region;
-    std::vector<Row> recipes_by_good;
     std::vector<std::string> ordered_goods;
 };
 }
