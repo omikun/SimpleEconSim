@@ -303,8 +303,8 @@ Row World::append_actor_columns(Row region, Row person) {
     }
     actors.inventory_offsets.push_back(actors.inventory.size());
     actors.ensure_wallet_capacity(actors.ids.size(), actors.wallet_currencies.size());
-    actors.wallet_currency_order.emplace_back();
-    actors.wallet_dirty_currencies.emplace_back();
+    actors.wallet_order_counts.push_back(0);
+    actors.wallet_dirty_counts.push_back(0);
     const Row wallets = attribute(person, "wallets");
     if (wallets != missing && !source.is_null(wallets)) {
         const Row entries = source.field(resolve(wallets), "items");
@@ -313,7 +313,9 @@ Row World::append_actor_columns(Row region, Row person) {
             const Row currency = source.child(pair, 0), value = source.child(pair, 1);
             const Row column = wallet_currency_row(source.string(currency));
             actors.wallet_balances[actors.wallet_cell(actors.ids.size() - 1, column)] = source.numeric(value);
-            actors.wallet_currency_order.back().push_back(column);
+            const size_t order_cell = actors.wallet_cell(actors.ids.size() - 1,
+                                                         actors.wallet_order_counts.back()++);
+            actors.wallet_order_columns[order_cell] = column;
         }
     }
     const Row parked = attribute(person, "parked_foreign");

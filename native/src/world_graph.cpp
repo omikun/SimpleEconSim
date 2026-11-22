@@ -783,9 +783,13 @@ double World::wallet_balance(Row actor, std::string_view currency) const {
     if (actor_row == missing || currency_row == actors.wallet_currency_rows.end()) return 0;
     return actors.wallet_balances[actors.wallet_cell(actor_row, currency_row->second)];
 }
-const std::vector<Row>& World::wallet_order(Row actor) const {
-    static const std::vector<Row> empty;
-    return actor < actors.wallet_currency_order.size() ? actors.wallet_currency_order[actor] : empty;
+size_t World::wallet_order_size(Row actor) const {
+    return actor < actors.wallet_order_counts.size() ? actors.wallet_order_counts[actor] : 0;
+}
+Row World::wallet_order_at(Row actor, size_t index) const {
+    if (actor >= actors.wallet_order_counts.size() || index >= actors.wallet_order_counts[actor])
+        throw std::out_of_range("Wallet order index outside actor row");
+    return actors.wallet_order_columns[actors.wallet_cell(actor, index)];
 }
 void World::set_wallet_balance(Row actor, std::string_view currency, double amount) {
     actor = resolve(actor);
@@ -795,24 +799,34 @@ void World::set_wallet_balance(Row actor, std::string_view currency, double amou
     const Row currency_row = wallet_currency_row(currency);
     const double value = amount > 0 ? amount : 0;
     actors.wallet_balances[actors.wallet_cell(actor_slot, currency_row)] = value;
-    auto& order = actors.wallet_currency_order[actor_slot];
-    if (std::find(order.begin(), order.end(), currency_row) == order.end()) order.push_back(currency_row);
-    auto& dirty = actors.wallet_dirty_currencies[actor_slot];
-    if (std::find(dirty.begin(), dirty.end(), currency_row) == dirty.end()) dirty.push_back(currency_row);
+    const size_t base = actors.wallet_cell(actor_slot, 0);
+    size_t& order_count = actors.wallet_order_counts[actor_slot];
+    if (std::find(actors.wallet_order_columns.begin() + base,
+                  actors.wallet_order_columns.begin() + base + order_count, currency_row)
+            == actors.wallet_order_columns.begin() + base + order_count)
+        actors.wallet_order_columns[base + order_count++] = currency_row;
+    size_t& dirty_count = actors.wallet_dirty_counts[actor_slot];
+    if (std::find(actors.wallet_dirty_columns.begin() + base,
+                  actors.wallet_dirty_columns.begin() + base + dirty_count, currency_row)
+            == actors.wallet_dirty_columns.begin() + base + dirty_count)
+        actors.wallet_dirty_columns[base + dirty_count++] = currency_row;
 }
 void World::flush_wallets_to_graph() {
-    for (Row actor = 0; actor < actors.wallet_dirty_currencies.size(); ++actor) {
-        const auto& dirty = actors.wallet_dirty_currencies[actor];
-        if (dirty.empty()) continue;
+    for (Row actor = 0; actor < actors.wallet_dirty_counts.size(); ++actor) {
+        const size_t base = actors.wallet_cell(actor, 0);
+        const size_t dirty_count = actors.wallet_dirty_counts[actor];
+        if (!dirty_count) continue;
         Row wallets = attribute(actors.objects[actor], "wallets");
         if (wallets == missing || source.is_null(wallets)) {
             wallets = new_dictionary();
             set_attribute(actors.objects[actor], "wallets", wallets);
         }
-        for (Row currency : dirty)
+        for (size_t i = 0; i < dirty_count; ++i) {
+            const Row currency = actors.wallet_dirty_columns[base + i];
             dictionary_put(wallets, actors.wallet_currencies[currency],
                            source.add_number(actors.wallet_balances[actors.wallet_cell(actor, currency)]));
-        actors.wallet_dirty_currencies[actor].clear();
+        }
+        actors.wallet_dirty_counts[actor] = 0;
     }
 }
 void World::mark_actor_trade_inventory_dirty(Row actor, uint32_t good, bool exported, bool floating) {

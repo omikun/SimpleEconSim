@@ -309,7 +309,8 @@ void ForexCycle::convert_resident_wallets(Row region, Row bank, uint64_t turn) {
         Row row = actor_order.rows[member];
         Row actor = world.actors.objects[row];
         if (world.flag(actor, "is_trader") || world.flag(actor, "is_government")) continue;
-        for (Row currency_row : world.wallet_order(row)) {
+        for (size_t wallet_index = 0; wallet_index < world.wallet_order_size(row); ++wallet_index) {
+            const Row currency_row = world.wallet_order_at(row, wallet_index);
             const auto& currency = world.actors.wallet_currencies[currency_row];
             const double amount = wallet(actor, currency);
             if (amount <= 0) continue;
