@@ -200,6 +200,7 @@ void CoreLoop::step(RecordWriter& evidence) {
                 group_members.push_back(order.rows[i]);
         charity.collect(world, banks, wealth, nutrition, order, institutions, group_index, turn);
         for (Row region : group.regions) {
+            if (world.food_spoilage_enabled) crops.spoil_region(world, region, turn);
             if (!settled[region]) {
                 histories.sample(world, nutrition, banks, order, opening, social, region, turn);
                 continue;

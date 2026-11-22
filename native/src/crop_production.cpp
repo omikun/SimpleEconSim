@@ -60,7 +60,8 @@ void write_balance(World& world, const Account& account, uint32_t food, double a
 
 void record_food(World& world, Row region, uint64_t turn, std::string_view kind,
                  double units, const Account* source, const Account* destination,
-                 uint32_t food, double source_before, double destination_before) {
+                 uint32_t food, std::string_view good_name,
+                 double source_before, double destination_before) {
     if (units <= 0) return;
     Row accounts = ensure_accounts(world, region);
     Row sequence = world.dictionary(accounts, "sequence");
@@ -71,7 +72,7 @@ void record_food(World& world, Row region, uint64_t turn, std::string_view kind,
     world.dictionary_put(event, "id", world.source.add_text(tile + ":food:" + std::to_string(next)));
     world.dictionary_put(event, "turn", integer(world, turn));
     world.dictionary_put(event, "kind", world.source.add_text(kind));
-    world.dictionary_put(event, "good", world.source.add_text("food"));
+    world.dictionary_put(event, "good", world.source.add_text(good_name));
     world.dictionary_put(event, "units", number(world, milli(units) / 1000.0));
     world.dictionary_put(event, "source", source ? world.source.add_text(source->id) : world.source.add_null());
     world.dictionary_put(event, "destination", destination ? world.source.add_text(destination->id) : world.source.add_null());
@@ -137,7 +138,7 @@ double transfer(World& world, Row region, uint64_t turn, uint32_t food,
     double source_before = balance(world, from, food), destination_before = balance(world, to, food);
     write_balance(world, from, food, source_before - units);
     write_balance(world, to, food, destination_before + units);
-    record_food(world, region, turn, kind, units, &from, &to, food, source_before, destination_before);
+    record_food(world, region, turn, kind, units, &from, &to, food, "food", source_before, destination_before);
     return units;
 }
 
@@ -147,17 +148,18 @@ double create_food(World& world, Row region, uint64_t turn, uint32_t food,
     if (!amount) return 0;
     double units = amount / 1000.0, before = balance(world, destination, food);
     write_balance(world, destination, food, before + units);
-    record_food(world, region, turn, kind, units, nullptr, &destination, food, 0, before);
+    record_food(world, region, turn, kind, units, nullptr, &destination, food, "food", 0, before);
     return units;
 }
 
 double consume_food(World& world, Row region, uint64_t turn, uint32_t food,
-                    const Account& source, double requested, std::string_view kind) {
+                    const Account& source, double requested, std::string_view kind,
+                    std::string_view good_name = "food") {
     int64_t amount = std::min(std::max<int64_t>(0, milli(requested)), milli(balance(world, source, food)));
     if (!amount) return 0;
     double units = amount / 1000.0, before = balance(world, source, food);
     write_balance(world, source, food, before - units);
-    record_food(world, region, turn, kind, units, &source, nullptr, food, before, 0);
+    record_food(world, region, turn, kind, units, &source, nullptr, food, good_name, before, 0);
     return units;
 }
 
@@ -178,6 +180,7 @@ double season_growth(uint32_t phase) {
 
 CropProduction::CropProduction(World& world) {
     food = world.commodity_id("food");
+    prepared_food = world.commodity_id("prepared_food");
     Row goods = world.source.field(world.source.root, "goods");
     for (uint32_t i = 0; i < world.source.nodes[goods].count; ++i) {
         Row item = world.source.child(goods, i);
@@ -186,9 +189,58 @@ CropProduction::CropProduction(World& world) {
             break;
         }
     }
-    if (food == UINT32_MAX) throw std::runtime_error("Missing crop food commodity");
+    if (food == UINT32_MAX || prepared_food == UINT32_MAX)
+        throw std::runtime_error("Missing crop food commodity");
     for (Row actor = 0; actor < world.actors.ids.size(); ++actor)
         actor_rows.emplace(world.actors.ids[actor], actor);
+}
+
+void CropProduction::spoil_region(World& world, Row region, uint64_t turn) {
+    const auto begin = world.regions.actor_offsets.at(region);
+    const auto end = world.regions.actor_offsets.at(region + 1);
+    for (Row position = begin; position < end; ++position) {
+        const Row actor = world.regions.actor_roster[position];
+        const Row object = world.actors.objects[actor];
+        Account account{actor, missing, std::to_string(world.actors.ids[actor])};
+        const double queued = std::max(0.0, world.actors.emergency_food_units[actor]);
+        if (queued > 0) {
+            write_balance(world, account, food, balance(world, account, food) + queued);
+            world.actors.emergency_food_units[actor] = 0;
+            world.set_attribute(object, "emergency_food_units", world.source.add_number(0));
+        }
+
+        if (!world.food_spoilage_enabled) continue;
+
+        Row remainders = world.attribute(object, "food_loss_remainders");
+        if (remainders == missing || world.source.is_null(remainders)) {
+            remainders = world.new_dictionary();
+            world.set_attribute(object, "food_loss_remainders", remainders);
+        }
+        remainders = world.resolve(remainders);
+        for (const auto [good, rate, name] : {
+                 std::tuple<uint32_t, double, std::string_view>{food, .001, "food"},
+                 {prepared_food, .02, "prepared_food"}}) {
+            Row remainder = world.dictionary_find(remainders, name);
+            const double previous = remainder == missing ? 0 : world.source.numeric(remainder);
+            const double exact = std::max(0.0, balance(world, account, good)) * rate + previous;
+            const double units = std::floor(exact * 1000.0) / 1000.0;
+            if (remainder == missing)
+                world.dictionary_put(remainders, name, world.source.add_number(exact - units));
+            else world.source.set_number(remainder, exact - units);
+            if (units > 0) consume_food(world, region, turn, good, account, units, "storage_loss", name);
+        }
+    }
+
+    if (!world.food_spoilage_enabled) return;
+    for (Row farm : world.farms.region_rows.at(region)) {
+        const double exact = world.farms.food_milli[farm] / 1000.0 * .0005 + world.farms.loss_remainder[farm];
+        const double units = std::floor(exact * 1000.0) / 1000.0;
+        world.set_farm_number(farm, "loss_remainder", exact - units);
+        if (units > 0) {
+            Account account{missing, farm, world.farms.ids[farm] + ":food"};
+            consume_food(world, region, turn, food, account, units, "storage_loss");
+        }
+    }
 }
 
 void CropProduction::append_actor(const World& world, Row actor) {
