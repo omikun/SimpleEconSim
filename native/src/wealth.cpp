@@ -1,7 +1,6 @@
 #include "wealth.hpp"
 #include <cmath>
 #include <stdexcept>
-#include <unordered_map>
 
 namespace coc {
 Wealth::Wealth(World& world, const BankSettlement& settlement) : banks(settlement) {
@@ -9,21 +8,17 @@ Wealth::Wealth(World& world, const BankSettlement& settlement) : banks(settlemen
     loan_principles.resize(world.actors.ids.size());
     auto& source = world.source;
     Row schema = source.field(source.root, "goods");
-    std::unordered_map<std::string, uint32_t> goods;
     for (uint32_t i = 0; i < source.nodes[schema].count; ++i) {
         Row entry = source.child(schema, i);
         auto id = source.integer(source.field(entry, "value"));
-        goods.emplace(source.string(source.field(entry, "name")), id);
         if (prices.size() <= id) prices.resize(id + 1, 0);
+        if (!world.regions.objects.empty()) {
+            Row recipe = world.region_recipe(0, id);
+            if (recipe != missing)
+                prices[id] = source.numeric(world.dictionary(recipe, "price"));
+        }
     }
     if (world.regions.objects.empty()) throw std::runtime_error("Cannot value wealth without a region");
-    Row recipes = world.resolve(world.field(world.regions.objects.front(), "recipes"));
-    Row entries = source.field(recipes, "items");
-    for (uint32_t i = 0; i < source.nodes[entries].count; ++i) {
-        Row pair = source.child(entries, i);
-        auto good = goods.at(std::string(source.string(source.field(source.child(pair, 0), "name"))));
-        prices[good] = source.numeric(world.dictionary(source.child(pair, 1), "price"));
-    }
     for (Row actor = 0; actor < world.actors.ids.size(); ++actor)
         loan_principles[actor] = banks.loan_principal(world.actors.objects[actor]);
 }
