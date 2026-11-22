@@ -10,7 +10,6 @@ WorkAllocation::WorkAllocation(const World& world) {
     auto& source = world.source;
     rows.resize(world.regions.objects.size());
     prepared_turns.resize(world.regions.objects.size(), UINT64_MAX);
-    farm_operators.resize(world.regions.objects.size());
     for (Row actor = 0; actor < world.actors.ids.size(); ++actor) append_actor(world, actor);
     available.resize(human.size()); engineering.resize(human.size());
     main_work.resize(human.size()); used.resize(human.size()); assign_main.resize(human.size());
@@ -66,13 +65,26 @@ double WorkAllocation::forecast_main_hours(Row actor, uint64_t turn) const {
     if (saved_allocation_turns[region] == turn) return saved_main_work[actor];
     return 1;
 }
-double WorkAllocation::farm_hours(Row region, std::string_view farm_id) const {
-    double total = 0;
-    for (Row actor : rows.at(region)) {
-        auto found = farm_assignments[actor].find(std::string(farm_id));
-        if (found != farm_assignments[actor].end()) total += found->second;
-    }
-    return total;
+double WorkAllocation::farm_hours(Row farm) const {
+    return farm_supplied_by_row.at(farm);
+}
+void WorkAllocation::add_farm_assignment(Row actor, Row farm, double hours) {
+    auto& assignments = farm_assignments.at(actor);
+    auto found = std::find_if(assignments.begin(), assignments.end(),
+        [&](const FarmAssignment& assignment) { return assignment.farm == farm; });
+    if (found == assignments.end()) assignments.push_back({farm, hours});
+    else found->hours += hours;
+}
+bool WorkAllocation::has_farm_assignment(Row actor, Row farm) const {
+    const auto& assignments = farm_assignments.at(actor);
+    return std::find_if(assignments.begin(), assignments.end(),
+        [&](const FarmAssignment& assignment) { return assignment.farm == farm; }) != assignments.end();
+}
+double WorkAllocation::farm_assignment_hours(Row actor, Row farm) const {
+    const auto& assignments = farm_assignments.at(actor);
+    auto found = std::find_if(assignments.begin(), assignments.end(),
+        [&](const FarmAssignment& assignment) { return assignment.farm == farm; });
+    return found == assignments.end() ? 0 : found->hours;
 }
 void WorkAllocation::prepare(World& world, Funds& funds, const Nutrition& nutrition, const OccupationEntry& occupation,
                               const ActorOrder& order, Row region, uint64_t turn) {
@@ -114,11 +126,9 @@ void WorkAllocation::prepare(World& world, Funds& funds, const Nutrition& nutrit
     std::vector<FarmNeed> needs;
     std::vector<SeasonalOrder> seasonal_orders;
     Row region_object = world.regions.objects[region];
-    farm_operators[region].clear();
-    for (Row farm : world.farms.region_rows[region]) {
-        Row operator_row = world.farms.operators[farm];
-        if (operator_row != missing) farm_operators[region][world.farms.key_names[farm]] = operator_row;
-    }
+    if (farm_supplied_by_row.size() < world.farms.objects.size())
+        farm_supplied_by_row.resize(world.farms.objects.size(), 0);
+    for (Row farm : world.farms.region_rows[region]) farm_supplied_by_row[farm] = 0;
     if (world.production_enabled) {
         const uint32_t phase = uint32_t((turn + world.regions.seasonal_phase_offset[region]) % 10);
         const double work_per_area = phase < 2 ? .5 : phase >= 6 && phase < 8 ? .75
@@ -146,7 +156,8 @@ void WorkAllocation::prepare(World& world, Funds& funds, const Nutrition& nutrit
             if (supply <= 0) continue;
             farm.supplied += supply;
             used[actor] += supply;
-            farm_assignments[actor][farm.key] += supply;
+            add_farm_assignment(actor, farm.farm, supply);
+            farm_supplied_by_row[farm.farm] += supply;
         }
     }
     if (world.production_enabled && !needs.empty()) {
@@ -197,7 +208,8 @@ void WorkAllocation::prepare(World& world, Funds& funds, const Nutrition& nutrit
             farm.supplied += supplied;
             used[actor] += supplied;
             offer.delivered += supplied;
-            farm_assignments[actor][farm.key] += supplied;
+            add_farm_assignment(actor, farm.farm, supplied);
+            farm_supplied_by_row[farm.farm] += supplied;
             const double payment = supplied * offer.rate;
             funds.change(funds.bind(world.actors.objects[offer.payer]), -payment);
             funds.change(funds.bind(world.actors.objects[actor]), payment);

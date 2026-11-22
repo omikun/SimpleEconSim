@@ -286,7 +286,6 @@ void CropProduction::produce_region(World& world, const Water& water,
                               : phase < harvest_end ? "harvest" : "fallow";
     const double crop_yield = attribute(world, world.regions.objects[region], "crop_yield_per_area", 120);
     for (Row record : world.farms.region_rows[region]) {
-        const std::string& key = world.farms.key_names[record];
         if (!world.farms.crop_present[record] || world.farms.crop_closed[record]) continue;
         if (world.farms.crop_last_turn_present[record]
                 && world.farms.crop_last_turns[record] == turn) continue;
@@ -294,7 +293,7 @@ void CropProduction::produce_region(World& world, const Water& water,
         const std::string& id = world.farms.ids[record];
         const uint64_t operator_id = world.farms.operator_ids[record];
         Row operator_row = world.farms.operators[record];
-        const double supplied = work.farm_hours(region, key);
+        const double supplied = work.farm_hours(record);
         world.record_farm_work(record, turn, supplied);
         const double area = world.farms.crop_planted_area[record];
         Row producer = operator_row;
