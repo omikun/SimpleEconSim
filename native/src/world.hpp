@@ -143,7 +143,7 @@ struct Regions {
         bool completed = false;
     };
     std::vector<Row> objects;
-    std::vector<Row> farm_books, seasonal_work_orders;
+    std::vector<Row> seasonal_work_orders;
     std::vector<std::vector<SeasonalWorkOrder>> seasonal_work_order_records;
     std::vector<std::unordered_set<uint64_t>> pollution_revolt_ids;
     std::vector<std::string> names;
@@ -210,7 +210,6 @@ public:
     Regions regions;
     FarmRecords farms;
     std::vector<Row> bank_objects;
-    std::unordered_map<Row, Row> farm_book_regions;
     size_t shared_bank_regions = 0;
     Row resolve(Row value) const;
     Row field(Row object, std::string_view name) const;

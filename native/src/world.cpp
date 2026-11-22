@@ -364,11 +364,9 @@ void World::index() {
     std::unordered_map<Row, Row> bank_rows;
     actor_rows_by_object.assign(source.nodes.size(), missing);
     region_rows_by_object.assign(source.nodes.size(), missing);
-    farm_book_regions.clear();
     for (uint32_t region = 0; region < source.nodes[items].count; ++region) {
         Row tile = resolve(source.child(items, region));
         regions.objects.push_back(tile);
-        regions.farm_books.push_back(attribute(tile, "farms"));
         regions.seasonal_work_orders.push_back(attribute(tile, "seasonal_work_orders"));
         regions.seasonal_work_order_records.emplace_back();
         const Row work_orders = regions.seasonal_work_orders.back();
@@ -569,7 +567,6 @@ void World::rebuild_index() {
     regions = Regions{};
     farms = FarmRecords{};
     bank_objects.clear();
-    farm_book_regions.clear();
     shared_bank_regions = 0;
     index();
     actor_roster_dirty = false;
