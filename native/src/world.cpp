@@ -52,7 +52,7 @@ void World::validate() {
     auto profile = source.string(source.field(source.root, "profile"));
     require(profile == "core" || profile == "isolate:local_market" || profile == "market_trade"
             || profile == "isolate:production" || profile == "isolate:household_lifecycle"
-            || profile == "production_population" || profile == "native_preview",
+            || profile == "isolate:taxation" || profile == "production_population" || profile == "native_preview",
             "Unsupported native gameplay profile");
     turn = source.integer(source.field(source.root, "turn"));
     Row flags = source.field(source.root, "flags");
@@ -67,6 +67,7 @@ void World::validate() {
         bool expected = profile == "isolate:local_market" && name == "local_market";
         if (profile == "isolate:production") expected = name == "production";
         if (profile == "isolate:household_lifecycle") expected = name == "household_lifecycle";
+        if (profile == "isolate:taxation") expected = name == "taxation";
         if (profile == "production_population")
             expected = name == "production" || name == "household_lifecycle";
         if (profile == "market_trade")
@@ -82,6 +83,7 @@ void World::validate() {
     forex_enabled = profile == "market_trade" || profile == "native_preview";
     production_enabled = profile == "isolate:production" || profile == "production_population" || profile == "native_preview";
     household_lifecycle_enabled = profile == "isolate:household_lifecycle" || profile == "production_population" || profile == "native_preview";
+    taxation_enabled = profile == "isolate:taxation";
     Row graph = source.field(source.field(source.root, "state"), "graph");
     Row list = source.field(graph, "objects");
     require(source.nodes[list].tag == 'l', "Expected object table");
