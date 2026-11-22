@@ -50,6 +50,9 @@ CashObligations::CashObligations(World& world)
             claim.interest_rate = number(world, object, "interest_rate");
             claim.origin = text(world, object, "origin");
             claim.status = text(world, object, "status", "active");
+            Row collateral = field(world, object, "collateral_plot_id");
+            if (collateral != missing && !world.source.is_null(collateral))
+                claim.collateral_plot_id = text(world, object, "collateral_plot_id");
             claim.debtor = world.actor_row(world.actor_object(claim.debtor_id));
             claim.creditor = world.actor_row(world.actor_object(claim.creditor_id));
             rows.push_back(claims.size());
@@ -74,6 +77,117 @@ double CashObligations::due_cash(Row actor, uint64_t turn) const {
             ? 1.0 + claim.interest_rate : 1.0);
     }
     return total;
+}
+
+Row CashObligations::assess(World& world, Row region, uint64_t debtor_id, uint64_t creditor_id,
+                            std::string origin, double amount, uint64_t due_turn,
+                            double interest_rate, std::optional<std::string> collateral_plot_id,
+                            RecordWriter* evidence) {
+    if (region >= region_claims.size()) throw std::out_of_range("Invalid obligation region");
+    if (disabled_origin(origin)) return missing;
+    amount = std::max(0.0, amount);
+    interest_rate = std::max(0.0, interest_rate);
+    if (amount <= 0 || debtor_id == creditor_id) return missing;
+    auto& rows = region_claims[region];
+    for (Row row : rows) {
+        const auto& claim = claims[row];
+        if (claim.status == "active" && claim.debtor_id == debtor_id &&
+                claim.creditor_id == creditor_id && claim.origin == origin &&
+                claim.due_turn == due_turn && claim.collateral_plot_id == collateral_plot_id)
+            return claim.object;
+    }
+    auto& source = world.source;
+    Row region_object = world.regions.objects[region];
+    Row next_id = world.attribute(region_object, "_next_obligation_id");
+    uint64_t maximum_next_id = 1;
+    for (Row row : rows) maximum_next_id = std::max(maximum_next_id, claims[row].id + 1);
+    const uint64_t id = next_id == missing || source.is_null(next_id)
+        ? maximum_next_id : source.integer(next_id);
+    if (id >= uint64_t(INT64_MAX)) throw std::runtime_error("Obligation ID sequence exhausted");
+    if (due_turn >= uint64_t(INT64_MAX)) throw std::runtime_error("Obligation due turn exceeds supported clock");
+    Row fields = source.add_collection('o', {});
+    source.put(fields, "id", source.add_integer(static_cast<int64_t>(id)));
+    source.put(fields, "debtor_id", source.add_integer(static_cast<int64_t>(debtor_id)));
+    source.put(fields, "creditor_id", source.add_integer(static_cast<int64_t>(creditor_id)));
+    source.put(fields, "origin", source.add_text(origin));
+    source.put(fields, "original_principal", source.add_number(amount));
+    source.put(fields, "balance", source.add_number(amount));
+    source.put(fields, "interest_rate", source.add_number(interest_rate));
+    source.put(fields, "due_turn", source.add_integer(static_cast<int64_t>(due_turn)));
+    source.put(fields, "collateral_plot_id", collateral_plot_id
+        ? source.add_text(*collateral_plot_id) : source.add_null());
+    source.put(fields, "status", source.add_text("active"));
+    source.put(fields, "last_accrued_turn", source.add_integer(-1));
+    source.put(fields, "last_settled_turn", source.add_integer(-1));
+    Row object = world.resolve(world.new_instance("labor_institutions.CashObligation", fields));
+    Row book = world.attribute(region_object, "cash_obligations");
+    if (book == missing || source.is_null(book)) {
+        book = world.new_list({});
+        world.set_attribute(region_object, "cash_obligations", book);
+    }
+    source.append_child(source.field(world.resolve(book), "items"), object);
+    world.set_attribute(region_object, "_next_obligation_id", source.add_integer(static_cast<int64_t>(id + 1)));
+    Claim claim;
+    claim.object = object;
+    claim.region = region;
+    claim.id = id;
+    claim.debtor_id = debtor_id;
+    claim.creditor_id = creditor_id;
+    claim.due_turn = due_turn;
+    claim.balance = amount;
+    claim.interest_rate = interest_rate;
+    claim.origin = std::move(origin);
+    claim.status = "active";
+    claim.collateral_plot_id = std::move(collateral_plot_id);
+    claim.debtor = world.actor_row(world.actor_object(debtor_id));
+    claim.creditor = world.actor_row(world.actor_object(creditor_id));
+    const Row row = claims.size();
+    claims.push_back(std::move(claim));
+    rows.push_back(row);
+    if (claims.back().debtor != missing && claims.back().debtor < debtor_claims.size() &&
+            world.actors.regions[claims.back().debtor] == region)
+        debtor_claims[claims.back().debtor].push_back(row);
+    if (evidence) *evidence << "{\"turn\":" << world.turn << ",\"kind\":\"cash_obligation_assessed\",\"obligation_id\":"
+                           << id << ",\"debtor_id\":" << debtor_id << ",\"creditor_id\":"
+                           << creditor_id << ",\"amount\":" << amount << "}\n";
+    return object;
+}
+
+bool CashObligations::cancel(World& world, Row region, uint64_t obligation_id, uint64_t turn,
+                             RecordWriter* evidence) {
+    if (region >= region_claims.size()) throw std::out_of_range("Invalid obligation region");
+    auto& source = world.source;
+    for (Row row : region_claims[region]) {
+        auto& claim = claims[row];
+        if (claim.id != obligation_id || claim.status != "active") continue;
+        const double balance_before = claim.balance;
+        if (balance_before > 0) {
+            EconomicEvent writeoff{};
+            writeoff.kind = "cash_obligation_writeoff";
+            writeoff.turn = turn;
+            writeoff.payer = claim.debtor_id;
+            writeoff.recipient = claim.creditor_id;
+            writeoff.amount = balance_before;
+            writeoff.asset = source.add_integer(static_cast<int64_t>(claim.id));
+            writeoff.detail = economic_event_detail(world, {
+                {"origin", source.add_text(claim.origin)},
+                {"due_turn", source.add_integer(static_cast<int64_t>(claim.due_turn))},
+                {"balance_before", source.add_number(balance_before)},
+                {"balance_after", source.add_number(0)},
+                {"collateral_plot_id", claim.collateral_plot_id
+                    ? source.add_text(*claim.collateral_plot_id) : source.add_null()},
+            });
+            record_economic_event(world, world.regions.objects[region], writeoff);
+        }
+        claim.balance = 0;
+        claim.status = "canceled";
+        source.set_number(world.dictionary(claim.object, "balance"), 0);
+        world.set_attribute(claim.object, "status", source.add_text("canceled"));
+        if (evidence) *evidence << "{\"turn\":" << turn << ",\"kind\":\"cash_obligation_cancelled\",\"obligation_id\":"
+                               << claim.id << ",\"balance_before\":" << balance_before << "}\n";
+        return true;
+    }
+    return false;
 }
 
 void CashObligations::settle_region(World& world, Row region, uint64_t turn, RecordWriter* evidence) {
