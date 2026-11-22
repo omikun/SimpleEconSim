@@ -67,7 +67,7 @@ double CoreLoop::buy_public_food(Row region, double price, const FarmMarketView&
 
 CoreLoop::CoreLoop(World& state, bool market_preview) : world(state), random(world), cache(world, random),
     opening(world), nutrition(world), consumption(world), order(world), schedule(world),
-    funds(world), banks(world, funds), institutions(world, funds), water(world), farms(world), crops(world), households(world), wealth(world, banks),
+    funds(world), banks(world, funds), obligations(world), institutions(world, funds), water(world), farms(world), crops(world), households(world), wealth(world, banks),
     reproduction(world, random, cache, nutrition, funds, banks, wealth),
     mortality(world, cache, nutrition, banks, wealth, institutions), charity(world, schedule), occupation(world),
     social(world), histories(world, schedule), closeout(world, schedule), work(world), actor_trace(world), market_results(world), market_sales(world),
@@ -184,7 +184,7 @@ void CoreLoop::step(RecordWriter& evidence) {
             histories.begin_region(world, banks, order, region);
             if (meal_market_preview) {
                 if (!group.provincial) pay_deposit_interest(region);
-                prepare_market_finance(world, banks, order, households, nutrition, consumption, work, region, turn,
+                prepare_market_finance(world, banks, order, obligations, households, nutrition, consumption, work, region, turn,
                                        opening.costs[region], &evidence, &market_results, &market_sales);
                 wealth.refresh_loan_principles(world, region);
                 market_price = std::make_unique<WorldMarketPrice>(world, region, "food");
@@ -261,6 +261,7 @@ void CoreLoop::step(RecordWriter& evidence) {
             institutions.release_granary(world, nutrition, region, turn);
             if (world.regional_trade_enabled && trade_routes)
                 trade_routes->post_exports(region, turn, &market_results);
+            obligations.settle_region(world, region, turn, &evidence);
             if (meal_market_preview) {
                 // The meal auction happens after income and dispatch, before residents eat.
                 auto orders = generate_meal_orders(world, order, households, nutrition, *market_farms,

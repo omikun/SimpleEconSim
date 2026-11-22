@@ -1,4 +1,5 @@
 #include "market_outlook.hpp"
+#include "cash_obligations.hpp"
 #include "ordered_arithmetic.hpp"
 #include "work_allocation.hpp"
 #include <algorithm>
@@ -63,6 +64,7 @@ double access(const World& world, Row region, Row actor, std::string_view resour
 }
 }
 MarketOutlook household_credit_outlook(World& world, const BankSettlement& banks,
+                                       const CashObligations& obligations,
                                        const Households& households, const Nutrition& nutrition,
                                        const WorkAllocation& work,
                                        Row actor, uint64_t turn, double food_price, const MarketSales* sales) {
@@ -78,21 +80,7 @@ MarketOutlook household_credit_outlook(World& world, const BankSettlement& banks
         world.flag(object, "in_workhouse") || world.flag(object, "military_unit_id") || constable)
         return {true, false, 0};
     const Row employer_slot = world.actors.employers[actor];
-    double due = 0;
-    Row claims = world.attribute(world.regions.objects[region], "cash_obligations");
-    if (claims != missing && !world.source.is_null(claims)) {
-        Row items = world.source.field(world.resolve(claims), "items");
-        for (uint32_t i = 0; i < world.source.nodes[items].count; ++i) {
-            Row claim = world.resolve(world.source.child(items, i));
-            if (number(world, claim, "debtor_id", -1) != double(world.actors.ids[actor]) ||
-                text(world, claim, "status") != "active" || number(world, claim, "due_turn") > double(turn)) continue;
-            auto origin = text(world, claim, "origin");
-            if (origin == "rent" || origin == "advance") continue; // Both gates are off in this profile.
-            double balance = number(world, claim, "balance");
-            due += balance * (number(world, claim, "last_accrued_turn") < double(turn)
-                              ? 1.0 + number(world, claim, "interest_rate") : 1.0);
-        }
-    }
+    const double due = obligations.due_cash(actor, turn);
     double need = households.demand(world, nutrition, actor, 0).ordinary;
     double costs = need * food_price + due;
     double interest = banks.loan_interest_due(world, object);
