@@ -65,9 +65,9 @@ The `isolate:taxation` profile exercises fixed per-person cash-tax assessment
 and claim settlement plus deficit-based top-decile income-tax collection. Native
 collection ranks living actors by current wealth, caps the effective rate at the
 reserve deficit, debits cash before deposits, records loss carryforwards, and
-credits the local treasury and government income history. National and
-provincial statutory revenue splits, child deductions, and detailed tax
-calculation traces remain unported.
+applies living-descendant deductions. Receipts follow the Python national,
+provincial, and municipal split rules and enter each government's income
+history. Detailed tax calculation traces remain unported.
 
 The `native_preview` profile combines every gameplay gate currently wired into
 the integrated C++ turn loop: local markets, regional trade, forex, production,
