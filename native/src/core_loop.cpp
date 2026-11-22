@@ -14,6 +14,41 @@
 #include <unordered_map>
 
 namespace coc {
+namespace {
+void assess_fixed_cash_tax(World& world, CashObligations& obligations, Row region,
+                           uint64_t turn, RecordWriter& evidence) {
+    if (!world.taxation_enabled) return;
+    Row tile = world.regions.objects[region];
+    Row amount_cell = world.attribute(tile, "cash_tax_per_person");
+    const double amount = amount_cell == missing || world.source.is_null(amount_cell)
+        ? 0 : std::max(0.0, world.source.numeric(amount_cell));
+    if (amount <= 0) return;
+    Row government = world.field(world.field(tile, "_institutions"), "gov");
+    if (government == missing || world.source.is_null(government)) return;
+    Row agent = world.field(world.resolve(government), "agent");
+    if (agent == missing || world.source.is_null(agent)) return;
+    const Row creditor = world.actor_row(world.resolve(agent));
+    if (creditor == missing) return;
+    std::vector<Row> actors;
+    for (Row position = world.regions.actor_offsets[region];
+         position < world.regions.actor_offsets[region + 1]; ++position)
+        actors.push_back(world.regions.actor_roster[position]);
+    std::sort(actors.begin(), actors.end(), [&](Row left, Row right) {
+        return world.actors.ids[left] < world.actors.ids[right];
+    });
+    for (Row actor : actors) {
+        Row object = world.actors.objects[actor];
+        if (!world.actors.alive[actor] || world.flag(object, "is_trader") ||
+                world.flag(object, "is_government") || world.flag(object, "is_corporation") ||
+                world.flag(object, "is_lord") || world.flag(object, "military_unit_id")) continue;
+        if (world.has_actor_role(actor, NativeChildRole) &&
+                double(turn) - world.actors.birth_round[actor] < 14.0) continue;
+        obligations.assess(world, region, world.actors.ids[actor], world.actors.ids[creditor],
+                           "cash_tax", amount, turn, 0, std::nullopt, &evidence);
+    }
+}
+}
+
 double CoreLoop::buy_public_food(Row region, double price, const FarmMarketView& market_farms,
                                 const std::vector<int64_t>& seller_asks, RecordWriter& evidence) {
     constexpr double desired = 16;
@@ -169,6 +204,7 @@ void CoreLoop::step(RecordWriter& evidence) {
                 histories.sample(world, nutrition, banks, order, opening, social, region, turn);
                 continue;
             }
+            assess_fixed_cash_tax(world, obligations, region, turn, evidence);
             opening.publish_prices(world, region);
             decide_market_concessions(world, funds, region, turn);
             if (world.regional_trade_enabled && trade_routes) trade_routes->repoint_traders(region);
