@@ -333,9 +333,8 @@ void CoreLoop::step(RecordWriter& evidence) {
             }
             institutions.release_emergency_food(world, nutrition, region, turn);
             histories.capture_deltas(world, banks, region);
-            const double income_tax = institutions.settle_fiscal_reserve(
-                world, banks, region, turn, histories, wealth, evidence);
-            closeout.record_tax(region, income_tax);
+            institutions.settle_fiscal_reserve(
+                world, banks, region, turn, histories, wealth, closeout, evidence);
             if (turn % 10 == 0) {
                 wealth.refresh_loan_principles(world, region);
                 for (auto i = world.regions.actor_offsets[region]; i < world.regions.actor_offsets[region + 1]; ++i) {
@@ -421,8 +420,8 @@ void CoreLoop::step(RecordWriter& evidence) {
         // interest before advancing the next province. Independent tiles only
         // settle through their market path, which the core profile disables.
         if (group.provincial && !group.regions.empty()) pay_deposit_interest(group.regions.front());
-        closeout.seal_group(world, group_index, turn);
     }
+    closeout.seal_unassigned(world, turn);
     if (world.regional_trade_enabled && trade_routes) {
         try {
             trade_routes->resolve_parked(turn);

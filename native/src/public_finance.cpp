@@ -7,7 +7,7 @@
 namespace coc {
 double InstitutionFood::settle_fiscal_reserve(World& world, BankSettlement& banks, Row row,
                                               uint64_t turn, CoreHistories& histories, Wealth& wealth,
-                                              RecordWriter& evidence) {
+                                              CoreCloseout& closeout, RecordWriter& evidence) {
     const auto& region = regions[row];
     Row bank = world.regions.banks[row];
     if (!region.fiscal_seat || bank == missing) return 0;
@@ -26,6 +26,7 @@ double InstitutionFood::settle_fiscal_reserve(World& world, BankSettlement& bank
     // income for this turn. Keep the ranked rows stable so ties follow the
     // imported actor order, matching the Python reference.
     double tax_collected = 0;
+    double municipal_tax = 0, provincial_tax = 0, national_tax = 0;
     if (world.taxation_enabled && gap > 0) {
         wealth.clear_region(world, row);
         wealth.refresh_loan_principles(world, row);
@@ -49,6 +50,21 @@ double InstitutionFood::settle_fiscal_reserve(World& world, BankSettlement& bank
                 incomes[i] = histories.net_income(ranked[i]);
                 taxable[i] = std::max(0.0, incomes[i] +
                     (loss == missing ? 0.0 : world.source.numeric(loss)));
+                if (world.flag(region.government, "child_tax_deduction_enabled")) {
+                    Row descendants = world.field(object, "descendants");
+                    if (descendants != missing && !world.source.is_null(descendants)) {
+                        Row items = world.source.field(world.resolve(descendants), "items");
+                        uint64_t living_descendants = 0;
+                        for (uint32_t child_index = 0; child_index < world.source.nodes[items].count; ++child_index) {
+                            Row child = world.resolve(world.source.child(items, child_index));
+                            if (world.flag(child, "alive")) ++living_descendants;
+                        }
+                        Row per_child = world.attribute(region.government, "child_tax_deduction_per_child");
+                        const double deduction = std::max(0.0, double(living_descendants) *
+                            (per_child == missing ? 0.0 : world.source.numeric(per_child)));
+                        taxable[i] = std::max(0.0, taxable[i] - deduction);
+                    }
+                }
                 taxable_total.add(taxable[i], true);
             }
             const double base = taxable_total.value();
@@ -82,7 +98,64 @@ double InstitutionFood::settle_fiscal_reserve(World& world, BankSettlement& bank
                 }
                 const double received = cash_paid + withdrawn;
                 tax_collected += received;
-                if (received > 0) funds.change(region.treasury, received);
+                if (received <= 0) continue;
+
+                Row tile_government = region.government;
+                Row region_object = world.regions.objects[row];
+                Row nation_ref = world.attribute(region_object, "owner_nation");
+                Row province_ref = world.attribute(region_object, "province");
+                Row national_government = missing, provincial_government = missing;
+                if (nation_ref != missing && !world.source.is_null(nation_ref)) {
+                    Row nation = world.resolve(nation_ref);
+                    national_government = world.field(nation, "government");
+                    if (national_government != missing && !world.source.is_null(national_government))
+                        national_government = world.resolve(national_government);
+                    else national_government = missing;
+                }
+                if (province_ref != missing && !world.source.is_null(province_ref)) {
+                    Row province = world.resolve(province_ref);
+                    provincial_government = world.field(province, "gov");
+                    if (provincial_government != missing && !world.source.is_null(provincial_government))
+                        provincial_government = world.resolve(provincial_government);
+                    else provincial_government = missing;
+                }
+
+                double national_share = 0, provincial_share = 0, municipal_share = received;
+                if (national_government != missing && national_government != tile_government) {
+                    if (provincial_government != missing && provincial_government != tile_government &&
+                        provincial_government != national_government) {
+                        national_share = std::nearbyint(received * .5 * 1e6) / 1e6;
+                        provincial_share = std::nearbyint(received * .3 * 1e6) / 1e6;
+                        municipal_share = received - national_share - provincial_share;
+                    } else {
+                        national_share = std::nearbyint(received * .5 * 1e6) / 1e6;
+                        municipal_share = received - national_share;
+                    }
+                }
+                auto allocate = [&](Row government, double amount, const char* tier) {
+                    if (amount <= 0) return;
+                    Row agent_ref = world.field(government, "agent");
+                    if (agent_ref == missing || world.source.is_null(agent_ref)) return;
+                    Row agent = world.resolve(agent_ref);
+                    funds.change(funds.bind(agent), amount);
+                    closeout.record_tax(government, amount);
+                    evidence << "{\"turn\":" << turn << ",\"kind\":\"income_tax_receipt\",\"payer_id\":"
+                             << world.actors.ids[actor] << ",\"recipient_id\":"
+                             << world.source.integer(world.field(agent, "id")) << ",\"tier\":\""
+                             << tier << "\",\"amount\":" << amount << "}\n";
+                };
+                if (national_share > 0) {
+                    allocate(national_government, national_share, "national");
+                    national_tax += national_share;
+                }
+                if (provincial_share > 0) {
+                    allocate(provincial_government, provincial_share, "provincial");
+                    provincial_tax += provincial_share;
+                }
+                if (municipal_share > 0) {
+                    allocate(tile_government, municipal_share, "municipal");
+                    municipal_tax += municipal_share;
+                }
             }
         }
     }
@@ -95,9 +168,9 @@ double InstitutionFood::settle_fiscal_reserve(World& world, BankSettlement& bank
     Row tax_items = world.source.field(world.resolve(tax_log), "items");
     Row distribution = world.new_dictionary();
     world.dictionary_put(distribution, "total", world.source.add_number(tax_collected));
-    world.dictionary_put(distribution, "municipal", world.source.add_number(tax_collected));
-    world.dictionary_put(distribution, "provincial", world.source.add_number(0));
-    world.dictionary_put(distribution, "national", world.source.add_number(0));
+    world.dictionary_put(distribution, "municipal", world.source.add_number(municipal_tax));
+    world.dictionary_put(distribution, "provincial", world.source.add_number(provincial_tax));
+    world.dictionary_put(distribution, "national", world.source.add_number(national_tax));
     world.source.append_child(tax_items, distribution);
     gap = std::max(0.0, gap - tax_collected);
     wealth.clear_region(world, row);

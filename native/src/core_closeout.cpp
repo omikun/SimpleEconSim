@@ -13,7 +13,7 @@ CoreCloseout::CoreCloseout(World& world, const TurnSchedule& schedule) {
             Row value = world.field(world.field(region, "_institutions"), "gov");
             if (!source.is_null(value) && (group.provincial || !world.regions.wilderness[group.regions.front()])) object = world.resolve(value);
         }
-        if (object == missing) { group_governments.push_back(missing); continue; }
+        if (object == missing) continue;
         auto inserted = by_government.emplace(object, governments.size());
         if (inserted.second) {
             Government government{};
@@ -25,10 +25,29 @@ CoreCloseout::CoreCloseout(World& world, const TurnSchedule& schedule) {
                 Row value = world.dictionary_find(pending, name);
                 government.pending[index++] = value == missing ? 0 : source.numeric(value);
             }
+            government_by_object.emplace(object, governments.size());
             governments.push_back(government);
         }
         for (Row region : group.regions) region_governments[region] = inserted.first->second;
-        group_governments.push_back(inserted.first->second);
+    }
+    Row graph = source.field(source.field(source.root, "state"), "graph");
+    Row objects = source.field(graph, "objects");
+    for (uint32_t object_index = 0; object_index < source.nodes[objects].count; ++object_index) {
+        Row object = world.resolve(source.child(objects, object_index));
+        if (government_by_object.find(object) != government_by_object.end()) continue;
+        Row income_log = world.field(object, "income_log");
+        Row pending = world.field(object, "_income_pending");
+        if (income_log == missing || pending == missing) continue;
+        Government government{};
+        government.object = object;
+        government.history = source.field(world.resolve(income_log), "items");
+        size_t index = 0;
+        for (auto name : {"tax", "tariff", "inheritance"}) {
+            Row value = world.dictionary_find(pending, name);
+            government.pending[index++] = value == missing ? 0 : source.numeric(value);
+        }
+        government_by_object.emplace(object, governments.size());
+        governments.push_back(government);
     }
     // Server pair_orders use global tile order on both axes. The core profile
     // never changes territorial adjacency or dispatches new cargo.
@@ -54,24 +73,28 @@ CoreCloseout::CoreCloseout(World& world, const TurnSchedule& schedule) {
 void CoreCloseout::record_inheritance(Row region, double amount) {
     if (amount <= 0 || region >= region_governments.size()) return;
     Row government = region_governments[region];
-    if (government != missing) governments.at(government).pending[2] += amount;
+    if (government != missing) {
+        governments.at(government).pending[2] += amount;
+    }
 }
-void CoreCloseout::record_tax(Row region, double amount) {
-    if (amount <= 0 || region >= region_governments.size()) return;
-    Row government = region_governments[region];
-    if (government != missing) governments.at(government).pending[0] += amount;
+void CoreCloseout::record_tax(Row government, double amount) {
+    if (amount <= 0) return;
+    auto found = government_by_object.find(government);
+    if (found != government_by_object.end()) {
+        governments.at(found->second).pending[0] += amount;
+    }
 }
-void CoreCloseout::seal_group(World& world, size_t group, uint64_t turn) {
-    Row index = group_governments.at(group);
-    if (index == missing) return;
-    auto& government = governments[index];
-    Row snapshot = world.new_dictionary();
-    world.dictionary_put(snapshot, "turn", world.source.add_integer(turn));
-    size_t column = 0;
-    for (auto name : {"tax", "tariff", "inheritance"}) world.dictionary_put(snapshot, name, world.source.add_number(government.pending[column++]));
-    world.source.append_child(government.history, snapshot);
-    government.pending.fill(0);
-    world.set_attribute(government.object, "_income_pending", world.new_dictionary());
+void CoreCloseout::seal_unassigned(World& world, uint64_t turn) {
+    for (auto& government : governments) {
+        Row snapshot = world.new_dictionary();
+        world.dictionary_put(snapshot, "turn", world.source.add_integer(turn));
+        size_t column = 0;
+        for (auto name : {"tax", "tariff", "inheritance"})
+            world.dictionary_put(snapshot, name, world.source.add_number(government.pending[column++]));
+        world.source.append_child(government.history, snapshot);
+        government.pending.fill(0);
+        world.set_attribute(government.object, "_income_pending", world.new_dictionary());
+    }
 }
 void CoreCloseout::advance_world(World& world, uint64_t turn) {
     for (const auto& desk : desks) {
