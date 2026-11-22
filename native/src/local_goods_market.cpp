@@ -44,20 +44,10 @@ int64_t integer_quantity(double value) {
     return static_cast<int64_t>(value);
 }
 Row recipe_for(const World& world, Row region, std::string_view good) {
-    Row recipes = world.source.field(world.resolve(world.field(world.regions.objects[region], "recipes")), "items");
-    for (uint32_t i = 0; i < world.source.nodes[recipes].count; ++i) {
-        Row pair = world.source.child(recipes, i);
-        if (name_of(world, world.source.child(pair, 0)) == good) return world.source.child(pair, 1);
-    }
-    return missing;
+    return world.region_recipe(region, world.commodity_id(good));
 }
 Row recipe_for_tile(const World& world, Row tile, std::string_view good) {
-    Row recipes = world.source.field(world.resolve(world.field(tile, "recipes")), "items");
-    for (uint32_t i = 0; i < world.source.nodes[recipes].count; ++i) {
-        Row pair = world.source.child(recipes, i);
-        if (name_of(world, world.source.child(pair, 0)) == good) return world.source.child(pair, 1);
-    }
-    return missing;
+    return world.region_recipe(world.region_row(tile), world.commodity_id(good));
 }
 Row trader_destination(const World& world, Row object, Row tile) {
     const Row actor = world.actor_row(object);

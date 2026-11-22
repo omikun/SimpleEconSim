@@ -108,8 +108,8 @@ MarketOutlook household_credit_outlook(World& world, const BankSettlement& banks
     }
     std::string good(world.actor_output_name_for_object(object));
     if (good == "food" || !sales) return {false, false, 0};
-    Row tile = world.regions.objects[region], recipes = world.field(tile, "recipes");
-    Row recipe = keyed_good(world, recipes, good);
+    Row tile = world.regions.objects[region];
+    Row recipe = world.region_recipe(region, world.commodity_id(good));
     if (recipe == missing) return {true, false, 0};
     Row import_only = world.dictionary_find(recipe, "import_only");
     if (import_only != missing && world.source.nodes[import_only].tag == 't') return {true, false, 0};
@@ -156,7 +156,7 @@ MarketOutlook household_credit_outlook(World& world, const BankSettlement& banks
     double probability = work_hours * std::max(0.0, 1 - inventory / std::max(1.0, recipe_number(world, recipe, "maxinv", 1)));
     units = std::nearbyint(units) * probability;
     double materials = inputs * probability;
-    Row input_recipe = keyed_good(world, recipes, input_name);
+    Row input_recipe = world.region_recipe(region, world.commodity_id(input_name));
     double input_price = recipe_number(world, input_recipe, "price");
     double demand = sales->funded(world, banks, region, actor, good, turn, price).units;
     return {true, true, std::min(units, demand) * price - materials * input_price - costs - interest};

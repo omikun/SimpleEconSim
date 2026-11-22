@@ -33,20 +33,15 @@ Opening::Opening(World& world) {
     for (Row region : world.regions.objects) {
         Prices row{};
         row.multiplier = source.numeric(world.field(region, "col_multiplier"));
-        Row entries = source.field(world.resolve(world.field(region, "recipes")), "items");
-        unsigned found = 0;
-        for (uint32_t i = 0; i < source.nodes[entries].count; ++i) {
-            Row pair = source.child(entries, i);
-            auto name = source.string(source.field(source.child(pair, 0), "name"));
-            if (name == "food" || name == "wood" || name == "furniture") {
-                double price = source.numeric(world.dictionary(source.child(pair, 1), "price"));
-                if (name == "food") row.food = price;
-                else if (name == "wood") row.wood = price;
-                else row.furniture = price;
-                ++found;
-            }
-        }
-        if (found != 3) throw std::runtime_error("Missing core basket price");
+        Row region_row = world.region_row(region);
+        auto price = [&](std::string_view name) {
+            Row recipe = world.region_recipe(region_row, world.commodity_id(name));
+            if (recipe == missing) throw std::runtime_error("Missing core basket price");
+            return source.numeric(world.dictionary(recipe, "price"));
+        };
+        row.food = price("food");
+        row.wood = price("wood");
+        row.furniture = price("furniture");
         prices.push_back(row);
         costs.push_back(0);
     }
@@ -75,16 +70,14 @@ void Opening::advance(World& world, uint64_t current_turn) {
           : cold ? std::max(0.65, 1.0 + anomaly * 0.70) : 1.0;
     for (Row row = 0; row < prices.size(); ++row) {
         auto& price = prices[row];
-        Row region = world.regions.objects[row];
-        Row recipes = world.source.field(world.resolve(world.field(region, "recipes")), "items");
-        for (uint32_t i = 0; i < world.source.nodes[recipes].count; ++i) {
-            Row pair = world.source.child(recipes, i);
-            auto name = world.source.string(world.source.field(world.source.child(pair, 0), "name"));
-            double current = world.source.numeric(world.dictionary(world.source.child(pair, 1), "price"));
-            if (name == "food") price.food = current;
-            else if (name == "wood") price.wood = current;
-            else if (name == "furniture") price.furniture = current;
-        }
+        auto current = [&](std::string_view name) {
+            Row recipe = world.region_recipe(row, world.commodity_id(name));
+            if (recipe == missing) throw std::runtime_error("Missing core basket price");
+            return world.source.numeric(world.dictionary(recipe, "price"));
+        };
+        price.food = current("food");
+        price.wood = current("wood");
+        price.furniture = current("furniture");
         costs[row] = std::max(0.1, (4 * price.food + price.wood + 0.25 * price.furniture) * price.multiplier * climate_cost);
     }
     for (size_t i = 0; i < child_rows.size(); ++i) {

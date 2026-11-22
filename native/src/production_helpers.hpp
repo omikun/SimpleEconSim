@@ -13,14 +13,7 @@ inline Row enum_id(World& world, std::string_view name) {
     return world.commodity_id(name);
 }
 inline Row recipe_for(World& world, Row region, std::string_view output) {
-    Row recipes = world.resolve(world.field(world.regions.objects[region], "recipes"));
-    Row entries = world.source.field(recipes, "items");
-    for (uint32_t i = 0; i < world.source.nodes[entries].count; ++i) {
-        Row pair = world.source.child(entries, i);
-        if (enum_name(world, world.source.child(pair, 0)) == output)
-            return world.source.child(pair, 1);
-    }
-    return missing;
+    return world.region_recipe(region, world.commodity_id(output));
 }
 inline double terrain_factor(World& world, Row region, std::string_view output) {
     Row terrain = world.resolve(world.field(world.regions.objects[region], "terrain"));

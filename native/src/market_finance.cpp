@@ -7,7 +7,6 @@
 #include <cmath>
 #include <stdexcept>
 #include <string>
-#include <vector>
 
 namespace coc {
 namespace {
@@ -18,22 +17,8 @@ double attr(const World& world, Row object, std::string_view name, double fallba
 std::string name_of(const World& world, Row value) {
     return value == missing || world.source.is_null(value) ? "" : std::string(world.source.string(world.source.field(value, "name")));
 }
-std::vector<Row> recipes(const World& world, Row region) {
-    std::vector<Row> result(world.source.nodes[world.source.field(world.source.root, "goods")].count, missing);
-    Row items = world.source.field(world.resolve(world.field(region, "recipes")), "items");
-    for (uint32_t i = 0; i < world.source.nodes[items].count; ++i) {
-        Row pair = world.source.child(items, i);
-        Row good = world.commodity_id(name_of(world, world.source.child(pair, 0)));
-        if (good != missing && good < result.size())
-            result[good] = world.source.child(pair, 1);
-    }
-    return result;
-}
-Row recipe_for(const std::vector<Row>& all, Row good) {
-    return good == missing || good >= all.size() ? missing : all[good];
-}
-double price(const World& world, const std::vector<Row>& all, std::string_view name) {
-    Row recipe = recipe_for(all, world.commodity_id(name));
+double price(const World& world, Row region, std::string_view name) {
+    Row recipe = world.region_recipe(region, world.commodity_id(name));
     return recipe == missing ? 0 : world.source.numeric(world.dictionary(recipe, "price"));
 }
 }
@@ -43,10 +28,9 @@ void prepare_market_finance(World& world, BankSettlement& banks, const ActorOrde
                             Row region, uint64_t turn,
                             double cost_of_living, RecordWriter* evidence, MarketResults* results,
                             const MarketSales* sales) {
-    Row tile = world.regions.objects.at(region), bank = world.regions.banks.at(region);
+    Row bank = world.regions.banks.at(region);
     if (bank == missing) throw std::runtime_error("Market financing requires a bank");
-    auto all = recipes(world, tile);
-    double food = price(world, all, "food"), goods = food + price(world, all, "wood") + price(world, all, "furniture");
+    double food = price(world, region, "food"), goods = food + price(world, region, "wood") + price(world, region, "furniture");
     auto borrow = [&](Row actor, double requested) {
         if (requested <= 0 || banks.lending_capacity(bank) <= 0) return 0.0;
         Row object = world.actors.objects[actor];
@@ -98,12 +82,12 @@ void prepare_market_finance(World& world, BankSettlement& banks, const ActorOrde
             if (!meal.dependent_order)
                 fund(actor, meal.meal_gap * std::max(0.0, food) * 1.75, "food_purchase_liquidity");
         }
-        Row recipe = recipe_for(all, world.actor_output(actor));
+        Row recipe = world.region_recipe(region, world.actor_output(actor));
         if (recipe != missing) {
             Row units = world.dictionary_find(recipe, "numInput");
             if (units != missing && world.source.numeric(units) > 0) {
                 auto input = name_of(world, world.dictionary_find(recipe, "input"));
-                fund(actor, price(world, all, input) * world.source.numeric(units), "production_input_liquidity");
+                fund(actor, price(world, region, input) * world.source.numeric(units), "production_input_liquidity");
             }
         }
         bool trader = world.flag(object, "is_trader");
@@ -128,10 +112,9 @@ void prepare_market_finance(World& world, BankSettlement& banks, const ActorOrde
                     if (world.flag(gov, "import_tariff_enabled"))
                         fee *= 1 - attr(world, gov, "import_tariff_rate") * (1 - attr(world, gov, "import_drawback_rate"));
                 }
-                auto foreign = recipes(world, remote);
                 for (auto good : {"wood", "furniture"}) {
-                    double local = price(world, all, good);
-                    if (local > 0 && price(world, foreign, good) * fee > local * 1.01) {
+                    double local = price(world, region, good);
+                    if (local > 0 && price(world, destination, good) * fee > local * 1.01) {
                         double target = local * 15 + reserve;
                         double available = world.actors.cash[actor] + banks.deposit_balance(bank, object);
                         if (available < target) borrow(actor, target - available);

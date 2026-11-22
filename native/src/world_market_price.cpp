@@ -32,10 +32,12 @@ WorldMarketPrice::WorldMarketPrice(World& state, Row row, std::string_view name)
     : world(state), region(row), recipe(missing), good_key(missing), reference_cell(missing),
       displayed_cell(missing), observation_book(missing), observation_list(missing), good_name(name) {
     Row tile = world.regions.objects.at(region);
-    Row recipes = world.field(tile, "recipes");
-    recipe = enum_value(world, recipes, name, &good_key);
     reference_cell = enum_value(world, world.field(tile, "_price_ref"), name);
-    if (recipe == missing) throw std::runtime_error("Missing market price recipe");
+    good = world.commodity_id(name);
+    if (good == missing) throw std::runtime_error("Missing market commodity");
+    recipe = world.region_recipe(region, good);
+    good_key = world.region_recipe_key(region, good);
+    if (recipe == missing || good_key == missing) throw std::runtime_error("Missing market price recipe");
     displayed_cell = world.dictionary(recipe, "price");
     displayed_value = world.source.numeric(displayed_cell);
     reference_value = reference_cell == missing ? displayed_value : world.source.numeric(reference_cell);
@@ -46,8 +48,6 @@ WorldMarketPrice::WorldMarketPrice(World& state, Row row, std::string_view name)
     if (input != missing && !world.source.is_null(input)) input_name = world.source.string(world.source.field(input, "name"));
     half_life = attr_number(world, tile, "price_observation_half_life", 3);
     window = static_cast<int64_t>(attr_number(world, tile, "price_observation_window", 12));
-    good = world.commodity_id(name);
-    if (good == missing) throw std::runtime_error("Missing market commodity");
     observation_book = world.attribute(tile, "_paid_price_observations");
     observation_list = enum_value(world, observation_book, name);
     if (observation_list != missing) {
@@ -62,8 +62,7 @@ WorldMarketPrice::WorldMarketPrice(World& state, Row row, std::string_view name)
 }
 double WorldMarketPrice::input_price() const {
     if (input_units <= 0 || output_units <= 0 || input_name.empty()) return 0;
-    Row recipes = world.field(world.regions.objects[region], "recipes");
-    Row input_recipe = enum_value(world, recipes, input_name);
+    Row input_recipe = world.region_recipe(region, world.commodity_id(input_name));
     if (input_recipe == missing) throw std::runtime_error("Missing market input price");
     return world.source.numeric(world.dictionary(input_recipe, "price"));
 }

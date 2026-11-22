@@ -359,6 +359,7 @@ void World::index() {
         if (id >= commodity_names.size()) commodity_names.resize(id + 1);
         commodity_names[id] = std::move(name);
     }
+    regions.recipe_stride = commodity_names.size();
     Row tiles = resolve(dictionary(root, "tiles"));
     Row items = source.field(tiles, "items");
     std::unordered_map<Row, Row> bank_rows;
@@ -367,6 +368,23 @@ void World::index() {
     for (uint32_t region = 0; region < source.nodes[items].count; ++region) {
         Row tile = resolve(source.child(items, region));
         regions.objects.push_back(tile);
+        const size_t recipe_begin = regions.recipe_rows.size();
+        regions.recipe_rows.resize(recipe_begin + regions.recipe_stride, missing);
+        regions.recipe_key_rows.resize(recipe_begin + regions.recipe_stride, missing);
+        Row recipe_book = attribute(tile, "recipes");
+        if (recipe_book != missing && !source.is_null(recipe_book)) {
+            Row recipe_items = source.field(resolve(recipe_book), "items");
+            for (uint32_t i = 0; i < source.nodes[recipe_items].count; ++i) {
+                Row pair = source.child(recipe_items, i);
+                Row key = source.child(pair, 0);
+                Row name = source.nodes[key].tag == 's' ? key : source.field(resolve(key), "name");
+                Row good = name == missing ? missing : commodity_id(source.string(name));
+                if (good != missing && good < regions.recipe_stride) {
+                    regions.recipe_rows[recipe_begin + good] = source.child(pair, 1);
+                    regions.recipe_key_rows[recipe_begin + good] = key;
+                }
+            }
+        }
         const Row home_currency = attribute(tile, "home_currency");
         regions.home_currency_rows.push_back(home_currency == missing || source.is_null(home_currency)
             ? missing : wallet_currency_row(source.string(home_currency)));
