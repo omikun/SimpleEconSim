@@ -312,11 +312,11 @@ void ForexCycle::convert_resident_wallets(Row region, Row bank, uint64_t turn) {
         for (size_t wallet_index = 0; wallet_index < world.wallet_order_size(row); ++wallet_index) {
             const Row currency_row = world.wallet_order_at(row, wallet_index);
             const auto& currency = world.actors.wallet_currencies[currency_row];
-            const double amount = wallet(actor, currency);
+            const double amount = world.wallet_balance_column(actor, currency_row);
             if (amount <= 0) continue;
             if (currency == home) {
                 double before = world.actors.cash[row];
-                wallet_set(actor, currency, 0);
+                world.set_wallet_balance_column(actor, currency_row, 0);
                 world.change_actor_cash(row, amount);
                 record_fx_home_wallet_conversion(world, region, turn, world.actors.ids[row], currency,
                                                   amount, before, world.actors.cash[row]);

@@ -300,10 +300,12 @@ public:
         return actors.remaining_cash_present.at(actor) ? actors.remaining_cash.at(actor) : fallback;
     }
     double wallet_balance(Row actor, std::string_view currency) const;
+    double wallet_balance_column(Row actor_object, Row currency_column) const;
     size_t wallet_order_size(Row actor) const;
     Row wallet_order_at(Row actor, size_t index) const;
     Row wallet_currency_row(std::string_view currency);
     void set_wallet_balance(Row actor, std::string_view currency, double amount);
+    void set_wallet_balance_column(Row actor_object, Row currency_column, double amount);
     void change_transit_inventory(Row actor, uint32_t good, double amount);
     double parked_inventory(Row actor, Row region, uint32_t good) const;
     bool has_parked_inventory(Row actor, Row region) const;

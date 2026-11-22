@@ -783,6 +783,12 @@ double World::wallet_balance(Row actor, std::string_view currency) const {
     if (actor_row == missing || currency_row == actors.wallet_currency_rows.end()) return 0;
     return actors.wallet_balances[actors.wallet_cell(actor_row, currency_row->second)];
 }
+double World::wallet_balance_column(Row actor, Row currency_row) const {
+    actor = resolve(actor);
+    const Row actor_slot = this->actor_row(actor);
+    if (actor_slot == missing || currency_row >= actors.wallet_currencies.size()) return 0;
+    return actors.wallet_balances[actors.wallet_cell(actor_slot, currency_row)];
+}
 size_t World::wallet_order_size(Row actor) const {
     return actor < actors.wallet_order_counts.size() ? actors.wallet_order_counts[actor] : 0;
 }
@@ -793,10 +799,19 @@ Row World::wallet_order_at(Row actor, size_t index) const {
 }
 void World::set_wallet_balance(Row actor, std::string_view currency, double amount) {
     actor = resolve(actor);
-    Row actor_slot = this->actor_row(actor);
+    const Row actor_slot = this->actor_row(actor);
     if (actor_slot == missing)
         throw std::runtime_error("Wallet owner is outside the native actor table");
     const Row currency_row = wallet_currency_row(currency);
+    set_wallet_balance_column(actor, currency_row, amount);
+}
+void World::set_wallet_balance_column(Row actor, Row currency_row, double amount) {
+    actor = resolve(actor);
+    const Row actor_slot = this->actor_row(actor);
+    if (actor_slot == missing)
+        throw std::runtime_error("Wallet owner is outside the native actor table");
+    if (currency_row >= actors.wallet_currencies.size())
+        throw std::out_of_range("Wallet currency outside native currency table");
     const double value = amount > 0 ? amount : 0;
     actors.wallet_balances[actors.wallet_cell(actor_slot, currency_row)] = value;
     const size_t base = actors.wallet_cell(actor_slot, 0);
