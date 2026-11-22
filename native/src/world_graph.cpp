@@ -548,6 +548,29 @@ void World::set_farm_planting_plan(Row farm, uint64_t turn, double area, double 
     farms.planting_plan_stock[row] = stock;
     farms.planting_plan_dirty[row] = 1;
 }
+void World::flush_seasonal_work_orders(Row region) {
+    if (region >= regions.objects.size()) throw std::out_of_range("Unknown seasonal work-order region");
+    Row list = regions.seasonal_work_orders[region];
+    if (list == missing || source.is_null(list)) {
+        list = new_list({});
+        set_attribute(regions.objects[region], "seasonal_work_orders", list);
+    }
+    const Row entries = source.field(resolve(list), "items");
+    for (auto& order : regions.seasonal_work_order_records[region]) {
+        if (order.object != missing) continue;
+        Row record = new_dictionary();
+        dictionary_put(record, "turn", source.add_integer(static_cast<int64_t>(order.turn)));
+        dictionary_put(record, "program_id", source.add_null());
+        dictionary_put(record, "farm_id", source.add_text(order.farm_id));
+        dictionary_put(record, "payer_id", source.add_integer(static_cast<int64_t>(order.payer_id)));
+        dictionary_put(record, "pay_rate", source.add_number(order.pay_rate));
+        dictionary_put(record, "quantity", source.add_number(order.quantity));
+        dictionary_put(record, "delivered", source.add_number(order.delivered));
+        dictionary_put(record, "completed", source.add_boolean(order.completed));
+        order.object = record;
+        source.append_child(entries, record);
+    }
+}
 void World::flush_farm_records() {
     for (Row region = 0; region < regions.objects.size(); ++region) {
         bool pending = false;

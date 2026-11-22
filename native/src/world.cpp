@@ -365,6 +365,18 @@ void World::index() {
         regions.objects.push_back(tile);
         regions.farm_books.push_back(attribute(tile, "farms"));
         regions.seasonal_work_orders.push_back(attribute(tile, "seasonal_work_orders"));
+        regions.seasonal_work_order_records.emplace_back();
+        const Row work_orders = regions.seasonal_work_orders.back();
+        if (work_orders != missing && !source.is_null(work_orders)) {
+            const Row entries = source.field(resolve(work_orders), "items");
+            auto& records = regions.seasonal_work_order_records.back();
+            records.reserve(source.nodes[entries].count);
+            for (uint32_t i = 0; i < source.nodes[entries].count; ++i) {
+                Regions::SeasonalWorkOrder record;
+                record.object = source.child(entries, i);
+                records.push_back(std::move(record));
+            }
+        }
         regions.pollution_revolt_ids.emplace_back();
         Row revolt_ids = attribute(tile, "pollution_revolt_ids");
         if (revolt_ids != missing && !source.is_null(revolt_ids)) {

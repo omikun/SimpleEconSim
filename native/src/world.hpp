@@ -123,8 +123,16 @@ enum ActorRole : uint8_t {
     NativeChildRole = 1 << 4
 };
 struct Regions {
+    struct SeasonalWorkOrder {
+        Row object = missing;
+        std::string farm_id;
+        uint64_t turn = 0, payer_id = 0;
+        double pay_rate = 0, quantity = 0, delivered = 0;
+        bool completed = false;
+    };
     std::vector<Row> objects;
     std::vector<Row> farm_books, seasonal_work_orders;
+    std::vector<std::vector<SeasonalWorkOrder>> seasonal_work_order_records;
     std::vector<std::unordered_set<uint64_t>> pollution_revolt_ids;
     std::vector<std::string> names;
     std::vector<Row> banks;
@@ -215,6 +223,7 @@ public:
     void record_farm_work(Row farm, uint64_t turn, double supplied);
     void set_farm_planting_plan(Row farm, uint64_t turn, double area, double need, double stock);
     void flush_farm_records();
+    void flush_seasonal_work_orders(Row region);
     void start_crop(Row farm, uint64_t epoch, double planted_area, double seed_used);
     void set_crop_number(Row farm, std::string_view key, double value);
     void set_crop_integer(Row farm, std::string_view key, uint64_t value);
