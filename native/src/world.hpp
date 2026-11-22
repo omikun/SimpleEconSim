@@ -80,8 +80,8 @@ struct Actors {
     size_t wallet_stride = 0;
     std::vector<std::string> wallet_currencies;
     std::unordered_map<std::string, Row> wallet_currency_rows;
-    std::vector<std::vector<Row>> wallet_currency_order;
-    std::vector<std::vector<Row>> wallet_dirty_currencies;
+    std::vector<Row> wallet_order_columns, wallet_dirty_columns;
+    std::vector<size_t> wallet_order_counts, wallet_dirty_counts;
     std::vector<std::vector<ParkedCargo>> parked_cargo;
 
     void ensure_wallet_capacity(size_t actor_count, size_t currency_count) {
@@ -90,13 +90,22 @@ struct Actors {
             while (new_stride < currency_count) new_stride *= 2;
             const size_t old_rows = wallet_stride ? wallet_balances.size() / wallet_stride : 0;
             std::vector<double> expanded(actor_count * new_stride, 0);
+            std::vector<Row> expanded_order(actor_count * new_stride, missing);
+            std::vector<Row> expanded_dirty(actor_count * new_stride, missing);
             for (size_t actor = 0; actor < old_rows && actor < actor_count; ++actor)
-                for (size_t currency = 0; currency < wallet_stride; ++currency)
+                for (size_t currency = 0; currency < wallet_stride; ++currency) {
                     expanded[actor * new_stride + currency] = wallet_balances[actor * wallet_stride + currency];
+                    expanded_order[actor * new_stride + currency] = wallet_order_columns[actor * wallet_stride + currency];
+                    expanded_dirty[actor * new_stride + currency] = wallet_dirty_columns[actor * wallet_stride + currency];
+                }
             wallet_balances.swap(expanded);
+            wallet_order_columns.swap(expanded_order);
+            wallet_dirty_columns.swap(expanded_dirty);
             wallet_stride = new_stride;
         } else if (wallet_balances.size() < actor_count * wallet_stride) {
             wallet_balances.resize(actor_count * wallet_stride, 0);
+            wallet_order_columns.resize(actor_count * wallet_stride, missing);
+            wallet_dirty_columns.resize(actor_count * wallet_stride, missing);
         }
     }
 
@@ -287,7 +296,8 @@ public:
         return actors.remaining_cash_present.at(actor) ? actors.remaining_cash.at(actor) : fallback;
     }
     double wallet_balance(Row actor, std::string_view currency) const;
-    const std::vector<Row>& wallet_order(Row actor) const;
+    size_t wallet_order_size(Row actor) const;
+    Row wallet_order_at(Row actor, size_t index) const;
     Row wallet_currency_row(std::string_view currency);
     void set_wallet_balance(Row actor, std::string_view currency, double amount);
     void change_transit_inventory(Row actor, uint32_t good, double amount);
