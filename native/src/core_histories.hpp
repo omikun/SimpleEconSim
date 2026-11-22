@@ -14,6 +14,7 @@ public:
     void append_actor(const World& world, Row actor);
     void begin_region(World& world, const BankSettlement& banks, const ActorOrder& order, Row region);
     void capture_deltas(World& world, const BankSettlement& banks, Row region);
+    double net_income(Row actor) const { return delta_cash.at(actor) + delta_deposits.at(actor); }
     void save(World& world) const;
     void sample(World& world, Nutrition& nutrition, BankSettlement& banks,
                 const ActorOrder& order, const Opening& opening, SocialStatus& social, Row region, uint64_t turn);

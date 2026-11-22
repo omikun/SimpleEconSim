@@ -61,9 +61,13 @@ profile. `market_trade` enables only local markets, regional trade and forex in
 the shared gameplay config. `meal-market-preview` uses the profile to run the
 native local-market turn, route shipment lifecycle and bank-backed FX desk
 cycle.
-The `isolate:taxation` profile currently exercises fixed per-person cash-tax
-assessment and claim settlement only; deficit-based tax collection and revenue
-allocation remain unported.
+The `isolate:taxation` profile exercises fixed per-person cash-tax assessment
+and claim settlement plus deficit-based top-decile income-tax collection. Native
+collection ranks living actors by current wealth, caps the effective rate at the
+reserve deficit, debits cash before deposits, records loss carryforwards, and
+credits the local treasury and government income history. National and
+provincial statutory revenue splits, child deductions, and detailed tax
+calculation traces remain unported.
 
 The `native_preview` profile combines every gameplay gate currently wired into
 the integrated C++ turn loop: local markets, regional trade, forex, production,
