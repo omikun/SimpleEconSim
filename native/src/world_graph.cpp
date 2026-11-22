@@ -92,8 +92,6 @@ void World::dictionary_put(Row object, std::string_view key, Row value) {
             source.edges[source.nodes[entry].start + 1] = value;
             sync_farm_field(object, key, value);
             sync_crop_field(object, key, value);
-            auto book = farm_book_regions.find(object);
-            if (book != farm_book_regions.end()) register_farm(book->second, source.child(entry, 0), value);
             return;
         }
         rows.push_back(entry);
@@ -108,8 +106,6 @@ void World::dictionary_put(Row object, std::string_view key, Row value) {
     source.replace_children(keys, ordered);
     sync_farm_field(object, key, value);
     sync_crop_field(object, key, value);
-    auto book = farm_book_regions.find(object);
-    if (book != farm_book_regions.end()) register_farm(book->second, name, value);
 }
 Row World::register_object(Row object) {
     Row identity = source.add_number(0);
@@ -577,7 +573,7 @@ void World::flush_farm_records() {
         for (Row row = 0; row < farms.objects.size(); ++row)
             pending = pending || (farms.regions[row] == region && farms.new_records[row]
                                   && farms.objects[row] == missing);
-        Row book = regions.farm_books[region];
+        Row book = attribute(regions.objects[region], "farms");
         if (pending && (book == missing || source.is_null(book)))
             set_attribute(regions.objects[region], "farms", new_dictionary());
     }
@@ -600,9 +596,10 @@ void World::flush_farm_records() {
             dictionary_put(farm, "harvest_total", source.add_number(farms.harvest_total[row]));
             farms.objects[row] = farm;
             farms.rows_by_object.resize(source.nodes.size(), missing);
-            farms.rows_by_object[farm] = row;
-            Row book = regions.farm_books[region];
+            farms.rows_by_object[resolve(farm)] = row;
+            Row book = attribute(regions.objects[region], "farms");
             dictionary_put(book, farms.key_names[row], farm);
+            register_farm(region, source.add_text(farms.key_names[row]), farm);
             farms.new_records[row] = 0;
         }
         Row farm = farms.objects[row];
@@ -736,14 +733,13 @@ Row World::create_farm_record(Row region, std::string id, std::string plot, uint
     return row;
 }
 void World::index_region_farms(Row region) {
-    if (region >= regions.farm_books.size()) throw std::out_of_range("Invalid region farm-book row");
+    if (region >= regions.objects.size()) throw std::out_of_range("Invalid region farm-book row");
     if (farms.region_rows.size() < regions.objects.size()) farms.region_rows.resize(regions.objects.size());
     auto& rows = farms.region_rows[region];
     rows.clear();
-    Row book = regions.farm_books[region];
+    Row book = attribute(regions.objects[region], "farms");
     if (book == missing || source.is_null(book)) return;
     book = resolve(book);
-    farm_book_regions[book] = region;
     Row items = source.field(book, "items");
     for (uint32_t i = 0; i < source.nodes[items].count; ++i) {
         Row pair = source.child(items, i);
@@ -1096,9 +1092,6 @@ void World::set_attribute(Row object, std::string_view name, Row value) {
     }
     const Row region = region_row(object);
     if (region != missing && name == "farms") {
-        Row previous = regions.farm_books[region];
-        if (previous != missing && !source.is_null(previous)) farm_book_regions.erase(resolve(previous));
-        regions.farm_books[region] = value == missing ? missing : value;
         write_attribute(*this, object, name, value);
         index_region_farms(region);
         return;
