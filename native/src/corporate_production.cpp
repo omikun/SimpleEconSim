@@ -76,7 +76,9 @@ void produce_corporation_actor(World& world, RandomCache& random, const WorkAllo
 
     std::vector<Row> employees;
     uint32_t all_employees = 0;
-    for (Row worker : world.actors.employee_slots[firm_row]) {
+    const size_t employee_count = world.employee_count(firm_row);
+    for (size_t i = 0; i < employee_count; ++i) {
+        const Row worker = world.employee_at(firm_row, i);
         if (world.actors.regions[worker] != region || world.actors.employers[worker] != firm_row) continue;
         ++all_employees;
         if (world.actors.alive[worker] && !world.actor_work_withheld(worker)) employees.push_back(worker);

@@ -147,7 +147,8 @@ Row World::append_actor_columns(Row region, Row person) {
     Row output = field(person, "output");
     actors.outputs.push_back(source.is_null(output)
         ? missing : commodity_id(source.string(source.field(output, "name"))));
-    actors.employee_slots.emplace_back();
+    actors.employee_order.push_back(UINT64_MAX);
+    actors.employee_index_dirty = true;
     actor_rows_by_object.resize(source.nodes.size(), missing);
     actor_objects_by_id[id] = person;
     actors.parked_cargo.emplace_back();

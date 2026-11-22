@@ -20,8 +20,11 @@ struct Actors {
     std::vector<uint8_t> trade_good_present, trade_good_dirty;
     std::vector<Row> employers;
     std::vector<Row> outputs;
-    // Reverse runtime index; employer slots remain the authoritative relation.
-    std::vector<std::vector<Row>> employee_slots;
+    // Reverse runtime index in employer-ordered contiguous ranges.
+    std::vector<Row> employee_offsets{0}, employee_rows;
+    std::vector<uint64_t> employee_order;
+    uint64_t next_employee_order = 0;
+    bool employee_index_dirty = true;
     std::vector<double> cash;
     std::vector<uint8_t> cash_floating;
     std::vector<double> consumption_multiplier;
@@ -242,6 +245,7 @@ public:
     bool has_actor_role(Row actor, ActorRole role) const;
     bool actor_work_withheld(Row actor) const;
     size_t employee_count(Row actor) const;
+    Row employee_at(Row actor, size_t index) const;
     void rebuild_employee_index();
     void flush_actor_flags_to_graph();
     void flush_actor_calorie_needs_to_graph();

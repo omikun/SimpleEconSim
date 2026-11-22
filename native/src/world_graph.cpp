@@ -1023,11 +1023,19 @@ bool World::actor_work_withheld(Row actor) const {
     return actors.work_withheld.at(actor) != 0;
 }
 size_t World::employee_count(Row actor) const {
-    return actors.employee_slots.at(actor).size();
+    if (actors.employee_index_dirty) const_cast<World*>(this)->rebuild_employee_index();
+    if (actor >= actors.ids.size()) throw std::out_of_range("Employee owner outside actor table");
+    return actors.employee_offsets[actor + 1] - actors.employee_offsets[actor];
+}
+Row World::employee_at(Row actor, size_t index) const {
+    if (actors.employee_index_dirty) const_cast<World*>(this)->rebuild_employee_index();
+    if (actor >= actors.ids.size() || index >= actors.employee_offsets[actor + 1] - actors.employee_offsets[actor])
+        throw std::out_of_range("Employee index outside employer range");
+    return actors.employee_rows[actors.employee_offsets[actor] + index];
 }
 void World::rebuild_employee_index() {
-    actors.employee_slots.clear();
-    actors.employee_slots.resize(actors.ids.size());
+    const Row actor_count = actors.ids.size();
+    if (actors.employee_order.size() < actor_count) actors.employee_order.resize(actor_count, UINT64_MAX);
     std::vector<uint8_t> seen(actors.ids.size());
     for (Row employer = 0; employer < actors.objects.size(); ++employer) {
         const Row list = attribute(actors.objects[employer], "employees");
@@ -1036,14 +1044,31 @@ void World::rebuild_employee_index() {
         for (uint32_t i = 0; i < source.nodes[items].count; ++i) {
             const Row worker = actor_row(resolve(source.child(items, i)));
             if (worker == missing || actors.employers[worker] != employer || seen[worker]) continue;
-            actors.employee_slots[employer].push_back(worker);
+            if (actors.employee_order[worker] == UINT64_MAX)
+                actors.employee_order[worker] = actors.next_employee_order++;
             seen[worker] = 1;
         }
     }
     for (Row actor = 0; actor < actors.employers.size(); ++actor) {
         const Row employer = actors.employers[actor];
-        if (employer != missing && !seen[actor]) actors.employee_slots.at(employer).push_back(actor);
+        if (employer != missing && !seen[actor] && actors.employee_order[actor] == UINT64_MAX)
+            actors.employee_order[actor] = actors.next_employee_order++;
     }
+    std::vector<Row> employees;
+    employees.reserve(actor_count);
+    for (Row actor = 0; actor < actor_count; ++actor)
+        if (actors.employers[actor] != missing) employees.push_back(actor);
+    std::sort(employees.begin(), employees.end(), [&](Row left, Row right) {
+        const Row left_employer = actors.employers[left], right_employer = actors.employers[right];
+        return left_employer != right_employer ? left_employer < right_employer
+            : actors.employee_order[left] < actors.employee_order[right];
+    });
+    actors.employee_offsets.assign(actor_count + 1, 0);
+    for (Row employee : employees) ++actors.employee_offsets[actors.employers[employee] + 1];
+    for (Row employer = 1; employer < actors.employee_offsets.size(); ++employer)
+        actors.employee_offsets[employer] += actors.employee_offsets[employer - 1];
+    actors.employee_rows.swap(employees);
+    actors.employee_index_dirty = false;
 }
 void World::set_attribute(Row object, std::string_view name, Row value) {
     const Row actor = actor_row(object);
@@ -1168,13 +1193,9 @@ void World::set_attribute(Row object, std::string_view name, Row value) {
             employer = actor_row(resolve(value));
             if (employer == missing) throw std::runtime_error("Employer outside world actor table");
         }
-        const Row previous = actors.employers[actor];
-        if (previous != missing) {
-            auto& employees = actors.employee_slots.at(previous);
-            employees.erase(std::remove(employees.begin(), employees.end(), actor), employees.end());
-        }
         actors.employers[actor] = employer;
-        if (employer != missing) actors.employee_slots.at(employer).push_back(actor);
+        actors.employee_order[actor] = employer == missing ? UINT64_MAX : actors.next_employee_order++;
+        actors.employee_index_dirty = true;
         actors.actor_state_dirty[actor] |= 1 << 6;
         return;
     }
@@ -1295,9 +1316,10 @@ void World::flush_actor_flags_to_graph() {
         }
         const Row items = source.field(resolve(list), "items");
         std::vector<Row> references;
-        references.reserve(actors.employee_slots[employer].size());
-        for (Row employee : actors.employee_slots[employer])
-            references.push_back(reference(actors.objects[employee]));
+        const size_t count = employee_count(employer);
+        references.reserve(count);
+        for (size_t i = 0; i < count; ++i)
+            references.push_back(reference(actors.objects[employee_at(employer, i)]));
         source.replace_children(items, references);
     }
 }

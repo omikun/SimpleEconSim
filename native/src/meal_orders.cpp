@@ -100,11 +100,12 @@ MealOrders generate_meal_orders(World& world, const ActorOrder& order,
             }
             protected_food = protected_household_food(demand, stock, independent_inputs);
         } else {
-            const auto& employees = world.actors.employee_slots[actor];
-            double inputs = food_input ? 2 * std::max(0.0, input_units) * (1 + employees.size()) : 0;
+            const size_t employee_count = world.employee_count(actor);
+            double inputs = food_input ? 2 * std::max(0.0, input_units) * (1 + employee_count) : 0;
             bool store = world.actor_stores_food(actor);
             double meals = 0; size_t workers = 0;
-            for (Row worker : employees) {
+            for (size_t i = 0; i < employee_count; ++i) {
+                const Row worker = world.employee_at(actor, i);
                 if (!world.actors.alive[worker]) continue;
                 ++workers; if (store) meals += nutrition.appetite(worker);
             }
@@ -114,7 +115,7 @@ MealOrders generate_meal_orders(World& world, const ActorOrder& order,
                     python_floor_divide(std::max(0.0, budget), reference * 1.75));
                 double output_units = recipe == missing ? 0 : recipe_number(recipe, "production");
                 if (food_input && input_units > 0 && output_units > 0) {
-                    double payroll = std::max(0.0, world.actor_wage(actor) * employees.size());
+                    double payroll = std::max(0.0, world.actor_wage(actor) * employee_count);
                     ceiling = std::max(0.0, (output_units * recipe_number(recipe, "price") - payroll) / input_units);
                 }
             }
@@ -188,15 +189,16 @@ double protected_food_target(const World& world, const Households& households,
         double inputs = 0;
         if (output_recipe != missing && good_name(world, world.dictionary_find(output_recipe, "input")) == "food")
             inputs = 2 * recipe_number(world, output_recipe, "numInput");
-        const auto& employees = world.actors.employee_slots[actor];
-        inputs *= 1 + employees.size();
+        const size_t employee_count = world.employee_count(actor);
+        inputs *= 1 + employee_count;
         double meals = 0;
         bool store = world.actor_stores_food(actor);
-        if (store) for (Row worker : employees) {
+        if (store) for (size_t i = 0; i < employee_count; ++i) {
+            const Row worker = world.employee_at(actor, i);
             if (world.actors.alive[worker]) meals += nutrition.appetite(worker);
         }
         protected_food = std::ceil(inputs + meals +
-            std::max(0.0, number(world, object, "contracted_food_units")) * employees.size() +
+            std::max(0.0, number(world, object, "contracted_food_units")) * employee_count +
             farms.seed_gap(actor));
     } else {
         double reserve = emergency ? 0 : farms.reserve_turns(actor);
