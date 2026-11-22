@@ -52,8 +52,7 @@ void WorkAllocation::save(World& world) const {
         world.dictionary_put(value, "people", world.new_dictionary(people));
         world.set_attribute(object, "work_allocations", value);
         world.set_attribute(object, "_food_work_prepared_turn", source.add_integer(prepared_turns[region]));
-        if (world.regions.seasonal_work_orders[region] == missing)
-            world.set_attribute(object, "seasonal_work_orders", world.new_list({}));
+        world.flush_seasonal_work_orders(region);
     }
 }
 }

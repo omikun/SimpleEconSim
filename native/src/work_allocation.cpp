@@ -113,7 +113,7 @@ void WorkAllocation::prepare(World& world, Funds& funds, const Nutrition& nutrit
         return world.actors.ids[a] < world.actors.ids[b];
     });
     struct FarmNeed { Row farm; std::string key; Row operator_row; Row employer_row; double requested; double supplied = 0; };
-    struct SeasonalOrder { size_t farm; Row payer; double rate; double quantity; Row record; double delivered = 0; };
+    struct SeasonalOrder { size_t farm; Row payer; double rate; double quantity; size_t record; double delivered = 0; };
     std::vector<FarmNeed> needs;
     std::vector<SeasonalOrder> seasonal_orders;
     Row region_object = world.regions.objects[region];
@@ -158,12 +158,6 @@ void WorkAllocation::prepare(World& world, Funds& funds, const Nutrition& nutrit
         const double food_price = production_detail::recipe_number(world, food_recipe, "price");
         const double wood_price = production_detail::recipe_number(world, wood_recipe, "price");
         const double rate = (4 * food_price + .5 * wood_price) * 10 / 4.5;
-        Row orders = world.regions.seasonal_work_orders[region];
-        if (orders == missing || world.source.is_null(orders)) {
-            orders = world.new_list({});
-            world.set_attribute(region_object, "seasonal_work_orders", orders);
-        }
-        Row order_items = world.source.field(world.resolve(orders), "items");
         for (size_t i = 0; i < needs.size(); ++i) {
             const auto& need = needs[i];
             if (need.requested <= 0 || rate <= 0) continue;
@@ -179,17 +173,16 @@ void WorkAllocation::prepare(World& world, Funds& funds, const Nutrition& nutrit
             const double quantity = std::min(need.requested, available_cash / std::max(.01, rate));
             if (quantity <= 0) continue;
 
-            Row record = world.new_dictionary();
-            world.dictionary_put(record, "turn", world.source.add_integer(turn));
-            world.dictionary_put(record, "program_id", world.source.add_null());
-            world.dictionary_put(record, "farm_id", world.source.add_text(world.farms.ids[need.farm]));
-            world.dictionary_put(record, "payer_id", world.source.add_integer(world.actors.ids[payer]));
-            world.dictionary_put(record, "pay_rate", world.source.add_number(rate));
-            world.dictionary_put(record, "quantity", world.source.add_number(quantity));
-            world.dictionary_put(record, "delivered", world.source.add_number(0));
-            world.dictionary_put(record, "completed", world.source.add_boolean(false));
-            world.source.append_child(order_items, world.reference(record));
-            seasonal_orders.push_back({i, payer, rate, quantity, record, 0});
+            Regions::SeasonalWorkOrder record;
+            record.farm_id = world.farms.ids[need.farm];
+            record.turn = turn;
+            record.payer_id = world.actors.ids[payer];
+            record.pay_rate = rate;
+            record.quantity = quantity;
+            auto& records = world.regions.seasonal_work_order_records[region];
+            const size_t record_row = records.size();
+            records.push_back(std::move(record));
+            seasonal_orders.push_back({i, payer, rate, quantity, record_row, 0});
         }
     }
 
@@ -223,10 +216,9 @@ void WorkAllocation::prepare(World& world, Funds& funds, const Nutrition& nutrit
             });
             record_economic_event(world, region_object, event);
         }
-        Row delivered = world.dictionary_find(offer.record, "delivered");
-        world.source.set_number(delivered, offer.delivered);
-        Row completed = world.dictionary_find(offer.record, "completed");
-        world.source.nodes[completed].tag = 't';
+        auto& record = world.regions.seasonal_work_order_records[region][offer.record];
+        record.delivered = offer.delivered;
+        record.completed = true;
     }
     for (Row actor : eligible) {
         bool food = food_profession[actor];
