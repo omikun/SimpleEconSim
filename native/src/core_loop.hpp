@@ -1,5 +1,6 @@
 #pragma once
 #include "bank_settlement.hpp"
+#include "cash_obligations.hpp"
 #include "charity.hpp"
 #include "consumption.hpp"
 #include "institution_food.hpp"
@@ -46,6 +47,7 @@ private:
     TurnSchedule schedule;
     Funds funds;
     BankSettlement banks;
+    CashObligations obligations;
     InstitutionFood institutions;
     Water water;
     FarmOpening farms;

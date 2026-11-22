@@ -78,6 +78,10 @@ graph for later phase migrations. Numeric scalar types remain intact there.
 Immutable regional recipe rows and their enum-key handles are indexed once into
 a dense region-by-commodity table, so production, consumption, financing and
 market code share direct row lookups instead of rescanning recipe dictionaries.
+Active non-rent/non-advance cash obligations are imported into typed claim rows,
+accrued once per due turn, included in household credit outlooks, and settled
+after production before the after-payroll food auction. Rent and crop-advance
+origins remain disabled until their gameplay gates and causal traces are ported.
 
 `roundtrip` reconstructs the interchange from decoded native nodes and writes
 materialized columns for verification.
@@ -231,13 +235,14 @@ outcome summaries, not the Python 140-field audit account. Food aid and meal
 flows retain their own phase evidence.
 
 Remaining work includes detailed economic journals and account sealing,
-government fiscal debt/legacy policy branches, pending obligations and
-petition maintenance, remaining histories, physical food ledgers/audits,
-world and nation closeout, farm changes after initialization and complete
-causal event schemas. Emergency food levy policy is rejected explicitly until
-its settlement is implemented. Existing installations and scenario-specific
-opening yield modifiers need additional coverage. `core-preview` is kept
-explicitly incomplete and does not replace the server backend.
+government fiscal debt/legacy policy branches, obligation assessment and
+cancellation, rent and crop-advance settlement gates, petition maintenance,
+remaining histories, physical food ledgers/audits, world and nation closeout,
+farm changes after initialization and complete causal event schemas. Emergency
+food levy policy is rejected explicitly until its settlement is implemented.
+Existing installations and scenario-specific opening yield modifiers need
+additional coverage. `core-preview` is kept explicitly incomplete and does not
+replace the server backend.
 
 Preview timings include phase evidence and state materialization, but exclude
 load and final binary export. Its phase records do **not** represent full game
