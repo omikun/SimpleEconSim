@@ -7,7 +7,7 @@
 #include <cmath>
 #include <stdexcept>
 #include <string>
-#include <unordered_map>
+#include <vector>
 
 namespace coc {
 namespace {
@@ -18,18 +18,23 @@ double attr(const World& world, Row object, std::string_view name, double fallba
 std::string name_of(const World& world, Row value) {
     return value == missing || world.source.is_null(value) ? "" : std::string(world.source.string(world.source.field(value, "name")));
 }
-std::unordered_map<std::string, Row> recipes(const World& world, Row region) {
-    std::unordered_map<std::string, Row> result;
+std::vector<Row> recipes(const World& world, Row region) {
+    std::vector<Row> result(world.source.nodes[world.source.field(world.source.root, "goods")].count, missing);
     Row items = world.source.field(world.resolve(world.field(region, "recipes")), "items");
     for (uint32_t i = 0; i < world.source.nodes[items].count; ++i) {
         Row pair = world.source.child(items, i);
-        result.emplace(name_of(world, world.source.child(pair, 0)), world.source.child(pair, 1));
+        Row good = world.commodity_id(name_of(world, world.source.child(pair, 0)));
+        if (good != missing && good < result.size())
+            result[good] = world.source.child(pair, 1);
     }
     return result;
 }
-double price(const World& world, const std::unordered_map<std::string, Row>& all, std::string_view name) {
-    auto found = all.find(std::string(name));
-    return found == all.end() ? 0 : world.source.numeric(world.dictionary(found->second, "price"));
+Row recipe_for(const std::vector<Row>& all, Row good) {
+    return good == missing || good >= all.size() ? missing : all[good];
+}
+double price(const World& world, const std::vector<Row>& all, std::string_view name) {
+    Row recipe = recipe_for(all, world.commodity_id(name));
+    return recipe == missing ? 0 : world.source.numeric(world.dictionary(recipe, "price"));
 }
 }
 void prepare_market_finance(World& world, BankSettlement& banks, const ActorOrder& order,
@@ -93,12 +98,11 @@ void prepare_market_finance(World& world, BankSettlement& banks, const ActorOrde
             if (!meal.dependent_order)
                 fund(actor, meal.meal_gap * std::max(0.0, food) * 1.75, "food_purchase_liquidity");
         }
-        std::string output(world.actor_output_name(actor));
-        auto recipe = all.find(output);
-        if (recipe != all.end()) {
-            Row units = world.dictionary_find(recipe->second, "numInput");
+        Row recipe = recipe_for(all, world.actor_output(actor));
+        if (recipe != missing) {
+            Row units = world.dictionary_find(recipe, "numInput");
             if (units != missing && world.source.numeric(units) > 0) {
-                auto input = name_of(world, world.dictionary_find(recipe->second, "input"));
+                auto input = name_of(world, world.dictionary_find(recipe, "input"));
                 fund(actor, price(world, all, input) * world.source.numeric(units), "production_input_liquidity");
             }
         }
