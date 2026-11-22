@@ -367,6 +367,9 @@ void World::index() {
     for (uint32_t region = 0; region < source.nodes[items].count; ++region) {
         Row tile = resolve(source.child(items, region));
         regions.objects.push_back(tile);
+        const Row home_currency = attribute(tile, "home_currency");
+        regions.home_currency_rows.push_back(home_currency == missing || source.is_null(home_currency)
+            ? missing : wallet_currency_row(source.string(home_currency)));
         regions.seasonal_work_orders.push_back(attribute(tile, "seasonal_work_orders"));
         regions.seasonal_work_order_records.emplace_back();
         const Row work_orders = regions.seasonal_work_orders.back();

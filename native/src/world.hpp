@@ -147,6 +147,7 @@ struct Regions {
     std::vector<std::vector<SeasonalWorkOrder>> seasonal_work_order_records;
     std::vector<std::unordered_set<uint64_t>> pollution_revolt_ids;
     std::vector<std::string> names;
+    std::vector<Row> home_currency_rows;
     std::vector<Row> banks;
     std::vector<uint8_t> wilderness;
     std::vector<double> workday_cap, soil_fertility, pollution_water;
