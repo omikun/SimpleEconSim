@@ -1,4 +1,5 @@
 #include "disease_progression.hpp"
+#include "ordering.hpp"
 #include "core_histories.hpp"
 #include "funds.hpp"
 #include <algorithm>
@@ -149,7 +150,8 @@ void assess_pollution_health(World& world, Row region, uint64_t turn) {
 }
 
 void DiseaseProgression::step_region(World& world, Random& random, Funds& funds,
-                                     CoreHistories& histories, Row region, uint64_t turn) const {
+                                     CoreHistories& histories, const ActorOrder& order,
+                                     Row region, uint64_t turn) const {
     if (!world.disease_enabled) return;
     const Row tile = world.regions.objects[region];
     const bool sewer = has_building(world, tile, "trunk_sewer");
@@ -163,7 +165,7 @@ void DiseaseProgression::step_region(World& world, Random& random, Funds& funds,
     uint64_t population = 0, pestilence_cases = 0;
     for (Row position = world.regions.actor_offsets[region];
          position < world.regions.actor_offsets[region + 1]; ++position) {
-        Row actor = world.regions.actor_roster[position];
+        Row actor = order.rows[position];
         if (!world.actors.alive[actor] || world.has_actor_role(actor, CorporationRole)) continue;
         ++population;
         Row person = world.actors.objects[actor];
@@ -182,7 +184,7 @@ void DiseaseProgression::step_region(World& world, Random& random, Funds& funds,
         std::vector<Row> candidates, fallback_candidates;
         for (Row position = world.regions.actor_offsets[region];
              position < world.regions.actor_offsets[region + 1]; ++position) {
-            Row actor = world.regions.actor_roster[position];
+            Row actor = order.rows[position];
             if (!world.actors.alive[actor] || world.has_actor_role(actor, CorporationRole)) continue;
             Row person = world.actors.objects[actor];
             const bool hungry = world.actors.hungry_steps[actor] >= 2;
@@ -232,7 +234,7 @@ void DiseaseProgression::step_region(World& world, Random& random, Funds& funds,
 
     for (Row position = world.regions.actor_offsets[region];
          position < world.regions.actor_offsets[region + 1]; ++position) {
-        Row actor = world.regions.actor_roster[position];
+        Row actor = order.rows[position];
         if (!world.actors.alive[actor] || world.has_actor_role(actor, CorporationRole)) continue;
         Row person = world.actors.objects[actor];
         Row disease_cell = world.field(person, "diseases");
@@ -291,7 +293,7 @@ void DiseaseProgression::step_region(World& world, Random& random, Funds& funds,
     std::array<uint64_t, 5> cases{};
     for (Row position = world.regions.actor_offsets[region];
          position < world.regions.actor_offsets[region + 1]; ++position) {
-        Row actor = world.regions.actor_roster[position];
+        Row actor = order.rows[position];
         if (!world.actors.alive[actor] || world.has_actor_role(actor, CorporationRole)) continue;
         Row person = world.actors.objects[actor];
         Row disease_cell = world.field(person, "diseases");
@@ -323,7 +325,7 @@ void DiseaseProgression::step_region(World& world, Random& random, Funds& funds,
     pestilence_cases = 0;
     for (Row position = world.regions.actor_offsets[region];
          position < world.regions.actor_offsets[region + 1]; ++position) {
-        Row actor = world.regions.actor_roster[position];
+        Row actor = order.rows[position];
         if (!world.actors.alive[actor] || world.has_actor_role(actor, CorporationRole)) continue;
         Row person = world.actors.objects[actor];
         Row disease_cell = world.field(person, "diseases");
@@ -345,7 +347,7 @@ void DiseaseProgression::step_region(World& world, Random& random, Funds& funds,
             if (public_healthcare) {
                 for (Row search = world.regions.actor_offsets[region];
                      search < world.regions.actor_offsets[region + 1]; ++search) {
-                    Row candidate = world.regions.actor_roster[search];
+                    Row candidate = order.rows[search];
                     const auto output = world.actor_output_name(candidate);
                     if (is_provider(candidate) && (output == "furniture" || output == "wood")
                             && world.actors.objects[candidate] != government_agent) {
@@ -359,7 +361,7 @@ void DiseaseProgression::step_region(World& world, Random& random, Funds& funds,
                 for (std::string_view output_wanted : {"furniture", "wood"}) {
                     for (Row search = world.regions.actor_offsets[region];
                          search < world.regions.actor_offsets[region + 1]; ++search) {
-                        Row candidate = world.regions.actor_roster[search];
+                        Row candidate = order.rows[search];
                         if (is_provider(candidate) && world.actor_output_name(candidate) == output_wanted) {
                             provider = candidate;
                             break;
@@ -372,7 +374,7 @@ void DiseaseProgression::step_region(World& world, Random& random, Funds& funds,
                     provider = world.actor_row(government_agent);
                 if (provider == missing) for (Row search = world.regions.actor_offsets[region];
                     search < world.regions.actor_offsets[region + 1]; ++search) {
-                    Row candidate = world.regions.actor_roster[search];
+                    Row candidate = order.rows[search];
                     if (is_provider(candidate)) { provider = candidate; break; }
                 }
             }

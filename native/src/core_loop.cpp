@@ -504,8 +504,9 @@ void CoreLoop::step(RecordWriter& evidence) {
             households.rebuild(world, region, turn);
             // Python runs health after society.Live has consumed food, applied
             // births/deaths and distributed welfare. Use that finalized
-            // resident roster so hunger-driven onset and treatment match.
-            disease.step_region(world, random, funds, histories, region, turn);
+            // resident ordering so hunger-driven onset and treatment see the
+            // same actor sequence as Python's health phase.
+            disease.step_region(world, random, funds, histories, order, region, turn);
             institutions.enforce_storage(world, households, nutrition, region, turn);
             histories.sample(world, nutrition, banks, order, opening, social, region, turn);
             histories.set_food_foraged(world, region, food_foraged);
