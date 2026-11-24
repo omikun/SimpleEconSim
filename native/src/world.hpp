@@ -290,6 +290,7 @@ public:
     std::string_view region_name_of(Row object) const;
     Row commodity_id(std::string_view name) const;
     std::string_view commodity_name(Row id) const;
+    Row commodity_value(Row id) const { return commodity_values.at(id); }
     Row actor_output(Row actor) const { return actors.outputs.at(actor); }
     std::string_view actor_output_name(Row actor) const { return commodity_name(actor_output(actor)); }
     Row actor_output_for_object(Row object) const {
@@ -355,6 +356,7 @@ private:
     std::unordered_map<uint64_t, Row> actor_objects_by_id;
     std::unordered_map<std::string, Row> commodity_ids;
     std::vector<std::string> commodity_names;
+    std::vector<Row> commodity_values;
     std::unordered_map<std::string, Row> region_rows_by_name;
     mutable Row random_cache_object = missing;
     mutable bool random_cache_lookup_done = false;

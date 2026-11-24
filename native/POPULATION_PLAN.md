@@ -15,7 +15,7 @@ larger profile.
 | Household food and wilderness life | `wilderness` plus dependencies `foraging`, `household_food`, `household_lifecycle` | Rebuild households, share/consume food, forage, record population and mortality; use bankless estate rules | Isolated adult/dependent food and forage outputs match for one seeded turn. Full-world settlement parity, checkpoint continuation and long-run parity remain. |
 | Disease exposure and mortality | `disease`; route spread also requires `trade_epidemic_spread` | Apply onset risks in the health phase, medical treatment, disease records and mortality modifiers | Native onset, famine-triggered pestilence genesis, private/public treatment transfers, cure/untreated health effects, case and spending histories, pollution illness assessment/work restrictions, mortality modifiers and route transmission are implemented. A seeded native route run infected one destination resident from one source case. Fixed-seed Python comparison remains red: two regional incidence snapshots differ, which changes spending, and unrelated cash/roster/event mismatches remain. |
 | Household migration | `migration` | Resolve scheduled arrivals before local work; plan moves after trade/forex, reserve destination capacity, carry household and financial state, enforce restrictions and cooldown | No native implementation yet. Reuse the existing gate. |
-| Chain immigration | `chain_immigration` | Sponsor eligibility, schedule, household size, identity/trait inheritance, transfers, citizenship and same-turn registration | Implemented as an isolated profile; continue fixed-seed parity and conservation checks. |
+| Chain immigration | `chain_immigration` | Sponsor eligibility, schedule, household size, identity/trait inheritance, transfers, citizenship and same-turn registration | Added an isolated native profile. A seeded one-turn run produced two immigrants in both implementations after fixing native `output` serialization. Parity is still red: sponsor/output selection and post-arrival cash differ, so keep working on RNG/phase alignment and transfer accounting. |
 | Birth benefits | `birth_benefits` | Apply government-configured baby bonuses and parental leave in Python phase order; pause grants and balances when disabled | Implemented as an isolated profile; continue fixed-seed parity and conservation checks. |
 | Frontier claims | `frontier_claims` | Apply claims and settlement after migration according to existing rules | Existing gate and Python behavior; native population integration remains to be verified where relevant. |
 
@@ -48,6 +48,9 @@ larger profile.
 5. **Harden immigration and benefits.** Compare turn schedules, event order,
    cash and food transfers, identity fields, citizenship, leave counters and
    same-turn actor-column registration in both enabled and disabled modes.
+   Chain immigration now has an `isolate:chain_immigration` native profile and
+   a seeded comparator fixture; the fixture currently exposes sponsor and
+   balance mismatches despite matching the two-person count.
 6. **Run combined population verification.** Exercise the complete population
    profile for 100 turns and checkpoint/resume it. Track average and p95 turn
    time, marking whether causal recording is enabled; retain the target of

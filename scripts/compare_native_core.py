@@ -207,6 +207,8 @@ def main():
                                 help='Run household lifecycle with baby bonuses and parental leave enabled.')
     native_profile.add_argument('--population-immigration', action='store_true',
                                 help='Run household lifecycle with chain immigration enabled.')
+    native_profile.add_argument('--chain-immigration', action='store_true',
+                                help='Isolate chain immigration with a seeded government interval.')
     native_profile.add_argument('--wilderness', action='store_true',
                                 help='Run unclaimed regions with foraging, household food, and lifecycle.')
     native_profile.add_argument('--native-preview', action='store_true',
@@ -230,6 +232,7 @@ def main():
                'population_health' if args.population_health else
                'population_benefits' if args.population_benefits else
                'population_immigration' if args.population_immigration else
+               'isolate:chain_immigration' if args.chain_immigration else
                'isolate:wilderness' if args.wilderness else
                'market_trade' if args.market_trade else 'isolate:local_market' if args.local_market
                else 'production_population' if args.production_population else
@@ -247,22 +250,36 @@ def main():
                        topology='hex', gameplay_profile=profile,
                        gameplay_flags=resolve_gameplay_flags(profile=profile), trace_enabled=False)
     lifecycle_template = None
-    if lifecycle_enabled:
+    if lifecycle_enabled or args.chain_immigration:
         from agent import Agent, _agentid_counter
         counter = _agentid_counter[0]
         lifecycle_template = Agent(0)
         _agentid_counter[0] = counter
         lifecycle_template.id = 0
-        for tile in server.tiles:
-            if tile.wilderness and not args.wilderness:
-                continue
-            for person in tile.agents:
-                if person.is_government or person.is_corporation:
+        if lifecycle_enabled:
+            for tile in server.tiles:
+                if tile.wilderness and not args.wilderness:
                     continue
-                person.inv_set(Goods.food, 400)
-                person.energy_reserve_kcal = 160000.0
-                person.calorie_deficit_kcal = 0.0
-                person.hungry_steps = 0.0
+                for person in tile.agents:
+                    if person.is_government or person.is_corporation:
+                        continue
+                    person.inv_set(Goods.food, 400)
+                    person.energy_reserve_kcal = 160000.0
+                    person.calorie_deficit_kcal = 0.0
+                    person.hungry_steps = 0.0
+    if args.chain_immigration:
+        from labor_choice import career_lifecycle_age
+        tile = next(tile for tile in server.tiles if not tile.wilderness and tile.gov
+                    and any(not a.is_government and not a.is_corporation and a.alive
+                            and career_lifecycle_age(a, server.turn) > 20 for a in tile.agents))
+        tile.gov.immigration_enabled = True
+        tile.gov.immigration_interval = 1
+        tile.gov._last_immigration_turn = server.turn
+        tile.gov.immigration_per_interval = 2
+        sponsor = next(a for a in tile.agents if not a.is_government and not a.is_corporation
+                       and a.alive and a.cash > 40 and career_lifecycle_age(a, server.turn) > 20)
+        sponsor.cash = max(100, sponsor.cash)
+        sponsor.inv_set(Goods.food, 20)
     if args.wilderness:
         seed_wilderness_household(server.tiles)
     if production_enabled:

@@ -71,6 +71,7 @@ void World::validate() {
             || profile == "population_health_trade"
             || profile == "population_benefits" || profile == "population_immigration"
             || profile == "isolate:wilderness"
+            || profile == "isolate:chain_immigration"
             || profile == "native_preview",
             "Unsupported native gameplay profile");
     turn = source.integer(source.field(source.root, "turn"));
@@ -103,6 +104,7 @@ void World::validate() {
         if (profile == "isolate:wilderness")
             expected = name == "wilderness" || name == "foraging" || name == "household_food"
                 || name == "household_lifecycle";
+        if (profile == "isolate:chain_immigration") expected = name == "chain_immigration";
         if (profile == "market_trade")
             expected = name == "local_market" || name == "regional_trade" || name == "forex";
         if (profile == "native_preview")
@@ -121,7 +123,7 @@ void World::validate() {
     disease_enabled = profile == "population_health" || profile == "population_health_trade";
     trade_epidemic_spread_enabled = profile == "population_health_trade";
     birth_benefits_enabled = profile == "population_benefits";
-    chain_immigration_enabled = profile == "population_immigration";
+    chain_immigration_enabled = profile == "population_immigration" || profile == "isolate:chain_immigration";
     household_food_enabled = profile == "isolate:wilderness";
     wilderness_enabled = profile == "isolate:wilderness";
     taxation_enabled = profile == "isolate:taxation";
@@ -190,8 +192,13 @@ Row World::append_actor_columns(Row region, Row person) {
     actors.trade_good_present.push_back(has_trade_good);
     actors.trade_good_dirty.push_back(0);
     Row output = field(person, "output");
-    actors.outputs.push_back(source.is_null(output)
-        ? missing : commodity_id(source.string(source.field(output, "name"))));
+    Row output_id = missing;
+    if (!source.is_null(output)) {
+        output_id = commodity_id(source.string(source.field(output, "name")));
+        if (output_id != missing && commodity_values[output_id] == missing)
+            commodity_values[output_id] = output;
+    }
+    actors.outputs.push_back(output_id);
     actors.employee_order.push_back(UINT64_MAX);
     actors.employee_index_dirty = true;
     actor_rows_by_object.resize(source.nodes.size(), missing);
@@ -404,6 +411,7 @@ void World::index() {
         if (id >= commodity_names.size()) commodity_names.resize(id + 1);
         commodity_names[id] = std::move(name);
     }
+    commodity_values.assign(commodity_names.size(), missing);
     regions.recipe_stride = commodity_names.size();
     Row tiles = resolve(dictionary(root, "tiles"));
     Row items = source.field(tiles, "items");
