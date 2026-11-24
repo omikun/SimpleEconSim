@@ -1,4 +1,5 @@
 #include "household_migration.hpp"
+#include "gameplay_schema.hpp"
 #include "meal_orders.hpp"
 #include "trade_routes.hpp"
 #include <algorithm>
@@ -175,6 +176,7 @@ bool working_adult(const World& world, Row actor, uint64_t turn) {
 }
 
 double optional_number(const World& world, Row object, std::string_view field, double fallback = 0) {
+    if (object == missing) return fallback;
     const Row value = world.attribute(object, field);
     return value == missing || world.source.is_null(value) ? fallback : world.source.numeric(value);
 }
@@ -195,6 +197,84 @@ std::pair<bool, std::string_view> movement_allowed(World& world, Row source, Row
         if (restricted && enforcement > 0) return {false, "deterred_by_movement_law"};
     }
     return {true, "permitted"};
+}
+
+bool career_departure_possible(World& world, Row person, Row region) {
+    const Row employer = world.actors.employers[person];
+    const std::string_view profession = employer == missing
+        ? world.actor_output_name(person) : world.actor_output_name(employer);
+    if (profession.empty() || profession == "none" || profession == "gov") return true;
+    const Row state = world.attribute(world.regions.objects[region], "career_transition_state");
+    const Row budgets = state == missing || world.source.is_null(state)
+        ? missing : world.dictionary_find(state, "budgets");
+    if (budgets == missing || world.source.is_null(budgets)) return false;
+    const Row budget = world.dictionary_find(budgets, profession);
+    if (budget == missing || world.source.is_null(budget)) return false;
+    const double used = optional_number(world, budget, "used");
+    const double quota = optional_number(world, budget, "quota");
+    return used < quota;
+}
+
+bool funded_food_job_offer(World& world, BankSettlement& banks, const MarketResults& results,
+                           Row region, Row person, double missing_food, double local_food,
+                           double food_price) {
+    if (!career_departure_possible(world, person, region)) return false;
+    const Row bank = world.regions.banks[region];
+    for (Row position = world.regions.actor_offsets[region];
+         position < world.regions.actor_offsets[region + 1]; ++position) {
+        const Row firm_row = world.regions.actor_roster[position];
+        if (!world.actors.alive[firm_row] || !world.has_actor_role(firm_row, CorporationRole)
+                || world.flag(world.actors.objects[firm_row], "business_closed")) continue;
+        const Row firm = world.actors.objects[firm_row];
+        const double maximum = optional_number(world, firm, "max_employees");
+        const size_t employee_count = world.employee_count(firm_row);
+        if (employee_count >= size_t(std::max(0.0, maximum))) continue;
+        const double wage = world.actor_wage(firm_row,
+            optional_number(world, firm, "wage"));
+        if (wage <= 0 || wage / food_price + local_food + 1e-9 < missing_food) continue;
+
+        size_t existing_employees = employee_count;
+        if (world.actors.employers[person] == firm_row && existing_employees > 0)
+            --existing_employees;
+        double input_cost = 0;
+        const Row output = world.actors.outputs[firm_row];
+        const Row output_recipe = output == missing ? missing : world.region_recipe(region, output);
+        const double input_need = optional_number(world, output_recipe, "numInput");
+        const Row input_ref = output_recipe == missing ? missing
+            : world.dictionary(output_recipe, "input");
+        if (input_need > 0 && input_ref != missing && !world.source.is_null(input_ref)) {
+            const Row name_row = world.source.nodes[input_ref].tag == 's'
+                ? input_ref : world.attribute(input_ref, "name");
+            if (name_row != missing && !world.source.is_null(name_row)) {
+                const Row input_good = world.commodity_id(world.source.string(name_row));
+                const Row input_recipe = world.region_recipe(region, input_good);
+                const double price = optional_number(world, input_recipe, "price");
+                const uint32_t begin = world.actors.inventory_offsets[firm_row];
+                const uint32_t end = world.actors.inventory_offsets[firm_row + 1];
+                const double stock = input_good != missing && input_good < end - begin
+                    ? world.actors.inventory[begin + input_good] : 0;
+                input_cost = std::max(0.0, input_need - stock) * std::max(0.0, price);
+            }
+        }
+        const double target = (existing_employees + 1) * wage + input_cost;
+        const double cash = std::max(0.0, world.actors.cash[firm_row]);
+        const double deposits = banks.accessible_deposits(bank, firm);
+        const double withdrawal = std::min(deposits, std::max(0.0, target - cash));
+        const double shortfall = std::max(0.0, target - cash - withdrawal);
+        double capacity = 0;
+        if (shortfall > 0 && bank != missing) {
+            const auto recent = results.recent(firm_row);
+            const int64_t losses = results.loss_turns(firm_row);
+            const bool credit_eligible = losses < int64_t(max_unprofitable_borrow_turns)
+                || (recent.first && recent.second > 1e-9);
+            const bool frozen = bank < world.bank_objects.size()
+                && world.flag(world.bank_objects[bank], "is_frozen");
+            if (credit_eligible && !frozen)
+                capacity = banks.lending_capacity(bank, withdrawal);
+        }
+        if (shortfall <= capacity + 1e-9) return true;
+    }
+    return false;
 }
 
 void log_movement_denial(World& world, Row region, uint64_t turn, uint64_t actor,
@@ -269,7 +349,8 @@ void HouseholdMigration::arrive(uint64_t turn) {
 }
 
 void HouseholdMigration::plan(uint64_t turn, const Nutrition& nutrition, const Foraging& foraging,
-                              const FarmOpening& farms, RecordWriter& evidence) {
+                              const FarmOpening& farms, const MarketResults& market_results,
+                              RecordWriter& evidence) {
     if (!world.migration_enabled) return;
     constexpr size_t max_moves_per_region = 3;
     constexpr uint64_t cooldown = 20;
@@ -342,6 +423,8 @@ void HouseholdMigration::plan(uint64_t turn, const Nutrition& nutrition, const F
             }
             const double purchased = std::min(offered_quantity, funds / price);
             if (purchased + local_food >= missing_food) continue;
+            if (purchased > 0 && funded_food_job_offer(world, banks, market_results,
+                    source, person, missing_food, local_food, price)) continue;
 
             const Row last_migration = world.attribute(person_object, "last_migration_turn");
             if (last_migration != missing && !world.source.is_null(last_migration)) {
