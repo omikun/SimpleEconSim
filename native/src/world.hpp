@@ -230,6 +230,7 @@ public:
     Row dictionary(Row object, std::string_view key) const;
     Row graph_root() const;
     Row object_of_type(std::string_view type) const;
+    Row government_for_actor(Row actor) const;
     Row actor_object(uint64_t id) const;
     Row actor_row(Row object) const;
     Row farm_row(Row object) const;
@@ -356,6 +357,7 @@ private:
     std::vector<Row> actor_rows_by_object;
     std::vector<Row> region_rows_by_object;
     std::unordered_map<uint64_t, Row> actor_objects_by_id;
+    std::unordered_map<uint64_t, Row> government_by_citizen;
     std::unordered_map<std::string, Row> commodity_ids;
     std::vector<std::string> commodity_names;
     std::vector<Row> commodity_values;

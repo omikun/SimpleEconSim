@@ -27,17 +27,12 @@ public:
     void set_food_foraged(World& world, Row region, double units);
     void set_production(Row region, uint32_t good, double units);
     void add_firm_surplus(Row region, double surplus, double variable_capital);
-    void record_birth(World& world, Row region, Row newborn_reference);
     void record_death(Row region, bool starved);
     void record_infant_fatality(World& world, Row region);
     void set_disease_summary(World& world, Row region, const std::array<uint64_t, 5>& cases,
                              double private_spending, double public_spending, uint64_t untreated);
 private:
     struct Constant { Row items; double value; bool floating; };
-    struct Newborn {
-        Row object;
-        uint32_t output;
-    };
     struct Good {
         uint32_t id;
         Row population, hungry, cash, inventory, per_capita, gini, price, production, gdp;
@@ -62,7 +57,6 @@ private:
         bool disease_summary_set = false;
         std::vector<Good> goods;
         std::vector<Constant> constants;
-        std::vector<Newborn> newborns;
         std::vector<std::pair<std::string, double>> supports, grievances;
         std::vector<Row> bought;
     };

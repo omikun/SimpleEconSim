@@ -245,6 +245,8 @@ Row Reproduction::create_child(Row region, Row parent, Row parent_row, uint64_t 
     world.source.append_child(list_items(world, descendants), world.reference(child));
     Row institutions = world.field(region_object, "_institutions");
     Row government = world.field(institutions, "gov");
+    Row citizen_government = world.government_for_actor(parent);
+    if (citizen_government != missing) government = world.reference(citizen_government);
     if (!world.source.is_null(government)) {
         Row citizens = world.attribute(government, "citizen_ids");
         if (citizens != missing && !world.source.is_null(citizens))
@@ -387,6 +389,8 @@ Row Reproduction::attempt(Row region, Row parent, Row parent_row, uint64_t turn,
     Row region_object = world.regions.objects.at(region);
     Row institutions = world.field(region_object, "_institutions");
     Row government = world.field(institutions, "gov");
+    Row citizen_government = world.government_for_actor(parent);
+    if (citizen_government != missing) government = world.reference(citizen_government);
     if (!world.source.is_null(government))
         probability *= std::max(0.0, number(world, world.resolve(government), "fertility_multiplier", 1.0));
     double wealth_value = wealth.value(world, banks, parent_row);
@@ -430,6 +434,8 @@ Row Reproduction::attempt(Row region, Row parent, Row parent_row, uint64_t turn,
         if (world.birth_benefits_enabled) {
             Row institutions = world.field(world.regions.objects[region], "_institutions");
             Row government = world.field(institutions, "gov");
+            Row citizen_government = world.government_for_actor(parent);
+            if (citizen_government != missing) government = world.reference(citizen_government);
             if (!world.source.is_null(government)) {
                 government = world.resolve(government);
                 Row government_agent_ref = world.field(government, "agent");
