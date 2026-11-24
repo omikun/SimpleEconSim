@@ -80,7 +80,7 @@ void Opening::advance(World& world, uint64_t current_turn) {
         price.furniture = current("furniture");
         costs[row] = std::max(0.1, (4 * price.food + price.wood + 0.25 * price.furniture) * price.multiplier * climate_cost);
     }
-    for (size_t i = 0; i < child_rows.size(); ++i) {
+    if (turn > 0) for (size_t i = 0; i < child_rows.size(); ++i) {
         if (!world.actors.alive[child_rows[i]]) continue;
         double age = turn - world.actors.birth_round[child_rows[i]];
         dependent_needs[i].second = age < 5 ? 1000 : age < 14 ? 1500 : 2000;
