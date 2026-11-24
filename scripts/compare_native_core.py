@@ -172,6 +172,8 @@ def main():
                                 help='Run production and household lifecycle together for agent parity.')
     native_profile.add_argument('--population-health', action='store_true',
                                 help='Run household lifecycle with disease mortality modifiers enabled.')
+    native_profile.add_argument('--population-benefits', action='store_true',
+                                help='Run household lifecycle with baby bonuses and parental leave enabled.')
     native_profile.add_argument('--native-preview', action='store_true',
                                 help='Run all gameplay mechanisms currently integrated into the native turn loop.')
     parser.add_argument('--corporate-shift-hours', type=float, default=8.0,
@@ -190,6 +192,7 @@ def main():
     from check_native_trace import check
     profile = ('native_preview' if args.native_preview else
                'population_health' if args.population_health else
+               'population_benefits' if args.population_benefits else
                'market_trade' if args.market_trade else 'isolate:local_market' if args.local_market
                else 'production_population' if args.production_population else
                'isolate:production' if args.production else
@@ -197,7 +200,8 @@ def main():
                'isolate:food_spoilage' if args.food_spoilage else
                'isolate:foraging' if args.foraging else 'core')
     production_enabled = args.production or args.production_population or args.native_preview
-    lifecycle_enabled = args.household_lifecycle or args.production_population or args.population_health or args.native_preview
+    lifecycle_enabled = (args.household_lifecycle or args.production_population or args.population_health
+                         or args.population_benefits or args.native_preview)
     market_enabled = profile in ('isolate:local_market', 'market_trade', 'native_preview')
     server = SimServer(seed=args.seed, terrain_seed=args.seed, nation_seed=args.seed,
                        topology='hex', gameplay_profile=profile,

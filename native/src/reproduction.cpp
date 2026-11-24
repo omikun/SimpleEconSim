@@ -425,7 +425,31 @@ Row Reproduction::attempt(Row region, Row parent, Row parent_row, uint64_t turn,
     }
     world.set_attribute(parent, "last_reproduction", world.source.add_integer(int64_t(turn)));
     try {
-        return create_child(region, parent, parent_row, turn, cost_of_living, std::abs(wealth_value));
+        Row newborn = create_child(region, parent, parent_row, turn, cost_of_living, std::abs(wealth_value));
+        if (world.birth_benefits_enabled) {
+            Row institutions = world.field(world.regions.objects[region], "_institutions");
+            Row government = world.field(institutions, "gov");
+            if (!world.source.is_null(government)) {
+                government = world.resolve(government);
+                Row government_agent_ref = world.field(government, "agent");
+                Row government_agent = world.resolve(government_agent_ref);
+                if (truth(world, government, "baby_bonus_enabled")) {
+                    const double bonus = std::max(0.0, number(world, government, "baby_bonus_amount"));
+                    Row government_account = funds.bind(government_agent);
+                    if (bonus > 0 && funds.cash(government_account) >= bonus) {
+                        funds.change(government_account, -bonus);
+                        funds.change(funds.bind(parent), bonus);
+                    }
+                }
+                if (truth(world, government, "parental_leave_enabled")) {
+                    const double duration = number(world, government, "parental_leave_duration");
+                    if (duration > 0)
+                        world.set_attribute(parent, "_parental_leave_turns_remaining",
+                                            world.source.add_integer(int64_t(duration)));
+                }
+            }
+        }
+        return newborn;
     } catch (const std::exception& error) {
         throw std::runtime_error("child creation: " + std::string(error.what()));
     }

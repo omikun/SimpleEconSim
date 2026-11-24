@@ -85,6 +85,12 @@ existing disease mortality modifiers enabled. It uses the shared `disease`
 flag and does not enable trade epidemic spread. Compare it with Python using
 `scripts/compare_native_core.py --population-health`.
 
+The `population_benefits` profile runs household lifecycle with government
+baby bonuses and parental leave enabled by the shared `birth_benefits` flag.
+Previous gameplay flag version 3 snapshots are upgraded with this flag enabled
+to preserve their policy-controlled behavior. Compare with Python using
+`scripts/compare_native_core.py --population-benefits`.
+
 The `native_preview` profile combines every gameplay gate currently wired into
 the integrated C++ turn loop: local markets, regional trade, forex, production,
 and household lifecycle. Run it with `scripts/compare_native_core.py

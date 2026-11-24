@@ -95,8 +95,9 @@ def Live(t, agents, context: LiveContext):
         immigrants = government.spawn_immigrants(t, agents)
         if immigrants:
             agents.extend(immigrants)
-    for government in ctx.governments:
-        government.process_parental_leave(t, agents, region=ctx.source_region)
+    if flags.birth_benefits:
+        for government in ctx.governments:
+            government.process_parental_leave(t, agents, region=ctx.source_region)
 
     # Public grain purchased in the market is delivered before households eat
     # and before a calorie deficit can cause death this turn.
