@@ -1,5 +1,8 @@
 #include "disease_progression.hpp"
+#include "core_histories.hpp"
+#include "funds.hpp"
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <string_view>
 
@@ -25,6 +28,19 @@ bool has_building(World& world, Row region, std::string_view wanted) {
     }
     return false;
 }
+bool has_clinic(World& world, Row region) {
+    Row buildings = world.attribute(region, "buildings");
+    if (buildings == missing || world.source.is_null(buildings)) return false;
+    Row items = world.source.field(world.resolve(buildings), "items");
+    for (uint32_t i = 0; i < world.source.nodes[items].count; ++i) {
+        Row building = world.resolve(world.source.child(items, i));
+        Row type = world.attribute(building, "type");
+        if (type == missing) continue;
+        const auto name = world.source.string(type);
+        if (name == "municipal_clinic" || name == "sanatorium") return true;
+    }
+    return false;
+}
 bool has_technology(World& world, Row region, std::string_view wanted) {
     Row nation = world.attribute(region, "owner_nation");
     if (nation == missing || world.source.is_null(nation)) return false;
@@ -40,7 +56,8 @@ bool test_risk(Random& random, double risk, double cap) {
 }
 }
 
-void DiseaseProgression::step_region(World& world, Random& random, Row region, uint64_t) const {
+void DiseaseProgression::step_region(World& world, Random& random, Funds& funds,
+                                     CoreHistories& histories, Row region, uint64_t) const {
     if (!world.disease_enabled) return;
     const Row tile = world.regions.objects[region];
     const bool sewer = has_building(world, tile, "trunk_sewer");
@@ -127,6 +144,138 @@ void DiseaseProgression::step_region(World& world, Random& random, Row region, u
             number(world, person, "despair") + .03 * count + (pestilence ? .10 : 0))));
         if (pestilence) ++pestilence_cases;
     }
+    constexpr std::array<std::string_view, 5> disease_names = {
+        "malnutrition", "waterborne", "respiratory", "chemical", "pestilence"};
+    std::array<uint64_t, 5> cases{};
+    for (Row position = world.regions.actor_offsets[region];
+         position < world.regions.actor_offsets[region + 1]; ++position) {
+        Row actor = world.regions.actor_roster[position];
+        if (!world.actors.alive[actor] || world.has_actor_role(actor, CorporationRole)) continue;
+        Row person = world.actors.objects[actor];
+        Row disease_cell = world.field(person, "diseases");
+        if (disease_cell == missing || world.source.is_null(disease_cell)) continue;
+        Row items = world.source.field(world.resolve(disease_cell), "items");
+        for (uint32_t i = 0; i < world.source.nodes[items].count; ++i) {
+            const auto name = world.source.string(world.source.child(items, i));
+            auto found = std::find(disease_names.begin(), disease_names.end(), name);
+            if (found != disease_names.end()) ++cases[size_t(found - disease_names.begin())];
+        }
+    }
+
+    const bool universal = has_technology(world, tile, "universal_healthcare_system");
+    const bool clinic = has_clinic(world, tile);
+    const double treatment_cost = 20.0 * (germ_theory ? .80 : 1.0) * (universal ? .70 : 1.0);
+    bool public_healthcare = world.flag(tile, "public_healthcare_decree") || universal;
+    Row province_ref = world.attribute(tile, "province");
+    if (!public_healthcare && province_ref != missing && !world.source.is_null(province_ref))
+        public_healthcare = world.flag(world.resolve(province_ref), "public_healthcare_decree");
+    Row government = world.field(world.field(tile, "_institutions"), "gov");
+    Row government_agent = missing;
+    if (government != missing && !world.source.is_null(government)) {
+        Row agent = world.field(world.resolve(government), "agent");
+        if (agent != missing && !world.source.is_null(agent)) government_agent = world.resolve(agent);
+    }
+    const bool can_public = public_healthcare && government_agent != missing;
+    uint64_t untreated = 0;
+    double private_spending = 0, public_spending = 0;
+    pestilence_cases = 0;
+    for (Row position = world.regions.actor_offsets[region];
+         position < world.regions.actor_offsets[region + 1]; ++position) {
+        Row actor = world.regions.actor_roster[position];
+        if (!world.actors.alive[actor] || world.has_actor_role(actor, CorporationRole)) continue;
+        Row person = world.actors.objects[actor];
+        Row disease_cell = world.field(person, "diseases");
+        if (disease_cell == missing || world.source.is_null(disease_cell)) continue;
+        Row items = world.source.field(world.resolve(disease_cell), "items");
+        std::vector<Row> active;
+        active.reserve(world.source.nodes[items].count);
+        for (uint32_t i = 0; i < world.source.nodes[items].count; ++i)
+            active.push_back(world.source.child(items, i));
+        std::vector<Row> remaining;
+        remaining.reserve(active.size());
+        for (Row disease_value : active) {
+            const auto name = world.source.string(disease_value);
+            Row provider = missing;
+            auto is_provider = [&](Row candidate) {
+                return candidate != actor && world.actors.alive[candidate]
+                    && !world.has_actor_role(candidate, CorporationRole);
+            };
+            if (public_healthcare) {
+                for (Row search = world.regions.actor_offsets[region];
+                     search < world.regions.actor_offsets[region + 1]; ++search) {
+                    Row candidate = world.regions.actor_roster[search];
+                    const auto output = world.actor_output_name(candidate);
+                    if (is_provider(candidate) && (output == "furniture" || output == "wood")
+                            && world.actors.objects[candidate] != government_agent) {
+                        provider = candidate;
+                        break;
+                    }
+                }
+                if (provider == missing && government_agent != missing)
+                    provider = world.actor_row(government_agent);
+            } else {
+                for (std::string_view output_wanted : {"furniture", "wood"}) {
+                    for (Row search = world.regions.actor_offsets[region];
+                         search < world.regions.actor_offsets[region + 1]; ++search) {
+                        Row candidate = world.regions.actor_roster[search];
+                        if (is_provider(candidate) && world.actor_output_name(candidate) == output_wanted) {
+                            provider = candidate;
+                            break;
+                        }
+                    }
+                    if (provider != missing) break;
+                }
+                if (provider == missing && government_agent != missing
+                        && world.actors.objects[actor] != government_agent)
+                    provider = world.actor_row(government_agent);
+                if (provider == missing) for (Row search = world.regions.actor_offsets[region];
+                    search < world.regions.actor_offsets[region + 1]; ++search) {
+                    Row candidate = world.regions.actor_roster[search];
+                    if (is_provider(candidate)) { provider = candidate; break; }
+                }
+            }
+            const bool public_payment = can_public && funds.cash(funds.bind(government_agent)) >= treatment_cost;
+            const bool private_payment = !public_payment && world.actors.cash[actor] >= treatment_cost;
+            if (!public_payment && !private_payment) {
+                ++untreated;
+                const double attrition = std::min(2.5, world.actors.health_attrition[actor] + .04);
+                world.actors.health_attrition[actor] = attrition;
+                world.set_attribute(person, "health_attrition", world.source.add_number(attrition));
+                world.set_attribute(person, "despair", world.source.add_number(std::min(1.0,
+                    number(world, person, "despair") + .05)));
+                remaining.push_back(disease_value);
+                continue;
+            }
+
+            Row payer = public_payment ? government_agent : person;
+            Row payee = provider == missing ? missing : world.actors.objects[provider];
+            if (payee != missing && payee != payer) {
+                funds.change(funds.bind(payer), -treatment_cost);
+                funds.change(funds.bind(payee), treatment_cost);
+            }
+            if (public_payment) public_spending += treatment_cost;
+            else {
+                private_spending += treatment_cost;
+                world.set_attribute(person, "medical_expenses_paid", world.source.add_number(
+                    number(world, person, "medical_expenses_paid") + treatment_cost));
+            }
+            world.set_attribute(person, "medical_treatments_count", world.source.add_integer(
+                int64_t(number(world, person, "medical_treatments_count") + 1)));
+            double cure_chance = (pharmaceuticals || clinic) ? .95 : .80;
+            double recovery = public_payment ? .15 : .10;
+            if (name == "pestilence")
+                cure_chance = (pharmaceuticals || clinic) ? .65 : germ_theory ? .40 : .15;
+            const bool cured = random.uniform() < cure_chance;
+            if (cured) {
+                const double attrition = std::max(0.0, world.actors.health_attrition[actor] - recovery);
+                world.actors.health_attrition[actor] = attrition;
+                world.set_attribute(person, "health_attrition", world.source.add_number(attrition));
+            } else remaining.push_back(disease_value);
+        }
+        world.source.replace_children(items, remaining);
+        if (has_disease(world, items, "pestilence")) ++pestilence_cases;
+    }
     world.set_attribute(tile, "active_pestilence_count", world.source.add_integer(int64_t(pestilence_cases)));
+    histories.set_disease_summary(world, region, cases, private_spending, public_spending, untreated);
 }
 }

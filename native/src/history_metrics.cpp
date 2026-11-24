@@ -55,6 +55,27 @@ void CoreHistories::record_infant_fatality(World& world, Row row) {
                         world.source.add_integer(int64_t(region.pending_infants)));
 }
 
+void CoreHistories::set_disease_summary(World& world, Row row,
+                                        const std::array<uint64_t, 5>& cases,
+                                        double private_spending, double public_spending,
+                                        uint64_t untreated) {
+    auto& region = regions.at(row);
+    region.disease_cases = cases;
+    region.disease_summary_set = true;
+    const std::array<std::pair<std::string_view, double>, 3> values = {{
+        {"medical_spending_private_log", private_spending},
+        {"medical_spending_public_log", public_spending},
+        {"untreated_cases_log", double(untreated)},
+    }};
+    for (const auto& [name, value] : values) {
+        const Row history = world.attribute(region.object, name);
+        const Row items = history == missing || world.source.is_null(history)
+            ? missing : world.source.field(world.resolve(history), "items");
+        for (auto& constant : region.constants)
+            if (constant.items == items) constant.value = value;
+    }
+}
+
 void CoreHistories::set_food_purchased(World& world, Row row, int64_t units) {
     Row history = regions.at(row).source_counters[1];
     if (!world.source.nodes[history].count) throw std::runtime_error("Missing food purchased history sample");
