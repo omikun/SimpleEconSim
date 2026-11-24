@@ -208,18 +208,19 @@ double BankSettlement::settle_estate_debt(World& world, Row local_bank, Row borr
             loan.borrower_active = false;
             continue;
         }
-        if (loan.bank == local_bank) {
+        if (loan.bank < banks.size()) {
             const double interest_due = std::max(0.0, loan.rate * principal_left);
             const double due = principal_left + interest_due;
             if (cash < due) {
-                const double withdrawn = withdraw(world, local_bank, borrower,
-                    std::min(deposit_balance(local_bank, borrower), due - cash),
-                    {region, turn, "estate_bank_debt_service"});
+                const double withdrawn = withdraw(world, loan.bank, borrower,
+                    std::min(deposit_balance(loan.bank, borrower), due - cash),
+                    {region, turn, loan.bank == local_bank ? "estate_bank_debt_service"
+                                                            : "estate_cross_bank_debt_service"});
                 cash += withdrawn;
             }
             const double payment = std::min(cash, due);
             if (payment > 0) {
-                apply_loan_payment(world, local_bank, loan_index, payment);
+                apply_loan_payment(world, loan.bank, loan_index, payment);
                 cash -= payment;
                 total_paid += payment;
             }

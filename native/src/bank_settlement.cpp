@@ -234,6 +234,47 @@ double BankSettlement::withdraw(World& world, Row bank, Row object, double amoun
 void BankSettlement::deposit(World& world, Row bank, Row object, double amount, BankPosting posting) {
     move_deposit(world, bank, object, amount, false, posting);
 }
+double BankSettlement::transfer_deposit(World& world, Row row, Row from, Row to, double amount,
+                                        BankPosting posting) {
+    if (row == missing || from == missing || to == missing || amount <= 0) return 0;
+    from = world.resolve(from);
+    to = world.resolve(to);
+    if (from == to) return 0;
+    auto& bank = banks.at(row);
+    const auto source = bank.deposit_by_object.find(from);
+    if (source == bank.deposit_by_object.end()) return 0;
+    const size_t source_index = source->second;
+    size_t destination_index;
+    const auto destination = bank.deposit_by_object.find(to);
+    if (destination == bank.deposit_by_object.end()) {
+        account(world, row, to);
+        destination_index = bank.deposit_by_object.at(to);
+    } else destination_index = destination->second;
+    const double moved = std::min(std::max(0.0, amount),
+                                  std::max(0.0, bank.deposits[source_index].balance));
+    if (moved <= 0) return 0;
+    bank.deposits[source_index].balance -= moved;
+    bank.deposits[destination_index].balance += moved;
+    bank.deposits[source_index].dirty = true;
+    bank.deposits[destination_index].dirty = true;
+    if (posting.region != missing) {
+        const Row source_id = world.field(from, "id");
+        const Row destination_id = world.field(to, "id");
+        Row debit = economic_event_detail(world, {
+            {"deposit_transfer", world.source.add_boolean(true)},
+            {"counterparty_id", world.source.add_integer(int64_t(world.source.integer(destination_id)))},
+        });
+        Row credit = economic_event_detail(world, {
+            {"deposit_transfer", world.source.add_boolean(true)},
+            {"counterparty_id", world.source.add_integer(int64_t(world.source.integer(source_id)))},
+        });
+        const uint64_t source_actor = world.source.integer(source_id);
+        const uint64_t destination_actor = world.source.integer(destination_id);
+        record_account_event(world, posting, source_actor, "estate_deposit_transfer", false, moved, debit);
+        record_account_event(world, posting, destination_actor, "estate_deposit_transfer", true, moved, credit);
+    }
+    return moved;
+}
 void BankSettlement::mark_borrower_loans_dirty(Row borrower) {
     if (dirty_borrower_set.insert(borrower).second) dirty_borrowers.push_back(borrower);
 }

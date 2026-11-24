@@ -25,6 +25,8 @@ public:
     void change_cash(World& world, Row bank, Row object, double delta);
     double withdraw(World& world, Row bank, Row object, double amount, BankPosting posting = {});
     void deposit(World& world, Row bank, Row object, double amount, BankPosting posting = {});
+    double transfer_deposit(World& world, Row bank, Row from, Row to, double amount,
+                            BankPosting posting = {});
     void relocate_member(Row actor, Row source_bank, Row destination_bank);
     double equity(Row bank) const;
     double loan_rate(Row bank) const;
