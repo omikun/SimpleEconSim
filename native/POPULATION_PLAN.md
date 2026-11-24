@@ -18,6 +18,10 @@ records death cause, turn, and region. Failed water-contaminated births update
 the infant fatality history. A `population_health` profile applies the Python
 disease mortality modifiers to diseases already present on actors. Disease
 progression and parity comparisons remain outstanding.
+The shared `birth_benefits` gate now controls native and Python baby bonuses
+and parental leave. Native benefit transfers follow government policy, and
+version 3 native snapshots upgrade with their former policy-controlled benefit
+behavior enabled.
 
 ## Work slices
 

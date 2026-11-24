@@ -1,6 +1,6 @@
 // Shared gameplay switches and bank policy for Python and native builds.
 
-COC_CONSTANT(GAMEPLAY_FLAGS_VERSION, gameplay_version, 3)
+COC_CONSTANT(GAMEPLAY_FLAGS_VERSION, gameplay_version, 4)
 COC_CONSTANT(BANK_LOAN_PAYMENTS, bank_loan_payments, 100)
 COC_CONSTANT(MAX_UNPROFITABLE_BORROW_TURNS, max_unprofitable_borrow_turns, 20)
 COC_CONSTANT(PROFITABILITY_LOOKBACK_TURNS, profitability_lookback_turns, 3)
@@ -36,6 +36,7 @@ COC_FLAG(household_food)
 COC_FLAG(taxation)
 COC_FLAG(profits)
 COC_FLAG(household_lifecycle)
+COC_FLAG(birth_benefits)
 COC_FLAG(local_market)
 COC_FLAG(labor_market)
 COC_FLAG(wages)

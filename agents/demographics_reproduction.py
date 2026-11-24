@@ -13,6 +13,8 @@ from random_cache import rand
 
 def handle_reproduction(ctx, t, agent, agents, new_agents):
     """Handle birth of new agents."""
+    from world_config import FULL_GAMEPLAY_FLAGS
+    flags = FULL_GAMEPLAY_FLAGS if ctx.gameplay_flags is None else ctx.gameplay_flags
     if getattr(agent, 'is_native_child', False) and agent.age(t) < 18:
         return 0
     number_food_consumed = 0
@@ -188,8 +190,8 @@ def handle_reproduction(ctx, t, agent, agents, new_agents):
                              'new_agent_food': food_to_give})
             except (TypeError, ValueError):
                 pass
-        if government is not None:
+        if government is not None and flags.birth_benefits:
             government.provide_baby_bonus(t, agent, new_agent, region=reg)
-        if government is not None:
+        if government is not None and flags.birth_benefits:
             government.grant_parental_leave(t, agent)
     return number_food_consumed

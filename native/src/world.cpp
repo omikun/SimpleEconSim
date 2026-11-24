@@ -11,6 +11,17 @@ void require(bool valid, const char* reason) {
 }
 }
 World::World(Snapshot snapshot) : source(std::move(snapshot)) {
+    Row version = source.field(source.root, "gameplay_flags_version");
+    if (source.integer(version) == gameplay_version - 1) {
+        Row flags = source.field(source.root, "flags");
+        if (source.find(flags, "birth_benefits") == missing) {
+            // Before the gate existed, policy-controlled birth benefits ran
+            // whenever enabled by government, so preserve that saved behavior.
+            source.put(flags, "birth_benefits", source.add_boolean(true));
+            migrated_birth_benefit_flag = true;
+        }
+        source.set_integer(version, gameplay_version);
+    }
     validate();
     index();
 }
@@ -55,7 +66,7 @@ void World::validate() {
             || profile == "isolate:taxation" || profile == "isolate:food_spoilage"
             || profile == "isolate:foraging"
             || profile == "production_population" || profile == "population_health"
-            || profile == "native_preview",
+            || profile == "population_benefits" || profile == "native_preview",
             "Unsupported native gameplay profile");
     turn = source.integer(source.field(source.root, "turn"));
     Row flags = source.field(source.root, "flags");
@@ -77,11 +88,14 @@ void World::validate() {
             expected = name == "production" || name == "household_lifecycle";
         if (profile == "population_health")
             expected = name == "household_lifecycle" || name == "disease";
+        if (profile == "population_benefits")
+            expected = name == "household_lifecycle" || name == "birth_benefits";
         if (profile == "market_trade")
             expected = name == "local_market" || name == "regional_trade" || name == "forex";
         if (profile == "native_preview")
             expected = name == "production" || name == "household_lifecycle" || name == "local_market"
                 || name == "regional_trade" || name == "forex";
+        if (migrated_birth_benefit_flag && name == "birth_benefits") expected = true;
         require(active == expected,
                 "Gameplay flags do not match native profile");
     }
@@ -91,6 +105,7 @@ void World::validate() {
     production_enabled = profile == "isolate:production" || profile == "production_population" || profile == "native_preview";
     household_lifecycle_enabled = profile == "isolate:household_lifecycle" || profile == "production_population" || profile == "native_preview";
     disease_enabled = profile == "population_health";
+    birth_benefits_enabled = profile == "population_benefits";
     taxation_enabled = profile == "isolate:taxation";
     food_spoilage_enabled = profile == "isolate:food_spoilage";
     foraging_enabled = profile == "isolate:foraging";

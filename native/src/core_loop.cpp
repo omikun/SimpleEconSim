@@ -358,6 +358,38 @@ void CoreLoop::step(RecordWriter& evidence) {
                 }
             }
             institutions.provide_aid(world, nutrition, order, random, households, market_farms.get(), region, turn);
+            if (world.birth_benefits_enabled) {
+                Row institutions_row = world.field(world.regions.objects[region], "_institutions");
+                Row government = world.field(institutions_row, "gov");
+                if (!world.source.is_null(government)) {
+                    government = world.resolve(government);
+                    if (world.flag(government, "parental_leave_enabled")) {
+                        Row government_agent = world.resolve(world.field(government, "agent"));
+                        Row government_account = funds.bind(government_agent);
+                        Row scheduled_value = world.attribute(government, "parental_leave_amount_per_turn");
+                        const double scheduled = scheduled_value == missing || world.source.is_null(scheduled_value)
+                            ? 0.0 : std::max(0.0, world.source.numeric(scheduled_value));
+                        for (auto i = world.regions.actor_offsets[region];
+                             i < world.regions.actor_offsets[region + 1]; ++i) {
+                            Row actor = order.rows[i];
+                            if (!world.actors.alive[actor] || world.has_actor_role(actor, CorporationRole)) continue;
+                            Row person = world.actors.objects[actor];
+                            Row remaining_value = world.attribute(person, "_parental_leave_turns_remaining");
+                            if (remaining_value == missing || world.source.is_null(remaining_value)
+                                    || world.source.numeric(remaining_value) <= 0) continue;
+                            const double paid = std::min(scheduled, std::max(0.0, funds.cash(government_account)));
+                            if (paid > 0) {
+                                funds.change(government_account, -paid);
+                                funds.change(funds.bind(person), paid);
+                            }
+                            world.set_attribute(person, "_parental_leave_turns_remaining",
+                                world.source.add_integer(int64_t(world.source.numeric(remaining_value) - 1)));
+                            evidence << "{\"turn\":" << turn << ",\"kind\":\"parental_leave\",\"actor_id\":"
+                                     << world.actors.ids[actor] << ",\"amount\":" << paid << "}\n";
+                        }
+                    }
+                }
+            }
             emit_flows(evidence);
             order.shuffle_region(world, region, random);
             cache.reset();
