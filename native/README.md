@@ -80,6 +80,11 @@ Gathered food moves through the shared food-account ledger and updates actor,
 region, and activity histories. Compare it with Python using
 `scripts/compare_native_core.py --foraging`.
 
+The `population_health` profile runs household births and mortality with the
+existing disease mortality modifiers enabled. It uses the shared `disease`
+flag and does not enable trade epidemic spread. Compare it with Python using
+`scripts/compare_native_core.py --population-health`.
+
 The `native_preview` profile combines every gameplay gate currently wired into
 the integrated C++ turn loop: local markets, regional trade, forex, production,
 and household lifecycle. Run it with `scripts/compare_native_core.py

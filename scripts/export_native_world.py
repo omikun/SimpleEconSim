@@ -10,7 +10,7 @@ def main():
     parser.add_argument('--profile', choices=('core', 'isolate:local_market', 'market_trade',
                                               'isolate:production', 'isolate:household_lifecycle',
                                               'isolate:taxation', 'isolate:food_spoilage',
-                                              'isolate:foraging'), default='core')
+                                              'isolate:foraging', 'population_health'), default='core')
     parser.add_argument('--output', type=Path, required=True)
     args = parser.parse_args()
     from sim_server.sim_server import SimServer
@@ -26,7 +26,7 @@ def main():
         'turn': server.turn, 'currencies': server.currencies,
         'pair_orders': server.pair_orders,
         'nation_history': server._nation_history}
-    if args.profile == 'isolate:household_lifecycle':
+    if args.profile in ('isolate:household_lifecycle', 'population_health'):
         from agent import Agent, _agentid_counter
         counter = _agentid_counter[0]
         template = Agent(0)

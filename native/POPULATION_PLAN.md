@@ -13,6 +13,12 @@ being integrated under its existing `foraging` gate. The current native
 profile only covers the native loop's explicitly wired mechanisms, so this is
 not yet complete Python population parity.
 
+Implementation status: foraging has an isolated native profile and mortality
+records death cause, turn, and region. Failed water-contaminated births update
+the infant fatality history. A `population_health` profile applies the Python
+disease mortality modifiers to diseases already present on actors. Disease
+progression and parity comparisons remain outstanding.
+
 ## Work slices
 
 1. **Finish births, deaths, and records.** Match Python eligibility, newborn

@@ -54,7 +54,8 @@ void World::validate() {
             || profile == "isolate:production" || profile == "isolate:household_lifecycle"
             || profile == "isolate:taxation" || profile == "isolate:food_spoilage"
             || profile == "isolate:foraging"
-            || profile == "production_population" || profile == "native_preview",
+            || profile == "production_population" || profile == "population_health"
+            || profile == "native_preview",
             "Unsupported native gameplay profile");
     turn = source.integer(source.field(source.root, "turn"));
     Row flags = source.field(source.root, "flags");
@@ -74,6 +75,8 @@ void World::validate() {
         if (profile == "isolate:foraging") expected = name == "foraging";
         if (profile == "production_population")
             expected = name == "production" || name == "household_lifecycle";
+        if (profile == "population_health")
+            expected = name == "household_lifecycle" || name == "disease";
         if (profile == "market_trade")
             expected = name == "local_market" || name == "regional_trade" || name == "forex";
         if (profile == "native_preview")
@@ -87,6 +90,7 @@ void World::validate() {
     forex_enabled = profile == "market_trade" || profile == "native_preview";
     production_enabled = profile == "isolate:production" || profile == "production_population" || profile == "native_preview";
     household_lifecycle_enabled = profile == "isolate:household_lifecycle" || profile == "production_population" || profile == "native_preview";
+    disease_enabled = profile == "population_health";
     taxation_enabled = profile == "isolate:taxation";
     food_spoilage_enabled = profile == "isolate:food_spoilage";
     foraging_enabled = profile == "isolate:foraging";
