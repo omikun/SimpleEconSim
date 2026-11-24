@@ -44,15 +44,17 @@ void update_citizens(World& world, Row region, uint64_t id, bool add) {
 void walletize(World& world, Row actor, std::string_view currency) {
     if (currency.empty() || world.actors.cash[actor] <= 0) return;
     const double cash = world.actors.cash[actor];
-    world.set_wallet_balance(actor, currency, world.wallet_balance(actor, currency) + cash);
+    const Row object = world.actors.objects[actor];
+    world.set_wallet_balance(object, currency, world.wallet_balance(object, currency) + cash);
     world.set_actor_cash(actor, 0);
 }
 
 void decash(World& world, Row actor, std::string_view currency) {
     if (currency.empty()) return;
-    const double balance = world.wallet_balance(actor, currency);
+    const Row object = world.actors.objects[actor];
+    const double balance = world.wallet_balance(object, currency);
     if (balance <= 0) return;
-    world.set_wallet_balance(actor, currency, 0);
+    world.set_wallet_balance(object, currency, 0);
     world.change_actor_cash(actor, balance);
 }
 
