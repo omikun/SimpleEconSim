@@ -1,6 +1,8 @@
 #pragma once
 #include "bank_settlement.hpp"
 #include "core_histories.hpp"
+#include "ordering.hpp"
+#include "trace_writer.hpp"
 #include "nutrition.hpp"
 #include "random.hpp"
 #include "wealth.hpp"
@@ -12,6 +14,7 @@ public:
                  BankSettlement& banks, Wealth& wealth);
     Row attempt(Row region, Row parent, Row parent_row, uint64_t turn,
                 double cost_of_living, size_t next_agents_count, CoreHistories& histories);
+    size_t spawn_immigrants(Row region, uint64_t turn, ActorOrder& order, RecordWriter& evidence);
 private:
     World& world;
     Random& random;

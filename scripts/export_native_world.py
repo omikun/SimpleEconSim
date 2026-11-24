@@ -11,7 +11,7 @@ def main():
                                               'isolate:production', 'isolate:household_lifecycle',
                                               'isolate:taxation', 'isolate:food_spoilage',
                                               'isolate:foraging', 'population_health',
-                                              'population_benefits'), default='core')
+                                              'population_benefits', 'population_immigration'), default='core')
     parser.add_argument('--output', type=Path, required=True)
     args = parser.parse_args()
     from sim_server.sim_server import SimServer
@@ -27,7 +27,8 @@ def main():
         'turn': server.turn, 'currencies': server.currencies,
         'pair_orders': server.pair_orders,
         'nation_history': server._nation_history}
-    if args.profile in ('isolate:household_lifecycle', 'population_health', 'population_benefits'):
+    if args.profile in ('isolate:household_lifecycle', 'population_health', 'population_benefits',
+                        'population_immigration'):
         from agent import Agent, _agentid_counter
         counter = _agentid_counter[0]
         template = Agent(0)

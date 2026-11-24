@@ -174,6 +174,8 @@ def main():
                                 help='Run household lifecycle with disease mortality modifiers enabled.')
     native_profile.add_argument('--population-benefits', action='store_true',
                                 help='Run household lifecycle with baby bonuses and parental leave enabled.')
+    native_profile.add_argument('--population-immigration', action='store_true',
+                                help='Run household lifecycle with chain immigration enabled.')
     native_profile.add_argument('--native-preview', action='store_true',
                                 help='Run all gameplay mechanisms currently integrated into the native turn loop.')
     parser.add_argument('--corporate-shift-hours', type=float, default=8.0,
@@ -193,6 +195,7 @@ def main():
     profile = ('native_preview' if args.native_preview else
                'population_health' if args.population_health else
                'population_benefits' if args.population_benefits else
+               'population_immigration' if args.population_immigration else
                'market_trade' if args.market_trade else 'isolate:local_market' if args.local_market
                else 'production_population' if args.production_population else
                'isolate:production' if args.production else
@@ -202,6 +205,7 @@ def main():
     production_enabled = args.production or args.production_population or args.native_preview
     lifecycle_enabled = (args.household_lifecycle or args.production_population or args.population_health
                          or args.population_benefits or args.native_preview)
+    lifecycle_enabled = lifecycle_enabled or args.population_immigration
     market_enabled = profile in ('isolate:local_market', 'market_trade', 'native_preview')
     server = SimServer(seed=args.seed, terrain_seed=args.seed, nation_seed=args.seed,
                        topology='hex', gameplay_profile=profile,
