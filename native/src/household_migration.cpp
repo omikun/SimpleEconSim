@@ -176,8 +176,16 @@ bool working_adult(const World& world, Row actor, uint64_t turn) {
 }
 
 double optional_number(const World& world, Row object, std::string_view field, double fallback = 0) {
-    if (object == missing) return fallback;
-    const Row value = world.attribute(object, field);
+    if (object == missing || world.source.is_null(object)) return fallback;
+    const Row resolved = world.resolve(object);
+    const Row value = world.source.find(resolved, "fields") != missing
+        ? world.attribute(object, field) : world.dictionary_find(object, field);
+    return value == missing || world.source.is_null(value) ? fallback : world.source.numeric(value);
+}
+
+double dictionary_number(World& world, Row object, std::string_view field, double fallback = 0) {
+    if (object == missing || world.source.is_null(object)) return fallback;
+    const Row value = world.dictionary_find(object, field);
     return value == missing || world.source.is_null(value) ? fallback : world.source.numeric(value);
 }
 
@@ -210,8 +218,8 @@ bool career_departure_possible(World& world, Row person, Row region) {
     if (budgets == missing || world.source.is_null(budgets)) return false;
     const Row budget = world.dictionary_find(budgets, profession);
     if (budget == missing || world.source.is_null(budget)) return false;
-    const double used = optional_number(world, budget, "used");
-    const double quota = optional_number(world, budget, "quota");
+    const double used = dictionary_number(world, budget, "used");
+    const double quota = dictionary_number(world, budget, "quota");
     return used < quota;
 }
 
@@ -239,16 +247,16 @@ bool funded_food_job_offer(World& world, BankSettlement& banks, const MarketResu
         double input_cost = 0;
         const Row output = world.actors.outputs[firm_row];
         const Row output_recipe = output == missing ? missing : world.region_recipe(region, output);
-        const double input_need = optional_number(world, output_recipe, "numInput");
+        const double input_need = dictionary_number(world, output_recipe, "numInput");
         const Row input_ref = output_recipe == missing ? missing
             : world.dictionary(output_recipe, "input");
         if (input_need > 0 && input_ref != missing && !world.source.is_null(input_ref)) {
             const Row name_row = world.source.nodes[input_ref].tag == 's'
-                ? input_ref : world.attribute(input_ref, "name");
+                ? input_ref : world.dictionary_find(input_ref, "name");
             if (name_row != missing && !world.source.is_null(name_row)) {
                 const Row input_good = world.commodity_id(world.source.string(name_row));
                 const Row input_recipe = world.region_recipe(region, input_good);
-                const double price = optional_number(world, input_recipe, "price");
+                const double price = dictionary_number(world, input_recipe, "price");
                 const uint32_t begin = world.actors.inventory_offsets[firm_row];
                 const uint32_t end = world.actors.inventory_offsets[firm_row + 1];
                 const double stock = input_good != missing && input_good < end - begin
