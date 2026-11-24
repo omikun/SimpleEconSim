@@ -9,9 +9,15 @@ void CoreHistories::neutral_records(World& world, const ActorOrder& order, Regio
     if (region.active) world.dictionary_put(unrest, "takeover", world.source.add_boolean(false));
     else world.dictionary_put(unrest, "t", world.source.add_integer(turn));
     world.source.append_child(region.unrest, unrest);
-    Row tax = world.new_dictionary();
-    for (auto name : {"total", "municipal", "provincial", "national"}) world.dictionary_put(tax, name, world.source.add_number(0));
-    world.source.append_child(region.tax, tax);
+    // Fiscal-seat settlement records a tax sample before history sampling.
+    // Non-seat regions need the quiet sample here, but appending unconditionally
+    // duplicates the fiscal-seat sample for the same turn.
+    if (world.source.nodes[region.tax].count < world.source.nodes[region.population].count) {
+        Row tax = world.new_dictionary();
+        for (auto name : {"total", "municipal", "provincial", "national"})
+            world.dictionary_put(tax, name, world.source.add_number(0));
+        world.source.append_child(region.tax, tax);
+    }
     Row disease = world.new_dictionary();
     {
         std::vector<std::pair<std::string, uint64_t>> counts;
