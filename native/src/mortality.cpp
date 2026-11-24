@@ -274,6 +274,62 @@ void settle_wallet_estate(World& world, Row region, Row deceased_row,
             world.set_wallet_balance_column(deceased, currency, 0);
     }
 }
+double settle_deposit_estate(World& world, BankSettlement& banks, Row region, Row deceased_row,
+                             uint64_t turn, const std::vector<Heir>& heirs) {
+    const Row deceased = world.actors.objects[deceased_row];
+    Row government = missing, government_agent = missing;
+    Row charity = missing, charity_agent = missing;
+    const Row institutions = world.field(world.regions.objects[region], "_institutions");
+    if (institutions != missing && !world.source.is_null(institutions)) {
+        government = world.field(institutions, "gov");
+        charity = world.field(institutions, "charity");
+        if (government != missing && !world.source.is_null(government)) {
+            const Row ref = world.field(world.resolve(government), "agent");
+            if (ref != missing && !world.source.is_null(ref)) government_agent = world.resolve(ref);
+        }
+        if (charity != missing && !world.source.is_null(charity)) {
+            const Row ref = world.field(world.resolve(charity), "agent");
+            if (ref != missing && !world.source.is_null(ref)) charity_agent = world.resolve(ref);
+        }
+    }
+
+    double collected = 0;
+    for (Row bank = 0; bank < world.bank_objects.size(); ++bank) {
+        const double balance = banks.deposit_balance(bank, deceased);
+        if (balance <= 0) continue;
+        collected += banks.withdraw(world, bank, deceased, balance,
+            {region, turn, "estate_deposit_distribution"});
+        const double remaining = banks.deposit_balance(bank, deceased);
+        if (remaining <= 0) continue;
+        if (!heirs.empty()) {
+            double assigned = 0;
+            for (size_t i = 0; i < heirs.size(); ++i) {
+                const double share = i + 1 == heirs.size() ? remaining - assigned
+                    : remaining / heirs.size();
+                assigned += share;
+                banks.transfer_deposit(world, bank, deceased, heirs[i].person, share,
+                    {region, turn, "estate_deposit_inheritance"});
+            }
+        } else if (government_agent != missing || charity_agent != missing) {
+            double probate = 0;
+            if (government_agent != missing) {
+                const Row rate = world.attribute(world.resolve(government), "probate_fee_rate");
+                if (rate != missing && !world.source.is_null(rate))
+                    probate = std::clamp(world.source.numeric(rate), 0.0, 1.0);
+            }
+            const double public_share = government_agent == missing ? 0
+                : charity_agent == missing ? remaining : remaining * probate;
+            const double charity_share = remaining - public_share;
+            if (public_share > 0)
+                banks.transfer_deposit(world, bank, deceased, government_agent, public_share,
+                    {region, turn, "estate_deposit_probate"});
+            if (charity_share > 0)
+                banks.transfer_deposit(world, bank, deceased, charity_agent, charity_share,
+                    {region, turn, "estate_deposit_charity"});
+        }
+    }
+    return collected;
+}
 double settle_estate(World& world, BankSettlement& banks, InstitutionFood& institutions,
                      Row region, Row actor_row, uint64_t turn) {
     auto& source = world.source;
@@ -394,9 +450,7 @@ double settle_estate(World& world, BankSettlement& banks, InstitutionFood& insti
                              living_heirs, region, turn);
 
     double estate_cash = std::max(0.0, world.actors.cash[actor_row]);
-    const double deposit = banks.deposit_balance(bank, deceased);
-    if (deposit > 0) estate_cash += banks.withdraw(world, bank, deceased, deposit,
-        {region, turn, "estate_deposit_distribution"});
+    estate_cash += settle_deposit_estate(world, banks, region, actor_row, turn, heirs);
     if (!heirs.empty()) {
         const double share = std::floor(estate_cash / heirs.size());
         const double remainder = estate_cash - share * heirs.size();
