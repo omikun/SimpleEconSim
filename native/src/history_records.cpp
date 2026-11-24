@@ -30,11 +30,23 @@ void CoreHistories::neutral_records(World& world, const ActorOrder& order, Regio
                 else ++found->second;
             }
         }
-        uint64_t pestilence = 0;
-        for (const auto& entry : counts) {
-            world.dictionary_put(disease, entry.first, world.source.add_integer(entry.second));
-            if (entry.first == "pestilence") pestilence = entry.second;
+        uint64_t pestilence = 0, total_cases = 0;
+        for (auto name : {"malnutrition", "waterborne", "respiratory", "chemical", "pestilence"}) {
+            auto found = std::find_if(counts.begin(), counts.end(),
+                [&](const auto& entry) { return entry.first == name; });
+            const uint64_t count = found == counts.end() ? 0 : found->second;
+            world.dictionary_put(disease, name, world.source.add_integer(int64_t(count)));
+            total_cases += count;
+            if (name == std::string_view("pestilence")) pestilence = count;
         }
+        for (const auto& entry : counts) {
+            if (entry.first == "malnutrition" || entry.first == "waterborne"
+                    || entry.first == "respiratory" || entry.first == "chemical"
+                    || entry.first == "pestilence") continue;
+            world.dictionary_put(disease, entry.first, world.source.add_integer(int64_t(entry.second)));
+            total_cases += entry.second;
+        }
+        world.dictionary_put(disease, "total", world.source.add_integer(int64_t(total_cases)));
         world.set_attribute(region.object, "active_pestilence_count", world.source.add_integer(pestilence));
         for (auto pair : {std::make_pair(region.faction_support, &region.supports), {region.faction_grievance, &region.grievances}}) {
             Row values = world.new_dictionary();
