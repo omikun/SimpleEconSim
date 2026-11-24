@@ -44,6 +44,12 @@ std::string_view text_or_empty(const World& world, Row value) {
     return value == missing || world.source.is_null(value) ? std::string_view{} :
            world.source.string(value);
 }
+bool contains_text(const World& world, Row list, std::string_view wanted) {
+    if (list == missing) return false;
+    for (uint32_t i = 0; i < world.source.nodes[list].count; ++i)
+        if (world.source.string(world.source.child(list, i)) == wanted) return true;
+    return false;
+}
 Row good_property(const World& world, Row good, std::string_view key) {
     Row object = world.resolve(good);
     if (world.source.nodes[object].tag != 'o') return missing;
@@ -346,6 +352,73 @@ void TradeRoutes::open_turn() {
         } catch (const std::exception& error) {
             throw std::runtime_error("Native route-open phase failed: " + std::string(error.what()));
         }
+    }
+}
+
+void TradeRoutes::transmit_disease(Random& random) {
+    if (!world.disease_enabled || !world.trade_epidemic_spread_enabled) return;
+    for (Row route : routes) {
+        Row source_ref = field_or_attribute(world, route, "src");
+        Row destination_ref = field_or_attribute(world, route, "dst");
+        if (source_ref == missing || destination_ref == missing || world.source.is_null(destination_ref)) continue;
+        Row source_object = world.resolve(source_ref);
+        Row destination_object = world.resolve(destination_ref);
+        auto source_found = region_by_object.find(source_object);
+        auto destination_found = region_by_object.find(destination_object);
+        if (source_found == region_by_object.end() || destination_found == region_by_object.end()) continue;
+        const Row source_region = source_found->second;
+        const Row destination_region = destination_found->second;
+        const bool frozen = world.flag(route, "is_blocked_by_strike") || world.flag(route, "is_blockaded")
+            || world.flag(route, "is_quarantined");
+        const Row active_cell = world.attribute(source_object, "active_pestilence_count");
+        const double active_cases = active_cell == missing || world.source.is_null(active_cell)
+            ? 0 : world.source.numeric(active_cell);
+        if (active_cases > 0 && !frozen) {
+            const double population = std::max<uint32_t>(1,
+                world.regions.actor_offsets[source_region + 1] - world.regions.actor_offsets[source_region]);
+            const double infection_rate = active_cases / population;
+            const double load_probability = std::min(.95, .30 + infection_rate * 1.5);
+            if (random.uniform() < load_probability)
+                world.set_attribute(route, "has_contagion", world.source.add_boolean(true));
+        }
+        if (!world.flag(route, "has_contagion")) continue;
+        if (world.flag(destination_object, "quarantine_active") || world.flag(route, "is_quarantined")) {
+            world.set_attribute(route, "has_contagion", world.source.add_boolean(false));
+            continue;
+        }
+        const Row delivered = items(world, field_or_attribute(world, route, "delivered_this_turn"));
+        const Row transit = items(world, field_or_attribute(world, route, "in_transit"));
+        const bool cargo_present = (delivered != missing && world.source.nodes[delivered].count)
+            || (transit != missing && world.source.nodes[transit].count);
+        if (!cargo_present) continue;
+        std::vector<Row> vulnerable;
+        for (Row position = world.regions.actor_offsets[destination_region];
+             position < world.regions.actor_offsets[destination_region + 1]; ++position) {
+            Row actor = world.regions.actor_roster[position];
+            if (!world.actors.alive[actor] || world.has_actor_role(actor, CorporationRole)) continue;
+            Row person = world.actors.objects[actor];
+            Row disease_ref = world.field(person, "diseases");
+            Row diseases = disease_ref == missing || world.source.is_null(disease_ref)
+                ? missing : world.source.field(world.resolve(disease_ref), "items");
+            if (diseases == missing || !contains_text(world, diseases, "pestilence"))
+                vulnerable.push_back(actor);
+        }
+        if (vulnerable.empty()) continue;
+        const Row patient = vulnerable[random.below(uint32_t(vulnerable.size()))];
+        Row person = world.actors.objects[patient];
+        Row disease_ref = world.field(person, "diseases");
+        if (disease_ref == missing || world.source.is_null(disease_ref)) {
+            disease_ref = world.new_list({});
+            world.set_attribute(person, "diseases", disease_ref);
+        }
+        world.source.append_child(world.source.field(world.resolve(disease_ref), "items"),
+                                  world.source.add_text("pestilence"));
+        Row destination_active = world.attribute(destination_object, "active_pestilence_count");
+        const uint64_t count = destination_active == missing || world.source.is_null(destination_active)
+            ? 1 : world.source.integer(destination_active) + 1;
+        world.set_attribute(destination_object, "active_pestilence_count",
+                            world.source.add_integer(int64_t(count)));
+        world.set_attribute(route, "has_contagion", world.source.add_boolean(false));
     }
 }
 

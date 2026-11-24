@@ -1,6 +1,7 @@
 #pragma once
 #include "world.hpp"
 #include "trace_writer.hpp"
+#include "random.hpp"
 #include <unordered_map>
 
 namespace coc {
@@ -14,6 +15,7 @@ class TradeRoutes {
 public:
     TradeRoutes(World& world, Funds& funds, InstitutionFood& institutions, const ActorOrder& order);
     void open_turn();
+    void transmit_disease(Random& random);
     void repoint_traders(Row region);
     void resolve_parked(uint64_t turn);
     void settle_away_trader_food(uint64_t turn, RecordWriter& evidence);

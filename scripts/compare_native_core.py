@@ -201,6 +201,8 @@ def main():
                                 help='Run production and household lifecycle together for agent parity.')
     native_profile.add_argument('--population-health', action='store_true',
                                 help='Run household lifecycle with disease mortality modifiers enabled.')
+    native_profile.add_argument('--population-health-trade', action='store_true',
+                                help='Run disease, household lifecycle and trade-route disease transmission.')
     native_profile.add_argument('--population-benefits', action='store_true',
                                 help='Run household lifecycle with baby bonuses and parental leave enabled.')
     native_profile.add_argument('--population-immigration', action='store_true',
@@ -224,6 +226,7 @@ def main():
     from goods import Goods
     from check_native_trace import check
     profile = ('native_preview' if args.native_preview else
+               'population_health_trade' if args.population_health_trade else
                'population_health' if args.population_health else
                'population_benefits' if args.population_benefits else
                'population_immigration' if args.population_immigration else
@@ -236,6 +239,7 @@ def main():
                'isolate:foraging' if args.foraging else 'core')
     production_enabled = args.production or args.production_population or args.native_preview
     lifecycle_enabled = (args.household_lifecycle or args.production_population or args.population_health
+                         or args.population_health_trade
                          or args.population_benefits or args.native_preview)
     lifecycle_enabled = lifecycle_enabled or args.population_immigration or args.wilderness
     market_enabled = profile in ('isolate:local_market', 'market_trade', 'native_preview')
