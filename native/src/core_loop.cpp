@@ -511,6 +511,7 @@ void CoreLoop::step(RecordWriter& evidence) {
         // settle through their market path, which the core profile disables.
         if (group.provincial && !group.regions.empty()) pay_deposit_interest(group.regions.front());
     }
+    if (trade_routes) trade_routes->transmit_disease(random);
     closeout.seal_unassigned(world, turn);
     if (world.regional_trade_enabled && trade_routes) {
         try {

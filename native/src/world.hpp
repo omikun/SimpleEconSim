@@ -208,6 +208,7 @@ public:
     bool production_enabled = false;
     bool household_lifecycle_enabled = false;
     bool disease_enabled = false;
+    bool trade_epidemic_spread_enabled = false;
     bool birth_benefits_enabled = false;
     bool chain_immigration_enabled = false;
     bool household_food_enabled = false;

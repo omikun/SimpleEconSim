@@ -68,6 +68,7 @@ void World::validate() {
             || profile == "isolate:taxation" || profile == "isolate:food_spoilage"
             || profile == "isolate:foraging"
             || profile == "production_population" || profile == "population_health"
+            || profile == "population_health_trade"
             || profile == "population_benefits" || profile == "population_immigration"
             || profile == "isolate:wilderness"
             || profile == "native_preview",
@@ -92,6 +93,9 @@ void World::validate() {
             expected = name == "production" || name == "household_lifecycle";
         if (profile == "population_health")
             expected = name == "household_lifecycle" || name == "disease";
+        if (profile == "population_health_trade")
+            expected = name == "household_lifecycle" || name == "disease"
+                || name == "regional_trade" || name == "trade_epidemic_spread";
         if (profile == "population_benefits")
             expected = name == "household_lifecycle" || name == "birth_benefits";
         if (profile == "population_immigration")
@@ -109,11 +113,13 @@ void World::validate() {
                 "Gameplay flags do not match native profile");
     }
     local_market_enabled = profile == "isolate:local_market" || profile == "market_trade" || profile == "native_preview";
-    regional_trade_enabled = profile == "market_trade" || profile == "native_preview";
+    regional_trade_enabled = profile == "market_trade" || profile == "native_preview"
+        || profile == "population_health_trade";
     forex_enabled = profile == "market_trade" || profile == "native_preview";
     production_enabled = profile == "isolate:production" || profile == "production_population" || profile == "native_preview";
     household_lifecycle_enabled = profile == "isolate:household_lifecycle" || profile == "production_population" || profile == "native_preview";
-    disease_enabled = profile == "population_health";
+    disease_enabled = profile == "population_health" || profile == "population_health_trade";
+    trade_epidemic_spread_enabled = profile == "population_health_trade";
     birth_benefits_enabled = profile == "population_benefits";
     chain_immigration_enabled = profile == "population_immigration";
     household_food_enabled = profile == "isolate:wilderness";
