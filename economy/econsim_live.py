@@ -91,10 +91,11 @@ def Live(t, agents, context: LiveContext):
     # 1. Pre-life-cycle government transfers
     for government in ctx.governments:
         government.distribute_ubi(t, agents, region=ctx.source_region)
-    for government in ctx.governments:
-        immigrants = government.spawn_immigrants(t, agents)
-        if immigrants:
-            agents.extend(immigrants)
+    if flags.chain_immigration:
+        for government in ctx.governments:
+            immigrants = government.spawn_immigrants(t, agents)
+            if immigrants:
+                agents.extend(immigrants)
     if flags.birth_benefits:
         for government in ctx.governments:
             government.process_parental_leave(t, agents, region=ctx.source_region)

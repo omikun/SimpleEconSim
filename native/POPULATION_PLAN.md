@@ -22,6 +22,9 @@ The shared `birth_benefits` gate now controls native and Python baby bonuses
 and parental leave. Native benefit transfers follow government policy, and
 version 3 native snapshots upgrade with their former policy-controlled benefit
 behavior enabled.
+Chain immigration now has an independent shared gate and profile. Native
+arrival records, sponsor cash and food transfers, citizenship, identity and
+trait inheritance, and same-turn actor registration are implemented.
 
 ## Work slices
 

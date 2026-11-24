@@ -357,6 +357,9 @@ void CoreLoop::step(RecordWriter& evidence) {
                     consumption.set_multiplier(actor, funds > cost ? std::clamp(std::sqrt(funds / cost), 1.0, 10.0) : 1.0);
                 }
             }
+            if (world.chain_immigration_enabled
+                    && reproduction.spawn_immigrants(region, turn, order, evidence) > 0)
+                sync_actor_changes();
             institutions.provide_aid(world, nutrition, order, random, households, market_farms.get(), region, turn);
             if (world.birth_benefits_enabled) {
                 Row institutions_row = world.field(world.regions.objects[region], "_institutions");

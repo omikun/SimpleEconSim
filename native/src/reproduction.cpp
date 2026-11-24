@@ -454,4 +454,108 @@ Row Reproduction::attempt(Row region, Row parent, Row parent_row, uint64_t turn,
         throw std::runtime_error("child creation: " + std::string(error.what()));
     }
 }
+
+size_t Reproduction::spawn_immigrants(Row region, uint64_t turn, ActorOrder& order, RecordWriter& evidence) {
+    Row region_object = world.regions.objects.at(region);
+    Row institutions = world.field(region_object, "_institutions");
+    Row government_ref = world.field(institutions, "gov");
+    if (world.source.is_null(government_ref)) return 0;
+    Row government = world.resolve(government_ref);
+    if (!truth(world, government, "immigration_enabled")) return 0;
+    Row last_value = world.attribute(government, "_last_immigration_turn");
+    Row interval_value = world.attribute(government, "immigration_interval");
+    Row count_value = world.attribute(government, "immigration_per_interval");
+    const uint64_t last = last_value == missing || world.source.is_null(last_value)
+        ? 0 : uint64_t(world.source.integer(last_value));
+    const uint64_t interval = interval_value == missing || world.source.is_null(interval_value)
+        ? 50 : uint64_t(world.source.integer(interval_value));
+    const uint64_t immigrant_count = count_value == missing || world.source.is_null(count_value)
+        ? 5 : uint64_t(world.source.integer(count_value));
+    if (turn < last || turn - last < interval) return 0;
+    world.set_attribute(government, "_last_immigration_turn", world.source.add_integer(int64_t(turn)));
+
+    std::vector<Row> eligible;
+    const Row begin = world.regions.actor_offsets[region];
+    const Row end = world.regions.actor_offsets[region + 1];
+    for (Row position = begin; position < end; ++position) {
+        Row actor = order.rows[position];
+        if (!world.actors.alive[actor] || world.has_actor_role(actor, CorporationRole)
+                || world.has_actor_role(actor, GovernmentRole) || world.has_actor_role(actor, TraderRole)
+                || funds.cash(funds.bind(world.actors.objects[actor])) <= 40) continue;
+        const double born = world.actors.birth_round[actor];
+        const double elapsed = std::max(0.0, double(turn) - born);
+        const double age = born < 0 ? double(turn) - born
+            : (world.actors.founding_age_offset[actor] > 0
+                ? world.actors.founding_age_offset[actor] : 22) + elapsed;
+        if (age > 20) eligible.push_back(actor);
+    }
+    if (eligible.empty()) return 0;
+
+    Row template_agent = world.dictionary(world.dictionary(world.graph_root(), "extra"), "native_agent_template");
+    Row region_agents = list_field(world, region_object, "agents");
+    Row citizens = world.attribute(government, "citizen_ids");
+    Row citizen_items = citizens == missing || world.source.is_null(citizens)
+        ? missing : list_items(world, citizens);
+    size_t created = 0;
+    for (uint64_t i = 0; i < immigrant_count; ++i) {
+        const Row parent_row = eligible[random.below(eligible.size())];
+        Row parent = world.actors.objects[parent_row];
+        Row immigrant = world.resolve(world.clone_instance(template_agent));
+        const uint64_t id = next_id++;
+        const double cash_before = funds.cash(funds.bind(parent));
+        const double share = std::max(0.0, std::min({cash_before * .3, 50.0, cash_before - 10.0}));
+        world.set_attribute(immigrant, "id", world.source.add_integer(int64_t(id)));
+        world.set_attribute(immigrant, "birth_round", world.source.add_integer(int64_t(turn)));
+        world.set_attribute(immigrant, "founding_age_offset",
+                            world.source.add_integer(int64_t(22 + ((id * 11) % 24))));
+        world.set_attribute(immigrant, "is_native_child", world.source.add_boolean(false));
+        world.set_attribute(immigrant, "parent", world.reference(parent));
+        world.set_attribute(immigrant, "output", world.actors.outputs[parent_row]);
+        world.set_attribute(immigrant, "last_career_switch", world.source.add_integer(int64_t(turn)));
+        for (auto field : {"origin_nation", "home_currency"}) {
+            Row value = world.attribute(parent, field);
+            world.set_attribute(immigrant, field,
+                value == missing || world.source.is_null(value) ? world.source.add_null()
+                                                                  : world.source.add_text(world.source.string(value)));
+        }
+        Row bank_ref = world.attribute(parent, "_bank_ref");
+        if (bank_ref == missing || world.source.is_null(bank_ref)) {
+            Row bank = world.regions.banks[region];
+            bank_ref = bank == missing ? world.source.add_null() : world.reference(world.bank_objects[bank]);
+        }
+        world.set_attribute(immigrant, "_bank_ref", bank_ref);
+        Row region_name = world.attribute(region_object, "name");
+        world.set_attribute(immigrant, "region", region_name == missing ? world.source.add_null()
+            : world.source.add_text(world.source.string(region_name)));
+        seed_traits(immigrant, parent);
+        Row descendants = world.attribute(parent, "descendants");
+        if (descendants == missing || world.source.is_null(descendants)) {
+            descendants = world.new_list({});
+            world.set_attribute(parent, "descendants", descendants);
+        }
+        world.source.append_child(list_items(world, descendants), world.reference(immigrant));
+
+        Row inventory = world.attribute(immigrant, "inventory");
+        Row items = list_items(world, inventory);
+        for (uint32_t good = 0; good < world.source.nodes[items].count; ++good)
+            world.source.edges[world.source.nodes[items].start + good] = world.source.add_integer(0);
+        const double parent_food = nutrition.food_units(world, parent_row);
+        const double grant = std::max(0.0, std::min(4.0, std::floor(parent_food / 2.0)));
+        if (grant > 0) nutrition.consume_food(world, parent_row, grant);
+        world.source.edges[world.source.nodes[items].start + food] = world.source.add_number(grant);
+        funds.change(funds.bind(parent), -share);
+        world.set_attribute(immigrant, "cash", world.source.add_number(share));
+        if (citizen_items != missing) world.source.append_child(citizen_items, world.source.add_integer(int64_t(id)));
+        world.source.append_child(region_agents, world.reference(immigrant));
+        const Row immigrant_ref = world.reference(immigrant);
+        order.record_birth(world, parent_row, immigrant_ref);
+        world.actors.actor_state_dirty[parent_row] = 1;
+        if (id_counter != missing) world.source.set_integer(id_counter, int64_t(next_id));
+        evidence << "{\"turn\":" << turn << ",\"kind\":\"chain_immigration\",\"actor_id\":"
+                 << id << ",\"parent_id\":" << world.actors.ids[parent_row]
+                 << ",\"cash\":" << share << ",\"food\":" << grant << "}\n";
+        ++created;
+    }
+    return created;
+}
 }

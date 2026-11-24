@@ -131,7 +131,8 @@ GAMEPLAY_FLAG_DEPENDENCIES = {
     "wilderness": ("foraging", "household_food", "household_lifecycle"),
 }
 GAMEPLAY_PROFILE_NAMES = ("full", "core", "market_trade", "production_population",
-                          "population_health", "population_benefits", "native_preview")
+                          "population_health", "population_benefits",
+                          "population_immigration", "native_preview")
 SCENARIO_GAMEPLAY_OVERRIDES = {
     "labor_frontier_rivalry": {
         "elite_planning": False,
@@ -208,6 +209,10 @@ def resolve_gameplay_flags(*, disabled=(), base: GameplayFlags | None = None,
         elif selected_profile == "population_benefits":
             flags = replace(FULL_GAMEPLAY_FLAGS,
                             **{name: name in {"household_lifecycle", "birth_benefits"}
+                               for name in GAMEPLAY_FLAG_NAMES})
+        elif selected_profile == "population_immigration":
+            flags = replace(FULL_GAMEPLAY_FLAGS,
+                            **{name: name in {"household_lifecycle", "chain_immigration"}
                                for name in GAMEPLAY_FLAG_NAMES})
         elif selected_profile == "native_preview":
             flags = replace(FULL_GAMEPLAY_FLAGS,

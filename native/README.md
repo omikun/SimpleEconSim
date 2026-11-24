@@ -87,9 +87,15 @@ flag and does not enable trade epidemic spread. Compare it with Python using
 
 The `population_benefits` profile runs household lifecycle with government
 baby bonuses and parental leave enabled by the shared `birth_benefits` flag.
-Previous gameplay flag version 3 snapshots are upgraded with this flag enabled
-to preserve their policy-controlled behavior. Compare with Python using
+Previous gameplay flag version 3 and 4 snapshots are upgraded with this flag
+enabled to preserve their policy-controlled behavior. Compare with Python using
 `scripts/compare_native_core.py --population-benefits`.
+
+The `population_immigration` profile enables household lifecycle and the
+`chain_immigration` gate. Government interval, intake count, sponsor selection,
+and asset transfers are applied before household aid and meals. Arrivals join
+the actor columns for that turn. Compare with Python using
+`scripts/compare_native_core.py --population-immigration`.
 
 The `native_preview` profile combines every gameplay gate currently wired into
 the integrated C++ turn loop: local markets, regional trade, forex, production,
