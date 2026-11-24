@@ -87,13 +87,5 @@ Row SocialStatus::distribution(World& world, const ActorOrder& order, Row region
     for (auto value : insertion) world.dictionary_put(result, actor_social_class_names[value], world.source.add_integer(counts[value]));
     return result;
 }
-std::string_view SocialStatus::update_newborn(World& world, Row region_row, Row person) const {
-    Row cash = world.field(person, "cash");
-    ActorSocialClass result = classify(world, region_row, person,
-        cash == missing ? 0 : world.source.numeric(cash));
-    const auto name = result < actor_social_class_names.size() ? actor_social_class_names[result] : std::string_view("other");
-    world.set_attribute(person, "social_class", world.source.add_text(name));
-    return name;
-}
 void SocialStatus::save(World& world) const { world.flush_actor_social_classes_to_graph(); }
 }

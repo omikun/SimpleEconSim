@@ -158,6 +158,17 @@ void World::validate() {
         }
         resolve(row);
     }
+    for (Row object : objects) {
+        if (source.string(source.field(object, "type")) != "government.Government") continue;
+        Row citizens = attribute(object, "citizen_ids");
+        if (citizens == missing || source.is_null(citizens)) continue;
+        Row items = source.find(resolve(citizens), "items");
+        if (items == missing) continue;
+        for (uint32_t i = 0; i < source.nodes[items].count; ++i) {
+            Row id = source.child(items, i);
+            if (source.nodes[id].tag == 'i') government_by_citizen.try_emplace(source.integer(id), object);
+        }
+    }
     Row root = source.field(graph, "root");
     dictionary(root, "python_rng");
     dictionary(root, "numpy_rng");

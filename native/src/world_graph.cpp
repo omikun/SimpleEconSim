@@ -265,6 +265,13 @@ Row World::object_of_type(std::string_view type) const {
     if (match == missing) throw std::runtime_error("Missing singleton type");
     return match;
 }
+Row World::government_for_actor(Row actor) const {
+    actor = resolve(actor);
+    const Row actor_id = source.find(source.find(actor, "fields"), "id");
+    if (actor_id == missing || source.is_null(actor_id)) return missing;
+    auto government = government_by_citizen.find(source.integer(actor_id));
+    return government == government_by_citizen.end() ? missing : government->second;
+}
 Row World::actor_object(uint64_t id) const {
     auto found = actor_objects_by_id.find(id);
     return found == actor_objects_by_id.end() ? missing : found->second;
