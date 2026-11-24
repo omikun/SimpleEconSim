@@ -1,5 +1,6 @@
 #include "household_migration.hpp"
 #include "gameplay_schema.hpp"
+#include "market_credit.hpp"
 #include "meal_orders.hpp"
 #include "trade_routes.hpp"
 #include <algorithm>
@@ -272,13 +273,19 @@ bool funded_food_job_offer(World& world, BankSettlement& banks, const MarketResu
         double capacity = 0;
         if (shortfall > 0 && bank != missing) {
             const auto recent = results.recent(firm_row);
-            const int64_t losses = results.loss_turns(firm_row);
-            const bool credit_eligible = losses < int64_t(max_unprofitable_borrow_turns)
-                || (recent.first && recent.second > 1e-9);
             const bool frozen = bank < world.bank_objects.size()
                 && world.flag(world.bank_objects[bank], "is_frozen");
-            if (credit_eligible && !frozen)
-                capacity = banks.lending_capacity(bank, withdrawal);
+            if (!frozen) {
+                const double available = banks.lending_capacity(bank, withdrawal);
+                const MarketCreditInputs assessment{
+                    available, recent.second, 0, banks.loan_rate(bank),
+                    int(results.loss_turns(firm_row)), int(max_unprofitable_borrow_turns),
+                    world.actors.alive[firm_row] != 0,
+                    world.flag(firm, "business_closed"), false, recent.first,
+                    false, false};
+                const MarketCreditLimit limit = market_credit_limit(assessment);
+                if (limit.available) capacity = limit.amount;
+            }
         }
         if (shortfall <= capacity + 1e-9) return true;
     }
