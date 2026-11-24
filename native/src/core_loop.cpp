@@ -240,7 +240,8 @@ void CoreLoop::step(RecordWriter& evidence) {
                             bool starved = false;
                             double inheritance_income = 0;
                             if (mortality.attempt(region, actor, turn, opening.costs[region], end - begin,
-                                                  capacity, &starved, &inheritance_income)) {
+                                                  capacity, &starved, &inheritance_income,
+                                                  trade_routes.get())) {
                                 histories.record_death(region, starved);
                                 closeout.record_inheritance(region, inheritance_income);
                                 evidence << "{\"turn\":" << turn << ",\"kind\":\"death\",\"actor_id\":"
@@ -484,7 +485,8 @@ void CoreLoop::step(RecordWriter& evidence) {
                     bool starved = false;
                     double inheritance_income = 0;
                     if (mortality.attempt(region, actor, turn, opening.costs[region], end - begin,
-                                          capacity, &starved, &inheritance_income)) {
+                                          capacity, &starved, &inheritance_income,
+                                          trade_routes.get())) {
                         histories.record_death(region, starved);
                         closeout.record_inheritance(region, inheritance_income);
                         evidence << "{\"turn\":" << turn << ",\"kind\":\"death\",\"actor_id\":"

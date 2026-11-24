@@ -1050,4 +1050,80 @@ void TradeRoutes::post_exports(Row region_index, uint64_t turn, MarketResults* r
             std::to_string(region_index) + ": " + error.what());
     }
 }
+void TradeRoutes::reclaim_actor_cargo(Row actor) {
+    const Row actor_row = world.actor_row(actor);
+    if (actor_row == missing) return;
+    Row acquisitions = field_or_attribute(world, actor, "trade_acquisition_lots");
+    Row acquisition_items = acquisitions == missing || world.source.is_null(acquisitions)
+        ? missing : items(world, acquisitions);
+    for (Row route : routes) {
+        for (std::string_view key : {"pending", "in_transit"}) {
+            Row entries = items(world, field_or_attribute(world, route, key));
+            if (entries == missing) continue;
+            std::vector<Row> kept;
+            const uint32_t count = world.source.nodes[entries].count;
+            kept.reserve(count);
+            for (uint32_t i = 0; i < count; ++i) {
+                Row entry = world.resolve(world.source.child(entries, i));
+                Row parts = items(world, entry);
+                if (parts == missing || world.source.nodes[parts].count < 3) {
+                    kept.push_back(world.source.child(entries, i));
+                    continue;
+                }
+                Row shipment_actor = world.resolve(world.source.child(parts, 0));
+                if (shipment_actor != actor) {
+                    kept.push_back(world.source.child(entries, i));
+                    continue;
+                }
+                Row good = world.resolve(world.source.child(parts, 1));
+                Row commodity = good_property(world, good, "value") != missing ? good :
+                    good_named(text_or_empty(world, good_property(world, good, "name")));
+                if (commodity == missing) throw std::runtime_error("Unknown reclaimed route commodity");
+                const uint32_t good_index = world.source.integer(good_property(world, commodity, "value"));
+                const double quantity = world.source.numeric(world.source.child(parts, 2));
+                const uint32_t inventory_begin = world.actors.inventory_offsets[actor_row];
+                const uint32_t inventory_end = world.actors.inventory_offsets[actor_row + 1];
+                if (good_index >= inventory_end - inventory_begin)
+                    throw std::runtime_error("Reclaimed route commodity is outside actor inventory");
+                const uint32_t cell = inventory_begin + good_index;
+                world.actors.inventory_export[cell] += quantity;
+                world.mark_actor_trade_inventory_dirty(actor_row, good_index, true);
+                if (key == "in_transit") world.change_transit_inventory(actor, good_index, -quantity);
+
+                const size_t acquisition_index = key == "in_transit" ? 13 : 12;
+                if (world.source.nodes[parts].count > acquisition_index) {
+                    Row links = items(world, world.source.child(parts, acquisition_index));
+                    if (links != missing && world.source.nodes[links].count > 0) {
+                        if (acquisition_items == missing) {
+                            acquisitions = world.new_list({});
+                            world.set_attribute(actor, "trade_acquisition_lots", acquisitions);
+                            acquisition_items = items(world, acquisitions);
+                        }
+                        for (uint32_t j = 0; j < world.source.nodes[links].count; ++j) {
+                            Row link = world.resolve(world.source.child(links, j));
+                            Row link_quantity = field_or_attribute(world, link, "quantity");
+                            if (link_quantity == missing || world.source.is_null(link_quantity) ||
+                                world.source.numeric(link_quantity) <= 0) continue;
+                            std::vector<std::pair<Row, Row>> fields;
+                            Row pairs = world.source.field(link, "items");
+                            for (uint32_t k = 0; k < world.source.nodes[pairs].count; ++k) {
+                                Row pair = world.source.child(pairs, k);
+                                Row field_name = world.source.child(pair, 0);
+                                const std::string_view name = world.source.string(field_name);
+                                if (name == "good" || name == "quantity") continue;
+                                fields.emplace_back(field_name, world.source.child(pair, 1));
+                            }
+                            fields.emplace_back(world.source.add_text("good"),
+                                world.source.add_text(text_or_empty(world, good_property(world, commodity, "name"))));
+                            fields.emplace_back(world.source.add_text("quantity"),
+                                world.source.add_integer(static_cast<int64_t>(world.source.numeric(link_quantity))));
+                            world.source.append_child(acquisition_items, world.new_dictionary(fields));
+                        }
+                    }
+                }
+            }
+            world.source.replace_children(entries, kept);
+        }
+    }
+}
 }

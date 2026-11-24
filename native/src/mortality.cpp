@@ -1,4 +1,5 @@
 #include "mortality.hpp"
+#include "trade_routes.hpp"
 #include <algorithm>
 #include <cmath>
 #include <deque>
@@ -298,7 +299,7 @@ Mortality::Mortality(World& state, RandomCache& random_cache, Nutrition& nutriti
 bool Mortality::attempt(Row region, Row actor_row, uint64_t turn,
                         double cost_of_living, size_t current_population,
                         double carrying_capacity, bool* died_of_starvation,
-                        double* government_inheritance) {
+                        double* government_inheritance, TradeRoutes* trade_routes) {
     if (died_of_starvation) *died_of_starvation = false;
     if (government_inheritance) *government_inheritance = 0;
     if (!world.actors.alive[actor_row]) return false;
@@ -402,6 +403,7 @@ bool Mortality::attempt(Row region, Row actor_row, uint64_t turn,
         if (died_of_starvation) *died_of_starvation = true;
     }
     cleanup_dead_employment(world, actor_row);
+    if (trade_routes) trade_routes->reclaim_actor_cargo(object);
     double receipt = settle_estate(world, banks, institutions, region, actor_row, turn);
     if (government_inheritance) *government_inheritance = receipt;
     return true;

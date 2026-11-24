@@ -21,6 +21,7 @@ public:
     void resolve_parked(uint64_t turn);
     void settle_away_trader_food(uint64_t turn, RecordWriter& evidence);
     void post_exports(Row region, uint64_t turn, MarketResults* results = nullptr);
+    void reclaim_actor_cargo(Row actor);
 private:
     struct AcquisitionBatch {
         std::vector<Row> links;
