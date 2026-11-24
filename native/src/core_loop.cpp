@@ -385,7 +385,7 @@ void CoreLoop::step(RecordWriter& evidence) {
                     Row newborn = missing;
                     try {
                         newborn = reproduction.attempt(region, object, actor, turn,
-                                                       opening.costs[region], next_agents_count);
+                                                       opening.costs[region], next_agents_count, histories);
                     } catch (const std::exception& error) {
                         throw std::runtime_error("Birth path failed at turn " + std::to_string(turn)
                             + " region " + std::to_string(region) + " actor "
