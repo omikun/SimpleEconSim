@@ -36,6 +36,8 @@ void WorkAllocation::save(World& world) const {
         for (Row actor : rows[region]) {
             Row activities = world.new_dictionary();
             world.dictionary_put(activities, "engineering", source.add_number(engineering[actor]));
+            if (commons_work[actor] > 0)
+                world.dictionary_put(activities, "commons", source.add_number(commons_work[actor]));
             if (!withholds_work(world, actor)) for (Row farm : farms[actor]) {
                 world.dictionary_put(activities, world.farms.key_names[farm],
                     source.add_number(farm_assignment_hours(actor, farm)));

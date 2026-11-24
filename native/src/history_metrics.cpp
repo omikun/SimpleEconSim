@@ -61,6 +61,11 @@ void CoreHistories::set_food_purchased(World& world, Row row, int64_t units) {
     if (!world.source.nodes[history].count) throw std::runtime_error("Missing food purchased history sample");
     world.source.set_integer(world.source.child(history, world.source.nodes[history].count - 1), units);
 }
+void CoreHistories::set_food_foraged(World& world, Row row, double units) {
+    Row history = regions.at(row).source_counters[0];
+    if (!world.source.nodes[history].count) throw std::runtime_error("Missing food foraged history sample");
+    world.source.set_number(world.source.child(history, world.source.nodes[history].count - 1), units);
+}
 void CoreHistories::begin_region(World& world, const BankSettlement& banks, const ActorOrder& order, Row row) {
     auto& region = regions[row];
     region.opened = true;

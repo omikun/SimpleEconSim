@@ -110,6 +110,13 @@ HouseholdDemand Households::demand(const World& world, const Nutrition& nutritio
     return {std::max(0.0, meal - available), target, reserve_turns,
             dependent ? 0.0 : std::max(0.0, target - available), ordinary, available, dependent};
 }
+bool Households::buyer(const World& world, Row person) const {
+    if (person >= group_by_person.size()) return false;
+    Row group = group_by_person[person];
+    Row region = world.actors.regions.at(person);
+    return group != missing && group < families.at(region).size()
+        && families[region][group].leader == person;
+}
 double Households::storage_food_need(const World& world, const Nutrition& nutrition, Row person, uint64_t turn) const {
     double need = demand(world, nutrition, person, 0).ordinary;
     Row region = world.actors.regions.at(person);

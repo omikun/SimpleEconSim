@@ -12,6 +12,8 @@ public:
     explicit CropProduction(World& world);
     void append_actor(const World& world, Row actor);
     void spoil_region(World& world, Row region, uint64_t turn);
+    double create_commons_food(World& world, Row region, uint64_t turn, Row actor,
+                               double quantity, double work, double capacity);
     void begin_region(World& world, const FarmOpening& farms, const Water& water,
                       Row region, uint64_t turn);
     void produce_region(World& world, const Water& water,

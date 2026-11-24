@@ -202,7 +202,14 @@ void CoreLoop::step(RecordWriter& evidence) {
         for (Row region : group.regions) {
             if (world.food_spoilage_enabled) crops.spoil_region(world, region, turn);
             if (!settled[region]) {
+                double food_foraged = 0;
+                if (world.foraging_enabled) {
+                    work.prepare(world, funds, nutrition, occupation, order, region, turn);
+                    food_foraged = foraging.gather_region(world, nutrition, households, work, crops,
+                                                          region, turn, evidence);
+                }
                 histories.sample(world, nutrition, banks, order, opening, social, region, turn);
+                histories.set_food_foraged(world, region, food_foraged);
                 continue;
             }
             assess_fixed_cash_tax(world, obligations, region, turn, evidence);
@@ -286,6 +293,10 @@ void CoreLoop::step(RecordWriter& evidence) {
                 }
             }
             work.prepare(world, funds, nutrition, occupation, order, region, turn);
+            double food_foraged = 0;
+            if (world.foraging_enabled)
+                food_foraged = foraging.gather_region(world, nutrition, households, work, crops,
+                                                       region, turn, evidence);
             if (world.production_enabled) {
                 apply_machinery_depreciation(world, region, turn);
                 try { crops.produce_region(world, water, work, histories, region, turn, evidence); }
@@ -415,6 +426,7 @@ void CoreLoop::step(RecordWriter& evidence) {
             households.rebuild(world, region, turn);
             institutions.enforce_storage(world, households, nutrition, region, turn);
             histories.sample(world, nutrition, banks, order, opening, social, region, turn);
+            histories.set_food_foraged(world, region, food_foraged);
             if (meal_market_preview) histories.set_food_purchased(world, region, local_food_bought);
         }
         // Province captures its membership before tiles shuffle and settles

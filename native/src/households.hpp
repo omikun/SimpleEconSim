@@ -20,6 +20,7 @@ public:
     void save(World& world, const ActorOrder& order) const;
     HouseholdDemand demand(const World& world, const Nutrition& nutrition,
                            Row person, double reserve_turns) const;
+    bool buyer(const World& world, Row person) const;
     double storage_food_need(const World& world, const Nutrition& nutrition, Row person, uint64_t turn) const;
 private:
     struct Family { Row leader; uint64_t created; std::vector<Row> members; };
