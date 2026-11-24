@@ -123,7 +123,8 @@ void World::validate() {
     forex_enabled = profile == "market_trade" || profile == "native_preview";
     production_enabled = profile == "isolate:production" || profile == "production_population" || profile == "native_preview";
     household_lifecycle_enabled = profile == "isolate:household_lifecycle" || profile == "production_population" || profile == "native_preview";
-    disease_enabled = profile == "population_health" || profile == "population_health_trade";
+    disease_enabled = profile == "isolate:disease" || profile == "population_health"
+        || profile == "population_health_trade";
     trade_epidemic_spread_enabled = profile == "population_health_trade";
     birth_benefits_enabled = profile == "population_benefits";
     chain_immigration_enabled = profile == "population_immigration" || profile == "isolate:chain_immigration";

@@ -1,11 +1,13 @@
 """Compare the native core integration loop with complete Python core turns."""
 import argparse
 import json
+import os
 from pathlib import Path
 import random
 import subprocess
 import time
 import hashlib
+import inspect
 import math
 from enum import Enum
 from collections import deque
@@ -179,6 +181,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--seed', type=int, default=4243)
     parser.add_argument('--turns', type=int, default=32)
+    parser.add_argument('--rng-audit', action='store_true',
+                        help='Compare Python and native RNG signatures around regional resident shuffles.')
     parser.add_argument('--institutions', action='store_true', help='Exercise resident loans, interest and stocked charities.')
     parser.add_argument('--empty-settlement', action='store_true', help='Leave a settled province seat empty while retaining its external treasury.')
     parser.add_argument('--observations', action='store_true', help='Seed nonzero frozen health, work, faction and history state.')
@@ -405,13 +409,45 @@ def main():
     target = args.output.with_suffix('.native.coc')
     write_snapshot(source, snapshot)
     mode = 'meal-market-preview' if market_enabled else 'core-preview'
+    native_env = os.environ.copy()
+    if args.rng_audit:
+        native_env['COC_RNG_AUDIT'] = '1'
     native = subprocess.run([str(args.executable), mode, str(source), str(target), str(args.turns)],
-                            text=True, capture_output=True)
+                            text=True, capture_output=True, env=native_env)
     if native.returncode:
         parser.exit(native.returncode, native.stderr)
     started = time.perf_counter()
-    for _ in range(args.turns):
-        server.step()
+    python_shuffle_audit = []
+    if args.rng_audit:
+        original_shuffle = random.shuffle
+
+        def rng_signature():
+            state = random.getstate()[1]
+            value = 14695981039346656037
+            for word in state:
+                for shift in range(0, 32, 8):
+                    value ^= (word >> shift) & 0xff
+                    value = (value * 1099511628211) & 0xffffffffffffffff
+            return str(value)
+
+        def audited_shuffle(items):
+            caller = inspect.currentframe().f_back
+            track = (caller.f_globals.get('__name__') == 'econsim_live'
+                     and caller.f_code.co_name == 'Live')
+            before = rng_signature() if track else None
+            original_shuffle(items)
+            if track:
+                python_shuffle_audit.append({
+                    'region': getattr(items[0], 'region', None), 'count': len(items),
+                    'state_before': before, 'state_after': rng_signature()})
+
+        random.shuffle = audited_shuffle
+    try:
+        for _ in range(args.turns):
+            server.step()
+    finally:
+        if args.rng_audit:
+            random.shuffle = original_shuffle
     python_seconds = time.perf_counter() - started
     expected_state = state_at(args.turns)
     write_snapshot(args.output.with_suffix('.python.coc'), dict(snapshot, turn=args.turns, state=expected_state))
@@ -607,6 +643,12 @@ def main():
     saved = root['python_rng']['tuple']
     rng_equal = (saved[0], tuple(saved[1]['tuple']), saved[2]) == random.getstate()
     trace = check(str(target) + '.records.jsonl')
+    rng_audit = None
+    if args.rng_audit:
+        records_path = Path(str(target) + '.records.jsonl')
+        native_shuffle_audit = [json.loads(line) for line in records_path.read_text().splitlines()
+                                if '"kind":"rng_shuffle_audit"' in line]
+        rng_audit = {'python': python_shuffle_audit, 'native': native_shuffle_audit}
     from native_state_diff import graph_differences
     complete_state = graph_differences(expected_state, actual_state)
     report = dict(seed=args.seed, turns=args.turns, profile=profile, institutions_fixture=args.institutions,
@@ -620,6 +662,7 @@ def main():
                   corporate_workshop_fixture=production_enabled,
                   corporate_shift_hours=args.corporate_shift_hours if production_enabled else None,
                   python_seconds=python_seconds, compared_domain_fields_equal=not counts,
+                  rng_shuffle_audit=rng_audit,
                   domain_comparisons=checked, executable_sha256=hashlib.sha256(args.executable.read_bytes()).hexdigest(),
                   python_rng_equal=rng_equal, mismatch_counts=counts, first_mismatches=mismatches,
                   trace=trace, coverage='Integration preview. Complete state and game-event parity pending.')

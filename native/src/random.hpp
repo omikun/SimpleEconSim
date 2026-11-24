@@ -11,6 +11,7 @@ public:
     double uniform();
     double gaussian();
     uint32_t below(uint32_t limit);
+    uint64_t state_signature() const;
     void save(World& world) const;
     uint64_t words_used = 0;
 private:
