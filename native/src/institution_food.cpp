@@ -282,6 +282,14 @@ void InstitutionFood::receive_charity_food(World& world, Row row, double quantit
     Row purchased = world.dictionary(world.field(region.charity, "log"), "food_purchased");
     world.source.set_number(purchased, world.source.numeric(purchased) + quantity);
 }
+void InstitutionFood::receive_government_food(World& world, Row row, double quantity) {
+    if (quantity <= 0) return;
+    auto& region = regions.at(row);
+    if (region.government == missing) return;
+    region.food = std::round((region.food + quantity) * 1000) / 1000.0;
+    region.food_site_present = true;
+    save_stock(world, region.government, region.name, region.food);
+}
 void InstitutionFood::deposit_market_cash(World& world, BankSettlement& banks, Row row, bool charity, uint64_t turn) {
     const auto& region = regions.at(row);
     Row bank = world.regions.banks[row];

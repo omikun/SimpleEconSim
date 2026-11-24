@@ -32,6 +32,46 @@ void cleanup_dead_employment(World& world, Row actor) {
     if (employer_slot == missing) return;
     world.set_attribute(object, "employer", world.source.add_null());
 }
+void escheat_parked_goods(World& world, InstitutionFood& institutions, Row actor_row) {
+    const Row actor = world.actors.objects[actor_row];
+    const Row food = world.commodity_id("food");
+    const Row wood = world.commodity_id("wood");
+    const Row furniture = world.commodity_id("furniture");
+    const auto parked = world.actors.parked_cargo[actor_row];
+    for (const auto& cargo : parked) {
+        if (cargo.region >= world.regions.objects.size()) continue;
+        const Row tile = world.regions.objects[cargo.region];
+        const Row institutions_object = world.field(tile, "_institutions");
+        const Row government = institutions_object == missing || world.source.is_null(institutions_object)
+            ? missing : world.field(institutions_object, "gov");
+        Row government_agent = missing;
+        Row government_row = missing;
+        if (government != missing && !world.source.is_null(government)) {
+            const Row agent_ref = world.field(world.resolve(government), "agent");
+            if (agent_ref != missing && !world.source.is_null(agent_ref)) {
+                government_agent = world.resolve(agent_ref);
+                government_row = world.actor_row(government_agent);
+            }
+        }
+        for (uint32_t good = 0; good < cargo.goods.size(); ++good) {
+            const double amount = cargo.goods[good];
+            if (amount <= 0 || government_row == missing) continue;
+            if (good == food) {
+                institutions.receive_government_food(world, cargo.region, amount);
+            } else if (good == wood || good == furniture) {
+                const uint32_t begin = world.actors.inventory_offsets[government_row];
+                const uint32_t end = world.actors.inventory_offsets[government_row + 1];
+                if (good < end - begin) {
+                    const double updated = world.actors.inventory[begin + good] + amount;
+                    world.actors.inventory[begin + good] = updated;
+                    world.set_actor_inventory_graph_number(government_row, good, updated);
+                }
+            }
+        }
+    }
+    world.clear_parked_inventory(actor);
+    world.set_attribute(actor, "parked_foreign", world.new_dictionary());
+}
 double settle_estate(World& world, BankSettlement& banks, InstitutionFood& institutions,
                      Row region, Row actor_row, uint64_t turn) {
     auto& source = world.source;
@@ -142,6 +182,8 @@ double settle_estate(World& world, BankSettlement& banks, InstitutionFood& insti
         source.append_child(items, world.reference(deceased));
         return 0;
     }
+
+    escheat_parked_goods(world, institutions, actor_row);
 
     std::vector<Row> living_heirs;
     living_heirs.reserve(heirs.size());
