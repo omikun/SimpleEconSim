@@ -35,8 +35,12 @@ bank liabilities when no heirs exist. Foreign-currency wallet repayment,
 cross-bank tracing, wage claims, cargo, and final estate reconciliation remain.
 The isolated wilderness profile now rebuilds local households, shares household
 food, consumes meals, records mortality, and preserves bankless estates as
-unclaimed. Its Python comparison remains to be run in an environment with the
-simulation's plotting dependency installed.
+unclaimed. Its two-turn Python comparison now runs: native setup takes 0.197 s,
+the two phase iterations take 0.082 s, and Python takes 0.331 s. Parity is not
+yet clean: actor roster order and career-event order differ, wilderness work
+allocation records differ, and some tax distribution logs have extra samples.
+The runner also reports a large reachable-graph diff, so these timings are
+smoke-check data, not a parity or performance claim.
 
 ## Work slices
 
@@ -60,8 +64,8 @@ simulation's plotting dependency installed.
    disabled, do not start new leave or advance existing leave balances.
 5. **Complete wilderness residents.** Implemented under the existing
    `wilderness` profile and its `foraging`, `household_food`, and
-   `household_lifecycle` dependencies. Still requires fixed-seed Python/native
-   parity and checkpoint verification.
+   `household_lifecycle` dependencies. Fixed-seed comparison runs, but the
+   mismatches listed above and checkpoint verification remain.
 6. **Gate household migration.** Port `meso/migration.py` under the existing
    `migration` flag. Plan journeys after trade and forex, reserve destination
    capacity, and apply arrivals before local work on the next turn. Preserve
