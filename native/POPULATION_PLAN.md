@@ -14,7 +14,7 @@ larger profile.
 | Estate closeout | `household_lifecycle` | Settle cash, deposits, loans, wages, cargo and heirs atomically on death; conserve assets and liabilities | Local bank principal and basic heirs are implemented. Cross-bank tracing, foreign-currency wallets, wage claims, cargo and final reconciliation remain. |
 | Household food and wilderness life | `wilderness` plus dependencies `foraging`, `household_food`, `household_lifecycle` | Rebuild households, share/consume food, forage, record population and mortality; use bankless estate rules | Isolated adult/dependent food and forage outputs match for one seeded turn. Full-world settlement parity, checkpoint continuation and long-run parity remain. |
 | Disease exposure and mortality | `disease`; route spread also requires `trade_epidemic_spread` | Apply onset risks in the health phase, medical treatment, disease records and mortality modifiers | Native onset, famine-triggered pestilence genesis, private/public treatment transfers, cure/untreated health effects, case and spending histories, pollution illness assessment/work restrictions, mortality modifiers and route transmission are implemented. A seeded native route run infected one destination resident from one source case. Fixed-seed Python comparison remains red: two regional incidence snapshots differ, which changes spending, and unrelated cash/roster/event mismatches remain. |
-| Household migration | `migration` | Resolve scheduled arrivals before local work; plan moves after trade/forex, reserve destination capacity, carry household and financial state, enforce restrictions and cooldown | Native scheduled arrivals now move household members at the turn boundary, detach employment, port bank deposits through currency wallets, update citizenship and wilderness status, and rebuild actor, bank, and household indexes. Arrival parity fixture is in progress; native departure planning, arrival records, and complete cross-currency/estate parity remain open. |
+| Household migration | `migration` | Resolve scheduled arrivals before local work; plan moves after trade/forex, reserve destination capacity, carry household and financial state, enforce restrictions and cooldown | Native arrivals and end-of-turn planning are implemented. Planning checks household meal gaps, spendable food offers, cash/deposits, forage potential, cooldown, movement restrictions, shared route edge friction, destination commons capacity, and reservations, then breaks destination ties by name. Remaining: funded local job-vacancy suppression, trace/schema parity, and fixed-seed comparison. |
 | Chain immigration | `chain_immigration` | Sponsor eligibility, schedule, household size, identity/trait inheritance, transfers, citizenship and same-turn registration | Added an isolated native profile. A seeded one-turn run produced two immigrants in both implementations after fixing native `output` serialization. Parity is still red: sponsor/output selection and post-arrival cash differ, so keep working on RNG/phase alignment and transfer accounting. |
 | Birth benefits | `birth_benefits` | Apply government-configured baby bonuses and parental leave in Python phase order; pause grants and balances when disabled | Implemented as an isolated profile; continue fixed-seed parity and conservation checks. |
 | Frontier claims | `frontier_claims` | Apply claims and settlement after migration according to existing rules | Existing gate and Python behavior; native population integration remains to be verified where relevant. |
@@ -30,10 +30,13 @@ larger profile.
    separately. Do not describe this slice as parity-ready until disease state,
    cash transfers, records and mortality match on fixed-seed fixtures.
 2. **Implement household migration.** Reuse `migration`. Native scheduled
-   arrivals now resolve at the world boundary before regional turns, and an
-   isolated seeded arrival comparator is being added. Next plan new moves after trade/forex using the Python
-   viability rules, capacity reservations and deterministic destination
-   tie-break. Move household members together, detach employment, update
+   arrivals resolve at the world boundary before regional turns; native
+   departures are planned after trade/forex using the Python viability rules,
+   capacity reservations and deterministic destination tie-break. Seeded
+   `--migration` and `--migration-planning` fixtures cover arrivals and
+   subsistence failures. Compare their decisions and moved households against
+   Python, then close funded-vacancy behavior, trace events and account parity.
+   Move household members together, detach employment, update
    citizenship and wilderness access, port deposits and currencies without
    creating or destroying value, and retain cooldown and journey fields. Keep
    frontier claims separately gated.

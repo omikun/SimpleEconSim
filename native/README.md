@@ -97,6 +97,14 @@ and asset transfers are applied before household aid and meals. Arrivals join
 the actor columns for that turn. Compare with Python using
 `scripts/compare_native_core.py --population-immigration`.
 
+The isolated `migration` profile resolves scheduled household arrivals at the
+turn boundary and plans new departures after FX settlement. Arrival and
+subsistence-failure fixtures are available with
+`scripts/compare_native_core.py --migration` and
+`scripts/compare_native_core.py --migration-planning`. Fixed-seed parity is
+still under review; funded local job offers and migration event parity remain
+open.
+
 Native mortality also transfers a deceased resident's company to the richest
 living descendant, then to its earliest-hired living employee, or dissolves it
 when neither exists. Full debt, wage-claim, cargo, and estate parity remains

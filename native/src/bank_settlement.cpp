@@ -158,6 +158,9 @@ double BankSettlement::deposit_balance(Row bank, Row object) const {
     if (found != accounts.deposit_by_object.end()) return accounts.deposits[found->second].balance;
     return 0;
 }
+double BankSettlement::migration_available_deposit(Row bank, Row object) const {
+    return bank == missing || banks.at(bank).frozen ? 0 : deposit_balance(bank, object);
+}
 void BankSettlement::relocate_member(Row actor, Row source_bank, Row destination_bank) {
     if (source_bank != missing && source_bank < banks.size()) {
         auto& members = banks[source_bank].members;

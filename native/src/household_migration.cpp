@@ -1,4 +1,6 @@
 #include "household_migration.hpp"
+#include "meal_orders.hpp"
+#include "trade_routes.hpp"
 #include <algorithm>
 #include <unordered_set>
 
@@ -147,6 +149,67 @@ bool move_person(World& world, BankSettlement& banks, ActorOrder& order, Househo
     order.rows.push_back(actor);
     return true;
 }
+
+bool human(const World& world, Row actor) {
+    return world.actors.alive[actor] && !world.has_actor_role(actor, GovernmentRole)
+        && !world.has_actor_role(actor, CorporationRole);
+}
+
+bool working_adult(const World& world, Row actor, uint64_t turn) {
+    if (!human(world, actor) || world.has_actor_role(actor, TraderRole) || world.has_actor_role(actor, LordRole)
+            || world.actors.military[actor] || world.flag(world.actors.objects[actor], "in_workhouse")) return false;
+    const Row object = world.actors.objects[actor];
+    const Row social_class = world.attribute(object, "social_class");
+    if (social_class != missing && !world.source.is_null(social_class)
+            && world.source.nodes[social_class].tag == 's'
+            && world.source.string(social_class) == "constable") return false;
+    const double born = world.actors.birth_round[actor];
+    const double elapsed = std::max(0.0, double(turn) - born);
+    const double age = world.has_actor_role(actor, NativeChildRole) ? elapsed
+        : born < 0 ? double(turn) - born
+        : (world.actors.founding_age_offset[actor] > 0
+            ? world.actors.founding_age_offset[actor] : 22) + elapsed;
+    return age >= 14;
+}
+
+double optional_number(const World& world, Row object, std::string_view field, double fallback = 0) {
+    const Row value = world.attribute(object, field);
+    return value == missing || world.source.is_null(value) ? fallback : world.source.numeric(value);
+}
+
+bool optional_flag(const World& world, Row object, std::string_view field) {
+    const Row value = world.dictionary_find(object, field);
+    return value != missing && world.source.nodes[value].tag == 't';
+}
+
+std::pair<bool, std::string_view> movement_allowed(World& world, Row source, Row destination, Row actor) {
+    for (Row region : {source, destination}) {
+        const Row policy = world.attribute(world.regions.objects[region], "movement_policy");
+        if (policy == missing || world.source.is_null(policy)) continue;
+        const double enforcement = std::clamp(optional_number(world, policy, "enforcement"), 0.0, 1.0);
+        const bool restricted = optional_flag(world, policy, "permit_required")
+            && !world.flag(world.actors.objects[actor], "movement_permit");
+        if (optional_flag(world, policy, "closed") && enforcement >= 1) return {false, "denied_passage"};
+        if (restricted && enforcement > 0) return {false, "deterred_by_movement_law"};
+    }
+    return {true, "permitted"};
+}
+
+void log_movement_denial(World& world, Row region, uint64_t turn, uint64_t actor,
+                         std::string_view destination, std::string_view reason) {
+    Row log = world.attribute(world.regions.objects[region], "subsistence_migration_log");
+    if (log == missing || world.source.is_null(log)) log = world.new_list({});
+    Row items = list_items(world, log);
+    Row record = world.new_dictionary();
+    world.dictionary_put(record, "turn", world.source.add_integer(int64_t(turn)));
+    world.dictionary_put(record, "person_id", world.source.add_integer(int64_t(actor)));
+    world.dictionary_put(record, "destination", world.source.add_text(destination));
+    world.dictionary_put(record, "reason", world.source.add_text(reason));
+    world.source.append_child(items, record);
+    const uint32_t count = world.source.nodes[items].count;
+    if (count > 100) world.source.drop_first_child(items);
+    world.set_attribute(world.regions.objects[region], "subsistence_migration_log", log);
+}
 }
 
 void HouseholdMigration::arrive(uint64_t turn) {
@@ -200,6 +263,162 @@ void HouseholdMigration::arrive(uint64_t turn) {
         set_region_roster(world, order);
         for (Row region = 0; region < world.regions.objects.size(); ++region)
             households.rebuild(world, region, turn);
+    }
+}
+
+void HouseholdMigration::plan(uint64_t turn, const Nutrition& nutrition, const Foraging& foraging,
+                              const FarmOpening& farms, RecordWriter& evidence) {
+    if (!world.migration_enabled) return;
+    constexpr size_t max_moves_per_region = 3;
+    constexpr uint64_t cooldown = 20;
+    std::unordered_map<std::string, double> reserved;
+    for (Row source = 0; source < world.regions.objects.size(); ++source) {
+        const Row journeys = world.attribute(world.regions.objects[source], "subsistence_journeys");
+        const Row items = list_items(world, journeys);
+        if (items == missing) continue;
+        for (uint32_t i = 0; i < world.source.nodes[items].count; ++i) {
+            const Row move = world.resolve(world.source.child(items, i));
+            const Row dest = world.dictionary_find(move, "destination");
+            const Row need = world.dictionary_find(move, "meal_need");
+            if (dest != missing && need != missing)
+                reserved[std::string(world.source.string(dest))] += world.source.numeric(need);
+        }
+    }
+
+    FarmMarketView market_farms(world, farms, turn);
+    std::vector<double> offered(world.actors.ids.size(), 0);
+    for (Row actor : world.regions.actor_roster)
+        if (human(world, actor) && !world.has_actor_role(actor, TraderRole))
+            offered[actor] = public_food_surplus(world, households, nutrition, market_farms, actor, false);
+
+    for (Row source = 0; source < world.regions.objects.size(); ++source) {
+        households.rebuild(world, source, turn);
+        size_t moved = 0;
+        const Row tile = world.regions.objects[source];
+        std::vector<Row> candidates;
+        for (Row position = world.regions.actor_offsets[source];
+             position < world.regions.actor_offsets[source + 1]; ++position) {
+            const Row actor = world.regions.actor_roster[position];
+            if (households.buyer(world, actor)) candidates.push_back(actor);
+        }
+        for (Row person : candidates) {
+            if (moved >= max_moves_per_region) break;
+            if (!working_adult(world, person, turn)) continue;
+            const Row person_object = world.actors.objects[person];
+            const Row journey = world.attribute(person_object, "subsistence_journey");
+            if (journey != missing && !world.source.is_null(journey)) continue;
+            std::vector<Row> family;
+            for (Row member : households.family_members(world, person))
+                if (human(world, member)) family.push_back(member);
+            std::stable_sort(family.begin(), family.end(), [&](Row left, Row right) {
+                return order.position(left) < order.position(right);
+            });
+            double meal_need = 0, available = 0, local_food = 0;
+            std::unordered_set<Row> family_set;
+            for (Row member : family) {
+                meal_need += nutrition.basic(member);
+                available += std::max(0.0, nutrition.food_units(world, member))
+                    + std::max(0.0, nutrition.prepared_units(world, member));
+                local_food += foraging.potential(world, nutrition, member, source, turn);
+                family_set.insert(member);
+            }
+            const double missing_food = std::max(0.0, meal_need - available);
+            if (missing_food <= 0) continue;
+
+            const Row bank = world.regions.banks[source];
+            const double funds = std::max(0.0, world.actors.cash[person])
+                + banks.migration_available_deposit(bank, person_object);
+            const Row food = world.commodity_id("food");
+            const Row recipe = world.region_recipe(source, food);
+            const double price = std::max(.01, recipe == missing
+                ? world.regions.food_price[source] : optional_number(world, recipe, "price", world.regions.food_price[source]));
+            double offered_quantity = 0;
+            for (Row position = world.regions.actor_offsets[source];
+                 position < world.regions.actor_offsets[source + 1]; ++position) {
+                const Row seller = world.regions.actor_roster[position];
+                if (!family_set.count(seller)) offered_quantity += offered[seller];
+            }
+            const double purchased = std::min(offered_quantity, funds / price);
+            if (purchased + local_food >= missing_food) continue;
+
+            const Row last_migration = world.attribute(person_object, "last_migration_turn");
+            if (last_migration != missing && !world.source.is_null(last_migration)) {
+                const uint64_t last = world.source.integer(last_migration);
+                if (last > 0 && turn - last < cooldown) continue;
+            }
+
+            Row neighbors = world.field(tile, "neighbors");
+            if (neighbors == missing || world.source.is_null(neighbors)) continue;
+            Row neighbor_items = world.source.field(world.resolve(neighbors), "items");
+            struct Choice { double spare; Row region; };
+            std::vector<Choice> choices;
+            std::unordered_map<Row, double> closing_needs;
+            for (uint32_t index = 0; index < world.source.nodes[neighbor_items].count; ++index) {
+                const Row entry = world.source.child(neighbor_items, index);
+                const Row destination = world.region_row(world.resolve(world.source.child(entry, 1)));
+                if (destination == missing || destination == source
+                        || world.flag(world.regions.objects[destination], "is_ocean")
+                        || optional_number(world, world.regions.objects[destination], "elevation") < 0
+                        || foraging.commons_access(world, destination) <= 0) continue;
+                const Row routes = world.attribute(tile, "routes");
+                const Row route = routes == missing || world.source.is_null(routes) ? missing
+                    : world.dictionary_find(routes, world.regions.names[destination]);
+                if (route != missing && !world.source.is_null(route)
+                        && !std::isfinite(route_edge_friction(world, tile,
+                            world.regions.objects[destination], world.resolve(route)))) continue;
+                const auto allowed = movement_allowed(world, source, destination, person);
+                if (!allowed.first) {
+                    log_movement_denial(world, source, turn, world.actors.ids[person],
+                        world.regions.names[destination], allowed.second);
+                    continue;
+                }
+                if (!closing_needs.count(destination)) {
+                    double local = 0;
+                    for (Row position = world.regions.actor_offsets[destination];
+                         position < world.regions.actor_offsets[destination + 1]; ++position) {
+                        const Row resident = world.regions.actor_roster[position];
+                        if (human(world, resident)) {
+                            const double stock = std::max(0.0, nutrition.food_units(world, resident))
+                                + std::max(0.0, nutrition.prepared_units(world, resident));
+                            local += std::max(0.0, nutrition.basic(resident) - stock);
+                        }
+                    }
+                    closing_needs[destination] = local;
+                }
+                const double spare = foraging.capacity(world, destination, turn)
+                    - closing_needs[destination] - reserved[world.regions.names[destination]];
+                if (spare >= meal_need) choices.push_back({spare, destination});
+            }
+            if (choices.empty()) continue;
+            const auto best = std::max_element(choices.begin(), choices.end(), [&](const Choice& left, const Choice& right) {
+                if (left.spare != right.spare) return left.spare < right.spare;
+                return world.regions.names[left.region] < world.regions.names[right.region];
+            });
+            const Row destination = best->region;
+            Row move = world.new_dictionary();
+            world.dictionary_put(move, "departure_turn", world.source.add_integer(int64_t(turn)));
+            world.dictionary_put(move, "arrival_turn", world.source.add_integer(int64_t(turn + 1)));
+            world.dictionary_put(move, "destination", world.source.add_text(world.regions.names[destination]));
+            std::vector<Row> member_ids;
+            member_ids.reserve(family.size());
+            for (Row member : family) member_ids.push_back(world.source.add_integer(int64_t(world.actors.ids[member])));
+            world.dictionary_put(move, "member_ids", world.new_list(member_ids));
+            world.dictionary_put(move, "meal_need", world.source.add_number(meal_need));
+            world.dictionary_put(move, "reason", world.source.add_text(
+                foraging.commons_access(world, source) <= 0 ? "commons_closed" : "local_subsistence_failed"));
+            Row journeys = world.attribute(tile, "subsistence_journeys");
+            if (journeys == missing || world.source.is_null(journeys)) journeys = world.new_list({});
+            world.source.append_child(list_items(world, journeys), move);
+            world.set_attribute(tile, "subsistence_journeys", journeys);
+            for (Row member : family) world.set_attribute(world.actors.objects[member],
+                "subsistence_journey", world.reference(move));
+            reserved[world.regions.names[destination]] += meal_need;
+            evidence << "{\"turn\":" << turn << ",\"kind\":\"subsistence_migration_planned\",\"region\":"
+                     << source << ",\"actor_id\":" << world.actors.ids[person]
+                     << ",\"destination\":\"" << world.regions.names[destination]
+                     << "\",\"household_size\":" << family.size() << "}\n";
+            ++moved;
+        }
     }
 }
 }
