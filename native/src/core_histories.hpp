@@ -4,6 +4,7 @@
 #include "schedule.hpp"
 #include "social_status.hpp"
 #include "bank_settlement.hpp"
+#include <array>
 
 namespace coc {
 // Bind history destinations once, then write through row handles. Graph-name
@@ -29,6 +30,8 @@ public:
     void record_birth(World& world, Row region, Row newborn_reference);
     void record_death(Row region, bool starved);
     void record_infant_fatality(World& world, Row region);
+    void set_disease_summary(World& world, Row region, const std::array<uint64_t, 5>& cases,
+                             double private_spending, double public_spending, uint64_t untreated);
 private:
     struct Constant { Row items; double value; bool floating; };
     struct Newborn {
@@ -55,6 +58,8 @@ private:
         bool opened = false;
         uint64_t pending_infants = 0;
         uint64_t deaths_this_turn = 0, starved_deaths_this_turn = 0, cumulative_starved_deaths = 0;
+        std::array<uint64_t, 5> disease_cases{};
+        bool disease_summary_set = false;
         std::vector<Good> goods;
         std::vector<Constant> constants;
         std::vector<Newborn> newborns;

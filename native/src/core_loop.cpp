@@ -214,7 +214,7 @@ void CoreLoop::step(RecordWriter& evidence) {
                 const Row end = world.regions.actor_offsets[region + 1];
                 if (world.wilderness_enabled) {
                     if (world.household_food_enabled) households.allocate(world, nutrition, region);
-                    disease.step_region(world, random, region, turn);
+                    disease.step_region(world, random, funds, histories, region, turn);
                     for (Row position = begin; position < end; ++position) {
                         const Row actor = order.rows[position];
                         const Row object = world.actors.objects[actor];
@@ -401,7 +401,7 @@ void CoreLoop::step(RecordWriter& evidence) {
                 sync_actor_changes();
             // Match the Python health phase: disease onset follows regional
             // production/environment updates and precedes closeout aid/meals.
-            disease.step_region(world, random, region, turn);
+            disease.step_region(world, random, funds, histories, region, turn);
             institutions.provide_aid(world, nutrition, order, random, households, market_farms.get(), region, turn);
             if (world.birth_benefits_enabled) {
                 Row institutions_row = world.field(world.regions.objects[region], "_institutions");

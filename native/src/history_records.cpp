@@ -13,24 +13,34 @@ void CoreHistories::neutral_records(World& world, const ActorOrder& order, Regio
     for (auto name : {"total", "municipal", "provincial", "national"}) world.dictionary_put(tax, name, world.source.add_number(0));
     world.source.append_child(region.tax, tax);
     Row disease = world.new_dictionary();
-    if (!region.active) for (auto name : {"malnutrition", "waterborne", "respiratory", "chemical", "total"})
-        world.dictionary_put(disease, name, world.source.add_integer(0));
-    else {
+    {
         std::vector<std::pair<std::string, uint64_t>> counts;
-        for (auto i = world.regions.actor_offsets[row]; i < world.regions.actor_offsets[row + 1]; ++i) {
-            Row actor = order.rows[i];
-            if (!world.actors.alive[actor]) continue;
-            Row disease_cell = world.field(world.actors.objects[actor], "diseases");
-            if (world.source.is_null(disease_cell)) continue;
-            Row disease_items = world.source.field(world.resolve(disease_cell), "items");
-            for (uint32_t disease_index = 0; disease_index < world.source.nodes[disease_items].count; ++disease_index) {
-                std::string name(world.source.string(world.source.child(disease_items, disease_index)));
-                auto found = std::find_if(counts.begin(), counts.end(), [&](const auto& entry) { return entry.first == name; });
-                if (found == counts.end()) counts.emplace_back(name, 1);
-                else ++found->second;
+        if (region.disease_summary_set) {
+            constexpr std::array<std::string_view, 5> names = {
+                "malnutrition", "waterborne", "respiratory", "chemical", "pestilence"};
+            for (size_t i = 0; i < names.size(); ++i)
+                counts.emplace_back(names[i], region.disease_cases[i]);
+        } else if (region.active || world.regions.wilderness[row]) {
+            for (auto i = world.regions.actor_offsets[row]; i < world.regions.actor_offsets[row + 1]; ++i) {
+                Row actor = order.rows[i];
+                if (!world.actors.alive[actor]) continue;
+                Row disease_cell = world.field(world.actors.objects[actor], "diseases");
+                if (disease_cell == missing || world.source.is_null(disease_cell)) continue;
+                Row disease_items = world.source.field(world.resolve(disease_cell), "items");
+                for (uint32_t disease_index = 0; disease_index < world.source.nodes[disease_items].count; ++disease_index) {
+                    std::string name(world.source.string(world.source.child(disease_items, disease_index)));
+                    auto found = std::find_if(counts.begin(), counts.end(), [&](const auto& entry) { return entry.first == name; });
+                    if (found == counts.end()) counts.emplace_back(name, 1);
+                    else ++found->second;
+                }
             }
         }
         uint64_t pestilence = 0, total_cases = 0;
+        if (!region.active && !region.disease_summary_set) {
+            for (auto name : {"malnutrition", "waterborne", "respiratory", "chemical"})
+                world.dictionary_put(disease, name, world.source.add_integer(0));
+            world.dictionary_put(disease, "total", world.source.add_integer(0));
+        } else {
         for (auto name : {"malnutrition", "waterborne", "respiratory", "chemical", "pestilence"}) {
             auto found = std::find_if(counts.begin(), counts.end(),
                 [&](const auto& entry) { return entry.first == name; });
@@ -47,7 +57,11 @@ void CoreHistories::neutral_records(World& world, const ActorOrder& order, Regio
             total_cases += entry.second;
         }
         world.dictionary_put(disease, "total", world.source.add_integer(int64_t(total_cases)));
-        world.set_attribute(region.object, "active_pestilence_count", world.source.add_integer(pestilence));
+        if (region.active || region.disease_summary_set)
+            world.set_attribute(region.object, "active_pestilence_count", world.source.add_integer(pestilence));
+        }
+    }
+    if (region.active) {
         for (auto pair : {std::make_pair(region.faction_support, &region.supports), {region.faction_grievance, &region.grievances}}) {
             Row values = world.new_dictionary();
             for (const auto& entry : *pair.second) world.dictionary_put(values, entry.first, world.source.add_number(entry.second));
