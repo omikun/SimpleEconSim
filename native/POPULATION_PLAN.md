@@ -11,7 +11,7 @@ larger profile.
 | Mechanic | Gate | Required behavior | Current status |
 | --- | --- | --- | --- |
 | Birth, aging, mortality, death cleanup, succession | `household_lifecycle` | Eligibility, newborn state, citizenship/access, infant loss and death records; clean employment, tenure and ownership exactly once | Core birth/mortality and basic succession run natively. Remaining estate claims, wage arrears, cargo, foreign-currency debts and full Python event parity are open. |
-| Estate closeout | `household_lifecycle` | Settle cash, deposits, loans, wages, cargo and heirs atomically on death; conserve assets and liabilities | Local bank principal and basic heirs are implemented. Cross-bank tracing, foreign-currency wallets, wage claims, cargo and final reconciliation remain. |
+| Estate closeout | `household_lifecycle` | Settle cash, deposits, loans, wages, cargo and heirs atomically on death; conserve assets and liabilities | Local bank principal and basic heirs are implemented. Parked goods now escheat to the holding tile's government on death and compile; Python/native parity is unverified. Route cargo reclamation, cross-bank tracing, foreign-currency wallets, wage claims and final reconciliation remain. |
 | Household food and wilderness life | `wilderness` plus dependencies `foraging`, `household_food`, `household_lifecycle` | Rebuild households, share/consume food, forage, record population and mortality; use bankless estate rules | Isolated adult/dependent food and forage outputs match for one seeded turn. Full-world settlement parity, checkpoint continuation and long-run parity remain. |
 | Disease exposure and mortality | `disease`; route spread also requires `trade_epidemic_spread` | Apply onset risks in the health phase, medical treatment, disease records and mortality modifiers | Native onset, famine-triggered pestilence genesis, private/public treatment transfers, cure/untreated health effects, case and spending histories, pollution illness assessment/work restrictions, mortality modifiers and route transmission are implemented. A seeded native route run infected one destination resident from one source case. Fixed-seed Python comparison remains red: two regional incidence snapshots differ, which changes spending, and unrelated cash/roster/event mismatches remain. |
 | Household migration | `migration` | Resolve scheduled arrivals before local work; plan moves after trade/forex, reserve destination capacity, carry household and financial state, enforce restrictions and cooldown | Native arrivals have been exercised on a serialized input: actor 4 moved from `r0c3` to `r0c4`, and the source journey cleared. End-of-turn planning is wired and checks household food gaps, spendable food offers, cash/deposits, forage potential, cooldown, movement restrictions, shared route edge friction, destination commons capacity, and reservations. The first seeded planning input received enough food during closeout and did not produce a departure. Remaining: seed a true gap and prove plan parity, funded local job-vacancy suppression, trace/schema parity, and account parity. |
@@ -45,6 +45,15 @@ larger profile.
    charity distribution. A death is a single transition: its roster, employer,
    tenure, company ownership, household, bank and history effects must not be
    repeated on later turns.
+
+   Estate work is split into reviewable sub-slices under the existing
+   `household_lifecycle` gate: (a) parked-goods escheat to the local government
+   stock at the tile holding the goods; (b) route shipment reclamation to the
+   export inventory that supplied it; (c) unpaid wage claims and foreign-wallet
+   debt settlement; (d) cross-bank deposit and loan closeout; and (e) fixed-seed
+   conservation and event-order comparison. No estate sub-slice introduces a
+   second gate. If the world lacks a probate bank, preserve the existing
+   bankless unclaimed-estate behavior.
 4. **Finish wilderness and births.** Resolve remaining Python differences in
    access/customary rights, newborn setup, census and history samples, and
    bankless estates. Preserve the existing dependency set rather than adding
