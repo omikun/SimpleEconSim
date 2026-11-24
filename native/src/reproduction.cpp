@@ -376,7 +376,7 @@ Row Reproduction::create_child(Row region, Row parent, Row parent_row, uint64_t 
 }
 
 Row Reproduction::attempt(Row region, Row parent, Row parent_row, uint64_t turn,
-                          double cost_of_living, size_t next_agents_count) {
+                          double cost_of_living, size_t next_agents_count, CoreHistories& histories) {
     if (world.has_actor_role(parent_row, NativeChildRole)
             && double(turn) - world.actors.birth_round[parent_row] < 18) return missing;
     double reserve = nutrition.reserve(parent_row);
@@ -416,6 +416,7 @@ Row Reproduction::attempt(Row region, Row parent, Row parent_row, uint64_t turn,
     if (!sewer && water_pollution > 20) {
         double survival = std::max(.35, 1.0 - (water_pollution - 20) * .008);
         if (cache.uniform() > survival) {
+            histories.record_infant_fatality(world, region);
             world.set_attribute(parent, "last_reproduction", world.source.add_integer(int64_t(turn)));
             double loss = std::min(1.0, parent_food);
             nutrition.consume_food(world, parent_row, loss);

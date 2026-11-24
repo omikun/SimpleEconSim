@@ -28,6 +28,7 @@ public:
     void add_firm_surplus(Row region, double surplus, double variable_capital);
     void record_birth(World& world, Row region, Row newborn_reference);
     void record_death(Row region, bool starved);
+    void record_infant_fatality(World& world, Row region);
 private:
     struct Constant { Row items; double value; bool floating; };
     struct Newborn {

@@ -1,5 +1,6 @@
 #pragma once
 #include "bank_settlement.hpp"
+#include "core_histories.hpp"
 #include "nutrition.hpp"
 #include "random.hpp"
 #include "wealth.hpp"
@@ -10,7 +11,7 @@ public:
     Reproduction(World& world, Random& random, RandomCache& cache, Nutrition& nutrition, Funds& funds,
                  BankSettlement& banks, Wealth& wealth);
     Row attempt(Row region, Row parent, Row parent_row, uint64_t turn,
-                double cost_of_living, size_t next_agents_count);
+                double cost_of_living, size_t next_agents_count, CoreHistories& histories);
 private:
     World& world;
     Random& random;

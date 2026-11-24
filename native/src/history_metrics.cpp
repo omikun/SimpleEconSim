@@ -56,6 +56,13 @@ void CoreHistories::record_death(Row row, bool starved) {
     if (starved) ++region.starved_deaths_this_turn;
 }
 
+void CoreHistories::record_infant_fatality(World& world, Row row) {
+    auto& region = regions.at(row);
+    ++region.pending_infants;
+    world.set_attribute(region.object, "infant_fatalities_this_turn",
+                        world.source.add_integer(int64_t(region.pending_infants)));
+}
+
 void CoreHistories::set_food_purchased(World& world, Row row, int64_t units) {
     Row history = regions.at(row).source_counters[1];
     if (!world.source.nodes[history].count) throw std::runtime_error("Missing food purchased history sample");
