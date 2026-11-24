@@ -14,10 +14,59 @@ larger profile.
 | Estate closeout | `household_lifecycle` | Settle cash, deposits, loans, wages, cargo and heirs atomically on death; conserve assets and liabilities | Parked goods escheat to government, queued route cargo returns to export stock, foreign wallets repay matching loans then pass remaining balances to heirs/government, wage claims pass to descendants or probate beneficiaries, and inventory transfers mark graph cells for persistence. Estate debt settlement now uses deposits at each lender bank; remaining cross-bank deposits are collected or transferred to heirs/probate beneficiaries. Native build succeeds, and a focused cross-bank debt fixture repaid 44 from a 50 deposit and left 6. Full death integration/parity, detailed wage-liability history, no-institution wallet escheat and end-to-end asset/liability conservation remain. |
 | Household food and wilderness life | `wilderness` plus dependencies `foraging`, `household_food`, `household_lifecycle` | Rebuild households, share/consume food, forage, record population and mortality; use bankless estate rules | Isolated adult/dependent food and forage outputs match for one seeded turn. Full-world settlement parity, checkpoint continuation and long-run parity remain. |
 | Disease exposure and mortality | `disease`; route spread also requires `trade_epidemic_spread` | Apply onset risks in the health phase, medical treatment, disease records and mortality modifiers | Disease runs after meals, births, deaths, welfare and roster synchronization. Onset, treatment and provider selection use Python's shuffled resident order. Fixed-seed `--disease` matches all compared domain fields, treatment spending and RNG across five turns; all 60 regional shuffle signatures match. `--population-health-trade` matches all compared domain fields and RNG for one turn with route transmission enabled. Neutral tax history now appends only when fiscal settlement did not record a sample, removing the duplicate zero entry. Pollution revolt IDs retain Python's set representation. |
-| Household migration | `migration` | Resolve scheduled arrivals before local work; plan moves after trade/forex, reserve destination capacity, carry household and financial state, enforce restrictions and cooldown | Native arrivals have been exercised on a serialized input: actor 4 moved from `r0c3` to `r0c4`, and the source journey cleared. A two-turn seeded planning fixture produces the same three household journeys and their arrivals in Python and native. End-of-turn planning checks household food gaps, spendable food offers, cash/deposits, forage potential, cooldown, movement restrictions, route friction, commons capacity and reservations. Funded local vacancies now suppress departure when a career slot is available, payroll/input funding is available, and credit is allowed by the shared credit-policy helper under the current loss window or recent positive results. Expected-profit outlook after the 20-turn loss window remains unsupported. Whole-domain comparison is still red due roster/career event order, farm, disease/tax histories, and turn-two household food differences; no migration-field mismatch was reported in the seeded fixture. Trace/schema and account parity remain open. |
+| Household migration | `migration` | Resolve scheduled arrivals before local work; plan moves after trade/forex, reserve destination capacity, carry household and financial state, enforce restrictions and cooldown | Native arrivals have been exercised on a serialized input: actor 4 moved from `r0c3` to `r0c4`, and the source journey cleared. A two-turn seeded planning fixture produces matching journey decisions after candidate iteration was aligned to Python's household insertion order. End-of-turn planning checks household food gaps, spendable food offers, cash/deposits, forage potential, cooldown, movement restrictions, route friction, commons capacity and reservations. Funded local vacancies use shared credit eligibility plus a native expected-profit outlook after the 20-turn loss window. The seeded fixture currently reports no journey/log mismatch, but still has unrelated domain mismatches; positive/negative outlook threshold behavior, account parity, trace/schema parity, and whole-domain parity remain open. |
 | Chain immigration | `chain_immigration` | Sponsor eligibility, schedule, household size, identity/trait inheritance, transfers, citizenship and same-turn registration | Added an isolated native profile. A seeded one-turn run produced two immigrants in both implementations after fixing native `output` serialization. Parity is still red: sponsor/output selection and post-arrival cash differ, so keep working on RNG/phase alignment and transfer accounting. |
 | Birth benefits | `birth_benefits` | Apply government-configured baby bonuses and parental leave in Python phase order; pause grants and balances when disabled | Implemented as an isolated profile; continue fixed-seed parity and conservation checks. |
 | Frontier claims | `frontier_claims` | Apply claims and settlement after migration according to existing rules | Existing gate and Python behavior; native population integration remains to be verified where relevant. |
+
+## Remaining population work, ordered by gate
+
+These are slices of the existing gates above, not new runtime flags. Keep each
+mechanic independently runnable through the existing `isolate:<gate>` profile
+where available, and also verify it with the gate disabled. A slice is done
+only when the comparator checks transition identities and ordering as well as
+final totals; equal population counts alone are not parity.
+
+1. **Migration decision parity and credit outlook** (`migration`). Complete the
+   expected-profit vacancy outlook after the consecutive 20-turn loss window;
+   use the shared credit policy for eligibility. Compare Python and C++
+   candidate household order, selected buyer IDs, destinations, reason,
+   household member order, reservations, jobs, and cash/deposit/loan changes.
+   Add positive-outlook, negative-outlook, frozen-bank, exhausted-capacity,
+   cooldown, and destination-capacity fixtures. The comparator now includes
+   `subsistence_journeys` and `subsistence_migration_log`; its latest seeded
+   case first exposed differing selected household IDs; matching household
+   insertion order removed the journey/log mismatch in the next comparison.
+   The forecast itself still needs explicit positive/negative threshold
+   fixtures before this gate is considered decision-parity complete.
+2. **Lifecycle transition parity** (`household_lifecycle`). Finish fixed-seed
+   birth, infant-loss, aging, death, and succession fixtures. Assert each
+   resident enters/leaves the roster once; employer, tenure, ownership,
+   citizenship, household membership, wages, cargo, deposits, loans, and
+   estates transition in Python phase order. Add per-death conservation for
+   cash, deposits, debt, inventory, and liabilities, including no-bank probate.
+3. **Household food and wilderness** (`wilderness`, with `foraging`,
+   `household_food`, and `household_lifecycle`). Compare household rebuilding,
+   dependent food allocation, consumption, forage/access rights, starvation,
+   mortality, census, and histories. Cover both established residents and
+   arrivals/newborns; verify resident + journey population conservation and
+   bankless estate handling.
+4. **Chain immigration** (`chain_immigration`). Resolve sponsor and arrival
+   selection/order, household-size distribution, inherited identity/traits,
+   transfers and post-transfer balances, citizenship/access, same-turn roster
+   registration, and disabled-mode no-op behavior.
+5. **Birth benefits** (`birth_benefits`). Verify configured grant amount,
+   parental leave counters and wages, fiscal/account transfers, event order,
+   and disabled-mode state preservation.
+6. **Frontier claims** (`frontier_claims`). Verify claims after migration,
+   including eligible claimant order, ownership/citizenship, settlement and
+   access, then confirm the gate-off run leaves claim state untouched.
+7. **Combined population profile.** Once all isolated gates pass, run the
+   combined population profile for 100 turns, compare checkpoint/resume to an
+   uninterrupted run, reconcile regional/world population and financial
+   conservation, and report average/p95 turn duration with causal recording
+   explicitly stated. Keep the existing `<0.5s/turn where feasible` goal
+   visible as a measured target, not a parity substitute.
 
 ## Implementation order
 

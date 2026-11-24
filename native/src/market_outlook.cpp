@@ -1,6 +1,8 @@
 #include "market_outlook.hpp"
 #include "cash_obligations.hpp"
 #include "ordered_arithmetic.hpp"
+#include "production_helpers.hpp"
+#include "market_quotes.hpp"
 #include "work_allocation.hpp"
 #include <algorithm>
 #include <cmath>
@@ -63,6 +65,143 @@ double access(const World& world, Row region, Row actor, std::string_view resour
     return std::clamp(total, 0.0, 1.0);
 }
 }
+MarketOutlook corporate_credit_outlook(World& world, const BankSettlement& banks,
+                                       const WorkAllocation& work, const MarketSales& sales,
+                                       Row actor, uint64_t turn) {
+    if (actor >= world.actors.objects.size() || !world.actors.alive[actor]
+            || !world.has_actor_role(actor, CorporationRole)) return {false, false, 0};
+    const Row firm = world.actors.objects[actor];
+    if (world.flag(firm, "business_closed") || !world.actor_pay_mode_allows_cash(actor))
+        return {true, false, 0};
+    const Row region = world.actors.regions[actor];
+    const std::string output(world.actor_output_name(actor));
+    if (output.empty() || output == "food" || output == "prepared_food" || output == "wood"
+            || output == "cotton" || output == "sugar" || output == "tobacco")
+        return {false, false, 0};
+    const Row recipe = production_detail::recipe_for(world, region, output);
+    if (recipe == missing || production_detail::recipe_flag(world, recipe, "import_only")
+            || production_detail::recipe_number(world, recipe, "setup_units") > 0)
+        return {false, false, 0};
+    const double input_count = production_detail::recipe_number(world, recipe, "numInput");
+    const double base = production_detail::recipe_number(world, recipe, "production");
+    const double max_inventory = production_detail::recipe_number(world, recipe, "maxinv");
+    const std::string_view input_name = production_detail::enum_name(
+        world, world.dictionary_find(recipe, "input"));
+    const Row input_good = world.commodity_id(input_name);
+    const Row output_good = world.commodity_id(output);
+    const Row input_recipe = input_good == missing ? missing : world.region_recipe(region, input_good);
+    if (input_count <= 0 || base <= 0 || max_inventory <= 0
+            || input_good == missing || output_good == missing || input_recipe == missing)
+        return {false, false, 0};
+
+    std::vector<Row> workers;
+    OrderedArithmetic payroll_total;
+    const size_t listed = world.employee_count(actor);
+    for (size_t i = 0; i < listed; ++i) {
+        const Row worker = world.employee_at(actor, i);
+        if (!world.actors.alive[worker] || world.actors.regions[worker] != region
+                || world.actors.employers[worker] != actor || work.withholds_work(world, worker)) continue;
+        workers.push_back(worker);
+        double pay = world.actor_wage(actor, number(world, firm, "wage"));
+        const Row agreement = world.attribute(world.actors.objects[worker], "labor_agreement");
+        if (agreement != missing && !world.source.is_null(agreement)
+                && world.flag(agreement, "active")
+                && number(world, agreement, "firm_id", -1) == double(world.actors.ids[actor]))
+            pay = number(world, agreement, "pay_rate", pay);
+        payroll_total.add(std::max(0.0, pay), true);
+    }
+    if (workers.empty()) return {true, true, -banks.loan_interest_due(world, firm)};
+
+    const double shift_hours = std::clamp(world.actor_shift_hours(actor), 0.0, 16.0);
+    auto shift = [](double hours) {
+        if (hours <= 0) return 0.0;
+        return hours >= 8 ? std::min(1.5, 1 + .5 * (hours - 8) / 8)
+                          : std::max(.25, hours / 8);
+    };
+    double effort_total = 0;
+    for (Row worker : workers) {
+        double hours = shift_hours, pace = 1;
+        const Row agreement = world.attribute(world.actors.objects[worker], "labor_agreement");
+        if (agreement != missing && !world.source.is_null(agreement)
+                && world.flag(agreement, "active")
+                && number(world, agreement, "firm_id", -1) == double(world.actors.ids[actor])) {
+            hours = std::clamp(number(world, agreement, "hours", shift_hours), 0.0, 16.0);
+            pace = std::clamp(number(world, agreement, "pace", 1), .25, 2.0);
+        }
+        const double pace_factor = std::min(1.25, pace) + std::max(0.0, pace - 1.25) * .15;
+        const double fatigue = std::clamp(world.actors.work_fatigue[worker], 0.0, 4.0);
+        effort_total += shift(hours) * pace_factor * std::max(.4, 1 - fatigue * .20)
+                      * std::max(0.0, work.main_hours(worker));
+    }
+    const double slots = double(workers.size());
+    const double coefficient = slots < 4 ? .15 : slots < 8 ? .20 : slots < 12 ? .25 : .30;
+    double units_per_slot = base * (1 + coefficient * slots)
+        * production_detail::terrain_factor(world, region, output) * effort_total / slots;
+    const double machinery = std::max(0.0, number(world, firm, "machinery_level", 1)
+                                           - number(world, firm, "broken_machinery"));
+    if (machinery < 1) units_per_slot *= .5;
+    else if (machinery > 1) units_per_slot *= 1 + .4 * std::min(3.0, machinery - 1);
+
+    const uint32_t inventory_begin = world.actors.inventory_offsets[actor];
+    const double input_stock = world.actors.inventory[inventory_begin + input_good];
+    const double output_stock = world.actors.inventory[inventory_begin + output_good];
+    const uint32_t active_slots = std::min<uint32_t>(uint32_t(workers.size()),
+        uint32_t(std::max(0.0, std::floor(input_stock / input_count))));
+    const double capacity = max_inventory * (1 + slots);
+    double chance = 1 / (1 + std::max(0.0, world.actors.hungry_steps[actor]) * .2);
+    chance *= std::max(0.0, 1 - output_stock / std::max(1.0, capacity));
+    chance = std::clamp(chance, 0.0, 1.0);
+    double expected_units = 0, expected_inputs = 0;
+    if (active_slots && chance > 0 && units_per_slot > 0) {
+        double probability = chance == 1 ? 0 : std::pow(1 - chance, active_slots);
+        for (uint32_t successes = 0; successes <= active_slots; ++successes) {
+            if (chance == 1 && successes == active_slots) probability = 1;
+            const double made = std::trunc(successes * units_per_slot);
+            expected_units += probability * made;
+            if (made > 0) expected_inputs += probability * successes * input_count;
+            if (successes < active_slots && chance < 1)
+                probability *= double(active_slots - successes) / (successes + 1)
+                            * chance / (1 - chance);
+        }
+    }
+    const Row tile = world.regions.objects[region];
+    const double lower = std::clamp(number(world, tile, "ASK_URGENCY_MIN", .7), 0.0, 10.0);
+    const double reference = production_detail::recipe_number(world, recipe, "price");
+    const double input_reference = production_detail::recipe_number(world, input_recipe, "price");
+    double input_price = input_reference;
+    for (Row position = world.regions.actor_offsets[region];
+         position < world.regions.actor_offsets[region + 1]; ++position) {
+        const Row supplier = world.regions.actor_roster[position];
+        if (supplier == actor || !world.actors.alive[supplier]
+                || world.actor_output_name(supplier) != input_name
+                || world.has_actor_role(supplier, TraderRole)) continue;
+        const uint32_t begin = world.actors.inventory_offsets[supplier];
+        const double stock = world.actors.inventory[begin + input_good];
+        const AskTerms ask = market_ask_terms(input_reference, stock,
+            production_detail::recipe_number(world, input_recipe, "maxinv"),
+            world.actors.hungry_steps[supplier], lower,
+            number(world, tile, "ASK_URGENCY_MAX", 1.8));
+        input_price = std::max(input_price, ask.price);
+    }
+    const double output_price = reference * lower;
+    const double funded_demand = sales.funded(world, banks, region, actor, output, turn, output_price).units;
+    const double sales_value = std::min(funded_demand, expected_units) * output_price;
+    const double payroll = payroll_total.value();
+    const double input_cost = expected_inputs * input_price;
+    const double interest = banks.loan_interest_due(world, firm);
+    double owner_salary = 0;
+    const Row owner = world.attribute(firm, "owner");
+    if (owner != missing && !world.source.is_null(owner)) {
+        const Row owner_row = world.actor_row(world.resolve(owner));
+        const double salary = number(world, firm, "wage");
+        if (owner_row != missing && world.actors.alive[owner_row]
+                && std::max(0.0, world.actors.cash[actor]) + sales_value - input_cost - payroll
+                    > payroll * 2 + salary)
+            owner_salary = salary;
+    }
+    return {true, true, sales_value - input_cost - payroll - interest - owner_salary};
+}
+
 MarketOutlook household_credit_outlook(World& world, const BankSettlement& banks,
                                        const CashObligations& obligations,
                                        const Households& households, const Nutrition& nutrition,

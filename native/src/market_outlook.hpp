@@ -15,4 +15,7 @@ MarketOutlook household_credit_outlook(World& world, const BankSettlement& banks
                                        const WorkAllocation& work,
                                        Row actor, uint64_t turn, double food_price,
                                        const MarketSales* sales = nullptr);
+MarketOutlook corporate_credit_outlook(World& world, const BankSettlement& banks,
+                                       const WorkAllocation& work, const MarketSales& sales,
+                                       Row actor, uint64_t turn);
 }
