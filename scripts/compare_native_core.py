@@ -241,6 +241,48 @@ def seed_migration_credit_outlook(region, turn):
             'sale_buyer_id': sale_buyer.id}
 
 
+def seed_birth_benefits(regions, turn):
+    """Force one resident birth plus a leave payment in the benefits profile."""
+    from labor_choice import career_lifecycle_age
+    from goods import Goods
+    region = next(tile for tile in regions if not tile.wilderness and tile.gov)
+    for tile in regions:
+        for actor in tile.agents:
+            if actor.alive and not actor.is_government and not actor.is_corporation \
+                    and not actor.is_trader and not actor.is_native_child:
+                actor.last_reproduction = turn
+    adults = [actor for actor in region.agents if actor.alive and not actor.is_government
+              and not actor.is_corporation and not actor.is_trader
+              and not actor.is_native_child and career_lifecycle_age(actor, turn) >= 18]
+    if not adults:
+        raise AssertionError('Birth-benefit fixture needs a resident adult')
+    parent = adults[0]
+    for actor in adults:
+        actor.last_reproduction = turn
+    parent.last_reproduction = turn - 10
+    parent.inv_set(Goods.food, 10)
+    parent.energy_reserve_kcal = 160000.0
+    parent.calorie_deficit_kcal = 0.0
+    parent.cash = 0.0
+    parent._parental_leave_turns_remaining = 2
+    from government import find_government_for_agent
+    government = region.gov
+    fertility_government = find_government_for_agent(parent) or government
+    for policy_government in (government, fertility_government):
+        policy_government.fertility_multiplier = 1000.0
+        policy_government.baby_bonus_enabled = True
+        policy_government.baby_bonus_amount = 50.0
+        policy_government.parental_leave_enabled = True
+        policy_government.parental_leave_duration = 10
+        policy_government.parental_leave_amount_per_turn = 3.0
+        policy_government.agent.cash = max(1000.0, policy_government.agent.cash)
+    return {'region': region.name, 'parent_id': parent.id,
+            'beneficiary_id': parent.id, 'seeded_leave_turns': 2,
+            'fertility_government': fertility_government.name,
+            'bonus': government.baby_bonus_amount,
+            'leave_per_turn': government.parental_leave_amount_per_turn}
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--seed', type=int, default=4243)
@@ -347,6 +389,9 @@ def main():
                     person.energy_reserve_kcal = 160000.0
                     person.calorie_deficit_kcal = 0.0
                     person.hungry_steps = 0.0
+    birth_benefits_fixture = None
+    if args.population_benefits:
+        birth_benefits_fixture = seed_birth_benefits(server.tiles, server.turn)
     if args.chain_immigration:
         from labor_choice import career_lifecycle_age
         tile = next(tile for tile in server.tiles if not tile.wilderness and tile.gov
@@ -760,6 +805,7 @@ def main():
                   corporate_workshop_fixture=production_enabled,
                   corporate_shift_hours=args.corporate_shift_hours if production_enabled else None,
                   migration_credit_fixture=migration_credit_fixture,
+                  birth_benefits_fixture=birth_benefits_fixture,
                   python_immigration_audit=python_immigration_audit,
                   python_seconds=python_seconds, compared_domain_fields_equal=not counts,
                   rng_shuffle_audit=rng_audit,
