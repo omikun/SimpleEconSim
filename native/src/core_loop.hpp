@@ -26,6 +26,7 @@
 #include "mortality.hpp"
 #include "foraging.hpp"
 #include "disease_progression.hpp"
+#include "household_migration.hpp"
 #include <memory>
 
 namespace coc {
@@ -66,6 +67,7 @@ private:
     WorkAllocation work;
     Foraging foraging;
     DiseaseProgression disease;
+    HouseholdMigration migration;
     ActorTurnTrace actor_trace;
     MarketResults market_results;
     MarketSales market_sales;
