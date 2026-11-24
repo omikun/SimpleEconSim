@@ -207,6 +207,7 @@ public:
     bool forex_enabled = false;
     bool production_enabled = false;
     bool household_lifecycle_enabled = false;
+    bool disease_enabled = false;
     bool taxation_enabled = false;
     bool food_spoilage_enabled = false;
     bool foraging_enabled = false;

@@ -196,6 +196,7 @@ bool Mortality::attempt(Row region, Row actor_row, uint64_t turn,
     const double starvation_draw = hazard > 0 ? random.uniform() : 1.0;
     const bool starved = hazard > 0 && starvation_draw < hazard;
     bool died = starved;
+    bool disease_attributed = false;
 
     if (!starved) {
         static constexpr double age_risk[] = {.0002, .0003, .0007, .0013, .0025,
@@ -230,16 +231,40 @@ bool Mortality::attempt(Row region, Row actor_row, uint64_t turn,
         }
         const double attrition = std::max(0.0, world.actors.health_attrition[actor_row]);
         if (attrition > 0) probability *= 1.0 + std::min(3.0, attrition * 1.5);
+        const double probability_without_disease = probability;
+        bool disease_adjusted = false;
+        if (world.disease_enabled) {
+            Row diseases = world.attribute(object, "diseases");
+            if (diseases != missing && !world.source.is_null(diseases)) {
+                Row items = world.source.field(world.resolve(diseases), "items");
+                bool pestilence = false;
+                for (uint32_t i = 0; i < world.source.nodes[items].count; ++i) {
+                    Row disease = world.source.child(items, i);
+                    if (world.source.string(disease) == "pestilence") pestilence = true;
+                }
+                if (pestilence) {
+                    probability = std::max(probability, std::min(.65, .35 *
+                        (1.0 + .35 * world.actors.hungry_steps[actor_row])));
+                    disease_adjusted = probability > probability_without_disease;
+                } else {
+                    probability *= 1.0 + std::min(4.0, .45 * world.source.nodes[items].count);
+                    disease_adjusted = probability > probability_without_disease;
+                }
+            }
+        }
 
         if (last_of_profession(world, region, actor_row,
                                world.actor_output_name(actor_row))) return false;
-        died = random.uniform() <= probability;
+        const double death_draw = random.uniform();
+        died = death_draw <= probability;
+        disease_attributed = died && disease_adjusted && death_draw > probability_without_disease;
     }
 
     if (!died) return false;
     world.actors.alive[actor_row] = false;
     world.set_attribute(object, "alive", world.source.add_boolean(false));
-    const std::string_view cause = starved ? "starvation" : "age_or_health";
+    const std::string_view cause = starved ? "starvation"
+        : disease_attributed ? "disease" : "age_or_health";
     world.set_attribute(object, "death_cause", world.source.add_text(cause));
     world.set_attribute(object, "death_recorded_turn", world.source.add_integer(int64_t(turn)));
     Row region_object = world.regions.objects[region];
