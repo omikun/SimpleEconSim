@@ -20,7 +20,11 @@ void CoreHistories::neutral_records(World& world, const ActorOrder& order, Regio
         for (auto i = world.regions.actor_offsets[row]; i < world.regions.actor_offsets[row + 1]; ++i) {
             Row actor = order.rows[i];
             if (!world.actors.alive[actor]) continue;
-            for (const auto& name : diseases[actor]) {
+            Row disease_cell = world.field(world.actors.objects[actor], "diseases");
+            if (world.source.is_null(disease_cell)) continue;
+            Row disease_items = world.source.field(world.resolve(disease_cell), "items");
+            for (uint32_t disease_index = 0; disease_index < world.source.nodes[disease_items].count; ++disease_index) {
+                std::string name(world.source.string(world.source.child(disease_items, disease_index)));
                 auto found = std::find_if(counts.begin(), counts.end(), [&](const auto& entry) { return entry.first == name; });
                 if (found == counts.end()) counts.emplace_back(name, 1);
                 else ++found->second;

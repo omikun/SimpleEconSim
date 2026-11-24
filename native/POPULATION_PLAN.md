@@ -1,110 +1,79 @@
-# Native population mechanics plan
+# Native population mechanics: plan and status
 
-This plan completes population behavior in the C++ turn loop while preserving
-the shared gameplay flag schema in `core/gameplay_schema.inc`. Each mechanism
-must have an isolated native profile and a Python comparison before it is
-included in a combined profile.
+This plan completes population behavior in the C++ turn loop against the
+Python implementation. Native and Python must use the existing shared flag
+schema in `core/gameplay_schema.inc`; no feature gets an ad hoc second switch.
+Each slice is implemented and compared in isolation before it is enabled in a
+larger profile.
 
-## Existing native population slice
+## Scope and gates
 
-`household_lifecycle` currently gates natural births, mortality, and farm
-succession. Age is derived from the current turn and birth turn. Foraging runs
-under its existing `foraging` gate. The current native
-profile only covers the native loop's explicitly wired mechanisms, so this is
-not yet complete Python population parity.
+| Mechanic | Gate | Required behavior | Current status |
+| --- | --- | --- | --- |
+| Birth, aging, mortality, death cleanup, succession | `household_lifecycle` | Eligibility, newborn state, citizenship/access, infant loss and death records; clean employment, tenure and ownership exactly once | Core birth/mortality and basic succession run natively. Remaining estate claims, wage arrears, cargo, foreign-currency debts and full Python event parity are open. |
+| Estate closeout | `household_lifecycle` | Settle cash, deposits, loans, wages, cargo and heirs atomically on death; conserve assets and liabilities | Local bank principal and basic heirs are implemented. Cross-bank tracing, foreign-currency wallets, wage claims, cargo and final reconciliation remain. |
+| Household food and wilderness life | `wilderness` plus dependencies `foraging`, `household_food`, `household_lifecycle` | Rebuild households, share/consume food, forage, record population and mortality; use bankless estate rules | Isolated adult/dependent food and forage outputs match for one seeded turn. Full-world settlement parity, checkpoint continuation and long-run parity remain. |
+| Disease exposure and mortality | `disease` | Apply onset risks in the health phase, medical treatment, disease records and mortality modifiers | Mortality modifiers for existing disease and onset risks are present. Onset is incomplete: treatment, disease genesis, pollution response and trade transmission are not ported. The current comparison is not parity. |
+| Household migration | `migration` | Resolve scheduled arrivals before local work; plan moves after trade/forex, reserve destination capacity, carry household and financial state, enforce restrictions and cooldown | No native implementation yet. Reuse the existing gate. |
+| Chain immigration | `chain_immigration` | Sponsor eligibility, schedule, household size, identity/trait inheritance, transfers, citizenship and same-turn registration | Implemented as an isolated profile; continue fixed-seed parity and conservation checks. |
+| Birth benefits | `birth_benefits` | Apply government-configured baby bonuses and parental leave in Python phase order; pause grants and balances when disabled | Implemented as an isolated profile; continue fixed-seed parity and conservation checks. |
+| Frontier claims | `frontier_claims` | Apply claims and settlement after migration according to existing rules | Existing gate and Python behavior; native population integration remains to be verified where relevant. |
 
-Implementation status: foraging has an isolated native profile and mortality
-records death cause, turn, and region. Failed water-contaminated births update
-the infant fatality history. A `population_health` profile applies the Python
-disease mortality modifiers to diseases already present on actors. Disease
-progression and parity comparisons remain outstanding.
-The shared `birth_benefits` gate now controls native and Python baby bonuses
-and parental leave. Native benefit transfers follow government policy, and
-version 3 native snapshots upgrade with their former policy-controlled benefit
-behavior enabled.
-Chain immigration now has an independent shared gate and profile. Native
-arrival records, sponsor cash and food transfers, citizenship, identity and
-trait inheritance, and same-turn actor registration are implemented.
-Company ownership now passes to the living descendant with the most cash, or
-the earliest-hired living employee. A company without a successor dissolves
-and releases its employees. Wage arrears during dissolution and the remaining
-estate debt, cargo, and heir settlement rules are still outstanding.
-Local bank loans now settle against the decedent's cash and deposits. Unpaid
-principal transfers in equal shares to living descendants, or is removed from
-bank liabilities when no heirs exist. Foreign-currency wallet repayment,
-cross-bank tracing, wage claims, cargo, and final estate reconciliation remain.
-The isolated wilderness profile rebuilds local households, shares household
-food, consumes meals, records mortality, and preserves bankless estates as
-unclaimed. Its schedule now keeps wilderness tiles out of settled processing
-even when they belong to a province. The comparison fixture seeds an adult and
-dependent on a stocked commons tile. Their tested food, hunger, energy,
-population, forage, food-production, and GDP values match Python for one turn.
-The one-turn native phase took 0.055 s and Python took 0.158 s. Full-world
-comparison remains red because settlement roster and career-event order,
-settlement work allocations, and tax-log lengths still differ. These timings
-are smoke-check data, not a parity or performance claim.
+## Implementation order
 
-## Work slices
+1. **Close the native disease slice.** Put onset in the health position of the
+   native turn, then port pestilence genesis, treatment and pollution response
+   as distinct responsibilities inside the existing `disease` gate. Keep
+   trade-route transmission under its existing `trade_epidemic_spread`
+   dependency. Compare disease lists by actor before comparing counts, and
+   report treatment payments and untreated cases separately. Do not describe
+   this slice as parity-ready until disease state, cash transfers, records and
+   mortality match on fixed-seed fixtures.
+2. **Implement household migration.** Reuse `migration`. Resolve prior
+   journeys at the world boundary, before regional turns. Plan new moves after
+   trade/forex using the Python viability rules, capacity reservations and
+   deterministic destination tie-break. Move household members together,
+   detach employment, update citizenship and wilderness access, port deposits
+   and currencies without creating or destroying value, and retain cooldown
+   and journey fields. Keep frontier claims separately gated.
+3. **Finish lifecycle and estates.** Complete wage arrears, cargo and parked
+   goods, foreign-currency balances, nonlocal bank claims and heir/government/
+   charity distribution. A death is a single transition: its roster, employer,
+   tenure, company ownership, household, bank and history effects must not be
+   repeated on later turns.
+4. **Finish wilderness and births.** Resolve remaining Python differences in
+   access/customary rights, newborn setup, census and history samples, and
+   bankless estates. Preserve the existing dependency set rather than adding
+   another wilderness-only lifecycle flag.
+5. **Harden immigration and benefits.** Compare turn schedules, event order,
+   cash and food transfers, identity fields, citizenship, leave counters and
+   same-turn actor-column registration in both enabled and disabled modes.
+6. **Run combined population verification.** Exercise the complete population
+   profile for 100 turns and checkpoint/resume it. Track average and p95 turn
+   time, marking whether causal recording is enabled; retain the target of
+   less than 0.5 seconds per turn where feasible.
 
-1. **Finish births, deaths, and records.** Match Python eligibility, newborn
-   initialization, citizenship and customary access, failed-birth food costs,
-   infant fatality accounting, death causes, and exactly-once death records.
-   Keep death cleanup within `household_lifecycle`, including employment,
-   tenure access, farm succession, and graph roster synchronization.
-2. **Complete estates after mortality.** Port company succession, wage claims,
-   loan and other debt settlement, parked goods and route cargo, then heir,
-   government, or charity distribution. Cover bankless regions and heirs whose
-   runtime actor columns have not yet been appended. Keep these effects atomic
-   with the death transition and conserve all assets and liabilities.
-3. **Gate chain immigration.** Add `chain_immigration` to the shared schema.
-   Port sponsor eligibility, interval, count, trait inheritance, asset
-   transfers, citizenship, and same-turn registration. Disabled immigration
-   pauses the intake clock and does not create residents.
-4. **Gate birth benefits.** Add `birth_benefits` to the shared schema. Port
-   baby bonuses and parental leave grants and payments in Python phase order.
-   Preserve government policy as the source of eligibility and amounts. When
-   disabled, do not start new leave or advance existing leave balances.
-5. **Complete wilderness residents.** Implemented under the existing
-   `wilderness` profile and its `foraging`, `household_food`, and
-   `household_lifecycle` dependencies. The seeded wilderness household matches
-   on the population and food outputs listed above. Settlement mismatches in
-   the same whole-world run and checkpoint verification remain.
-6. **Gate household migration.** Port `meso/migration.py` under the existing
-   `migration` flag. Plan journeys after trade and forex, reserve destination
-   capacity, and apply arrivals before local work on the next turn. Preserve
-   IDs, household membership, employment, citizenship, bank portability,
-   currency balances, movement restrictions, wilderness transitions, and
-   journey cooldown. Keep frontier claims under `frontier_claims`.
-7. **Integrate disease with mortality.** Add active-disease mortality
-   modifiers and attribution to native mortality under `disease`, after
-   verifying identical infection states. Port disease progression separately
-   in Python phase order. Keep trade transmission controlled by its existing
-   `trade_epidemic_spread` dependency on `disease`.
+## Phase ordering
 
-## Flag and profile rules
-
-All switches and dependencies belong in the existing shared schema and
-`core/world_config.py`. Increment the schema version when adding switches and
-define an explicit upgrade rule for saved native snapshots. The exporter,
-profile validator, and native flag validation must agree on each isolated
-profile. A feature only enters a combined profile after its isolated parity
-comparison passes.
-
-The two proposed new flags are `chain_immigration` and `birth_benefits`.
-Natural births and registered resident mortality remain under
-`household_lifecycle`. Migration, wilderness, disease, and frontier claims
-reuse their existing flags. Avoid adding a second gate for estate settlement,
-which must follow a death when lifecycle is enabled.
+- Scheduled migration arrivals happen at the world boundary before regional
+  work. New departures are planned after trade and foreign-exchange settlement
+  and arrive next turn.
+- Disease progression belongs after local society/environment effects and
+  before closeout aid, meals and mortality that follow it in the Python turn.
+- Births, deaths and estate settlement remain an atomic lifecycle transition.
+- Immigration and benefits remain at their existing Python-equivalent points
+  and must register new actors before later phases read actor columns.
 
 ## Verification and completion criteria
 
-- For each slice, compare fixed-seed Python and native runs with the mechanism
-  enabled and disabled. Compare actor IDs and per-turn events before aggregate
-  totals.
-- Reconcile every regional census against births, deaths, immigration, and
-  migration. Internal migration must conserve world population.
-- Reconcile cash, deposits, debt, inventory, and citizenship across birth,
-  death, estate, and migration transitions.
-- Run a 100-turn combined population profile and a checkpoint continuation.
-- Report average and p95 turn duration and label whether full causal recording
-  was enabled. Retain the existing target of less than 0.5 seconds per turn.
+- For every slice, compare fixed-seed Python and native runs with the feature
+  enabled and disabled. Start with actor IDs, household membership and ordered
+  transition events, then compare fields and aggregate totals.
+- Regional population must reconcile as opening residents + births + arrivals
+  - deaths - departures. World population must conserve across internal moves.
+- Cash, deposits, debt, inventory, food, citizenship and bank liabilities must
+  reconcile across birth, death, immigration and migration transitions.
+- Keep the full combined profile gated until isolated comparisons pass; list
+  all outstanding mismatches in the report rather than masking them.
+- Run the 100-turn combined profile and checkpoint continuation after all
+  slices pass. Report average/p95 turn duration and the recording mode.
