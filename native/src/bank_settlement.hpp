@@ -34,6 +34,8 @@ public:
     double loan_principal(Row borrower) const;
     double repay_loans(World& world, Row bank, Row borrower, double* interest_paid = nullptr,
                        Row region = missing, uint64_t turn = 0);
+    double settle_estate_debt(World& world, Row local_bank, Row borrower,
+                              const std::vector<Row>& heirs, Row region, uint64_t turn);
     double service_public_debt(World& world, Row bank, Row borrower, Row region, uint64_t turn);
 private:
     struct Deposit { Row account, object, value_cell; uint64_t actor_id; double balance; bool dirty = false; };

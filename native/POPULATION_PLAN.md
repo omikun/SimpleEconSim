@@ -29,6 +29,10 @@ Company ownership now passes to the living descendant with the most cash, or
 the earliest-hired living employee. A company without a successor dissolves
 and releases its employees. Wage arrears during dissolution and the remaining
 estate debt, cargo, and heir settlement rules are still outstanding.
+Local bank loans now settle against the decedent's cash and deposits. Unpaid
+principal transfers in equal shares to living descendants, or is removed from
+bank liabilities when no heirs exist. Foreign-currency wallet repayment,
+cross-bank tracing, wage claims, cargo, and final estate reconciliation remain.
 
 ## Work slices
 

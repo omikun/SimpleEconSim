@@ -101,6 +101,10 @@ Native mortality also transfers a deceased resident's company to the richest
 living descendant, then to its earliest-hired living employee, or dissolves it
 when neither exists. Full debt, wage-claim, cargo, and estate parity remains
 under development.
+Estate settlement pays local bank debt from cash and deposits, transfers
+remaining principal to living descendants, or removes it from bank liabilities
+when no heirs exist. Foreign-currency wallet repayments and the remaining
+estate flows are still outstanding.
 
 The `native_preview` profile combines every gameplay gate currently wired into
 the integrated C++ turn loop: local markets, regional trade, forex, production,
