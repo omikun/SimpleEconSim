@@ -2,6 +2,7 @@
 #include <algorithm>
 #include <cmath>
 #include <deque>
+#include <limits>
 
 namespace coc {
 namespace {
@@ -72,6 +73,62 @@ double settle_estate(World& world, BankSettlement& banks, InstitutionFood& insti
                 heirs.push_back({missing, person});
         }
         append_descendants(person);
+    }
+
+    const Row company_row = world.actors.company_owner_slots[actor_row];
+    if (company_row != missing && company_row < world.actors.objects.size()) {
+        Row company = world.actors.objects[company_row];
+        Row successor = missing;
+        double greatest_cash = -std::numeric_limits<double>::infinity();
+        for (const auto& heir : heirs) {
+            const double cash = heir.actor == missing ? number(world, heir.person, "cash")
+                                                        : world.actors.cash[heir.actor];
+            if (successor == missing || cash > greatest_cash) {
+                successor = heir.person;
+                greatest_cash = cash;
+            }
+        }
+        if (successor == missing && world.actors.alive[company_row]
+                && world.has_actor_role(company_row, CorporationRole)) {
+            double earliest_hire = std::numeric_limits<double>::infinity();
+            for (Row employee = 0; employee < world.actors.objects.size(); ++employee) {
+                if (!world.actors.alive[employee] || world.employer_slot(world.actors.objects[employee]) != company_row)
+                    continue;
+                const double hired_at = number(world, world.actors.objects[employee], "hired_at", earliest_hire);
+                if (successor == missing || hired_at < earliest_hire) {
+                    successor = world.actors.objects[employee];
+                    earliest_hire = hired_at;
+                }
+            }
+        }
+        world.set_attribute(deceased, "company_owned", source.add_null());
+        world.actors.company_owned[actor_row] = 0;
+        world.actors.company_owner_slots[actor_row] = missing;
+        world.actors.actor_state_dirty[actor_row] = 1;
+        if (successor != missing) {
+            Row successor_row = world.actor_row(successor);
+            world.set_attribute(company, "owner", world.reference(successor));
+            world.set_attribute(successor, "company_owned", world.reference(company));
+            if (successor_row != missing) {
+                world.actors.company_owned[successor_row] = 1;
+                world.actors.company_owner_slots[successor_row] = company_row;
+                world.actors.actor_state_dirty[successor_row] = 1;
+            }
+        } else if (world.actors.alive[company_row]
+                && world.has_actor_role(company_row, CorporationRole)) {
+            const Row employee_begin = world.actors.employee_offsets[company_row];
+            const Row employee_end = world.actors.employee_offsets[company_row + 1];
+            for (Row i = employee_begin; i < employee_end; ++i) {
+                Row employee = world.actors.employee_rows[i];
+                world.set_attribute(world.actors.objects[employee], "employer", source.add_null());
+                world.actors.employers[employee] = missing;
+            }
+            world.actors.employee_index_dirty = true;
+            world.set_attribute(company, "owner", source.add_null());
+            world.set_attribute(company, "is_corporation", source.add_boolean(false));
+            world.actors.role_flags[company_row] &= ~uint8_t(CorporationRole);
+            world.actors.actor_state_dirty[company_row] = 1;
+        }
     }
 
     double estate_cash = std::max(0.0, world.actors.cash[actor_row]);
