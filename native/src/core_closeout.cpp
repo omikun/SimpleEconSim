@@ -35,8 +35,10 @@ CoreCloseout::CoreCloseout(World& world, const TurnSchedule& schedule) {
     for (uint32_t object_index = 0; object_index < source.nodes[objects].count; ++object_index) {
         Row object = world.resolve(source.child(objects, object_index));
         if (government_by_object.find(object) != government_by_object.end()) continue;
-        Row income_log = world.field(object, "income_log");
-        Row pending = world.field(object, "_income_pending");
+        Row fields = source.find(object, "fields");
+        if (fields == missing) continue;
+        Row income_log = source.find(fields, "income_log");
+        Row pending = source.find(fields, "_income_pending");
         if (income_log == missing || pending == missing) continue;
         Government government{};
         government.object = object;
