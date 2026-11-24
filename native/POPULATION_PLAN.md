@@ -13,7 +13,7 @@ larger profile.
 | Birth, aging, mortality, death cleanup, succession | `household_lifecycle` | Eligibility, newborn state, citizenship/access, infant loss and death records; clean employment, tenure and ownership exactly once | Core birth/mortality and basic succession run natively. Remaining estate claims, wage arrears, cargo, foreign-currency debts and full Python event parity are open. |
 | Estate closeout | `household_lifecycle` | Settle cash, deposits, loans, wages, cargo and heirs atomically on death; conserve assets and liabilities | Local bank principal and basic heirs are implemented. Cross-bank tracing, foreign-currency wallets, wage claims, cargo and final reconciliation remain. |
 | Household food and wilderness life | `wilderness` plus dependencies `foraging`, `household_food`, `household_lifecycle` | Rebuild households, share/consume food, forage, record population and mortality; use bankless estate rules | Isolated adult/dependent food and forage outputs match for one seeded turn. Full-world settlement parity, checkpoint continuation and long-run parity remain. |
-| Disease exposure and mortality | `disease` | Apply onset risks in the health phase, medical treatment, disease records and mortality modifiers | Native onset, famine-triggered pestilence genesis, private/public treatment transfers, cure/untreated health effects, case and spending histories, and mortality modifiers are present. Pollution health response and route transmission are still missing. Fixed-seed comparison remains red: two regional incidence snapshots differ, which changes spending, and unrelated cash/roster/event mismatches remain. |
+| Disease exposure and mortality | `disease` | Apply onset risks in the health phase, medical treatment, disease records and mortality modifiers | Native onset, famine-triggered pestilence genesis, private/public treatment transfers, cure/untreated health effects, case and spending histories, pollution illness assessment/work restrictions, and mortality modifiers are present. Trade-route transmission is still missing. Fixed-seed comparison remains red: two regional incidence snapshots differ, which changes spending, and unrelated cash/roster/event mismatches remain. |
 | Household migration | `migration` | Resolve scheduled arrivals before local work; plan moves after trade/forex, reserve destination capacity, carry household and financial state, enforce restrictions and cooldown | No native implementation yet. Reuse the existing gate. |
 | Chain immigration | `chain_immigration` | Sponsor eligibility, schedule, household size, identity/trait inheritance, transfers, citizenship and same-turn registration | Implemented as an isolated profile; continue fixed-seed parity and conservation checks. |
 | Birth benefits | `birth_benefits` | Apply government-configured baby bonuses and parental leave in Python phase order; pause grants and balances when disabled | Implemented as an isolated profile; continue fixed-seed parity and conservation checks. |
@@ -22,9 +22,8 @@ larger profile.
 ## Implementation order
 
 1. **Close the native disease slice.** Put onset and famine-triggered
-   pestilence genesis in the health position of the native turn (done), then
-   port the remaining pollution response under `disease`. Keep route
-   transmission under its existing
+   pestilence genesis and pollution illness assessment in the health position
+   of the native turn (done). Keep route transmission under its existing
    `trade_epidemic_spread` dependency. Compare disease lists by actor before
    aggregate counts, and report treatment payments and untreated cases
    separately. Do not describe this slice as parity-ready until disease state,

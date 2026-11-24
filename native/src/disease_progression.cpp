@@ -4,7 +4,10 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <stdexcept>
 #include <string_view>
+#include <unordered_set>
+#include <vector>
 
 namespace coc {
 namespace {
@@ -53,6 +56,94 @@ bool has_technology(World& world, Row region, std::string_view wanted) {
 }
 bool test_risk(Random& random, double risk, double cap) {
     return random.uniform() < std::min(cap, risk);
+}
+void assess_pollution_health(World& world, Row region, uint64_t turn) {
+    const Row tile = world.regions.objects[region];
+    const double petition = number(world, tile, "pollution_petition_rate", .05);
+    const double revolt = number(world, tile, "pollution_revolt_rate", .20);
+    if (!(0 < petition && petition < revolt && revolt <= 1))
+        throw std::runtime_error("Invalid pollution health thresholds");
+    uint64_t residents = 0, affected = 0;
+    std::array<uint64_t, 3> disease_counts{};
+    std::vector<uint64_t> participant_ids;
+    std::unordered_set<uint64_t> blocked;
+    constexpr std::array<std::string_view, 3> pollution_diseases = {
+        "respiratory", "waterborne", "chemical"};
+    for (Row position = world.regions.actor_offsets[region];
+         position < world.regions.actor_offsets[region + 1]; ++position) {
+        Row actor = world.regions.actor_roster[position];
+        if (!world.actors.alive[actor] || world.has_actor_role(actor, CorporationRole)
+                || world.has_actor_role(actor, GovernmentRole) || world.actors.military[actor]) continue;
+        ++residents;
+        Row person = world.actors.objects[actor];
+        Row disease_cell = world.field(person, "diseases");
+        if (disease_cell == missing || world.source.is_null(disease_cell)) continue;
+        Row items = world.source.field(world.resolve(disease_cell), "items");
+        bool person_affected = false;
+        for (uint32_t i = 0; i < world.source.nodes[items].count; ++i) {
+            const auto name = world.source.string(world.source.child(items, i));
+            auto found = std::find(pollution_diseases.begin(), pollution_diseases.end(), name);
+            if (found == pollution_diseases.end()) continue;
+            person_affected = true;
+            ++disease_counts[size_t(found - pollution_diseases.begin())];
+        }
+        affected += person_affected;
+        if (person_affected) blocked.insert(world.actors.ids[actor]);
+    }
+    const double rate = double(affected) / std::max<uint64_t>(1, residents);
+    const std::string_view stage = rate >= revolt ? "revolt" : rate >= petition ? "petition" : "quiet";
+    Row old_state = world.attribute(tile, "pollution_health_state");
+    Row old_stage = old_state == missing || world.source.is_null(old_state)
+        ? missing : world.dictionary(old_state, "stage");
+    const std::string_view previous = old_stage == missing ? std::string_view("quiet")
+        : world.source.string(old_stage);
+    if (stage == "revolt") {
+        for (Row position = world.regions.actor_offsets[region];
+             position < world.regions.actor_offsets[region + 1]; ++position) {
+            Row actor = world.regions.actor_roster[position];
+            if (!world.actors.alive[actor] || world.has_actor_role(actor, CorporationRole)
+                    || world.has_actor_role(actor, GovernmentRole) || world.actors.military[actor]
+                    || world.has_actor_role(actor, TraderRole) || !blocked.count(world.actors.ids[actor])) continue;
+            const double born = world.actors.birth_round[actor];
+            const double age = born < 0 ? double(turn) - born
+                : (world.actors.founding_age_offset[actor] > 0
+                    ? world.actors.founding_age_offset[actor] : 22) + std::max(0.0, double(turn) - born);
+            if (age >= 14) participant_ids.push_back(world.actors.ids[actor]);
+        }
+    }
+    blocked.clear();
+    for (uint64_t id : participant_ids) blocked.insert(id);
+    world.regions.pollution_revolt_ids[region] = blocked;
+    Row ids = world.new_list({});
+    Row id_items = world.source.field(world.resolve(ids), "items");
+    for (uint64_t id : participant_ids)
+        world.source.append_child(id_items, world.source.add_integer(int64_t(id)));
+    Row disease_summary = world.new_dictionary();
+    for (size_t i = 0; i < pollution_diseases.size(); ++i) if (disease_counts[i])
+        world.dictionary_put(disease_summary, pollution_diseases[i],
+                             world.source.add_integer(int64_t(disease_counts[i])));
+    Row state = world.new_dictionary();
+    world.dictionary_put(state, "turn", world.source.add_integer(int64_t(turn)));
+    world.dictionary_put(state, "stage", world.source.add_text(stage));
+    world.dictionary_put(state, "rate", world.source.add_number(rate));
+    world.dictionary_put(state, "resident_count", world.source.add_integer(int64_t(residents)));
+    world.dictionary_put(state, "affected_count", world.source.add_integer(int64_t(affected)));
+    world.dictionary_put(state, "disease_counts", disease_summary);
+    world.dictionary_put(state, "petition_threshold", world.source.add_number(petition));
+    world.dictionary_put(state, "revolt_threshold", world.source.add_number(revolt));
+    world.dictionary_put(state, "revolt_participant_ids", ids);
+    world.set_attribute(tile, "pollution_health_state", state);
+    world.set_attribute(tile, "pollution_revolt_ids", ids);
+    const double last_petition = number(world, tile, "pollution_petition_turn", -5);
+    if (stage != previous || (stage != "quiet" && double(turn) - last_petition >= 5))
+        world.set_attribute(tile, "pollution_petition_turn", world.source.add_integer(int64_t(turn)));
+    for (Row position = world.regions.actor_offsets[region];
+         position < world.regions.actor_offsets[region + 1]; ++position) {
+        Row actor = world.regions.actor_roster[position];
+        world.actors.work_withheld[actor] = world.flag(world.actors.objects[actor], "is_striking")
+            || world.flag(world.actors.objects[actor], "in_revolt")
+            || blocked.count(world.actors.ids[actor]);
+    }
 }
 }
 
@@ -326,6 +417,7 @@ void DiseaseProgression::step_region(World& world, Random& random, Funds& funds,
         if (has_disease(world, items, "pestilence")) ++pestilence_cases;
     }
     world.set_attribute(tile, "active_pestilence_count", world.source.add_integer(int64_t(pestilence_cases)));
+    assess_pollution_health(world, region, turn);
     histories.set_disease_summary(world, region, cases, private_spending, public_spending, untreated);
 }
 }
