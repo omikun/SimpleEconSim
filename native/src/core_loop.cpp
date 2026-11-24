@@ -153,7 +153,8 @@ CoreLoop::CoreLoop(World& state, bool market_preview) : world(state), random(wor
     if (world.forex_enabled) forex_cycle = std::make_unique<ForexCycle>(world, order);
     for (uint8_t wilderness : world.regions.wilderness) settled.push_back(!wilderness);
     for (const auto& group : schedule.groups) if (group.provincial)
-        for (Row region : group.regions) settled[region] = true;
+        for (Row region : group.regions)
+            if (!world.regions.wilderness[region]) settled[region] = true;
     for (Row actor : world.actors.objects) update_multiplier.push_back(world.flag(actor, "alive") && !world.flag(actor, "is_corporation"));
     group_members.reserve(world.actors.ids.size());
 }
@@ -222,7 +223,7 @@ void CoreLoop::step(RecordWriter& evidence) {
                         if (const Meal* meal = nutrition.consume_person(world, actor, turn))
                             evidence << "{\"turn\":" << turn << ",\"kind\":\"meal\",\"actor_id\":"
                                      << meal->actor_id << ",\"eaten\":" << meal->eaten
-                                     << ",\"deficit_after\":" << meal->deficit_after << "}\\n";
+                                     << ",\"deficit_after\":" << meal->deficit_after << "}\n";
                     }
                     if (household_lifecycle_enabled) {
                         const double capacity = world.regions.max_agents_present[region]
@@ -240,7 +241,7 @@ void CoreLoop::step(RecordWriter& evidence) {
                                 histories.record_death(region, starved);
                                 closeout.record_inheritance(region, inheritance_income);
                                 evidence << "{\"turn\":" << turn << ",\"kind\":\"death\",\"actor_id\":"
-                                         << world.actors.ids[actor] << "}\\n";
+                                         << world.actors.ids[actor] << "}\n";
                             }
                         }
                     }

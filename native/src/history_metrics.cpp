@@ -69,9 +69,36 @@ void CoreHistories::set_food_purchased(World& world, Row row, int64_t units) {
     world.source.set_integer(world.source.child(history, world.source.nodes[history].count - 1), units);
 }
 void CoreHistories::set_food_foraged(World& world, Row row, double units) {
-    Row history = regions.at(row).source_counters[0];
+    auto& region = regions.at(row);
+    Row history = region.source_counters[0];
     if (!world.source.nodes[history].count) throw std::runtime_error("Missing food foraged history sample");
     world.source.set_number(world.source.child(history, world.source.nodes[history].count - 1), units);
+    if (!world.wilderness_enabled || !world.regions.wilderness[row]) return;
+
+    const double price = world.source.numeric(world.dictionary(
+        world.region_recipe(row, food), "price"));
+    const double nominal_output = units * price;
+    for (const auto& good : region.goods) if (good.id == food) {
+        auto set_last = [&](Row items, double value) {
+            if (items != missing && world.source.nodes[items].count)
+                world.source.set_number(world.source.child(items, world.source.nodes[items].count - 1), value);
+        };
+        set_last(good.production, units);
+        set_last(good.gdp, nominal_output);
+    }
+    if (region.gdp != missing && world.source.nodes[region.gdp].count)
+        world.source.set_number(world.source.child(region.gdp, world.source.nodes[region.gdp].count - 1), nominal_output);
+
+    uint64_t residents = 0;
+    for (Row position = world.regions.actor_offsets[row];
+         position < world.regions.actor_offsets[row + 1]; ++position)
+        residents += world.actors.alive[world.regions.actor_roster[position]];
+    if (world.source.nodes[region.forage].count) {
+        Row record = world.source.child(region.forage, world.source.nodes[region.forage].count - 1);
+        Row tuple = world.source.field(record, "tuple");
+        world.source.set_number(world.source.child(tuple, 1), units);
+        world.source.set_integer(world.source.child(tuple, 2), int64_t(residents));
+    }
 }
 void CoreHistories::begin_region(World& world, const BankSettlement& banks, const ActorOrder& order, Row row) {
     auto& region = regions[row];
@@ -170,7 +197,11 @@ void CoreHistories::sample_goods(World& world, Nutrition& nutrition, const Actor
             if (!governing && newborn.output != good.id)
                 per_capita.add(world.source.numeric(world.source.child(inventory_items, good.id)));
         }
-        if (!region.active && good.id == food) population = end - begin;
+        if (!region.active && good.id == food) {
+            population = 0;
+            for (auto position = begin; position < end; ++position)
+                population += world.actors.alive[order.rows[position]];
+        }
         append(world, good.population, population, false);
         append(world, good.hungry, hungry, false);
         append(world, good.cash, trading ? trader_cash.value() : cash);
@@ -194,6 +225,8 @@ void CoreHistories::sample(World& world, Nutrition& nutrition, BankSettlement& b
                            const ActorOrder& order, const Opening& opening, SocialStatus& social, Row row, uint64_t turn) {
     auto& region = regions.at(row);
     auto begin = world.regions.actor_offsets[row], end = world.regions.actor_offsets[row + 1];
+    const bool resident_history = region.active ||
+        (world.wilderness_enabled && world.regions.wilderness[row]);
     for (const auto& constant : region.constants) append(world, constant.items, constant.value, constant.floating);
     sample_goods(world, nutrition, order, region, row, turn);
     uint64_t population = 0;
@@ -208,10 +241,10 @@ void CoreHistories::sample(World& world, Nutrition& nutrition, BankSettlement& b
     region.surplus_this_turn = 0;
     region.variable_capital_this_turn = 0;
     append(world, region.shifts, region.average_shift);
-    append(world, region.dead_population, region.active ? region.deaths_this_turn : 0, false);
+    append(world, region.dead_population, resident_history ? region.deaths_this_turn : 0, false);
     region.cumulative_starved_deaths += region.starved_deaths_this_turn;
     append(world, region.dead_starved_population,
-           region.active ? region.cumulative_starved_deaths : 0, false);
+           resident_history ? region.cumulative_starved_deaths : 0, false);
     region.deaths_this_turn = 0;
     region.starved_deaths_this_turn = 0;
     double equity = region.active ? banks.equity(region.bank) : 0;

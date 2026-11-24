@@ -234,8 +234,10 @@ sales, paid prices and journal totals. The command writes the report and returns
 a failure status when the comparison finds a mismatch.
 Use `scripts/compare_native_core.py --wilderness` to isolate wilderness
 foraging, household food sharing, meals, and mortality. The comparison fixture
-also seeds wilderness residents with food and energy reserves so the lifecycle
-path is exercised.
+seeds an adult and dependent on a stocked commons tile so household sharing,
+meals, foraging, and the lifecycle path are exercised. Wilderness tiles remain
+in the inactive dynamics path when they are province members unless this
+profile enables wilderness behavior.
 
 `CoreLoop::step` owns the clock, persistent columns, shared cash registry, RNG
 streams, provincial schedule and mechanism state. It runs the always-on opening

@@ -29,7 +29,7 @@ def main():
         'pair_orders': server.pair_orders,
         'nation_history': server._nation_history}
     if args.profile in ('isolate:household_lifecycle', 'population_health', 'population_benefits',
-                        'population_immigration'):
+                        'population_immigration', 'isolate:wilderness'):
         from agent import Agent, _agentid_counter
         counter = _agentid_counter[0]
         template = Agent(0)

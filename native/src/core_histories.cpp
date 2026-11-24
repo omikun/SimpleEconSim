@@ -33,7 +33,8 @@ CoreHistories::CoreHistories(World& world, const TurnSchedule& schedule) {
     std::vector<uint8_t> active;
     for (uint8_t wilderness : world.regions.wilderness) active.push_back(!wilderness);
     for (const auto& group : schedule.groups) if (group.provincial)
-        for (Row row : group.regions) active[row] = true;
+        for (Row row : group.regions)
+            if (!world.regions.wilderness[row]) active[row] = true;
     auto commodity = [&](std::string_view name) -> uint32_t {
         Row id = world.commodity_id(name);
         if (id == missing) throw std::runtime_error("Unknown history commodity");
