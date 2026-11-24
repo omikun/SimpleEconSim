@@ -239,6 +239,22 @@ bool Mortality::attempt(Row region, Row actor_row, uint64_t turn,
     if (!died) return false;
     world.actors.alive[actor_row] = false;
     world.set_attribute(object, "alive", world.source.add_boolean(false));
+    const std::string_view cause = starved ? "starvation" : "age_or_health";
+    world.set_attribute(object, "death_cause", world.source.add_text(cause));
+    world.set_attribute(object, "death_recorded_turn", world.source.add_integer(int64_t(turn)));
+    Row region_object = world.regions.objects[region];
+    Row region_name = world.attribute(region_object, "name");
+    if (region_name != missing && !world.source.is_null(region_name))
+        world.set_attribute(object, "death_region", world.source.add_text(world.source.string(region_name)));
+    Row cause_counts = world.attribute(region_object, "deaths_by_cause_this_turn");
+    if (cause_counts == missing || world.source.is_null(cause_counts)) {
+        cause_counts = world.new_dictionary();
+        world.set_attribute(region_object, "deaths_by_cause_this_turn", cause_counts);
+    }
+    Row previous_count = world.dictionary_find(cause_counts, cause);
+    const int64_t count = previous_count == missing ? 1 : world.source.integer(previous_count) + 1;
+    world.dictionary_put(cause_counts, cause, world.source.add_integer(count));
+    world.actor_roster_dirty = true;
     if (starved) {
         world.set_attribute(object, "died_of_starvation", world.source.add_boolean(true));
         if (died_of_starvation) *died_of_starvation = true;
