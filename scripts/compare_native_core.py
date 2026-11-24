@@ -241,7 +241,7 @@ def seed_migration_credit_outlook(region, turn):
             'sale_buyer_id': sale_buyer.id}
 
 
-def seed_birth_benefits(regions, turn):
+def seed_birth_benefits(regions, turn, benefits_enabled=True):
     """Force one resident birth plus a leave payment in the benefits profile."""
     from labor_choice import career_lifecycle_age
     from goods import Goods
@@ -279,6 +279,7 @@ def seed_birth_benefits(regions, turn):
     return {'region': region.name, 'parent_id': parent.id,
             'beneficiary_id': parent.id, 'seeded_leave_turns': 2,
             'fertility_government': fertility_government.name,
+            'benefits_enabled': benefits_enabled,
             'bonus': government.baby_bonus_amount,
             'leave_per_turn': government.parental_leave_amount_per_turn}
 
@@ -317,6 +318,8 @@ def main():
                                 help='Run disease, household lifecycle and trade-route disease transmission.')
     native_profile.add_argument('--population-benefits', action='store_true',
                                 help='Run household lifecycle with baby bonuses and parental leave enabled.')
+    native_profile.add_argument('--population-benefits-off', action='store_true',
+                                help='Force a birth while keeping the birth-benefit gate disabled.')
     native_profile.add_argument('--population-immigration', action='store_true',
                                 help='Run household lifecycle with chain immigration enabled.')
     native_profile.add_argument('--chain-immigration', action='store_true',
@@ -352,6 +355,7 @@ def main():
                'population_health_trade' if args.population_health_trade else
                'population_health' if args.population_health else
                'population_benefits' if args.population_benefits else
+               'isolate:household_lifecycle' if args.population_benefits_off else
                'population_immigration' if args.population_immigration else
                'isolate:chain_immigration' if args.chain_immigration else
                'isolate:migration' if args.migration or args.migration_planning else
@@ -365,7 +369,7 @@ def main():
     production_enabled = args.production or args.production_population or args.native_preview
     lifecycle_enabled = (args.household_lifecycle or args.production_population or args.population_health
                          or args.population_health_trade
-                         or args.population_benefits or args.native_preview)
+                         or args.population_benefits or args.population_benefits_off or args.native_preview)
     lifecycle_enabled = lifecycle_enabled or args.population_immigration or args.wilderness
     market_enabled = profile in ('isolate:local_market', 'market_trade', 'native_preview')
     server = SimServer(seed=args.seed, terrain_seed=args.seed, nation_seed=args.seed,
@@ -390,8 +394,9 @@ def main():
                     person.calorie_deficit_kcal = 0.0
                     person.hungry_steps = 0.0
     birth_benefits_fixture = None
-    if args.population_benefits:
-        birth_benefits_fixture = seed_birth_benefits(server.tiles, server.turn)
+    if args.population_benefits or args.population_benefits_off:
+        birth_benefits_fixture = seed_birth_benefits(
+            server.tiles, server.turn, benefits_enabled=args.population_benefits)
     if args.chain_immigration:
         from labor_choice import career_lifecycle_age
         tile = next(tile for tile in server.tiles if not tile.wilderness and tile.gov
