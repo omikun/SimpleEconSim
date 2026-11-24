@@ -14,7 +14,7 @@ def main():
                                               'population_health_trade',
                                               'isolate:chain_immigration',
                                               'population_benefits', 'population_immigration',
-                                              'isolate:wilderness'), default='core')
+                                              'isolate:wilderness', 'isolate:migration'), default='core')
     parser.add_argument('--output', type=Path, required=True)
     args = parser.parse_args()
     from sim_server.sim_server import SimServer
