@@ -1,6 +1,7 @@
 #include "reproduction.hpp"
 #include <algorithm>
 #include <cmath>
+#include <cstdlib>
 #include <limits>
 #include <stdexcept>
 
@@ -498,7 +499,19 @@ size_t Reproduction::spawn_immigrants(Row region, uint64_t turn, ActorOrder& ord
         ? missing : list_items(world, citizens);
     size_t created = 0;
     for (uint64_t i = 0; i < immigrant_count; ++i) {
+        const bool rng_audit = std::getenv("COC_RNG_AUDIT") != nullptr;
+        const uint64_t before = rng_audit ? random.state_signature() : 0;
         const Row parent_row = eligible[random.below(eligible.size())];
+        if (rng_audit) {
+            evidence << "{\"turn\":" << turn << ",\"kind\":\"immigration_choice_audit\",\"eligible\":[";
+            for (size_t j = 0; j < eligible.size(); ++j) {
+                if (j) evidence << ',';
+                evidence << world.actors.ids[eligible[j]];
+            }
+            evidence << "],\"parent_id\":" << world.actors.ids[parent_row]
+                     << ",\"state_before\":\"" << before
+                     << "\",\"state_after\":\"" << random.state_signature() << "\"}\n";
+        }
         Row parent = world.actors.objects[parent_row];
         Row immigrant = world.resolve(world.clone_instance(template_agent));
         const uint64_t id = next_id++;
@@ -513,7 +526,11 @@ size_t Reproduction::spawn_immigrants(Row region, uint64_t turn, ActorOrder& ord
         const Row output_id = world.actors.outputs[parent_row];
         world.set_attribute(immigrant, "output", output_id == missing
             ? world.source.add_null() : world.commodity_value(output_id));
-        world.set_attribute(immigrant, "last_career_switch", world.source.add_integer(int64_t(turn)));
+        const std::string_view livelihood = world.actor_output_name(parent_row);
+        world.set_attribute(immigrant, "primary_livelihood",
+            output_id == missing || livelihood == "none" || livelihood == "gov"
+                ? world.source.add_null() : world.commodity_value(output_id));
+        world.set_attribute(immigrant, "livelihood_started_turn", world.source.add_integer(int64_t(turn)));
         for (auto field : {"origin_nation", "home_currency"}) {
             Row value = world.attribute(parent, field);
             world.set_attribute(immigrant, field,
@@ -550,7 +567,10 @@ size_t Reproduction::spawn_immigrants(Row region, uint64_t turn, ActorOrder& ord
         if (citizen_items != missing) world.source.append_child(citizen_items, world.source.add_integer(int64_t(id)));
         world.source.append_child(region_agents, world.reference(immigrant));
         const Row immigrant_ref = world.reference(immigrant);
-        order.record_birth(world, parent_row, immigrant_ref);
+        // Chain immigrants are appended to region.agents by Python before its
+        // same-turn shuffle; they are not inserted beside their sponsor like
+        // newborns are.
+        order.record_appended(world, region, immigrant_ref);
         world.actors.actor_state_dirty[parent_row] = 1;
         if (id_counter != missing) world.source.set_integer(id_counter, int64_t(next_id));
         evidence << "{\"turn\":" << turn << ",\"kind\":\"chain_immigration\",\"actor_id\":"

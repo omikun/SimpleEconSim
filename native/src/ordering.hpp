@@ -15,11 +15,13 @@ public:
     std::vector<Row> rebuild_roster_from_births(World& world);
     void shuffle_region(const World& world, Row region, Random& random);
     void record_birth(World& world, Row parent, Row newborn_reference);
+    void record_appended(World& world, Row region, Row actor_reference);
     std::vector<Row> pending_births(const World& world, Row region) const;
     void save(World& world) const;
 private:
     std::vector<Row> references;
     std::vector<Row> position_by_actor;
     std::vector<std::vector<Row>> births_by_parent;
+    std::vector<std::vector<Row>> appended_by_region;
 };
 }

@@ -490,8 +490,10 @@ def main():
         parser.exit(native.returncode, native.stderr)
     started = time.perf_counter()
     python_shuffle_audit = []
+    python_immigration_audit = []
     if args.rng_audit:
         original_shuffle = random.shuffle
+        original_choice = random.choice
 
         def rng_signature():
             state = random.getstate()[1]
@@ -513,13 +515,28 @@ def main():
                     'region': getattr(items[0], 'region', None), 'count': len(items),
                     'state_before': before, 'state_after': rng_signature()})
 
+        def audited_choice(items):
+            caller = inspect.currentframe().f_back
+            track = caller.f_code.co_name == 'spawn_immigrants'
+            before = rng_signature() if track else None
+            selected = original_choice(items)
+            if track:
+                python_immigration_audit.append({
+                    'eligible': [actor.id for actor in items],
+                    'parent_id': selected.id,
+                    'state_before': before,
+                    'state_after': rng_signature()})
+            return selected
+
         random.shuffle = audited_shuffle
+        random.choice = audited_choice
     try:
         for _ in range(args.turns):
             server.step()
     finally:
         if args.rng_audit:
             random.shuffle = original_shuffle
+            random.choice = original_choice
     python_seconds = time.perf_counter() - started
     expected_state = state_at(args.turns)
     write_snapshot(args.output.with_suffix('.python.coc'), dict(snapshot, turn=args.turns, state=expected_state))
@@ -724,7 +741,12 @@ def main():
         records_path = Path(str(target) + '.records.jsonl')
         native_shuffle_audit = [json.loads(line) for line in records_path.read_text().splitlines()
                                 if '"kind":"rng_shuffle_audit"' in line]
-        rng_audit = {'python': python_shuffle_audit, 'native': native_shuffle_audit}
+        native_immigration_audit = [json.loads(line) for line in records_path.read_text().splitlines()
+                                    if '"kind":"immigration_choice_audit"' in line]
+        rng_audit = {'python_shuffles': python_shuffle_audit,
+                     'native_shuffles': native_shuffle_audit,
+                     'python_immigration': python_immigration_audit,
+                     'native_immigration': native_immigration_audit}
     from native_state_diff import graph_differences
     complete_state = graph_differences(expected_state, actual_state)
     report = dict(seed=args.seed, turns=args.turns, profile=profile, institutions_fixture=args.institutions,
@@ -738,6 +760,7 @@ def main():
                   corporate_workshop_fixture=production_enabled,
                   corporate_shift_hours=args.corporate_shift_hours if production_enabled else None,
                   migration_credit_fixture=migration_credit_fixture,
+                  python_immigration_audit=python_immigration_audit,
                   python_seconds=python_seconds, compared_domain_fields_equal=not counts,
                   rng_shuffle_audit=rng_audit,
                   domain_comparisons=checked, executable_sha256=hashlib.sha256(args.executable.read_bytes()).hexdigest(),
