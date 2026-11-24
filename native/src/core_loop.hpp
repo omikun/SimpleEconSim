@@ -25,6 +25,7 @@
 #include "reproduction.hpp"
 #include "mortality.hpp"
 #include "foraging.hpp"
+#include "disease_progression.hpp"
 #include <memory>
 
 namespace coc {
@@ -64,6 +65,7 @@ private:
     CoreCloseout closeout;
     WorkAllocation work;
     Foraging foraging;
+    DiseaseProgression disease;
     ActorTurnTrace actor_trace;
     MarketResults market_results;
     MarketSales market_sales;

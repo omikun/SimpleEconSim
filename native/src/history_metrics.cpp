@@ -6,15 +6,7 @@
 
 namespace coc {
 void CoreHistories::append_actor(const World& world, Row actor) {
-    if (actor != diseases.size()) throw std::runtime_error("History actors must append in slot order");
-    Row object = world.actors.objects.at(actor);
-    Row good = world.actor_output(actor);
-    if (good == missing) throw std::runtime_error("Unknown actor output in history columns");
-    std::vector<std::string> illnesses;
-    Row items = world.source.field(world.resolve(world.field(object, "diseases")), "items");
-    for (uint32_t i = 0; i < world.source.nodes[items].count; ++i)
-        illnesses.emplace_back(world.source.string(world.source.child(items, i)));
-    diseases.push_back(std::move(illnesses));
+    if (actor != employees.size()) throw std::runtime_error("History actors must append in slot order");
     employees.push_back(world.employee_count(actor));
     start_cash.push_back(0);
     start_deposits.push_back(0);
