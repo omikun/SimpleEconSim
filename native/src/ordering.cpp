@@ -5,6 +5,7 @@ namespace coc {
 ActorOrder::ActorOrder(World& state) : world(state), rows(world.regions.actor_roster), position_by_actor(rows.size()) {
     for (Row position = 0; position < rows.size(); ++position) position_by_actor[rows[position]] = position;
     births_by_parent.resize(rows.size());
+    appended_by_region.resize(world.regions.objects.size());
     traders_by_region.resize(world.regions.objects.size());
     for (Row actor = 0; actor < rows.size(); ++actor) {
         if (is_trader(actor)) traders_by_region[world.actors.regions[actor]].push_back(actor);
@@ -22,12 +23,17 @@ void ActorOrder::record_birth(World& world, Row parent, Row newborn_reference) {
     births_by_parent.at(parent).push_back(newborn_reference);
     world.actor_roster_dirty = true;
 }
+void ActorOrder::record_appended(World& world, Row region, Row actor_reference) {
+    appended_by_region.at(region).push_back(actor_reference);
+    world.actor_roster_dirty = true;
+}
 void ActorOrder::refresh_roster(World& world) {
     rows = world.regions.actor_roster;
     position_by_actor.assign(world.actors.ids.size(), missing);
     references.resize(world.actors.ids.size(), missing);
     births_by_parent.clear();
     births_by_parent.resize(world.actors.ids.size());
+    appended_by_region.assign(world.regions.objects.size(), {});
     traders_by_region.assign(world.regions.objects.size(), {});
     for (Row position = 0; position < rows.size(); ++position) {
         const Row actor = rows[position];
@@ -60,6 +66,15 @@ std::vector<Row> ActorOrder::rebuild_roster_from_births(World& world) {
                 roster.push_back(actor);
             }
             const Row actor = parent;
+            if (world.actors.alive[actor] && seen.insert(actor).second) roster.push_back(actor);
+        }
+        for (Row actor_reference : appended_by_region[region]) {
+            const Row object = world.resolve(actor_reference);
+            const Row before = world.actor_row(object);
+            const Row actor = world.register_actor_runtime(region, object);
+            if (before == missing) appended.push_back(actor);
+            if (references.size() <= actor) references.resize(actor + 1, missing);
+            if (references[actor] == missing) references[actor] = actor_reference;
             if (world.actors.alive[actor] && seen.insert(actor).second) roster.push_back(actor);
         }
         offsets.push_back(roster.size());
