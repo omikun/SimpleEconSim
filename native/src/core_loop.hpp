@@ -24,6 +24,7 @@
 #include "forex_cycle.hpp"
 #include "reproduction.hpp"
 #include "mortality.hpp"
+#include "foraging.hpp"
 #include <memory>
 
 namespace coc {
@@ -62,6 +63,7 @@ private:
     CoreHistories histories;
     CoreCloseout closeout;
     WorkAllocation work;
+    Foraging foraging;
     ActorTurnTrace actor_trace;
     MarketResults market_results;
     MarketSales market_sales;

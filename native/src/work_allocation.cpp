@@ -12,7 +12,8 @@ WorkAllocation::WorkAllocation(const World& world) {
     prepared_turns.resize(world.regions.objects.size(), UINT64_MAX);
     for (Row actor = 0; actor < world.actors.ids.size(); ++actor) append_actor(world, actor);
     available.resize(human.size()); engineering.resize(human.size());
-    main_work.resize(human.size()); used.resize(human.size()); assign_main.resize(human.size());
+    main_work.resize(human.size()); used.resize(human.size()); commons_work.resize(human.size());
+    assign_main.resize(human.size());
     farm_assignments.resize(human.size());
     saved_allocation_turns.resize(rows.size(), UINT64_MAX);
     saved_main_work.resize(human.size());
@@ -55,6 +56,7 @@ void WorkAllocation::append_actor(const World& world, Row actor) {
     engineering.push_back(0);
     main_work.push_back(0);
     used.push_back(0);
+    commons_work.push_back(0);
     assign_main.push_back(0);
     farm_assignments.emplace_back();
     saved_main_work.push_back(0);
@@ -67,6 +69,18 @@ double WorkAllocation::forecast_main_hours(Row actor, uint64_t turn) const {
 }
 double WorkAllocation::farm_hours(Row farm) const {
     return farm_supplied_by_row.at(farm);
+}
+double WorkAllocation::assign_commons(const World& world, Row actor, double requested, uint64_t turn) {
+    const Row region = actor_regions.at(actor);
+    if (prepared_turns.at(region) != turn || withholds_work(world, actor)) return 0;
+    const double available_for_activity = std::max(0.0, available[actor] - used[actor] + main_work[actor]);
+    const double assigned = std::min(std::max(0.0, requested), available_for_activity);
+    if (assigned <= 0) return 0;
+    const double reclaimed_main = std::min(main_work[actor], assigned);
+    main_work[actor] -= reclaimed_main;
+    used[actor] += assigned - reclaimed_main;
+    commons_work[actor] += assigned;
+    return assigned;
 }
 void WorkAllocation::add_farm_assignment(Row actor, Row farm, double hours) {
     auto& assignments = farm_assignments.at(actor);
@@ -93,6 +107,7 @@ void WorkAllocation::prepare(World& world, Funds& funds, const Nutrition& nutrit
     std::vector<Row> eligible;
     for (auto i = world.regions.actor_offsets[region]; i < world.regions.actor_offsets[region + 1]; ++i) {
         Row actor = order.rows[i];
+        commons_work[actor] = 0;
         const double born = world.actors.birth_round[actor];
         double elapsed = std::max(0.0, turn - born);
         double age = world.has_actor_role(actor, NativeChildRole) ? elapsed

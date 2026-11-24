@@ -14,6 +14,7 @@ public:
     void append_actor(const World& world, Row actor);
     void prepare(World& world, Funds& funds, const Nutrition& nutrition, const OccupationEntry& occupation,
                  const ActorOrder& order, Row region, uint64_t turn);
+    double assign_commons(const World& world, Row actor, double requested, uint64_t turn);
     void save(World& world) const;
     double available_hours(Row actor) const { return available[actor]; }
     double engineering_hours(Row actor) const { return engineering[actor]; }
@@ -24,7 +25,7 @@ public:
 private:
     struct FarmAssignment { Row farm; double hours; };
     std::vector<uint8_t> human, excluded, has_primary, food_profession;
-    std::vector<double> available, engineering, main_work, used;
+    std::vector<double> available, engineering, main_work, used, commons_work;
     std::vector<std::vector<FarmAssignment>> farm_assignments;
     std::vector<double> farm_supplied_by_row;
     std::unordered_map<uint64_t, Row> actors_by_id;

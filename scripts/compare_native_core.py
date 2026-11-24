@@ -166,6 +166,8 @@ def main():
                                 help='Run the isolated household lifecycle profile for population parity.')
     native_profile.add_argument('--food-spoilage', action='store_true',
                                 help='Run the isolated food-spoilage profile for account parity.')
+    native_profile.add_argument('--foraging', action='store_true',
+                                help='Run the isolated commons-foraging profile for food and work parity.')
     native_profile.add_argument('--production-population', action='store_true',
                                 help='Run production and household lifecycle together for agent parity.')
     native_profile.add_argument('--native-preview', action='store_true',
@@ -189,7 +191,8 @@ def main():
                else 'production_population' if args.production_population else
                'isolate:production' if args.production else
                'isolate:household_lifecycle' if args.household_lifecycle else
-               'isolate:food_spoilage' if args.food_spoilage else 'core')
+               'isolate:food_spoilage' if args.food_spoilage else
+               'isolate:foraging' if args.foraging else 'core')
     production_enabled = args.production or args.production_population or args.native_preview
     lifecycle_enabled = args.household_lifecycle or args.production_population or args.native_preview
     market_enabled = profile in ('isolate:local_market', 'market_trade', 'native_preview')

@@ -23,6 +23,7 @@ public:
                            int64_t quantity, double value);
     void set_trade_values(Row region, double exports, double imports);
     void set_food_purchased(World& world, Row region, int64_t units);
+    void set_food_foraged(World& world, Row region, double units);
     void set_production(Row region, uint32_t good, double units);
     void add_firm_surplus(Row region, double surplus, double variable_capital);
     void record_birth(World& world, Row region, Row newborn_reference);

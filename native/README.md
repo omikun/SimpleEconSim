@@ -74,6 +74,12 @@ of each region turn: 0.1% for household food, 2% for prepared food, and 0.05%
 for farm grain, with thousandth-unit carry remainders and `storage_loss` food
 account entries. Compare it with Python using `scripts/compare_native_core.py --food-spoilage`.
 
+The `isolate:foraging` profile applies tenure and access-right eligibility,
+seasonal commons replenishment, household meal gaps, and residual work budgets.
+Gathered food moves through the shared food-account ledger and updates actor,
+region, and activity histories. Compare it with Python using
+`scripts/compare_native_core.py --foraging`.
+
 The `native_preview` profile combines every gameplay gate currently wired into
 the integrated C++ turn loop: local markets, regional trade, forex, production,
 and household lifecycle. Run it with `scripts/compare_native_core.py

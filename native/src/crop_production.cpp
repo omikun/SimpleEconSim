@@ -243,6 +243,19 @@ void CropProduction::spoil_region(World& world, Row region, uint64_t turn) {
     }
 }
 
+double CropProduction::create_commons_food(World& world, Row region, uint64_t turn, Row actor,
+                                           double quantity, double work, double capacity) {
+    Account destination{actor, missing, std::to_string(world.actors.ids[actor])};
+    const double created = create_food(world, region, turn, food, destination, quantity, "commons_gathering");
+    if (created <= 0) return 0;
+    Row accounts = ensure_accounts(world, region);
+    Row events = world.source.field(world.resolve(world.dictionary(accounts, "events")), "items");
+    Row event = world.source.child(events, world.source.nodes[events].count - 1);
+    world.dictionary_put(event, "work", world.source.add_number(work));
+    world.dictionary_put(event, "capacity", world.source.add_number(capacity));
+    return created;
+}
+
 void CropProduction::append_actor(const World& world, Row actor) {
     actor_rows[world.actors.ids.at(actor)] = actor;
 }
