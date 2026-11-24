@@ -9,6 +9,7 @@
 #include "trader_lifecycle.hpp"
 #include <cmath>
 #include <algorithm>
+#include <cstdlib>
 #include <stdexcept>
 #include <limits>
 #include <unordered_map>
@@ -160,6 +161,7 @@ CoreLoop::CoreLoop(World& state, bool market_preview) : world(state), random(wor
     group_members.reserve(world.actors.ids.size());
 }
 void CoreLoop::step(RecordWriter& evidence) {
+    const bool rng_audit = std::getenv("COC_RNG_AUDIT") != nullptr;
     if (world.turn == uint64_t(INT64_MAX)) throw std::runtime_error("Native turn clock exhausted");
     ++world.turn;
     const uint64_t turn = world.turn;
@@ -435,8 +437,19 @@ void CoreLoop::step(RecordWriter& evidence) {
                 }
             }
             emit_flows(evidence);
-            order.shuffle_region(world, region, random);
+            // Python may exhaust/refill its shared cache in an earlier phase;
+            // ensure a pending refill occurs before shuffle's direct draws.
             cache.reset();
+            const uint64_t shuffle_words_before = random.words_used;
+            const uint64_t shuffle_state_before = rng_audit ? random.state_signature() : 0;
+            order.shuffle_region(world, region, random);
+            if (rng_audit) {
+                evidence << "{\"turn\":" << turn << ",\"kind\":\"rng_shuffle_audit\",\"region\":\""
+                         << world.regions.names[region] << "\",\"words_before\":" << shuffle_words_before
+                         << ",\"state_before\":\"" << std::to_string(shuffle_state_before)
+                         << "\",\"words_after\":" << random.words_used << ",\"state_after\":\""
+                         << std::to_string(random.state_signature()) << "\"}\n";
+            }
             auto begin = world.regions.actor_offsets[region];
             auto end = world.regions.actor_offsets[region + 1];
             size_t next_agents_count = 0;

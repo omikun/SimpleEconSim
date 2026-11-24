@@ -69,6 +69,18 @@ uint32_t Random::below(uint32_t limit) {
     do { result = word() >> (32 - bits); } while (result >= limit);
     return result;
 }
+uint64_t Random::state_signature() const {
+    uint64_t hash = 14695981039346656037ULL;
+    auto mix = [&](uint32_t value) {
+        for (int shift = 0; shift < 32; shift += 8) {
+            hash ^= uint8_t(value >> shift);
+            hash *= 1099511628211ULL;
+        }
+    };
+    for (uint32_t value : state) mix(value);
+    mix(index);
+    return hash;
+}
 void Random::save(World& world) const {
     for (size_t i = 0; i < state.size(); ++i)
         world.source.set_integer(world.source.child(serialized_state, i), state[i]);
