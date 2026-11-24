@@ -13,6 +13,7 @@ class Households {
 public:
     explicit Households(const World& world);
     void append_actor(const World& world, Row actor);
+    void relocate_actor(const World& world, Row actor, Row source, Row destination);
     void rebuild(const World& world, Row region, uint64_t turn);
     void prepare(const World& world, uint64_t turn);
     void allocate(World& world, const Nutrition& nutrition, Row region) const;

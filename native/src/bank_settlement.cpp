@@ -158,6 +158,16 @@ double BankSettlement::deposit_balance(Row bank, Row object) const {
     if (found != accounts.deposit_by_object.end()) return accounts.deposits[found->second].balance;
     return 0;
 }
+void BankSettlement::relocate_member(Row actor, Row source_bank, Row destination_bank) {
+    if (source_bank != missing && source_bank < banks.size()) {
+        auto& members = banks[source_bank].members;
+        members.erase(std::remove(members.begin(), members.end(), actor), members.end());
+    }
+    if (destination_bank != missing && destination_bank < banks.size()) {
+        auto& members = banks[destination_bank].members;
+        if (std::find(members.begin(), members.end(), actor) == members.end()) members.push_back(actor);
+    }
+}
 double BankSettlement::accessible_deposits(Row bank, Row object) const {
     if (bank == missing) return 0;
     double balance = std::max(0.0, deposit_balance(bank, object));

@@ -209,6 +209,8 @@ def main():
                                 help='Run household lifecycle with chain immigration enabled.')
     native_profile.add_argument('--chain-immigration', action='store_true',
                                 help='Isolate chain immigration with a seeded government interval.')
+    native_profile.add_argument('--migration', action='store_true',
+                                help='Isolate migration with a seeded scheduled household arrival.')
     native_profile.add_argument('--wilderness', action='store_true',
                                 help='Run unclaimed regions with foraging, household food, and lifecycle.')
     native_profile.add_argument('--native-preview', action='store_true',
@@ -233,6 +235,7 @@ def main():
                'population_benefits' if args.population_benefits else
                'population_immigration' if args.population_immigration else
                'isolate:chain_immigration' if args.chain_immigration else
+               'isolate:migration' if args.migration else
                'isolate:wilderness' if args.wilderness else
                'market_trade' if args.market_trade else 'isolate:local_market' if args.local_market
                else 'production_population' if args.production_population else
@@ -280,6 +283,26 @@ def main():
                        and a.alive and a.cash > 40 and career_lifecycle_age(a, server.turn) > 20)
         sponsor.cash = max(100, sponsor.cash)
         sponsor.inv_set(Goods.food, 20)
+    if args.migration:
+        from households import rebuild
+        from career_transitions import working_adult
+        source = next(tile for tile in server.tiles if not tile.wilderness and tile.gov
+                      and any(not neighbor.is_ocean for neighbor in tile.neighbors.values()))
+        destination = next(neighbor for neighbor in source.neighbors.values()
+                           if not neighbor.is_ocean and getattr(neighbor, 'elevation', 0) >= 0)
+        rebuild(source, server.turn)
+        family = next((row for row in source.households.values()
+                       if row['members'] and row['buyer_id']
+                       and working_adult(next((a for a in source.agents if a.id == row['buyer_id']), None), server.turn)), None)
+        if family is None:
+            raise AssertionError('Could not seed a household migration arrival')
+        journey = {'departure_turn': server.turn - 1, 'arrival_turn': server.turn + 1,
+                   'destination': destination.name, 'member_ids': list(family['members']),
+                   'meal_need': 0, 'reason': 'local_subsistence_failed'}
+        source.subsistence_journeys = [journey]
+        for person in source.agents:
+            if person.id in journey['member_ids']:
+                person.subsistence_journey = dict(journey)
     if args.wilderness:
         seed_wilderness_household(server.tiles)
     if production_enabled:

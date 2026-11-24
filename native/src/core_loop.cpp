@@ -105,7 +105,8 @@ CoreLoop::CoreLoop(World& state, bool market_preview) : world(state), random(wor
     funds(world), banks(world, funds), obligations(world), institutions(world, funds), water(world), farms(world), crops(world), households(world), wealth(world, banks),
     reproduction(world, random, cache, nutrition, funds, banks, wealth),
     mortality(world, cache, nutrition, banks, wealth, institutions), charity(world, schedule), occupation(world),
-    social(world), histories(world, schedule), closeout(world, schedule), work(world), actor_trace(world), market_results(world), market_sales(world),
+    social(world), histories(world, schedule), closeout(world, schedule), work(world),
+    migration(world, banks, order, households), actor_trace(world), market_results(world), market_sales(world),
     trade_market_sales(world),
     meal_market_preview(market_preview), household_lifecycle_enabled(world.household_lifecycle_enabled) {
     if (meal_market_preview) {
@@ -162,6 +163,7 @@ void CoreLoop::step(RecordWriter& evidence) {
     if (world.turn == uint64_t(INT64_MAX)) throw std::runtime_error("Native turn clock exhausted");
     ++world.turn;
     const uint64_t turn = world.turn;
+    migration.arrive(turn);
     for (Row region = 0; region < world.regions.objects.size(); ++region) {
         world.set_attribute(world.regions.objects[region], "labor_scheduler_last_turn",
                             world.source.add_integer(int64_t(turn)));

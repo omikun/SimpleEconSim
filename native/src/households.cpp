@@ -83,6 +83,16 @@ void Households::append_actor(const World& world, Row actor) {
     }
     pending.erase(newborn);
 }
+void Households::relocate_actor(const World& world, Row actor, Row source, Row destination) {
+    auto& residents = sorted_people.at(source);
+    residents.erase(std::remove(residents.begin(), residents.end(), actor), residents.end());
+    if (actor >= human.size() || !human[actor]) return;
+    group_by_person[actor] = missing;
+    auto& arrivals = sorted_people.at(destination);
+    auto insertion = std::lower_bound(arrivals.begin(), arrivals.end(), actor,
+        [&](Row left, Row right) { return world.actors.ids[left] < world.actors.ids[right]; });
+    arrivals.insert(insertion, actor);
+}
 bool Households::child(const World& world, Row actor, uint64_t turn) const {
     return world.has_actor_role(actor, NativeChildRole) && turn - world.actors.birth_round[actor] < 14;
 }
