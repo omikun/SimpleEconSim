@@ -57,7 +57,7 @@ bool test_risk(Random& random, double risk, double cap) {
 }
 
 void DiseaseProgression::step_region(World& world, Random& random, Funds& funds,
-                                     CoreHistories& histories, Row region, uint64_t) const {
+                                     CoreHistories& histories, Row region, uint64_t turn) const {
     if (!world.disease_enabled) return;
     const Row tile = world.regions.objects[region];
     const bool sewer = has_building(world, tile, "trunk_sewer");
@@ -85,6 +85,56 @@ void DiseaseProgression::step_region(World& world, Random& random, Funds& funds,
     }
     const double carrying_capacity = std::max(1.0, number(world, tile, "carrying_capacity",
         number(world, tile, "max_agents", 100.0)));
+    if (pestilence_cases == 0) {
+        uint64_t chronically_hungry = 0;
+        std::vector<Row> candidates, fallback_candidates;
+        for (Row position = world.regions.actor_offsets[region];
+             position < world.regions.actor_offsets[region + 1]; ++position) {
+            Row actor = world.regions.actor_roster[position];
+            if (!world.actors.alive[actor] || world.has_actor_role(actor, CorporationRole)) continue;
+            Row person = world.actors.objects[actor];
+            const bool hungry = world.actors.hungry_steps[actor] >= 2;
+            chronically_hungry += hungry;
+            Row cell = world.field(person, "diseases");
+            Row items = cell == missing || world.source.is_null(cell)
+                ? missing : world.source.field(world.resolve(cell), "items");
+            fallback_candidates.push_back(actor);
+            if (hungry && (items == missing || !has_disease(world, items, "pestilence")))
+                candidates.push_back(actor);
+        }
+        const double granary = number(world, tile, "granary_stock", 10.0);
+        const double capacity = number(world, tile, "carrying_capacity",
+            number(world, tile, "capacity", 100.0));
+        const bool famine = population >= 10 && granary <= 1.0
+            && chronically_hungry >= population * .15 && nutrition_density < .75
+            && double(population) / std::max(1.0, capacity) >= .70;
+        const uint64_t outbreak_turns = famine
+            ? uint64_t(std::max(0.0, number(world, tile, "famine_outbreak_turns")) + 1)
+            : uint64_t(std::max(0.0, number(world, tile, "famine_outbreak_turns") - 1));
+        world.set_attribute(tile, "famine_outbreak_turns", world.source.add_integer(int64_t(outbreak_turns)));
+        if (famine && outbreak_turns >= 2) {
+            double probability = std::min(.90, .40 * (outbreak_turns - 1));
+            if (sewer) probability *= .40;
+            if (germ_theory) probability *= .20;
+            if (random.uniform() < probability) {
+                if (candidates.empty()) candidates = std::move(fallback_candidates);
+                if (!candidates.empty()) {
+                    Row patient = candidates[random.below(candidates.size())];
+                    Row person = world.actors.objects[patient];
+                    Row cell = world.field(person, "diseases");
+                    if (cell == missing || world.source.is_null(cell)) {
+                        cell = world.new_list({});
+                        world.set_attribute(person, "diseases", cell);
+                    }
+                    Row items = world.source.field(world.resolve(cell), "items");
+                    world.source.append_child(items, world.source.add_text("pestilence"));
+                    pestilence_cases = 1;
+                    world.set_attribute(tile, "pestilence_origin_turn",
+                                        world.source.add_integer(int64_t(turn)));
+                }
+            }
+        }
+    }
     const uint64_t starting_pestilence_cases = pestilence_cases;
     world.set_attribute(tile, "active_pestilence_count", world.source.add_integer(int64_t(pestilence_cases)));
 
