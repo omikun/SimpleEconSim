@@ -12,6 +12,7 @@ def main():
                                               'isolate:taxation', 'isolate:food_spoilage',
                                               'isolate:foraging', 'population_health',
                                               'population_health_trade',
+                                              'isolate:chain_immigration',
                                               'population_benefits', 'population_immigration',
                                               'isolate:wilderness'), default='core')
     parser.add_argument('--output', type=Path, required=True)
@@ -29,7 +30,7 @@ def main():
         'turn': server.turn, 'currencies': server.currencies,
         'pair_orders': server.pair_orders,
         'nation_history': server._nation_history}
-    if args.profile in ('isolate:household_lifecycle', 'population_health', 'population_health_trade', 'population_benefits',
+    if args.profile in ('isolate:household_lifecycle', 'population_health', 'population_health_trade', 'isolate:chain_immigration', 'population_benefits',
                         'population_immigration', 'isolate:wilderness'):
         from agent import Agent, _agentid_counter
         counter = _agentid_counter[0]

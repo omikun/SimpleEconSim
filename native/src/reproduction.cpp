@@ -510,7 +510,9 @@ size_t Reproduction::spawn_immigrants(Row region, uint64_t turn, ActorOrder& ord
                             world.source.add_integer(int64_t(22 + ((id * 11) % 24))));
         world.set_attribute(immigrant, "is_native_child", world.source.add_boolean(false));
         world.set_attribute(immigrant, "parent", world.reference(parent));
-        world.set_attribute(immigrant, "output", world.actors.outputs[parent_row]);
+        const Row output_id = world.actors.outputs[parent_row];
+        world.set_attribute(immigrant, "output", output_id == missing
+            ? world.source.add_null() : world.commodity_value(output_id));
         world.set_attribute(immigrant, "last_career_switch", world.source.add_integer(int64_t(turn)));
         for (auto field : {"origin_nation", "home_currency"}) {
             Row value = world.attribute(parent, field);
