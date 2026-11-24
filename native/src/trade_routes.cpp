@@ -60,6 +60,39 @@ Row good_property(const World& world, Row good, std::string_view key) {
 }
 }
 
+double route_edge_friction(const World& world, Row source, Row destination, Row route) {
+    Row explicit_multiplier = field_or_attribute(world, route, "edge_friction_multiplier");
+    if (explicit_multiplier != missing && !world.source.is_null(explicit_multiplier))
+        return world.source.numeric(explicit_multiplier);
+    explicit_multiplier = field_or_attribute(world, route, "friction");
+    if (explicit_multiplier != missing && !world.source.is_null(explicit_multiplier))
+        return world.source.numeric(explicit_multiplier);
+    const double source_height = numeric_or(world, source, "elevation", 0);
+    const double destination_height = numeric_or(world, destination, "elevation", 0);
+    const double delta = std::abs(source_height - destination_height);
+    const bool source_ocean = source_height < 0 || world.flag(source, "is_ocean");
+    const bool destination_ocean = destination_height < 0 || world.flag(destination, "is_ocean");
+    if (source_ocean || destination_ocean) return source_ocean && destination_ocean ? .5 : .8;
+    const bool road = world.flag(route, "has_road") || world.flag(route, "is_road_built");
+    const bool pass = world.flag(route, "has_mountain_pass") || world.flag(route, "mountain_pass_built");
+    if (delta >= .4 && !pass && !road) return std::numeric_limits<double>::infinity();
+    if (source_height >= .68 && destination_height >= .68) {
+        const double average = (source_height + destination_height) / 2;
+        if (average < .74 || delta > .08 || pass) return pass ? 1.8 : 2.4;
+        return std::numeric_limits<double>::infinity();
+    }
+    const bool source_river = world.flag(source, "is_river_corridor");
+    const bool destination_river = world.flag(destination, "is_river_corridor");
+    const bool river = (source_river && destination_river) ||
+        (delta >= .04 && (source_height > .06 || destination_height > .06) &&
+         (source_height < .78 || destination_height < .78));
+    if (river) return source_height > destination_height ? .4 : .85;
+    const double maximum = std::max(source_height, destination_height);
+    double friction = maximum >= .48 ? 1.6 : maximum >= .24 ? 1.3 : 1.0;
+    if (road) friction = std::max(.5, friction * .6);
+    return friction;
+}
+
 TradeRoutes::TradeRoutes(World& state, Funds& accounts, InstitutionFood& public_food, const ActorOrder& order)
     : world(state), funds(accounts), institutions(public_food), actor_order(order) {
     Row list = world.source.field(world.source.root, "goods");
@@ -119,36 +152,7 @@ Row TradeRoutes::good_object(Row region, std::string_view name) const {
 }
 
 double TradeRoutes::edge_friction(Row source, Row destination, Row route) const {
-    Row explicit_multiplier = field_or_attribute(world, route, "edge_friction_multiplier");
-    if (explicit_multiplier != missing && !world.source.is_null(explicit_multiplier))
-        return world.source.numeric(explicit_multiplier);
-    explicit_multiplier = field_or_attribute(world, route, "friction");
-    if (explicit_multiplier != missing && !world.source.is_null(explicit_multiplier))
-        return world.source.numeric(explicit_multiplier);
-    const double source_height = numeric_or(world, source, "elevation", 0);
-    const double destination_height = numeric_or(world, destination, "elevation", 0);
-    const double delta = std::abs(source_height - destination_height);
-    const bool source_ocean = source_height < 0 || world.flag(source, "is_ocean");
-    const bool destination_ocean = destination_height < 0 || world.flag(destination, "is_ocean");
-    if (source_ocean || destination_ocean) return source_ocean && destination_ocean ? .5 : .8;
-    const bool road = world.flag(route, "has_road") || world.flag(route, "is_road_built");
-    const bool pass = world.flag(route, "has_mountain_pass") || world.flag(route, "mountain_pass_built");
-    if (delta >= .4 && !pass && !road) return std::numeric_limits<double>::infinity();
-    if (source_height >= .68 && destination_height >= .68) {
-        const double average = (source_height + destination_height) / 2;
-        if (average < .74 || delta > .08 || pass) return pass ? 1.8 : 2.4;
-        return std::numeric_limits<double>::infinity();
-    }
-    const bool source_river = world.flag(source, "is_river_corridor");
-    const bool destination_river = world.flag(destination, "is_river_corridor");
-    const bool river = (source_river && destination_river) ||
-        (delta >= .04 && (source_height > .06 || destination_height > .06) &&
-         (source_height < .78 || destination_height < .78));
-    if (river) return source_height > destination_height ? .4 : .85;
-    const double maximum = std::max(source_height, destination_height);
-    double friction = maximum >= .48 ? 1.6 : maximum >= .24 ? 1.3 : 1.0;
-    if (road) friction = std::max(.5, friction * .6);
-    return friction;
+    return route_edge_friction(world, source, destination, route);
 }
 
 Row TradeRoutes::recipe_named(Row region, std::string_view name) const {

@@ -127,6 +127,13 @@ bool Households::buyer(const World& world, Row person) const {
     return group != missing && group < families.at(region).size()
         && families[region][group].leader == person;
 }
+const std::vector<Row>& Households::family_members(const World& world, Row person) const {
+    static const std::vector<Row> empty;
+    if (person >= group_by_person.size()) return empty;
+    const Row region = world.actors.regions.at(person), group = group_by_person[person];
+    if (group == missing || group >= families.at(region).size()) return empty;
+    return families[region][group].members;
+}
 double Households::storage_food_need(const World& world, const Nutrition& nutrition, Row person, uint64_t turn) const {
     double need = demand(world, nutrition, person, 0).ordinary;
     Row region = world.actors.regions.at(person);

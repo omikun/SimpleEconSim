@@ -9,6 +9,7 @@ class ActorOrder;
 class MarketResults;
 class Funds;
 class InstitutionFood;
+double route_edge_friction(const World& world, Row source, Row destination, Row route);
 // Native counterpart of Route.advance/deliver_pending and
 // post_exports_to_route. All persistent state stays in the imported graph.
 class TradeRoutes {

@@ -539,6 +539,7 @@ void CoreLoop::step(RecordWriter& evidence) {
     if (meal_market_preview) market_results.save(world);
     if (world.regional_trade_enabled) trade_market_sales.seal(world, histories);
     if (forex_cycle) forex_cycle->update_quotes(opening.costs);
+    migration.plan(turn, nutrition, foraging, farms, evidence);
     histories.close_world(world);
     closeout.advance_world(world, turn);
     if (meal_market_preview) market_sales.refresh(world, turn);

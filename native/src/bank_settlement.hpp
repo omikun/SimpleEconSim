@@ -19,6 +19,7 @@ public:
                                                      BankPosting posting = {});
     void save(World& world);
     double deposit_balance(Row bank, Row object) const;
+    double migration_available_deposit(Row bank, Row object) const;
     double accessible_deposits(Row bank, Row object) const;
     double liquid_cash(World& world, Row bank, Row object);
     void change_cash(World& world, Row bank, Row object, double delta);

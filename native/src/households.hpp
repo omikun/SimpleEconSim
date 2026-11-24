@@ -23,6 +23,7 @@ public:
     HouseholdDemand demand(const World& world, const Nutrition& nutrition,
                            Row person, double reserve_turns) const;
     bool buyer(const World& world, Row person) const;
+    const std::vector<Row>& family_members(const World& world, Row person) const;
     double storage_food_need(const World& world, const Nutrition& nutrition, Row person, uint64_t turn) const;
 private:
     struct Family { Row leader; uint64_t created; std::vector<Row> members; };

@@ -211,6 +211,8 @@ def main():
                                 help='Isolate chain immigration with a seeded government interval.')
     native_profile.add_argument('--migration', action='store_true',
                                 help='Isolate migration with a seeded scheduled household arrival.')
+    native_profile.add_argument('--migration-planning', action='store_true',
+                                help='Isolate migration with a seeded subsistence failure and open destination commons.')
     native_profile.add_argument('--wilderness', action='store_true',
                                 help='Run unclaimed regions with foraging, household food, and lifecycle.')
     native_profile.add_argument('--native-preview', action='store_true',
@@ -235,7 +237,7 @@ def main():
                'population_benefits' if args.population_benefits else
                'population_immigration' if args.population_immigration else
                'isolate:chain_immigration' if args.chain_immigration else
-               'isolate:migration' if args.migration else
+               'isolate:migration' if args.migration or args.migration_planning else
                'isolate:wilderness' if args.wilderness else
                'market_trade' if args.market_trade else 'isolate:local_market' if args.local_market
                else 'production_population' if args.production_population else
@@ -303,6 +305,24 @@ def main():
         for person in source.agents:
             if person.id in journey['member_ids']:
                 person.subsistence_journey = dict(journey)
+    if args.migration_planning:
+        from land_tenure import TenureStatus
+        source = next(tile for tile in server.tiles if not tile.wilderness and tile.gov
+                      and any(not neighbor.is_ocean for neighbor in tile.neighbors.values()))
+        destination = next(neighbor for neighbor in source.neighbors.values()
+                           if not neighbor.is_ocean and getattr(neighbor, 'elevation', 0) >= 0)
+        for plot in getattr(getattr(source, 'tenure', None), 'plots', ()):
+            plot.tenure = TenureStatus.ENCLOSED
+        for actor in source.agents:
+            if actor.is_government or actor.is_corporation or actor.is_trader:
+                continue
+            actor.inv_set(Goods.food, 0)
+            actor.cash = 0
+            if source.bank is not None:
+                source.bank.deposits[actor] = 0
+        for plot in getattr(getattr(destination, 'tenure', None), 'plots', ()):
+            plot.tenure = TenureStatus.COMMONS
+        destination.commons_capacity = max(10000, getattr(destination, 'commons_capacity', 0))
     if args.wilderness:
         seed_wilderness_household(server.tiles)
     if production_enabled:

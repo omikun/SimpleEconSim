@@ -75,6 +75,34 @@ bool can_forage(const World& world, Row actor, uint64_t turn, double access,
 }
 }
 
+double Foraging::capacity(const World& world, Row region, uint64_t turn) const {
+    const double access = commons_access(world, region);
+    const uint64_t phase = (turn + world.regions.seasonal_phase_offset[region]) % 10;
+    const double seasonal = std::max(.4, .8 + .2 * std::sin(2 * std::acos(-1.0) * phase / 10.0));
+    const double background = world.regions.wilderness[region]
+        ? std::max(0.0, optional_number(world, world.regions.objects[region], "wilderness_pop")) * 4.0 : 0.0;
+    return std::max(0.0, optional_number(world, world.regions.objects[region], "commons_capacity")
+        - background) * access * seasonal;
+}
+
+double Foraging::commons_access(const World& world, Row region) const {
+    return ::coc::commons_access(world, region);
+}
+
+double Foraging::potential(const World& world, const Nutrition& nutrition, Row actor,
+                           Row region, uint64_t turn) const {
+    const double access = commons_access(world, region);
+    const auto rights = access_rights(world, region);
+    if (!can_forage(world, actor, turn, access, rights)) return 0;
+    size_t users = 0;
+    for (Row position = world.regions.actor_offsets[region];
+         position < world.regions.actor_offsets[region + 1]; ++position) {
+        const Row candidate = world.regions.actor_roster[position];
+        users += can_forage(world, candidate, turn, access, rights);
+    }
+    return std::min({nutrition.basic(actor), capacity(world, region, turn) / std::max<size_t>(1, users), forage_yield});
+}
+
 double Foraging::gather_region(World& world, const Nutrition& nutrition, const Households& households,
                                WorkAllocation& work, CropProduction& crops, Row region, uint64_t turn,
                                RecordWriter& evidence) const {
