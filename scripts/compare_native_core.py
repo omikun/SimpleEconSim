@@ -197,6 +197,8 @@ def main():
                                 help='Run the isolated food-spoilage profile for account parity.')
     native_profile.add_argument('--foraging', action='store_true',
                                 help='Run the isolated commons-foraging profile for food and work parity.')
+    native_profile.add_argument('--disease', action='store_true',
+                                help='Run only the existing disease gate for isolated disease parity.')
     native_profile.add_argument('--production-population', action='store_true',
                                 help='Run production and household lifecycle together for agent parity.')
     native_profile.add_argument('--population-health', action='store_true',
@@ -232,6 +234,7 @@ def main():
     from goods import Goods
     from check_native_trace import check
     profile = ('native_preview' if args.native_preview else
+               'isolate:disease' if args.disease else
                'population_health_trade' if args.population_health_trade else
                'population_health' if args.population_health else
                'population_benefits' if args.population_benefits else

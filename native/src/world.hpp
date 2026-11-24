@@ -329,6 +329,7 @@ public:
     void erase_parked_region(Row actor, Row region);
     void clear_parked_inventory(Row actor);
     Row new_list(const std::vector<Row>& values);
+    Row new_set(const std::vector<Row>& values);
     Row new_dictionary();
     Row new_dictionary(const std::vector<std::pair<Row, Row>>& entries);
     Row reference(Row object);
