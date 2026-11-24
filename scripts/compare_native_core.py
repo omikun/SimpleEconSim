@@ -146,6 +146,35 @@ def seed_storage_overflow(tiles):
     company.inv_set(Goods.prepared_food, 10000)
 
 
+def seed_wilderness_household(tiles):
+    """Give the isolated wilderness profile a real adult/dependent household."""
+    from agent import Agent
+    from goods import Goods
+
+    region = max((tile for tile in tiles if tile.wilderness and not tile.is_ocean
+                  and tile.elevation >= 0), key=lambda tile: tile.commons_capacity)
+    adult = Agent(-22)
+    child = Agent(-5)
+    adult.region = child.region = region.name
+    adult.is_homesteader = child.is_homesteader = True
+    adult.homestead_since = child.homestead_since = 0
+    adult.last_forage_turn = child.last_forage_turn = 0
+    adult.output = Goods.none
+    adult.energy_reserve_kcal = child.energy_reserve_kcal = 40000.0
+    adult.calorie_deficit_kcal = child.calorie_deficit_kcal = 0.0
+    adult.inv_set(Goods.food, 0)
+    child.inv_set(Goods.food, 2)
+    child.is_native_child = True
+    child.calorie_need_kcal = 1000.0
+    child.parent = adult
+    adult.descendants.append(child)
+    region.commons_capacity = max(100.0, region.commons_capacity)
+    region.commons_food_stock = 100.0
+    region.agents.extend((adult, child))
+    region._native_wilderness_fixture_ids = (adult.id, child.id)
+    return adult.id, child.id
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--seed', type=int, default=4243)
@@ -230,6 +259,8 @@ def main():
                 person.energy_reserve_kcal = 160000.0
                 person.calorie_deficit_kcal = 0.0
                 person.hungry_steps = 0.0
+    if args.wilderness:
+        seed_wilderness_household(server.tiles)
     if production_enabled:
         seed_corporate_workshop(server.tiles, args.corporate_shift_hours)
     if args.charters:
