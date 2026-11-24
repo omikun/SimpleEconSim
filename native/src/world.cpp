@@ -122,7 +122,7 @@ void World::validate() {
         || profile == "population_health_trade";
     forex_enabled = profile == "market_trade" || profile == "native_preview";
     production_enabled = profile == "isolate:production" || profile == "production_population" || profile == "native_preview";
-    household_lifecycle_enabled = profile == "isolate:household_lifecycle" || profile == "production_population" || profile == "native_preview";
+    household_lifecycle_enabled = source.nodes[source.field(flags, "household_lifecycle")].tag == 't';
     disease_enabled = profile == "isolate:disease" || profile == "population_health"
         || profile == "population_health_trade";
     trade_epidemic_spread_enabled = profile == "population_health_trade";

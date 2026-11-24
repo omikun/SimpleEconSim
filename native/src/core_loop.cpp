@@ -205,6 +205,9 @@ void CoreLoop::step(RecordWriter& evidence) {
                 group_members.push_back(order.rows[i]);
         charity.collect(world, banks, wealth, nutrition, order, institutions, group_index, turn);
         for (Row region : group.regions) {
+            // Python's opening phase resets its cached random stream before
+            // work and demographics use it (including immigration sponsors).
+            cache.reset();
             if (world.food_spoilage_enabled) crops.spoil_region(world, region, turn);
             if (!settled[region]) {
                 if (world.wilderness_enabled) households.rebuild(world, region, turn);
@@ -400,7 +403,6 @@ void CoreLoop::step(RecordWriter& evidence) {
                     consumption.set_multiplier(actor, funds > cost ? std::clamp(std::sqrt(funds / cost), 1.0, 10.0) : 1.0);
                 }
             }
-            if (world.chain_immigration_enabled) cache.reset();
             if (world.chain_immigration_enabled
                     && reproduction.spawn_immigrants(region, turn, order, evidence) > 0)
                 sync_actor_changes();
@@ -438,12 +440,11 @@ void CoreLoop::step(RecordWriter& evidence) {
                 }
             }
             emit_flows(evidence);
-            // Python may exhaust/refill its shared cache in an earlier phase;
-            // ensure a pending refill occurs before shuffle's direct draws.
-            cache.reset();
             const uint64_t shuffle_words_before = random.words_used;
             const uint64_t shuffle_state_before = rng_audit ? random.state_signature() : 0;
             order.shuffle_region(world, region, random);
+            // Python refills rand immediately after its raw resident shuffle.
+            cache.reset();
             if (rng_audit) {
                 evidence << "{\"turn\":" << turn << ",\"kind\":\"rng_shuffle_audit\",\"region\":\""
                          << world.regions.names[region] << "\",\"words_before\":" << shuffle_words_before
