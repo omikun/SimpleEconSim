@@ -445,9 +445,13 @@ double settle_estate(World& world, BankSettlement& banks, InstitutionFood& insti
             double amount = world.actors.inventory[begin + good];
             if (amount > 0 && good == food && !source.is_null(charity))
                 institutions.receive_charity_food(world, region, amount);
-            else if (amount > 0 && gov_inventory != missing)
+            else if (amount > 0 && gov_inventory != missing) {
                 world.actors.inventory[gov_inventory + good] += amount;
+                world.set_actor_inventory_graph_number(gov_row, good,
+                    world.actors.inventory[gov_inventory + good]);
+            }
             world.actors.inventory[begin + good] = 0;
+            world.set_actor_inventory_graph_number(actor_row, good, 0);
         }
         settle_wallet_estate(world, region, actor_row, heirs);
         return government_receipt;
@@ -476,6 +480,8 @@ double settle_estate(World& world, BankSettlement& banks, InstitutionFood& insti
                 if (heir.actor != missing) {
                     const uint32_t cell = world.actors.inventory_offsets[heir.actor] + good;
                     world.actors.inventory[cell] += amount;
+                    world.set_actor_inventory_graph_number(heir.actor, good,
+                        world.actors.inventory[cell]);
                 } else {
                     // A newborn can inherit before it is added to actor columns.
                     Row inventory = world.field(heir.person, "inventory");
@@ -489,6 +495,7 @@ double settle_estate(World& world, BankSettlement& banks, InstitutionFood& insti
             }
         }
         world.actors.inventory[begin + good] = 0;
+        world.set_actor_inventory_graph_number(actor_row, good, 0);
     }
     return 0;
 }
