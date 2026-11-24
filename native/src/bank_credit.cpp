@@ -151,6 +151,49 @@ double BankSettlement::settle_estate_debt(World& world, Row local_bank, Row borr
     auto found = loans_by_borrower.find(borrower);
     if (found == loans_by_borrower.end() || found->second.empty()) return 0;
     mark_borrower_loans_dirty(borrower);
+
+    std::string local_currency;
+    if (region < world.regions.objects.size()) {
+        Row currency = world.attribute(world.regions.objects[region], "home_currency");
+        if (currency != missing && !world.source.is_null(currency))
+            local_currency = std::string(world.source.string(currency));
+    }
+    for (size_t loan_index : found->second) {
+        auto& loan = loans[loan_index];
+        if (!loan.borrower_active || loan.bank >= world.bank_objects.size()) continue;
+        Row bank_government = world.field(world.bank_objects[loan.bank], "gov");
+        if (bank_government == missing || world.source.is_null(bank_government))
+            bank_government = world.attribute(world.bank_objects[loan.bank], "gov");
+        if (bank_government == missing || world.source.is_null(bank_government)) continue;
+        Row government_agent = world.field(world.resolve(bank_government), "agent");
+        if (government_agent == missing || world.source.is_null(government_agent)) continue;
+        Row currency = world.attribute(world.resolve(government_agent), "home_currency");
+        if (currency == missing || world.source.is_null(currency)) continue;
+        const std::string bank_currency(world.source.string(currency));
+        if (bank_currency.empty() || bank_currency == local_currency) continue;
+
+        const double principal_left = std::max(0.0, loan.principal - loan.principal_paid);
+        if (principal_left <= 0) continue;
+        const double balance = world.wallet_balance(borrower, bank_currency);
+        const double due = principal_left + std::max(0.0, loan.rate * principal_left);
+        const double payment = std::min(std::max(0.0, balance), due);
+        if (payment <= 0) continue;
+        const double interest_paid = std::min(std::max(0.0, loan.rate * principal_left), payment);
+        const double principal_paid = std::max(0.0, payment - interest_paid);
+        world.set_wallet_balance(borrower, bank_currency, balance - payment);
+        apply_loan_payment(world, loan.bank, loan_index, payment);
+        Row detail = economic_event_detail(world, {
+            {"settlement", world.source.add_text("death_estate_wallet")},
+            {"bank_currency", world.source.add_text(bank_currency)},
+            {"principal_paid", world.source.add_number(principal_paid)},
+            {"interest_paid", world.source.add_number(interest_paid)},
+            {"wallet_balance_after", world.source.add_number(world.wallet_balance(borrower, bank_currency))},
+        });
+        record_account_event(world, {region, turn, {}},
+            world.source.integer(world.field(borrower, "id")),
+            "foreign_wallet_debt_payment", false, payment, detail);
+    }
+
     Row account = funds.bind(borrower);
     double cash = std::max(0.0, funds.cash(account));
     double total_paid = 0;
