@@ -1,15 +1,153 @@
 #include "mortality.hpp"
 #include "trade_routes.hpp"
 #include <algorithm>
+#include <charconv>
 #include <cmath>
 #include <deque>
 #include <limits>
 
 namespace coc {
 namespace {
+struct Heir { Row actor; Row person; };
 double number(World& world, Row object, std::string_view name, double fallback = 0) {
     Row value = world.attribute(object, name);
     return value == missing || world.source.is_null(value) ? fallback : world.source.numeric(value);
+}
+bool key_matches_id(World& world, Row key, uint64_t id) {
+    auto& source = world.source;
+    if (source.nodes[key].tag == 'i' || source.nodes[key].tag == 'd')
+        return source.numeric(key) == double(id);
+    if (source.nodes[key].tag != 's') return false;
+    const auto value = source.string(key);
+    uint64_t parsed = 0;
+    auto [end, error] = std::from_chars(value.data(), value.data() + value.size(), parsed);
+    return error == std::errc{} && end == value.data() + value.size() && parsed == id;
+}
+Row id_map(World& world, Row object, std::string_view field) {
+    Row value = world.attribute(object, field);
+    if (value == missing || world.source.is_null(value)) {
+        value = world.new_dictionary();
+        world.set_attribute(object, field, value);
+    }
+    return world.resolve(value);
+}
+Row id_map_value(World& world, Row map, uint64_t id) {
+    auto& source = world.source;
+    Row items = source.field(world.resolve(map), "items");
+    for (uint32_t i = 0; i < source.nodes[items].count; ++i) {
+        Row pair = source.child(items, i);
+        if (key_matches_id(world, source.child(pair, 0), id)) return source.child(pair, 1);
+    }
+    return missing;
+}
+void set_id_map_value(World& world, Row map, uint64_t id, Row value, bool erase = false) {
+    auto& source = world.source;
+    map = world.resolve(map);
+    Row items = source.field(map, "items");
+    Row ordered = source.field(map, "insertion_keys");
+    std::vector<Row> kept_items, kept_keys;
+    bool found = false;
+    for (uint32_t i = 0; i < source.nodes[items].count; ++i) {
+        Row pair = source.child(items, i);
+        Row key = source.child(pair, 0);
+        if (key_matches_id(world, key, id)) {
+            if (!found && !erase) kept_items.push_back(source.add_collection('l', {key, value}));
+            found = true;
+        } else kept_items.push_back(pair);
+    }
+    for (uint32_t i = 0; i < source.nodes[ordered].count; ++i) {
+        Row key = source.child(ordered, i);
+        if (!key_matches_id(world, key, id)) kept_keys.push_back(key);
+    }
+    if (!found && !erase) {
+        Row key = source.add_integer(int64_t(id));
+        kept_items.push_back(source.add_collection('l', {key, value}));
+        kept_keys.push_back(key);
+    }
+    source.replace_children(items, kept_items);
+    source.replace_children(ordered, kept_keys);
+}
+void set_actor_claim(World& world, Row actor, uint64_t firm_id, Row firm, bool has_claim) {
+    Row current = world.attribute(actor, "wage_claim_creditors");
+    if (!has_claim && (current == missing || world.source.is_null(current))) return;
+    Row creditors = id_map(world, actor, "wage_claim_creditors");
+    set_id_map_value(world, creditors, firm_id, world.reference(firm), !has_claim);
+}
+void inherit_wage_claims(World& world, Row region, Row deceased, Row deceased_row,
+                         const std::vector<Heir>& heirs) {
+    const uint64_t worker_id = world.actors.ids[deceased_row];
+    Row institutions = world.field(world.regions.objects[region], "_institutions");
+    Row government = institutions == missing || world.source.is_null(institutions)
+        ? missing : world.field(institutions, "gov");
+    Row charity = institutions == missing || world.source.is_null(institutions)
+        ? missing : world.field(institutions, "charity");
+    Row government_agent = missing, charity_agent = missing;
+    if (government != missing && !world.source.is_null(government)) {
+        Row ref = world.field(world.resolve(government), "agent");
+        if (ref != missing && !world.source.is_null(ref)) government_agent = world.resolve(ref);
+    }
+    if (charity != missing && !world.source.is_null(charity)) {
+        Row ref = world.field(world.resolve(charity), "agent");
+        if (ref != missing && !world.source.is_null(ref)) charity_agent = world.resolve(ref);
+    }
+
+    for (Row firm_row = 0; firm_row < world.actors.objects.size(); ++firm_row) {
+        if (!world.has_actor_role(firm_row, CorporationRole)) continue;
+        Row firm = world.actors.objects[firm_row];
+        Row claims = world.attribute(firm, "wage_arrears_by_worker");
+        if (claims == missing || world.source.is_null(claims)) continue;
+        claims = world.resolve(claims);
+        Row amount_cell = id_map_value(world, claims, worker_id);
+        if (amount_cell == missing) continue;
+        const double claim = std::max(0.0, world.source.numeric(amount_cell));
+        if (claim <= 1e-9) continue;
+        const uint64_t firm_id = world.actors.ids[firm_row];
+
+        std::vector<std::pair<Row, double>> beneficiaries;
+        if (!heirs.empty()) {
+            const double share = claim / heirs.size();
+            double assigned = 0;
+            for (size_t i = 0; i < heirs.size(); ++i) {
+                double amount = i + 1 == heirs.size() ? claim - assigned : share;
+                assigned += amount;
+                beneficiaries.emplace_back(heirs[i].person, amount);
+            }
+        } else if (government_agent != missing || charity_agent != missing) {
+            double probate = 0;
+            if (government_agent != missing) {
+                Row rate = world.attribute(world.resolve(government), "probate_fee_rate");
+                if (rate != missing && !world.source.is_null(rate))
+                    probate = std::clamp(world.source.numeric(rate), 0.0, 1.0);
+            }
+            if (government_agent != missing && charity_agent != missing) {
+                if (claim * probate > 1e-9) beneficiaries.emplace_back(government_agent, claim * probate);
+                if (claim * (1.0 - probate) > 1e-9)
+                    beneficiaries.emplace_back(charity_agent, claim * (1.0 - probate));
+            } else beneficiaries.emplace_back(government_agent != missing ? government_agent : charity_agent, claim);
+        }
+
+        const bool write_off = beneficiaries.empty();
+        for (const auto& [beneficiary, amount] : beneficiaries) {
+            Row beneficiary_id_cell = world.field(beneficiary, "id");
+            const uint64_t beneficiary_id = world.source.integer(beneficiary_id_cell);
+            Row prior = id_map_value(world, claims, beneficiary_id);
+            const double inherited = prior == missing ? 0 : world.source.numeric(prior);
+            set_id_map_value(world, claims, beneficiary_id,
+                             world.source.add_number(inherited + amount));
+            Row claimants = id_map(world, firm, "wage_arrears_claimants");
+            set_id_map_value(world, claimants, beneficiary_id, world.reference(beneficiary));
+            set_actor_claim(world, beneficiary, firm_id, firm, true);
+        }
+        set_id_map_value(world, claims, worker_id, missing, true);
+        Row claimants = world.attribute(firm, "wage_arrears_claimants");
+        if (claimants != missing && !world.source.is_null(claimants))
+            set_id_map_value(world, world.resolve(claimants), worker_id, missing, true);
+        set_actor_claim(world, deceased, firm_id, firm, false);
+        if (write_off) {
+            const double balance = std::max(0.0, number(world, firm, "wage_arrears_balance") - claim);
+            world.set_attribute(firm, "wage_arrears_balance", world.source.add_number(balance));
+        }
+    }
 }
 bool last_of_profession(World& world, Row region, Row actor_row, std::string_view output) {
     if (world.flag(world.actors.objects[actor_row], "is_trader")
@@ -78,7 +216,6 @@ double settle_estate(World& world, BankSettlement& banks, InstitutionFood& insti
     auto& source = world.source;
     Row deceased = world.actors.objects[actor_row];
     const Row bank = world.regions.banks[region];
-    struct Heir { Row actor; Row person; };
     std::vector<Heir> heirs;
     std::deque<Row> pending;
     Row descendants = world.attribute(deceased, "descendants");
@@ -184,6 +321,7 @@ double settle_estate(World& world, BankSettlement& banks, InstitutionFood& insti
         return 0;
     }
 
+    inherit_wage_claims(world, region, deceased, actor_row, heirs);
     escheat_parked_goods(world, institutions, actor_row);
 
     std::vector<Row> living_heirs;
