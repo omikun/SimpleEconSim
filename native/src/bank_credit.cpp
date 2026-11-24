@@ -145,6 +145,102 @@ double BankSettlement::repay_loans(World& world, Row row, Row borrower, double* 
     return total;
 }
 
+double BankSettlement::settle_estate_debt(World& world, Row local_bank, Row borrower,
+                                          const std::vector<Row>& heirs, Row region, uint64_t turn) {
+    borrower = world.resolve(borrower);
+    auto found = loans_by_borrower.find(borrower);
+    if (found == loans_by_borrower.end() || found->second.empty()) return 0;
+    mark_borrower_loans_dirty(borrower);
+    Row account = funds.bind(borrower);
+    double cash = std::max(0.0, funds.cash(account));
+    double total_paid = 0;
+
+    std::vector<size_t> remaining_loans;
+    std::vector<size_t> borrower_loans;
+    for (size_t loan_index : found->second) {
+        auto& loan = loans[loan_index];
+        if (!loan.borrower_active) continue;
+        const double principal_left = std::max(0.0, loan.principal - loan.principal_paid);
+        if (principal_left <= 0) {
+            loan.borrower_active = false;
+            continue;
+        }
+        if (loan.bank == local_bank) {
+            const double interest_due = std::max(0.0, loan.rate * principal_left);
+            const double due = principal_left + interest_due;
+            if (cash < due) {
+                const double withdrawn = withdraw(world, local_bank, borrower,
+                    std::min(deposit_balance(local_bank, borrower), due - cash),
+                    {region, turn, "estate_bank_debt_service"});
+                cash += withdrawn;
+            }
+            const double payment = std::min(cash, due);
+            if (payment > 0) {
+                apply_loan_payment(world, local_bank, loan_index, payment);
+                cash -= payment;
+                total_paid += payment;
+            }
+        }
+        if (loan.principal_paid < loan.principal) remaining_loans.push_back(loan_index);
+        else loan.borrower_active = false;
+    }
+    if (total_paid > 0) {
+        funds.change(account, -total_paid);
+        if (region != missing) {
+            Row detail = economic_event_detail(world, {
+                {"estate_settlement", world.source.add_boolean(true)},
+                {"principal_repaid", world.source.add_number(total_paid)},
+            });
+            record_account_event(world, {region, turn, {}}, world.source.integer(world.field(borrower, "id")),
+                                 "estate_bank_loan_repayment", false, total_paid, detail);
+        }
+    }
+
+    std::vector<Row> unique_banks;
+    for (size_t loan_index : remaining_loans) {
+        const Row bank = loans[loan_index].bank;
+        if (std::find(unique_banks.begin(), unique_banks.end(), bank) == unique_banks.end())
+            unique_banks.push_back(bank);
+    }
+    for (Row bank_row : unique_banks) {
+        auto& bank = banks.at(bank_row);
+        double outstanding_principal = 0;
+        for (size_t loan_index : remaining_loans) {
+            auto& loan = loans[loan_index];
+            if (loan.bank != bank_row) continue;
+            const double principal_left = std::max(0.0, loan.principal - loan.principal_paid);
+            if (principal_left <= 0) continue;
+            outstanding_principal += principal_left;
+            loan.borrower_active = false;
+            loan.bank_active = false;
+        }
+        bank.liabilities = std::max(0.0, bank.liabilities - outstanding_principal);
+        bank.loans_changed = true;
+        if (!heirs.empty() && outstanding_principal > 0) {
+            const double share = outstanding_principal / heirs.size();
+            for (Row heir_ref : heirs) {
+                Row heir = world.resolve(heir_ref);
+                const size_t loan_index = loans.size();
+                loans.push_back({missing, heir, bank_row, share, bank.loan_rate, 0, 0,
+                                 bank_loan_payments, true, true, false});
+                bank.loans.push_back(loan_index);
+                loans_by_borrower[heir].push_back(loan_index);
+                mark_borrower_loans_dirty(heir);
+                bank.liabilities += share;
+            }
+            bank.loans_changed = true;
+        }
+    }
+    found = loans_by_borrower.find(borrower);
+    if (found != loans_by_borrower.end()) {
+        borrower_loans.reserve(found->second.size());
+        for (size_t loan_index : found->second)
+            if (loans[loan_index].borrower_active) borrower_loans.push_back(loan_index);
+        found->second = std::move(borrower_loans);
+    }
+    return total_paid;
+}
+
 double BankSettlement::service_public_debt(World& world, Row row, Row borrower, Row region, uint64_t turn) {
     borrower = world.resolve(borrower);
     auto found = loans_by_borrower.find(borrower);

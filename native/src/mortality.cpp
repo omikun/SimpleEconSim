@@ -131,6 +131,12 @@ double settle_estate(World& world, BankSettlement& banks, InstitutionFood& insti
         }
     }
 
+    std::vector<Row> living_heirs;
+    living_heirs.reserve(heirs.size());
+    for (const auto& heir : heirs) living_heirs.push_back(world.reference(heir.person));
+    banks.settle_estate_debt(world, world.regions.banks[region], deceased,
+                             living_heirs, region, turn);
+
     double estate_cash = std::max(0.0, world.actors.cash[actor_row]);
     const double deposit = banks.deposit_balance(bank, deceased);
     if (deposit > 0) estate_cash += banks.withdraw(world, bank, deceased, deposit,
