@@ -15,6 +15,7 @@ public:
     void append_actor(const World& world, Row actor);
     void rebuild(const World& world, Row region, uint64_t turn);
     void prepare(const World& world, uint64_t turn);
+    void allocate(World& world, const Nutrition& nutrition, Row region) const;
     void record_birth(const World& world, Row region, Row parent, Row newborn_reference);
     std::vector<std::pair<Row, Row>> newborn_entries(Row region) const;
     void save(World& world, const ActorOrder& order) const;

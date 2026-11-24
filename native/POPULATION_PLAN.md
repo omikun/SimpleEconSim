@@ -8,8 +8,8 @@ included in a combined profile.
 ## Existing native population slice
 
 `household_lifecycle` currently gates natural births, mortality, and farm
-succession. Age is derived from the current turn and birth turn. Foraging is
-being integrated under its existing `foraging` gate. The current native
+succession. Age is derived from the current turn and birth turn. Foraging runs
+under its existing `foraging` gate. The current native
 profile only covers the native loop's explicitly wired mechanisms, so this is
 not yet complete Python population parity.
 
@@ -33,6 +33,10 @@ Local bank loans now settle against the decedent's cash and deposits. Unpaid
 principal transfers in equal shares to living descendants, or is removed from
 bank liabilities when no heirs exist. Foreign-currency wallet repayment,
 cross-bank tracing, wage claims, cargo, and final estate reconciliation remain.
+The isolated wilderness profile now rebuilds local households, shares household
+food, consumes meals, records mortality, and preserves bankless estates as
+unclaimed. Its Python comparison remains to be run in an environment with the
+simulation's plotting dependency installed.
 
 ## Work slices
 
@@ -54,10 +58,10 @@ cross-bank tracing, wage claims, cargo, and final estate reconciliation remain.
    baby bonuses and parental leave grants and payments in Python phase order.
    Preserve government policy as the source of eligibility and amounts. When
    disabled, do not start new leave or advance existing leave balances.
-5. **Complete wilderness residents.** Under the existing `wilderness` gate,
-   integrate household allocation, meals, mortality, and bankless estate
-   handling with current foraging. Preserve its declared dependencies on
-   `foraging`, `household_food`, and `household_lifecycle`.
+5. **Complete wilderness residents.** Implemented under the existing
+   `wilderness` profile and its `foraging`, `household_food`, and
+   `household_lifecycle` dependencies. Still requires fixed-seed Python/native
+   parity and checkpoint verification.
 6. **Gate household migration.** Port `meso/migration.py` under the existing
    `migration` flag. Plan journeys after trade and forex, reserve destination
    capacity, and apply arrivals before local work on the next turn. Preserve

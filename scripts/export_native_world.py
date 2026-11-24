@@ -11,7 +11,8 @@ def main():
                                               'isolate:production', 'isolate:household_lifecycle',
                                               'isolate:taxation', 'isolate:food_spoilage',
                                               'isolate:foraging', 'population_health',
-                                              'population_benefits', 'population_immigration'), default='core')
+                                              'population_benefits', 'population_immigration',
+                                              'isolate:wilderness'), default='core')
     parser.add_argument('--output', type=Path, required=True)
     args = parser.parse_args()
     from sim_server.sim_server import SimServer

@@ -131,6 +131,18 @@ double settle_estate(World& world, BankSettlement& banks, InstitutionFood& insti
         }
     }
 
+    if (bank == missing) {
+        world.set_attribute(deceased, "is_homesteader", source.add_boolean(false));
+        Row estates = world.attribute(world.regions.objects[region], "unclaimed_estates");
+        if (estates == missing || source.is_null(estates)) {
+            estates = world.new_list({});
+            world.set_attribute(world.regions.objects[region], "unclaimed_estates", estates);
+        }
+        Row items = source.field(world.resolve(estates), "items");
+        source.append_child(items, world.reference(deceased));
+        return 0;
+    }
+
     std::vector<Row> living_heirs;
     living_heirs.reserve(heirs.size());
     for (const auto& heir : heirs) living_heirs.push_back(world.reference(heir.person));

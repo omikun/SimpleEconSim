@@ -69,6 +69,7 @@ void World::validate() {
             || profile == "isolate:foraging"
             || profile == "production_population" || profile == "population_health"
             || profile == "population_benefits" || profile == "population_immigration"
+            || profile == "isolate:wilderness"
             || profile == "native_preview",
             "Unsupported native gameplay profile");
     turn = source.integer(source.field(source.root, "turn"));
@@ -95,6 +96,9 @@ void World::validate() {
             expected = name == "household_lifecycle" || name == "birth_benefits";
         if (profile == "population_immigration")
             expected = name == "household_lifecycle" || name == "chain_immigration";
+        if (profile == "isolate:wilderness")
+            expected = name == "wilderness" || name == "foraging" || name == "household_food"
+                || name == "household_lifecycle";
         if (profile == "market_trade")
             expected = name == "local_market" || name == "regional_trade" || name == "forex";
         if (profile == "native_preview")
@@ -112,9 +116,11 @@ void World::validate() {
     disease_enabled = profile == "population_health";
     birth_benefits_enabled = profile == "population_benefits";
     chain_immigration_enabled = profile == "population_immigration";
+    household_food_enabled = profile == "isolate:wilderness";
+    wilderness_enabled = profile == "isolate:wilderness";
     taxation_enabled = profile == "isolate:taxation";
     food_spoilage_enabled = profile == "isolate:food_spoilage";
-    foraging_enabled = profile == "isolate:foraging";
+    foraging_enabled = profile == "isolate:foraging" || profile == "isolate:wilderness";
     Row graph = source.field(source.field(source.root, "state"), "graph");
     Row list = source.field(graph, "objects");
     require(source.nodes[list].tag == 'l', "Expected object table");

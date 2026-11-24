@@ -137,6 +137,52 @@ void Households::prepare(const World& world, uint64_t turn) {
         needs_initialization[region] = false;
     }
 }
+void Households::allocate(World& world, const Nutrition& nutrition, Row region) const {
+    const uint32_t prepared = world.commodity_id("prepared_food");
+    const uint32_t food = world.commodity_id("food");
+    if (prepared == missing || food == missing) return;
+    for (const auto& family : families.at(region)) {
+        std::vector<Row> members;
+        for (Row person : family.members)
+            if (world.actors.alive[person]) members.push_back(person);
+        for (uint32_t good : {prepared, food}) {
+            std::vector<double> held(members.size()), targets(members.size()), donors(members.size());
+            double total = 0, need = 0;
+            for (size_t i = 0; i < members.size(); ++i) {
+                Row person = members[i];
+                const Row cell = world.actors.inventory_offsets[person] + good;
+                held[i] = std::max(0.0, world.actors.inventory[cell]);
+                double target = nutrition.basic(person) - world.actors.emergency_food_units[person];
+                if (good == food)
+                    target -= std::max(0.0, world.actors.inventory[
+                        world.actors.inventory_offsets[person] + prepared]);
+                targets[i] = std::max(0.0, target);
+                total += held[i];
+                need += targets[i];
+            }
+            const double share = need > 0 ? std::min(1.0, total / need) : 0;
+            for (size_t i = 0; i < members.size(); ++i)
+                donors[i] = std::max(0.0, held[i] - targets[i] * share);
+            for (size_t recipient = 0; recipient < members.size(); ++recipient) {
+                double gap = std::max(0.0, targets[recipient] * share - held[recipient]);
+                for (size_t donor = 0; donor < members.size() && gap > .001; ++donor) {
+                    const double moved = std::min(gap, donors[donor]);
+                    if (moved <= 0) continue;
+                    const Row source_actor = members[donor], destination_actor = members[recipient];
+                    const Row source_cell = world.actors.inventory_offsets[source_actor] + good;
+                    const Row destination_cell = world.actors.inventory_offsets[destination_actor] + good;
+                    world.actors.inventory[source_cell] -= moved;
+                    world.actors.inventory[destination_cell] += moved;
+                    world.set_actor_inventory_graph_number(source_actor, good, world.actors.inventory[source_cell]);
+                    world.set_actor_inventory_graph_number(destination_actor, good,
+                                                           world.actors.inventory[destination_cell]);
+                    donors[donor] -= moved;
+                    gap -= moved;
+                }
+            }
+        }
+    }
+}
 void Households::record_birth(const World& world, Row region, Row parent, Row newborn_reference) {
     Row child = world.resolve(newborn_reference);
     const Row birth = world.field(child, "birth_round");
