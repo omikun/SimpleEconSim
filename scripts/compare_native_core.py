@@ -176,6 +176,8 @@ def main():
                                 help='Run household lifecycle with baby bonuses and parental leave enabled.')
     native_profile.add_argument('--population-immigration', action='store_true',
                                 help='Run household lifecycle with chain immigration enabled.')
+    native_profile.add_argument('--wilderness', action='store_true',
+                                help='Run unclaimed regions with foraging, household food, and lifecycle.')
     native_profile.add_argument('--native-preview', action='store_true',
                                 help='Run all gameplay mechanisms currently integrated into the native turn loop.')
     parser.add_argument('--corporate-shift-hours', type=float, default=8.0,
@@ -196,6 +198,7 @@ def main():
                'population_health' if args.population_health else
                'population_benefits' if args.population_benefits else
                'population_immigration' if args.population_immigration else
+               'isolate:wilderness' if args.wilderness else
                'market_trade' if args.market_trade else 'isolate:local_market' if args.local_market
                else 'production_population' if args.production_population else
                'isolate:production' if args.production else
@@ -205,7 +208,7 @@ def main():
     production_enabled = args.production or args.production_population or args.native_preview
     lifecycle_enabled = (args.household_lifecycle or args.production_population or args.population_health
                          or args.population_benefits or args.native_preview)
-    lifecycle_enabled = lifecycle_enabled or args.population_immigration
+    lifecycle_enabled = lifecycle_enabled or args.population_immigration or args.wilderness
     market_enabled = profile in ('isolate:local_market', 'market_trade', 'native_preview')
     server = SimServer(seed=args.seed, terrain_seed=args.seed, nation_seed=args.seed,
                        topology='hex', gameplay_profile=profile,
@@ -218,7 +221,7 @@ def main():
         _agentid_counter[0] = counter
         lifecycle_template.id = 0
         for tile in server.tiles:
-            if tile.wilderness:
+            if tile.wilderness and not args.wilderness:
                 continue
             for person in tile.agents:
                 if person.is_government or person.is_corporation:

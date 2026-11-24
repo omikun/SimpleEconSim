@@ -232,6 +232,10 @@ Use `scripts/compare_native_core.py --local-market` or `--market-trade` to
 compare those profiles against Python. Market reports include demand, supply,
 sales, paid prices and journal totals. The command writes the report and returns
 a failure status when the comparison finds a mismatch.
+Use `scripts/compare_native_core.py --wilderness` to isolate wilderness
+foraging, household food sharing, meals, and mortality. The comparison fixture
+also seeds wilderness residents with food and energy reserves so the lifecycle
+path is exercised.
 
 `CoreLoop::step` owns the clock, persistent columns, shared cash registry, RNG
 streams, provincial schedule and mechanism state. It runs the always-on opening
@@ -244,7 +248,9 @@ and frozen-FX desk samples. History destinations are bound once; work and
 social-state loops operate on actor columns and row indexes.
 The original all-off behavior remains the reference, including side effects
 that run with gameplay gates disabled. Independent wilderness retains its
-separate inactive dynamics path.
+separate inactive dynamics path unless the wilderness profile is selected; that
+profile rebuilds households, shares household food, consumes meals, and runs
+the gated lifecycle with bankless estates preserved as unclaimed.
 
 The comparison checks inventories, cash, hunger/calories, consumption
 multipliers, occupations, complete farm/opening-food dictionaries, water

@@ -202,11 +202,48 @@ void CoreLoop::step(RecordWriter& evidence) {
         for (Row region : group.regions) {
             if (world.food_spoilage_enabled) crops.spoil_region(world, region, turn);
             if (!settled[region]) {
+                if (world.wilderness_enabled) households.rebuild(world, region, turn);
                 double food_foraged = 0;
                 if (world.foraging_enabled) {
                     work.prepare(world, funds, nutrition, occupation, order, region, turn);
                     food_foraged = foraging.gather_region(world, nutrition, households, work, crops,
                                                           region, turn, evidence);
+                }
+                const Row begin = world.regions.actor_offsets[region];
+                const Row end = world.regions.actor_offsets[region + 1];
+                if (world.wilderness_enabled) {
+                    if (world.household_food_enabled) households.allocate(world, nutrition, region);
+                    for (Row position = begin; position < end; ++position) {
+                        const Row actor = order.rows[position];
+                        const Row object = world.actors.objects[actor];
+                        if (!world.actors.alive[actor] || world.has_actor_role(actor, CorporationRole)
+                                || world.has_actor_role(actor, GovernmentRole)
+                                || world.flag(object, "military_unit_id")) continue;
+                        if (const Meal* meal = nutrition.consume_person(world, actor, turn))
+                            evidence << "{\"turn\":" << turn << ",\"kind\":\"meal\",\"actor_id\":"
+                                     << meal->actor_id << ",\"eaten\":" << meal->eaten
+                                     << ",\"deficit_after\":" << meal->deficit_after << "}\\n";
+                    }
+                    if (household_lifecycle_enabled) {
+                        const double capacity = world.regions.max_agents_present[region]
+                            ? world.regions.max_agents[region] : 400;
+                        for (Row position = begin; position < end; ++position) {
+                            const Row actor = order.rows[position];
+                            const Row object = world.actors.objects[actor];
+                            if (!world.actors.alive[actor] || world.has_actor_role(actor, CorporationRole)
+                                    || world.has_actor_role(actor, GovernmentRole)
+                                    || world.flag(object, "military_unit_id")) continue;
+                            bool starved = false;
+                            double inheritance_income = 0;
+                            if (mortality.attempt(region, actor, turn, opening.costs[region], end - begin,
+                                                  capacity, &starved, &inheritance_income)) {
+                                histories.record_death(region, starved);
+                                closeout.record_inheritance(region, inheritance_income);
+                                evidence << "{\"turn\":" << turn << ",\"kind\":\"death\",\"actor_id\":"
+                                         << world.actors.ids[actor] << "}\\n";
+                            }
+                        }
+                    }
                 }
                 histories.sample(world, nutrition, banks, order, opening, social, region, turn);
                 histories.set_food_foraged(world, region, food_foraged);
