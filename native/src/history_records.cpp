@@ -42,7 +42,18 @@ void CoreHistories::neutral_records(World& world, const ActorOrder& order, Regio
             }
         }
         uint64_t pestilence = 0, total_cases = 0;
-        if (!region.active && !region.disease_summary_set) {
+        for (const auto& entry : counts)
+            if (entry.first == "pestilence") pestilence = entry.second;
+        if (region.active && !region.disease_summary_set) {
+            // With disease progression disabled Python records a Counter of
+            // existing cases: absent disease names stay absent and there is
+            // no synthetic `total` key.
+            for (const auto& entry : counts)
+                world.dictionary_put(disease, entry.first,
+                                     world.source.add_integer(int64_t(entry.second)));
+            world.set_attribute(region.object, "active_pestilence_count",
+                                world.source.add_integer(int64_t(pestilence)));
+        } else if (!region.active && !region.disease_summary_set) {
             for (auto name : {"malnutrition", "waterborne", "respiratory", "chemical"})
                 world.dictionary_put(disease, name, world.source.add_integer(0));
             world.dictionary_put(disease, "total", world.source.add_integer(0));
@@ -53,7 +64,6 @@ void CoreHistories::neutral_records(World& world, const ActorOrder& order, Regio
             const uint64_t count = found == counts.end() ? 0 : found->second;
             world.dictionary_put(disease, name, world.source.add_integer(int64_t(count)));
             total_cases += count;
-            if (name == std::string_view("pestilence")) pestilence = count;
         }
         for (const auto& entry : counts) {
             if (entry.first == "malnutrition" || entry.first == "waterborne"
@@ -63,8 +73,7 @@ void CoreHistories::neutral_records(World& world, const ActorOrder& order, Regio
             total_cases += entry.second;
         }
         world.dictionary_put(disease, "total", world.source.add_integer(int64_t(total_cases)));
-        if (region.active || region.disease_summary_set)
-            world.set_attribute(region.object, "active_pestilence_count", world.source.add_integer(pestilence));
+        world.set_attribute(region.object, "active_pestilence_count", world.source.add_integer(pestilence));
         }
     }
     if (region.active) {

@@ -39,6 +39,12 @@ final totals; equal population counts alone are not parity.
    insertion order removed the journey/log mismatch in the next comparison.
    The forecast itself still needs explicit positive/negative threshold
    fixtures before this gate is considered decision-parity complete.
+   The two-turn `isolate:migration` fixture now matches Python journey/log
+   decisions after preserving rebuilt household order. A two-turn
+   `isolate:household_lifecycle` comparison also exposed and fixed disabled
+   disease-history shape; the profile now matches all compared domain fields
+   and RNG. These short fixtures are regression checks, not the full gate
+   completion criteria below.
 2. **Lifecycle transition parity** (`household_lifecycle`). Finish fixed-seed
    birth, infant-loss, aging, death, and succession fixtures. Assert each
    resident enters/leaves the roster once; employer, tenure, ownership,
