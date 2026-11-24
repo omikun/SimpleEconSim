@@ -211,6 +211,69 @@ void escheat_parked_goods(World& world, InstitutionFood& institutions, Row actor
     world.clear_parked_inventory(actor);
     world.set_attribute(actor, "parked_foreign", world.new_dictionary());
 }
+void settle_wallet_estate(World& world, Row region, Row deceased_row,
+                          const std::vector<Heir>& heirs) {
+    const Row deceased = world.actors.objects[deceased_row];
+    Row government_agent = missing;
+    if (region < world.regions.objects.size()) {
+        Row institutions = world.field(world.regions.objects[region], "_institutions");
+        Row government = institutions == missing || world.source.is_null(institutions)
+            ? missing : world.field(institutions, "gov");
+        if (government != missing && !world.source.is_null(government)) {
+            Row reference = world.field(world.resolve(government), "agent");
+            if (reference != missing && !world.source.is_null(reference))
+                government_agent = world.resolve(reference);
+        }
+    }
+    const size_t currency_count = world.wallet_order_size(deceased_row);
+    for (size_t i = 0; i < currency_count; ++i) {
+        const Row currency = world.wallet_order_at(deceased_row, i);
+        const double balance = world.wallet_balance_column(deceased, currency);
+        if (balance <= 0) continue;
+        const std::string& name = world.actors.wallet_currencies[currency];
+        if (!heirs.empty()) {
+            double remaining = balance;
+            for (size_t j = 0; j < heirs.size(); ++j) {
+                const double amount = j + 1 == heirs.size() ? remaining : balance / heirs.size();
+                remaining -= amount;
+                const Row heir = heirs[j].person;
+                const Row heir_row = world.actor_row(heir);
+                if (heir_row != missing) {
+                    world.set_wallet_balance_column(heir, currency,
+                        world.wallet_balance_column(heir, currency) + amount);
+                } else {
+                    Row wallets = world.attribute(heir, "wallets");
+                    if (wallets == missing || world.source.is_null(wallets)) {
+                        wallets = world.new_dictionary();
+                        world.set_attribute(heir, "wallets", wallets);
+                    }
+                    Row prior = world.dictionary(wallets, name);
+                    const double old = prior == missing || world.source.is_null(prior)
+                        ? 0 : world.source.numeric(prior);
+                    world.dictionary_put(wallets, name, world.source.add_number(old + amount));
+                }
+            }
+        } else if (government_agent != missing) {
+            const Row government_row = world.actor_row(government_agent);
+            if (government_row != missing)
+                world.set_wallet_balance_column(government_agent, currency,
+                    world.wallet_balance_column(government_agent, currency) + balance);
+            else {
+                Row wallets = world.attribute(government_agent, "wallets");
+                if (wallets == missing || world.source.is_null(wallets)) {
+                    wallets = world.new_dictionary();
+                    world.set_attribute(government_agent, "wallets", wallets);
+                }
+                Row prior = world.dictionary(wallets, name);
+                const double old = prior == missing || world.source.is_null(prior)
+                    ? 0 : world.source.numeric(prior);
+                world.dictionary_put(wallets, name, world.source.add_number(old + balance));
+            }
+        }
+        if (!heirs.empty() || government_agent != missing)
+            world.set_wallet_balance_column(deceased, currency, 0);
+    }
+}
 double settle_estate(World& world, BankSettlement& banks, InstitutionFood& institutions,
                      Row region, Row actor_row, uint64_t turn) {
     auto& source = world.source;
@@ -386,9 +449,11 @@ double settle_estate(World& world, BankSettlement& banks, InstitutionFood& insti
                 world.actors.inventory[gov_inventory + good] += amount;
             world.actors.inventory[begin + good] = 0;
         }
+        settle_wallet_estate(world, region, actor_row, heirs);
         return government_receipt;
     }
     world.set_actor_cash(actor_row, 0);
+    settle_wallet_estate(world, region, actor_row, heirs);
 
     const uint32_t begin = world.actors.inventory_offsets[actor_row];
     const uint32_t end = world.actors.inventory_offsets[actor_row + 1];
