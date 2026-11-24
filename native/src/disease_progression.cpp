@@ -114,10 +114,11 @@ void assess_pollution_health(World& world, Row region, uint64_t turn) {
     blocked.clear();
     for (uint64_t id : participant_ids) blocked.insert(id);
     world.regions.pollution_revolt_ids[region] = blocked;
-    Row ids = world.new_list({});
-    Row id_items = world.source.field(world.resolve(ids), "items");
+    std::vector<Row> id_values;
+    id_values.reserve(participant_ids.size());
     for (uint64_t id : participant_ids)
-        world.source.append_child(id_items, world.source.add_integer(int64_t(id)));
+        id_values.push_back(world.source.add_integer(int64_t(id)));
+    Row ids = world.new_set(id_values);
     Row disease_summary = world.new_dictionary();
     for (size_t i = 0; i < pollution_diseases.size(); ++i) if (disease_counts[i])
         world.dictionary_put(disease_summary, pollution_diseases[i],

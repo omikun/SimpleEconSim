@@ -216,7 +216,6 @@ void CoreLoop::step(RecordWriter& evidence) {
                 const Row end = world.regions.actor_offsets[region + 1];
                 if (world.wilderness_enabled) {
                     if (world.household_food_enabled) households.allocate(world, nutrition, region);
-                    disease.step_region(world, random, funds, histories, region, turn);
                     for (Row position = begin; position < end; ++position) {
                         const Row actor = order.rows[position];
                         const Row object = world.actors.objects[actor];
@@ -402,9 +401,6 @@ void CoreLoop::step(RecordWriter& evidence) {
             if (world.chain_immigration_enabled
                     && reproduction.spawn_immigrants(region, turn, order, evidence) > 0)
                 sync_actor_changes();
-            // Match the Python health phase: disease onset follows regional
-            // production/environment updates and precedes closeout aid/meals.
-            disease.step_region(world, random, funds, histories, region, turn);
             institutions.provide_aid(world, nutrition, order, random, households, market_farms.get(), region, turn);
             if (world.birth_benefits_enabled) {
                 Row institutions_row = world.field(world.regions.objects[region], "_institutions");
@@ -495,6 +491,7 @@ void CoreLoop::step(RecordWriter& evidence) {
                 }
                 if (world.actors.alive[actor]) ++next_agents_count;
             }
+            if (world.actor_roster_dirty) sync_actor_changes();
             if (household_lifecycle_enabled) farms.settle_succession(world, order, turn, region);
             institutions.distribute_welfare(world, nutrition, order, region, turn);
             emit_flows(evidence);
@@ -505,6 +502,10 @@ void CoreLoop::step(RecordWriter& evidence) {
                 nutrition.refresh_trade_inventory(world, actor);
             }
             households.rebuild(world, region, turn);
+            // Python runs health after society.Live has consumed food, applied
+            // births/deaths and distributed welfare. Use that finalized
+            // resident roster so hunger-driven onset and treatment match.
+            disease.step_region(world, random, funds, histories, region, turn);
             institutions.enforce_storage(world, households, nutrition, region, turn);
             histories.sample(world, nutrition, banks, order, opening, social, region, turn);
             histories.set_food_foraged(world, region, food_foraged);

@@ -141,6 +141,12 @@ Row World::new_list(const std::vector<Row>& values) {
     source.put(object, "items", source.add_collection('l', values));
     return register_object(object);
 }
+Row World::new_set(const std::vector<Row>& values) {
+    Row object = source.add_collection('o', {});
+    source.put(object, "type", source.add_text("builtins.set"));
+    source.put(object, "items", source.add_collection('l', values));
+    return register_object(object);
+}
 Row World::new_instance(std::string_view type, Row fields) {
     Row object = source.add_collection('o', {});
     source.put(object, "type", source.add_text(type));
@@ -181,6 +187,14 @@ Row World::clone_mutable(Row value, size_t depth) {
         for (uint32_t i = 0; i < source.nodes[items].count; ++i)
             copy.push_back(clone_mutable(source.child(items, i), depth + 1));
         return new_list(copy);
+    }
+    if (name == "builtins.set") {
+        Row items = source.field(object, "items");
+        std::vector<Row> copy;
+        copy.reserve(source.nodes[items].count);
+        for (uint32_t i = 0; i < source.nodes[items].count; ++i)
+            copy.push_back(clone_mutable(source.child(items, i), depth + 1));
+        return new_set(copy);
     }
     if (name == "builtins.dict" || name == "collections.defaultdict") {
         Row items = source.field(object, "items");

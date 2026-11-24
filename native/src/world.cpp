@@ -66,7 +66,7 @@ void World::validate() {
     require(profile == "core" || profile == "isolate:local_market" || profile == "market_trade"
             || profile == "isolate:production" || profile == "isolate:household_lifecycle"
             || profile == "isolate:taxation" || profile == "isolate:food_spoilage"
-            || profile == "isolate:foraging"
+            || profile == "isolate:foraging" || profile == "isolate:disease"
             || profile == "production_population" || profile == "population_health"
             || profile == "population_health_trade"
             || profile == "population_benefits" || profile == "population_immigration"
@@ -91,6 +91,7 @@ void World::validate() {
         if (profile == "isolate:taxation") expected = name == "taxation";
         if (profile == "isolate:food_spoilage") expected = name == "food_spoilage";
         if (profile == "isolate:foraging") expected = name == "foraging";
+        if (profile == "isolate:disease") expected = name == "disease";
         if (profile == "production_population")
             expected = name == "production" || name == "household_lifecycle";
         if (profile == "population_health")
