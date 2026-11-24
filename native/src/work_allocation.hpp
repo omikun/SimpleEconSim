@@ -25,6 +25,7 @@ public:
 private:
     struct FarmAssignment { Row farm; double hours; };
     std::vector<uint8_t> human, excluded, has_primary, food_profession;
+    std::vector<uint8_t> commons_assignment_present;
     std::vector<double> available, engineering, main_work, used, commons_work;
     std::vector<std::vector<FarmAssignment>> farm_assignments;
     std::vector<double> farm_supplied_by_row;
