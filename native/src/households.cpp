@@ -127,6 +127,12 @@ bool Households::buyer(const World& world, Row person) const {
     return group != missing && group < families.at(region).size()
         && families[region][group].leader == person;
 }
+std::vector<Row> Households::buyers(Row region) const {
+    std::vector<Row> result;
+    result.reserve(families.at(region).size());
+    for (const auto& family : families.at(region)) result.push_back(family.leader);
+    return result;
+}
 const std::vector<Row>& Households::family_members(const World& world, Row person) const {
     static const std::vector<Row> empty;
     if (person >= group_by_person.size()) return empty;

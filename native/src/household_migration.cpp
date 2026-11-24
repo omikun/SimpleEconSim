@@ -1,6 +1,7 @@
 #include "household_migration.hpp"
 #include "gameplay_schema.hpp"
 #include "market_credit.hpp"
+#include "market_outlook.hpp"
 #include "meal_orders.hpp"
 #include "trade_routes.hpp"
 #include <algorithm>
@@ -226,7 +227,8 @@ bool career_departure_possible(World& world, Row person, Row region) {
 
 bool funded_food_job_offer(World& world, BankSettlement& banks, const MarketResults& results,
                            Row region, Row person, double missing_food, double local_food,
-                           double food_price) {
+                           double food_price, const WorkAllocation& work,
+                           const MarketSales& sales, uint64_t turn) {
     if (!career_departure_possible(world, person, region)) return false;
     const Row bank = world.regions.banks[region];
     for (Row position = world.regions.actor_offsets[region];
@@ -277,12 +279,17 @@ bool funded_food_job_offer(World& world, BankSettlement& banks, const MarketResu
                 && world.flag(world.bank_objects[bank], "is_frozen");
             if (!frozen) {
                 const double available = banks.lending_capacity(bank, withdrawal);
+                const int losses = int(results.loss_turns(firm_row));
+                const bool recent_profit = recent.first && recent.second > 1e-9;
+                MarketOutlook outlook{false, false, 0};
+                if (losses >= int(max_unprofitable_borrow_turns) && !recent_profit)
+                    outlook = corporate_credit_outlook(world, banks, work, sales, firm_row, turn);
                 const MarketCreditInputs assessment{
-                    available, recent.second, 0, banks.loan_rate(bank),
-                    int(results.loss_turns(firm_row)), int(max_unprofitable_borrow_turns),
+                    available, recent.second, outlook.value, banks.loan_rate(bank),
+                    losses, int(max_unprofitable_borrow_turns),
                     world.actors.alive[firm_row] != 0,
                     world.flag(firm, "business_closed"), false, recent.first,
-                    false, false};
+                    outlook.available, outlook.known};
                 const MarketCreditLimit limit = market_credit_limit(assessment);
                 if (limit.available) capacity = limit.amount;
             }
@@ -365,6 +372,7 @@ void HouseholdMigration::arrive(uint64_t turn) {
 
 void HouseholdMigration::plan(uint64_t turn, const Nutrition& nutrition, const Foraging& foraging,
                               const FarmOpening& farms, const MarketResults& market_results,
+                              const WorkAllocation& work, const MarketSales& sales,
                               RecordWriter& evidence) {
     if (!world.migration_enabled) return;
     constexpr size_t max_moves_per_region = 3;
@@ -393,12 +401,10 @@ void HouseholdMigration::plan(uint64_t turn, const Nutrition& nutrition, const F
         households.rebuild(world, source, turn);
         size_t moved = 0;
         const Row tile = world.regions.objects[source];
-        std::vector<Row> candidates;
-        for (Row position = world.regions.actor_offsets[source];
-             position < world.regions.actor_offsets[source + 1]; ++position) {
-            const Row actor = world.regions.actor_roster[position];
-            if (households.buyer(world, actor)) candidates.push_back(actor);
-        }
+        // Python visits rebuilt household rows in insertion order. Household
+        // groups are created from residents sorted by ID, so use that stored
+        // group order rather than the separately shuffled actor roster.
+        const std::vector<Row> candidates = households.buyers(source);
         for (Row person : candidates) {
             if (moved >= max_moves_per_region) break;
             if (!working_adult(world, person, turn)) continue;
@@ -439,7 +445,7 @@ void HouseholdMigration::plan(uint64_t turn, const Nutrition& nutrition, const F
             const double purchased = std::min(offered_quantity, funds / price);
             if (purchased + local_food >= missing_food) continue;
             if (purchased > 0 && funded_food_job_offer(world, banks, market_results,
-                    source, person, missing_food, local_food, price)) continue;
+                    source, person, missing_food, local_food, price, work, sales, turn)) continue;
 
             const Row last_migration = world.attribute(person_object, "last_migration_turn");
             if (last_migration != missing && !world.source.is_null(last_migration)) {

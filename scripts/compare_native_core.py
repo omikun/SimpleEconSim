@@ -177,6 +177,70 @@ def seed_wilderness_household(tiles):
     return adult.id, child.id
 
 
+def seed_migration_credit_outlook(region, turn):
+    """Create a profitable vacancy whose credit loss clock is exhausted."""
+    from agent import Agent
+    from career_transitions import working_adult
+    from households import rebuild
+
+    from goods import Goods
+    recipe = region.recipes.get(Goods.furniture)
+    if not recipe or recipe.get('input') != Goods.wood:
+        raise AssertionError('Migration outlook fixture needs a wood-to-furniture recipe')
+    rebuild(region, turn)
+    buyer = next((actor for row in region.households.values() if row.get('members')
+                  for actor in region.agents if actor.id == row.get('buyer_id')
+                  and working_adult(actor, turn)), None)
+    if buyer is None:
+        raise AssertionError('Migration outlook fixture needs a working adult household buyer')
+    workers = [actor for actor in region.agents
+               if actor.alive and not actor.is_government and not actor.is_corporation
+               and not actor.is_trader and not actor.is_native_child and actor is not buyer
+               and actor.employer is None and actor.output not in (Goods.food, Goods.gov, Goods.none)]
+    if len(workers) < 3:
+        raise AssertionError('Migration outlook fixture needs three unassigned employees')
+    firm = Agent(turn)
+    firm.region = firm.home_region = region.name
+    firm.home_currency = region.home_currency
+    firm._bank_ref = region.bank
+    firm.is_corporation = True
+    firm.company_name = 'Migration Credit Outlook Works'
+    firm.output = Goods.furniture
+    firm.employees = workers[:3]
+    firm.max_employees = 4
+    firm.wage = 1.0
+    firm.shift_hours = 8.0
+    firm.machinery_level = 1.0
+    firm.broken_machinery = 0.0
+    firm.cash = 0.0
+    firm.business_closed = False
+    firm.credit_loss_turns = 20
+    firm.credit_unprofitable_borrow_turns = 20
+    firm.credit_result_turn = 0
+    firm.native_credit_history = []
+    firm.inv_set(Goods.wood, 1000)
+    firm.inv_set(Goods.furniture, 0)
+    for worker in firm.employees:
+        worker.employer = firm
+        worker.work_fatigue = 0.0
+        worker.is_striking = worker.in_revolt = False
+    region.agents.append(firm)
+    buyer.cash = 1.0
+    buyer.inv_set(Goods.food, 0)
+    buyer.inv_set(Goods.wood, 0)
+    sale_buyer = next((actor for actor in region.agents if actor.is_trader), None)
+    if sale_buyer is None:
+        sale_buyer = next(actor for actor in region.agents if actor.is_government)
+    sale_buyer.cash = 1000.0
+    farmer = next(actor for actor in region.agents if actor.output == Goods.food)
+    farmer.inv_set(Goods.food, 1)
+    region.native_market_sales = [{'turn': max(0, turn - 1), 'buyer': sale_buyer.id,
+                                  'good': Goods.furniture.name, 'quantity': 100}]
+    return {'region': region.name, 'firm_id': firm.id, 'buyer_id': buyer.id,
+            'employee_ids': [worker.id for worker in firm.employees],
+            'sale_buyer_id': sale_buyer.id}
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--seed', type=int, default=4243)
@@ -219,6 +283,8 @@ def main():
                                 help='Isolate migration with a seeded scheduled household arrival.')
     native_profile.add_argument('--migration-planning', action='store_true',
                                 help='Isolate migration with a seeded subsistence failure and open destination commons.')
+    parser.add_argument('--migration-credit-outlook', action='store_true',
+                        help='Seed profitable-company credit after the 20-turn loss window.')
     native_profile.add_argument('--wilderness', action='store_true',
                                 help='Run unclaimed regions with foraging, household food, and lifecycle.')
     native_profile.add_argument('--native-preview', action='store_true',
@@ -230,6 +296,8 @@ def main():
     args = parser.parse_args()
     if args.corporate_shift_hours <= 0:
         parser.error('--corporate-shift-hours must be positive')
+    if args.migration_credit_outlook and not args.migration_planning:
+        parser.error('--migration-credit-outlook requires --migration-planning')
     if args.corporate_shift_hours != 8.0 and not (args.production or args.production_population or args.native_preview):
         parser.error('--corporate-shift-hours requires --production or --production-population')
     from sim_server.sim_server import SimServer
@@ -312,6 +380,7 @@ def main():
         for person in source.agents:
             if person.id in journey['member_ids']:
                 person.subsistence_journey = dict(journey)
+    migration_credit_fixture = None
     if args.migration_planning:
         from land_tenure import TenureStatus
         source = next(tile for tile in server.tiles if not tile.wilderness and tile.gov
@@ -330,6 +399,8 @@ def main():
         for plot in getattr(getattr(destination, 'tenure', None), 'plots', ()):
             plot.tenure = TenureStatus.COMMONS
         destination.commons_capacity = max(10000, getattr(destination, 'commons_capacity', 0))
+        if args.migration_credit_outlook:
+            migration_credit_fixture = seed_migration_credit_outlook(source, server.turn)
     if args.wilderness:
         seed_wilderness_household(server.tiles)
     if production_enabled:
@@ -404,6 +475,7 @@ def main():
                     native_execution=execution_state(server.tiles),
                     goods=[dict(name=g.name, value=g.value) for g in Goods],
                     state=state_at(0))
+    snapshot['migration_credit_fixture'] = migration_credit_fixture
     args.output.parent.mkdir(parents=True, exist_ok=True)
     source = args.output.with_suffix('.input.coc')
     target = args.output.with_suffix('.native.coc')
@@ -598,6 +670,10 @@ def main():
             if name == 'household_people':
                 expected = {ident: actor.id for ident, actor in expected.items()}
             compare(f'{tile.name}:{name}', expected, decode(native_tile[name]) if name in native_tile else ([] if name == 'career_events' else {}))
+        for name in ('subsistence_journeys', 'subsistence_migration_log'):
+            expected = getattr(tile, name, [])
+            compare(f'{tile.name}:{name}', expected,
+                    decode(native_tile.get(name, [])))
         if market_enabled:
             for name in ('sold_log', 'demand_log', 'supply_log', '_trade_prices'):
                 compare(f'{tile.name}:{name}', getattr(tile, name, {}), decode(native_tile.get(name, {})))
@@ -661,6 +737,7 @@ def main():
                   storage_overflow_fixture=args.storage_overflow,
                   corporate_workshop_fixture=production_enabled,
                   corporate_shift_hours=args.corporate_shift_hours if production_enabled else None,
+                  migration_credit_fixture=migration_credit_fixture,
                   python_seconds=python_seconds, compared_domain_fields_equal=not counts,
                   rng_shuffle_audit=rng_audit,
                   domain_comparisons=checked, executable_sha256=hashlib.sha256(args.executable.read_bytes()).hexdigest(),
