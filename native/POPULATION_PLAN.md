@@ -15,7 +15,7 @@ larger profile.
 | Household food and wilderness life | `wilderness` plus dependencies `foraging`, `household_food`, `household_lifecycle` | Rebuild households, share/consume food, forage, record population and mortality; use bankless estate rules | Two-turn `--wilderness` now matches all compared domain fields and RNG. Fixed zero-valued commons activity snapshots and ensured the constructor does not age child calorie needs before first-turn food endowment initialization. Full-world settlement parity, checkpoint continuation and long-run parity remain. |
 | Disease exposure and mortality | `disease`; route spread also requires `trade_epidemic_spread` | Apply onset risks in the health phase, medical treatment, disease records and mortality modifiers | Disease runs after meals, births, deaths, welfare and roster synchronization. Onset, treatment and provider selection use Python's shuffled resident order. Fixed-seed `--disease` matches all compared domain fields, treatment spending and RNG across five turns; all 60 regional shuffle signatures match. `--population-health-trade` matches all compared domain fields and RNG for one turn with route transmission enabled. Neutral tax history now appends only when fiscal settlement did not record a sample, removing the duplicate zero entry. Pollution revolt IDs retain Python's set representation. |
 | Household migration | `migration` | Resolve scheduled arrivals before local work; plan moves after trade/forex, reserve destination capacity, carry household and financial state, enforce restrictions and cooldown | Native arrivals have been exercised on a serialized input: actor 4 moved from `r0c3` to `r0c4`, and the source journey cleared. A two-turn seeded planning fixture produces matching journey decisions after candidate iteration was aligned to Python's household insertion order. End-of-turn planning checks household food gaps, spendable food offers, cash/deposits, forage potential, cooldown, movement restrictions, route friction, commons capacity and reservations. Funded local vacancies use shared credit eligibility plus a native expected-profit outlook after the 20-turn loss window. The seeded fixture currently reports no journey/log mismatch, but still has unrelated domain mismatches; positive/negative outlook threshold behavior, account parity, trace/schema parity, and whole-domain parity remain open. |
-| Chain immigration | `chain_immigration` | Sponsor eligibility, schedule, household size, identity/trait inheritance, transfers, citizenship and same-turn registration | The isolated one-turn fixture now produces the same two immigrants, sponsors (93, 4), transfer balances, inventory, career fields, roster order, and final RNG state in Python and native. C++ refills the shared random cache before the raw sponsor draw, initializes primary livelihood and start turn as Python does, and appends immigrants before same-turn shuffle rather than inserting them beside sponsors. Longer-run inheritance, citizenship, conservation, and disabled-mode no-op checks remain. |
+| Chain immigration | `chain_immigration` | Sponsor eligibility, schedule, household size, identity/trait inheritance, transfers, citizenship and same-turn registration | The isolated 10-turn fixture matches sponsor choices, immigrant state, transfers, inventory, career fields, roster order, all compared domain fields and final RNG state; 20 sponsor decisions and 120 regional shuffle signatures match. A matching gate-off fixture configures an active immigration schedule but produces no arrivals, decisions, domain differences or RNG differences. C++ refills the shared random cache before raw sponsor draws, initializes primary livelihood and start turn as Python does, and appends immigrants before same-turn shuffle rather than inserting them beside sponsors. Broader combined-profile checks remain. |
 | Birth benefits | `birth_benefits` | Apply government-configured baby bonuses and parental leave in Python phase order; pause grants and balances when disabled | Enabled and gate-off seeded two-turn birth fixtures both match all compared domain fields and RNG. The enabled case exercises a $50 bonus and $3 leave payments; the disabled case forces the same birth with no policy effects. Native resolves the citizen's nation government for fertility, citizenship, bonus, and leave policy, matching Python's `find_government_for_agent`; newborns enter the next census sample, matching Python's roster publication phase. Longer-run conservation and additional nation-mapping fixtures remain. |
 | Frontier claims | `frontier_claims` | Apply claims and settlement after migration according to existing rules | Existing gate and Python behavior; native population integration remains to be verified where relevant. |
 
@@ -67,13 +67,13 @@ final totals; equal population counts alone are not parity.
    mortality, census, and histories. Cover both established residents and
    arrivals/newborns; verify resident + journey population conservation and
    bankless estate handling.
-4. **Chain immigration** (`chain_immigration`). The one-turn seeded comparison
-   now matches both sponsor choices, cash/food transfers, output and career
-   fields, roster order, domain fields, and final RNG state. Resolve longer-run
-   schedule behavior and verify sponsor eligibility, arrival
-   selection/order, household-size distribution, inherited identity/traits,
-   transfers and post-transfer balances, citizenship/access, same-turn roster
-   registration, and disabled-mode no-op behavior.
+4. **Chain immigration** (`chain_immigration`). The seeded ten-turn comparison
+   now matches 20 sponsor decisions, all compared domain fields and final RNG;
+   all 120 regional shuffle signatures match. A ten-turn gate-off fixture
+   configures an active schedule but produces no arrivals, sponsor decisions,
+   state differences or RNG changes. Extend targeted checks for household-size
+   distribution, inherited identity/traits, citizenship/access and resident/
+   journey conservation.
 5. **Birth benefits** (`birth_benefits`). A two-turn fixture now verifies one
    birth, configured bonus, leave payments, fiscal/account transfers, history
    phase and RNG parity. A gate-off two-turn fixture also matches without
@@ -139,10 +139,10 @@ final totals; equal population counts alone are not parity.
    cash and food transfers, identity fields, citizenship, leave counters and
    same-turn actor-column registration in both enabled and disabled modes.
    Chain immigration now has an `isolate:chain_immigration` native profile and
-   a seeded one-turn comparator fixture with sponsor, transfer, roster, domain
-   and RNG parity; longer-run behavior remains open. Birth benefits match a
-   two-turn forced-birth fixture, with gate-off and longer-run conservation
-   checks still to add.
+   a seeded ten-turn comparator fixture with sponsor, transfer, roster, domain
+   and RNG parity, plus a matching gate-off run. Birth benefits match enabled
+   and disabled two-turn forced-birth fixtures; longer-run conservation checks
+   remain.
 6. **Run combined population verification.** Exercise the complete population
    profile for 100 turns and checkpoint/resume it. Track average and p95 turn
    time, marking whether causal recording is enabled; retain the target of

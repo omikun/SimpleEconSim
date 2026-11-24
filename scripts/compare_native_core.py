@@ -284,6 +284,27 @@ def seed_birth_benefits(regions, turn, benefits_enabled=True):
             'leave_per_turn': government.parental_leave_amount_per_turn}
 
 
+def seed_chain_immigration(regions, turn):
+    """Configure a repeatable sponsor and immigration schedule for gate checks."""
+    from labor_choice import career_lifecycle_age
+    tile = next(tile for tile in regions if not tile.wilderness and tile.gov
+                and any(not actor.is_government and not actor.is_corporation and actor.alive
+                        and career_lifecycle_age(actor, turn) > 20 for actor in tile.agents))
+    tile.gov.immigration_enabled = True
+    tile.gov.immigration_interval = 1
+    tile.gov._last_immigration_turn = turn
+    tile.gov.immigration_per_interval = 2
+    sponsor = next(actor for actor in tile.agents if not actor.is_government
+                   and not actor.is_corporation and actor.alive and actor.cash > 40
+                   and career_lifecycle_age(actor, turn) > 20)
+    sponsor.cash = max(100, sponsor.cash)
+    from goods import Goods
+    sponsor.inv_set(Goods.food, 20)
+    return {'region': tile.name, 'sponsor_id': sponsor.id,
+            'interval': tile.gov.immigration_interval,
+            'per_interval': tile.gov.immigration_per_interval}
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--seed', type=int, default=4243)
@@ -324,6 +345,8 @@ def main():
                                 help='Run household lifecycle with chain immigration enabled.')
     native_profile.add_argument('--chain-immigration', action='store_true',
                                 help='Isolate chain immigration with a seeded government interval.')
+    native_profile.add_argument('--chain-immigration-off', action='store_true',
+                                help='Configure immigration but keep the chain-immigration gate disabled.')
     native_profile.add_argument('--migration', action='store_true',
                                 help='Isolate migration with a seeded scheduled household arrival.')
     native_profile.add_argument('--migration-planning', action='store_true',
@@ -358,6 +381,7 @@ def main():
                'isolate:household_lifecycle' if args.population_benefits_off else
                'population_immigration' if args.population_immigration else
                'isolate:chain_immigration' if args.chain_immigration else
+               'isolate:household_lifecycle' if args.chain_immigration_off else
                'isolate:migration' if args.migration or args.migration_planning else
                'isolate:wilderness' if args.wilderness else
                'market_trade' if args.market_trade else 'isolate:local_market' if args.local_market
@@ -370,7 +394,7 @@ def main():
     lifecycle_enabled = (args.household_lifecycle or args.production_population or args.population_health
                          or args.population_health_trade
                          or args.population_benefits or args.population_benefits_off or args.native_preview)
-    lifecycle_enabled = lifecycle_enabled or args.population_immigration or args.wilderness
+    lifecycle_enabled = lifecycle_enabled or args.population_immigration or args.chain_immigration_off or args.wilderness
     market_enabled = profile in ('isolate:local_market', 'market_trade', 'native_preview')
     server = SimServer(seed=args.seed, terrain_seed=args.seed, nation_seed=args.seed,
                        topology='hex', gameplay_profile=profile,
@@ -397,19 +421,9 @@ def main():
     if args.population_benefits or args.population_benefits_off:
         birth_benefits_fixture = seed_birth_benefits(
             server.tiles, server.turn, benefits_enabled=args.population_benefits)
-    if args.chain_immigration:
-        from labor_choice import career_lifecycle_age
-        tile = next(tile for tile in server.tiles if not tile.wilderness and tile.gov
-                    and any(not a.is_government and not a.is_corporation and a.alive
-                            and career_lifecycle_age(a, server.turn) > 20 for a in tile.agents))
-        tile.gov.immigration_enabled = True
-        tile.gov.immigration_interval = 1
-        tile.gov._last_immigration_turn = server.turn
-        tile.gov.immigration_per_interval = 2
-        sponsor = next(a for a in tile.agents if not a.is_government and not a.is_corporation
-                       and a.alive and a.cash > 40 and career_lifecycle_age(a, server.turn) > 20)
-        sponsor.cash = max(100, sponsor.cash)
-        sponsor.inv_set(Goods.food, 20)
+    chain_immigration_fixture = None
+    if args.chain_immigration or args.chain_immigration_off:
+        chain_immigration_fixture = seed_chain_immigration(server.tiles, server.turn)
     if args.migration:
         from households import rebuild
         from career_transitions import working_adult
@@ -526,6 +540,7 @@ def main():
                     goods=[dict(name=g.name, value=g.value) for g in Goods],
                     state=state_at(0))
     snapshot['migration_credit_fixture'] = migration_credit_fixture
+    snapshot['chain_immigration_fixture'] = chain_immigration_fixture
     args.output.parent.mkdir(parents=True, exist_ok=True)
     source = args.output.with_suffix('.input.coc')
     target = args.output.with_suffix('.native.coc')
@@ -810,6 +825,7 @@ def main():
                   corporate_workshop_fixture=production_enabled,
                   corporate_shift_hours=args.corporate_shift_hours if production_enabled else None,
                   migration_credit_fixture=migration_credit_fixture,
+                  chain_immigration_fixture=chain_immigration_fixture,
                   birth_benefits_fixture=birth_benefits_fixture,
                   python_immigration_audit=python_immigration_audit,
                   python_seconds=python_seconds, compared_domain_fields_equal=not counts,
