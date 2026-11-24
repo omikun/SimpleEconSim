@@ -25,6 +25,10 @@ behavior enabled.
 Chain immigration now has an independent shared gate and profile. Native
 arrival records, sponsor cash and food transfers, citizenship, identity and
 trait inheritance, and same-turn actor registration are implemented.
+Company ownership now passes to the living descendant with the most cash, or
+the earliest-hired living employee. A company without a successor dissolves
+and releases its employees. Wage arrears during dissolution and the remaining
+estate debt, cargo, and heir settlement rules are still outstanding.
 
 ## Work slices
 

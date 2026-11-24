@@ -97,6 +97,11 @@ and asset transfers are applied before household aid and meals. Arrivals join
 the actor columns for that turn. Compare with Python using
 `scripts/compare_native_core.py --population-immigration`.
 
+Native mortality also transfers a deceased resident's company to the richest
+living descendant, then to its earliest-hired living employee, or dissolves it
+when neither exists. Full debt, wage-claim, cargo, and estate parity remains
+under development.
+
 The `native_preview` profile combines every gameplay gate currently wired into
 the integrated C++ turn loop: local markets, regional trade, forex, production,
 and household lifecycle. Run it with `scripts/compare_native_core.py
