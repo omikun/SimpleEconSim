@@ -72,6 +72,7 @@ void World::validate() {
             || profile == "population_benefits" || profile == "population_immigration"
             || profile == "isolate:wilderness"
             || profile == "isolate:chain_immigration"
+            || profile == "isolate:migration"
             || profile == "native_preview",
             "Unsupported native gameplay profile");
     turn = source.integer(source.field(source.root, "turn"));
@@ -105,6 +106,7 @@ void World::validate() {
             expected = name == "wilderness" || name == "foraging" || name == "household_food"
                 || name == "household_lifecycle";
         if (profile == "isolate:chain_immigration") expected = name == "chain_immigration";
+        if (profile == "isolate:migration") expected = name == "migration";
         if (profile == "market_trade")
             expected = name == "local_market" || name == "regional_trade" || name == "forex";
         if (profile == "native_preview")
@@ -124,6 +126,7 @@ void World::validate() {
     trade_epidemic_spread_enabled = profile == "population_health_trade";
     birth_benefits_enabled = profile == "population_benefits";
     chain_immigration_enabled = profile == "population_immigration" || profile == "isolate:chain_immigration";
+    migration_enabled = profile == "isolate:migration";
     household_food_enabled = profile == "isolate:wilderness";
     wilderness_enabled = profile == "isolate:wilderness";
     taxation_enabled = profile == "isolate:taxation";
