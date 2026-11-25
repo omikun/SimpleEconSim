@@ -339,6 +339,14 @@ void ForexCycle::convert_resident_wallets(Row region, Row bank, uint64_t turn) {
     }
 }
 
+void ForexCycle::convert_claim_resident_wallets(Row region, uint64_t turn) {
+    const Row index = region_row(region);
+    if (index == missing) return;
+    const Row bank_index = world.regions.banks[index];
+    if (bank_index == missing) return;
+    convert_resident_wallets(region, world.bank_objects[bank_index], turn);
+}
+
 void ForexCycle::settle(uint64_t turn) {
     for (size_t region_index = 0; region_index < world.regions.objects.size(); ++region_index) {
         Row region = world.regions.objects[region_index];
