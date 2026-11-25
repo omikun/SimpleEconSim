@@ -372,6 +372,8 @@ def main():
                                 help='Force one high-risk starvation death under household_lifecycle.')
     native_profile.add_argument('--population-starvation-death-off', action='store_true',
                                 help='Seed the same high-risk household but keep lifecycle mortality disabled.')
+    native_profile.add_argument('--population-estate-death', action='store_true',
+                                help='Seed a death with cash and bank deposits for estate-settlement parity.')
     native_profile.add_argument('--food-spoilage', action='store_true',
                                 help='Run the isolated food-spoilage profile for account parity.')
     native_profile.add_argument('--foraging', action='store_true',
@@ -451,7 +453,7 @@ def main():
                'population_immigration' if args.population_immigration else
                'isolate:chain_immigration' if args.chain_immigration else
                'isolate:household_lifecycle' if args.chain_immigration_off else
-               'isolate:household_lifecycle' if args.population_starvation_death else
+               'isolate:household_lifecycle' if args.population_starvation_death or args.population_estate_death else
                'isolate:household_lifecycle' if args.migration_off else
                'isolate:migration' if args.migration or args.migration_cross_bank_arrival or args.migration_planning else
                'isolate:wilderness' if args.wilderness else
@@ -465,7 +467,8 @@ def main():
     lifecycle_enabled = (args.household_lifecycle or args.production_population or args.population_health
                          or args.population_health_trade
                          or args.population_benefits or args.population_benefits_off
-                         or args.population_starvation_death or args.migration_off or args.native_preview)
+                         or args.population_starvation_death or args.population_estate_death
+                         or args.migration_off or args.native_preview)
     lifecycle_enabled = lifecycle_enabled or args.population_immigration or args.chain_immigration_off or args.wilderness
     market_enabled = profile in ('isolate:local_market', 'market_trade', 'native_preview')
     server = SimServer(seed=args.seed, terrain_seed=args.seed, nation_seed=args.seed,
@@ -491,7 +494,8 @@ def main():
                     person.hungry_steps = 0.0
     population_death_fixture = None
     population_death_person = None
-    if args.population_starvation_death or args.population_starvation_death_off:
+    population_estate_fixture = None
+    if args.population_starvation_death or args.population_starvation_death_off or args.population_estate_death:
         candidates = [(tile, person) for tile in server.tiles if not tile.wilderness
                       for person in tile.agents if person.alive and not person.is_government
                       and not person.is_corporation and not person.is_trader and not person.is_lord
@@ -518,6 +522,13 @@ def main():
             tile.charity.agent.cash = 0.0
             tile.charity.agent.inv_set(Goods.food, 0)
         tile.granary_stock = 0.0
+        if args.population_estate_death:
+            person.cash = 100.0
+            if tile.bank is not None:
+                tile.bank.Deposit(person, 50.0, trace_region=tile, t=server.turn,
+                                  reason='population_estate_fixture')
+            population_estate_fixture = dict(region=tile.name, actor_id=person.id,
+                                             cash_before_deposit=100.0, deposit=50.0)
         person.cash = 0
         person.energy_reserve_kcal = 0.0
         person.calorie_deficit_kcal = 1_000_000.0
@@ -915,6 +926,44 @@ def main():
             native_destination_balance=native_destination_balance,
             cash_matches=person.cash == native_actor['cash'],
             bank_reference_matches=expected_bank_ref == native_actor.get('_bank_ref'))
+    population_estate_outcome = None
+    if population_estate_fixture is not None:
+        region = next(tile for tile in server.tiles if tile.name == population_estate_fixture['region'])
+        institution_fields = objects[native_regions[region.name]['_institutions']['ref']]['fields']
+        bank_fields = objects[institution_fields['bank']['ref']]['fields']
+        native_deposits = decode(bank_fields['deposits'])
+        native_gov = objects[institution_fields['gov']['ref']]['fields']
+        native_charity = objects[institution_fields['charity']['ref']]['fields']
+        native_gov_id = actor_id(native_gov['agent'])
+        native_charity_id = actor_id(native_charity['agent'])
+        deceased_id = population_estate_fixture['actor_id']
+        python_gov_deposit = region.bank.deposits.get(region.gov.agent)
+        native_gov_deposit = native_deposits.get(native_gov_id)
+        python_charity_deposit = region.bank.deposits.get(region.charity.agent)
+        native_charity_deposit = native_deposits.get(native_charity_id)
+        python_deceased_deposit = region.bank.deposits.get(population_death_person)
+        native_deceased_deposit = native_deposits.get(deceased_id)
+        python_income = region.gov.income_log[-1]['inheritance']
+        native_income = decode(native_gov['income_log'])[-1]['inheritance']
+        compare('population_estate:bank_total_deposits', region.bank.total_deposits,
+                bank_fields['total_deposits'])
+        compare('population_estate:deceased_deposit_closed', python_deceased_deposit,
+                native_deceased_deposit)
+        compare('population_estate:government_deposit', python_gov_deposit, native_gov_deposit)
+        compare('population_estate:charity_deposit', python_charity_deposit, native_charity_deposit)
+        compare('population_estate:government_income', python_income, native_income)
+        population_estate_outcome = dict(
+            actor_id=deceased_id,
+            python_deceased_deposit=python_deceased_deposit,
+            native_deceased_deposit=native_deceased_deposit,
+            python_government_deposit=python_gov_deposit,
+            native_government_deposit=native_gov_deposit,
+            python_charity_deposit=python_charity_deposit,
+            native_charity_deposit=native_charity_deposit,
+            python_bank_total=region.bank.total_deposits,
+            native_bank_total=bank_fields['total_deposits'],
+            python_government_income=python_income,
+            native_government_income=native_income)
     for tile in server.tiles:
         native_tile = native_regions[tile.name]
         compare(f'{tile.name}:agent_roster', [actor.id for actor in tile.agents],
@@ -1012,7 +1061,7 @@ def main():
         native_roster = actor_id in decode(native_regions[fixture_region.name]['agents'])
         compare('population_death:alive', python_alive, native_alive)
         compare('population_death:roster', python_roster, native_roster)
-        expected_death = bool(args.population_starvation_death)
+        expected_death = bool(args.population_starvation_death or args.population_estate_death)
         compare('population_death:fixture_expectation', expected_death, not python_alive)
         compare('population_death:native_fixture_expectation', expected_death, not native_alive)
         population_death_outcome = dict(
@@ -1086,6 +1135,8 @@ def main():
                   migration_outcomes=migration_outcomes,
                   population_death_fixture=population_death_fixture,
                   population_death_outcome=population_death_outcome,
+                  population_estate_fixture=population_estate_fixture,
+                  population_estate_outcome=population_estate_outcome,
                   chain_immigration_fixture=chain_immigration_fixture,
                   birth_benefits_fixture=birth_benefits_fixture,
                   python_immigration_audit=python_immigration_audit,
