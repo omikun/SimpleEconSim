@@ -2088,6 +2088,33 @@ def main():
     saved = root['python_rng']['tuple']
     rng_equal = (saved[0], tuple(saved[1]['tuple']), saved[2]) == random.getstate()
     trace = check(str(target) + '.records.jsonl')
+    payroll_trace_outcome = None
+    if migration_credit_fixture is not None and migration_credit_fixture.get('payroll_shortfall'):
+        records_path = Path(str(target) + '.records.jsonl')
+        native_records = [json.loads(line) for line in records_path.read_text().splitlines()]
+        firm_id = migration_credit_fixture['firm_id']
+        native_decisions = [row for row in native_records
+                            if row.get('kind') == 'corporate_payroll_funding_decision'
+                            and row.get('firm_id') == firm_id]
+        if not native_decisions:
+            raise AssertionError(f'Missing payroll funding evidence for firm {firm_id}')
+        native_status = [row for row in native_records
+                         if row.get('kind') == 'labor_status_change'
+                         and row.get('employer_before') == firm_id]
+        region = next(tile for tile in server.tiles
+                      if tile.name == migration_credit_fixture['region'])
+        python_status = [event for event in getattr(region, 'labor_status_events', ())
+                         if event.get('reason') == 'payroll_layoff'
+                         and event.get('employer_before') == firm_id]
+        fields_to_compare = ('person_id', 'before', 'after', 'reason',
+                             'employer_before', 'employer_after')
+        compare('trace:payroll_layoff_events',
+                [{key: event.get(key) for key in fields_to_compare} for event in python_status],
+                [{key: event.get(key) for key in fields_to_compare} for event in native_status])
+        payroll_trace_outcome = dict(
+            decision_count=len(native_decisions),
+            layoffs=[event['person_id'] for event in native_status],
+            python_layoffs=[event['person_id'] for event in python_status])
     migration_outcomes = {'python': {}, 'native': {}}
     if args.migration or args.migration_cross_bank_arrival or args.migration_planning:
         for tile in server.tiles:
@@ -2188,6 +2215,7 @@ def main():
                   population_age_boundary_fixture=age_boundary_fixture,
                   population_age_boundary_outcome=age_boundary_outcome,
                   python_immigration_audit=python_immigration_audit,
+                  payroll_trace_outcome=payroll_trace_outcome,
                   python_seconds=python_seconds, compared_domain_fields_equal=not counts,
                   rng_shuffle_audit=rng_audit,
                   domain_comparisons=checked, executable_sha256=hashlib.sha256(args.executable.read_bytes()).hexdigest(),

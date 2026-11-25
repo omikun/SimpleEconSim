@@ -69,7 +69,8 @@ double contractual_payroll(World& world, Row firm_row) {
     }
     return total;
 }
-void append_labor_status(World& world, Row region, Row worker, Row firm, uint64_t turn) {
+void append_labor_status(World& world, Row region, Row worker, Row firm, uint64_t turn,
+                         RecordWriter& evidence) {
     Row values = world.new_dictionary();
     world.dictionary_put(values, "turn", integer(world, turn));
     world.dictionary_put(values, "person_id", integer(world, world.actors.ids[worker]));
@@ -88,6 +89,10 @@ void append_labor_status(World& world, Row region, Row worker, Row firm, uint64_
     }
     rows.push_back(values);
     world.set_attribute(world.regions.objects[region], "labor_status_events", world.new_list(rows));
+    evidence << "{\"turn\":" << turn << ",\"kind\":\"labor_status_change\",\"person_id\":"
+             << world.actors.ids[worker] << ",\"before\":\"employed\",\"after\":\"independent\","
+             << "\"reason\":\"payroll_layoff\",\"employer_before\":"
+             << world.actors.ids[firm] << ",\"employer_after\":null}\n";
 }
 void close_insolvent_firm(World& world, BankSettlement& banks, Funds& funds,
                           Row region, Row firm_row, uint64_t turn, RecordWriter& evidence) {
@@ -147,7 +152,8 @@ void close_insolvent_firm(World& world, BankSettlement& banks, Funds& funds,
     }
     evidence << "{\"turn\":" << turn << ",\"kind\":\"firm_closed\",\"firm_id\":"
              << world.actors.ids[firm_row] << ",\"recipient_id\":"
-             << (recipient == missing ? -1 : int64_t(world.actors.ids[recipient])) << "}\n";
+             << (recipient == missing ? -1 : int64_t(world.actors.ids[recipient]))
+             << ",\"reason\":\"payroll_insolvency\"}\n";
 }
 }
 OccupationEntry::OccupationEntry(World& world) {
@@ -214,7 +220,11 @@ void OccupationEntry::fund_opening_payroll(World& world, BankSettlement& banks, 
         if (!world.actors.alive[firm_row] || !world.has_actor_role(firm_row, CorporationRole)
                 || world.actors.business_closed[firm_row]) continue;
         const Row firm = world.actors.objects[firm_row];
+        const size_t employees_before = world.employee_count(firm_row);
+        const double cash_before = world.actors.cash[firm_row];
+        const double loan_principal_before = banks.loan_principal(firm);
         double required = contractual_payroll(world, firm_row);
+        const double payroll_required = required;
         const double cash = world.actors.cash[firm_row];
         if (cash < required) {
             const double deposit = std::min(banks.accessible_deposits(bank, firm), required - cash);
@@ -245,12 +255,25 @@ void OccupationEntry::fund_opening_payroll(World& world, BankSettlement& banks, 
             Row contract = world.attribute(worker, "labor_agreement");
             if (contract != missing && !world.source.is_null(contract))
                 world.set_attribute(world.resolve(contract), "active", world.source.add_boolean(false));
-            append_labor_status(world, region, worker_row, firm_row, turn);
+            append_labor_status(world, region, worker_row, firm_row, turn, evidence);
             world.rebuild_employee_index();
             required = std::max(0.0, required - removed_pay);
         }
         if (world.employee_count(firm_row) == 0 && world.actors.cash[firm_row] <= 20.0)
             close_insolvent_firm(world, banks, funds, region, firm_row, turn, evidence);
+        evidence << "{\"turn\":" << turn << ",\"kind\":\"corporate_payroll_funding_decision\","
+                 << "\"firm_id\":" << world.actors.ids[firm_row]
+                 << ",\"employees_before\":" << employees_before
+                 << ",\"employees_after\":" << world.employee_count(firm_row)
+                 << ",\"cash_before\":" << cash_before
+                 << ",\"cash_after\":" << world.actors.cash[firm_row]
+                 << ",\"wage\":" << world.actor_wage(firm_row)
+                 << ",\"payroll_required\":" << payroll_required
+                 << ",\"bank_credit_received\":"
+                 << banks.loan_principal(firm) - loan_principal_before
+                 << ",\"layoffs\":" << (employees_before - world.employee_count(firm_row))
+                 << ",\"firm_survives\":"
+                 << (world.actors.business_closed[firm_row] ? "false" : "true") << "}\n";
     }
 }
 void OccupationEntry::enter(const World& world, Row actor, uint64_t turn, RecordWriter& evidence) {
