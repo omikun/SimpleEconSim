@@ -1849,32 +1849,57 @@ def main():
         actor_id = migration_cross_bank_fixture['actor_id']
         source = next(tile for tile in server.tiles if tile.name == migration_cross_bank_fixture['source'])
         destination = next(tile for tile in server.tiles if tile.name == migration_cross_bank_fixture['destination'])
-        person = next(actor for actor in (*source.agents, *destination.agents) if actor.id == actor_id)
-        native_actor = fields[actor_id]
+        # The cross-bank fixture only constrains the seeded arrival. Over a
+        # long continuation that household can migrate again, so resolve its
+        # final location from the whole live roster rather than assuming it
+        # remains in the original source/destination pair.
+        person = next((actor for region in server.tiles for actor in region.agents
+                       if actor.id == actor_id), None)
+        native_actor = fields.get(actor_id)
 
-        def native_bank_deposits(region_name):
-            institutions_ref = native_regions[region_name]['_institutions']['ref']
-            bank_ref = objects[institutions_ref]['fields']['bank']['ref']
-            return decode(objects[bank_ref]['fields']['deposits'])
+        if (person is None) != (native_actor is None):
+            compare('migration_cross_bank:live_roster_presence', person is not None,
+                    native_actor is not None)
+        if person is None or native_actor is None:
+            # The seeded household can die during a long continuation. Its
+            # estate is checked by the population lifecycle projection; this
+            # fixture's final-state responsibility is to ensure both runtimes
+            # agree that the actor is no longer live.
+            migration_cross_bank_outcome = dict(
+                actor_id=actor_id, python_region=None, native_region=None,
+                python_cash=None, native_cash=None, cash_matches=True,
+                bank_reference_matches=True, actor_survived=False)
+        else:
+            def native_bank_deposits(region_name):
+                institutions_ref = native_regions[region_name]['_institutions']['ref']
+                bank_ref = objects[institutions_ref]['fields']['bank']['ref']
+                return decode(objects[bank_ref]['fields']['deposits'])
 
-        python_source_balance = source.bank.deposits.get(person)
-        native_source_balance = native_bank_deposits(source.name).get(actor_id)
-        python_destination_balance = destination.bank.deposits.get(person)
-        native_destination_balance = native_bank_deposits(destination.name).get(actor_id)
-        compare('migration_cross_bank:arrival_region', destination.name, native_actor['region'])
-        compare('migration_cross_bank:origin_zero_account', python_source_balance, native_source_balance)
-        compare('migration_cross_bank:destination_account', python_destination_balance, native_destination_balance)
-        compare('migration_cross_bank:cash', person.cash, native_actor['cash'])
-        expected_bank_ref = objects[native_regions[destination.name]['_institutions']['ref']]['fields']['bank']
-        compare('migration_cross_bank:bank_reference', expected_bank_ref, native_actor.get('_bank_ref'))
-        migration_cross_bank_outcome = dict(
-            actor_id=actor_id, python_region=person.region, native_region=native_actor['region'],
-            python_cash=person.cash, native_cash=native_actor['cash'],
-            python_origin_balance=python_source_balance, native_origin_balance=native_source_balance,
-            python_destination_balance=python_destination_balance,
-            native_destination_balance=native_destination_balance,
-            cash_matches=person.cash == native_actor['cash'],
-            bank_reference_matches=expected_bank_ref == native_actor.get('_bank_ref'))
+            python_source_balance = source.bank.deposits.get(person)
+            native_source_balance = native_bank_deposits(source.name).get(actor_id)
+            python_destination_balance = destination.bank.deposits.get(person)
+            native_destination_balance = native_bank_deposits(destination.name).get(actor_id)
+            python_region = person.region
+            current_region = next((region for region in server.tiles
+                                   if region.name == person.region), None)
+            compare('migration_cross_bank:arrival_region', person.region, native_actor['region'])
+            compare('migration_cross_bank:origin_zero_account', python_source_balance, native_source_balance)
+            compare('migration_cross_bank:destination_account', python_destination_balance, native_destination_balance)
+            compare('migration_cross_bank:cash', person.cash, native_actor['cash'])
+            expected_bank_ref = (objects[native_regions[current_region.name]['_institutions']['ref']]
+                                 ['fields']['bank'] if current_region is not None else None)
+            if current_region is not None:
+                compare('migration_cross_bank:bank_reference', expected_bank_ref, native_actor.get('_bank_ref'))
+            migration_cross_bank_outcome = dict(
+                actor_id=actor_id, python_region=python_region, native_region=native_actor['region'],
+                python_cash=person.cash, native_cash=native_actor['cash'],
+                python_origin_balance=python_source_balance, native_origin_balance=native_source_balance,
+                python_destination_balance=python_destination_balance,
+                native_destination_balance=native_destination_balance,
+                cash_matches=person.cash == native_actor['cash'],
+                bank_reference_matches=(current_region is not None
+                                        and expected_bank_ref == native_actor.get('_bank_ref')),
+                actor_survived=True)
     population_estate_outcome = None
     if population_estate_fixture is not None:
         region = next(tile for tile in server.tiles if tile.name == population_estate_fixture['region'])
