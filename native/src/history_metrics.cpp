@@ -105,6 +105,13 @@ void CoreHistories::begin_region(World& world, const BankSettlement& banks, cons
         Row actor = order.rows[i];
         start_cash[actor] = world.actors.cash[actor];
         start_deposits[actor] = banks.deposit_balance(region.bank, world.actors.objects[actor]);
+        // Python records these turn-opening values on each actor immediately.
+        // Persist them here so an actor who migrates later in the turn keeps
+        // the last active-region snapshot even if the destination is unsettled.
+        world.set_attribute(world.actors.objects[actor], "_start_cash",
+                            world.source.add_number(start_cash[actor]));
+        world.set_attribute(world.actors.objects[actor], "_start_deposits",
+                            world.source.add_number(start_deposits[actor]));
         if (world.has_actor_role(actor, CorporationRole)) {
             workers += employees[actor];
             weighted += world.actors.shift_hours[actor] * std::max<uint32_t>(1, employees[actor]);

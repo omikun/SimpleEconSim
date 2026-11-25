@@ -1,5 +1,40 @@
 # Native population mechanics: plan and status
 
+## Current implementation plan
+
+This is the execution order for the remaining population parity work. Keep the
+existing gameplay gates; do not add a second flag layer.
+
+1. **Completed:** close the 100-turn `migration` parity gaps. Serialize only the current
+   region roster (while retaining unsynchronized newborn/immigrant references)
+   and persist start-cash/deposit snapshots immediately at the Python-equivalent
+   region-opening phase so later moves retain the last active snapshot. The
+   seed-2 100-turn run and the gate-off and cross-bank-arrival controls now
+   match all compared domain fields and RNG.
+2. Isolate the `migration-planning` credit-outlook fixture residuals in their
+   own tests. Compare inventories, farm tenure/opening, work allocation and
+   shift histories by phase; change only the phase ordering or state transition
+   that differs from Python. Preserve the already-matching journey decisions
+   and RNG.
+3. Complete lifecycle / estate conservation cases under
+   `household_lifecycle`: births, infant loss, aging, succession, death cleanup,
+   and transfers of cash, deposits, loans, wages, goods, cargo, ownership and
+   citizenship. Check identity/order and conservation, not just totals.
+4. Complete wilderness household and food transitions under the existing
+   `wilderness`, `foraging`, `household_food` and `household_lifecycle` gates;
+   cover arrivals and newborns, resident/journey conservation, starvation and
+   bankless estates.
+5. Harden chain immigration, birth benefits and frontier claims with targeted
+   enabled/disabled and combined-profile conservation checks. Preserve the
+   existing gate dependencies and phase order.
+6. Run the 100-turn combined population profiles and checkpoint/resume parity;
+   report domain-field and RNG results separately from serialized runtime
+   globals, plus average/p95 turn time with recording mode stated.
+
+Each numbered slice is implemented and committed separately after its focused
+comparison passes. If a slice reveals a new mismatch, add it to this plan
+before broadening the enabled profile.
+
 This plan completes population behavior in the C++ turn loop against the
 Python implementation. Native and Python must use the existing shared flag
 schema in `core/gameplay_schema.inc`; no feature gets an ad hoc second switch.
@@ -229,6 +264,18 @@ final totals; equal population counts alone are not parity.
    less than 0.5 seconds per turn where feasible.
 
 ## Current implementation checkpoint (2026-11-24)
+
+- The seed-2 100-turn `--migration` run now matches all 25,306 compared domain
+  fields and RNG. Native core phases took 6.48 seconds; Python took 13.14
+  seconds. Migrated residents retain the last active-region `_start_cash` and
+  `_start_deposits` values because native now writes them at region opening,
+  matching Python. `ActorOrder::save` serializes the current actor roster and
+  explicitly queued unsynchronized actors, rather than reviving stale entries
+  from the previous graph-list tail. The `--migration-off` and
+  `--migration-cross-bank-arrival` two-turn controls also match all compared
+  fields and RNG. This completes the first implementation-plan slice; the
+  migration credit-outlook fixture still has its separately documented
+  inventory/farm/work/shift-history differences.
 
 - Birth benefits match enabled and disabled forced-birth fixtures; chain
   immigration matches enabled and disabled ten-turn fixtures.
