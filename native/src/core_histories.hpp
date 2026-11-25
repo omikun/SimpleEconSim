@@ -28,7 +28,7 @@ public:
     void set_food_foraged(World& world, Row region, double units);
     void set_production(Row region, uint32_t good, double units);
     void add_firm_surplus(Row region, double surplus, double variable_capital);
-    void record_death(Row region, bool starved);
+    void record_death(Row region, bool starved, bool disease_attributed);
     void record_infant_fatality(World& world, Row region);
     void set_disease_summary(World& world, Row region, const std::array<uint64_t, 5>& cases,
                              double private_spending, double public_spending, uint64_t untreated);
@@ -45,7 +45,7 @@ private:
         Row object, bank, charity_account;
         Row population, living_cost, gdp, total_cash, bank_cash, trader_cash, population_rate;
         Row surplus_value, exploitation_rate;
-        Row social, unrest, disease, tax, forage, faction_support, faction_grievance, tenure, shifts, infants;
+        Row social, unrest, disease, disease_fatalities, tax, forage, faction_support, faction_grievance, tenure, shifts, infants;
         Row source_counters[2], pending_trade[3], trade_flow;
         Row dead_population, dead_starved_population;
         double trade_values[3]{};
@@ -54,6 +54,7 @@ private:
         bool opened = false;
         uint64_t pending_infants = 0;
         uint64_t deaths_this_turn = 0, starved_deaths_this_turn = 0, cumulative_starved_deaths = 0;
+        uint64_t disease_fatalities_this_turn = 0;
         std::array<uint64_t, 5> disease_cases{};
         bool disease_summary_set = false;
         std::vector<Good> goods;

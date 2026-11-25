@@ -24,10 +24,11 @@ void CoreHistories::add_firm_surplus(Row row, double surplus, double variable_ca
     region.variable_capital_this_turn += std::max(0.0, variable_capital);
 }
 
-void CoreHistories::record_death(Row row, bool starved) {
+void CoreHistories::record_death(Row row, bool starved, bool disease_attributed) {
     auto& region = regions.at(row);
     ++region.deaths_this_turn;
     if (starved) ++region.starved_deaths_this_turn;
+    if (disease_attributed) ++region.disease_fatalities_this_turn;
 }
 
 void CoreHistories::record_infant_fatality(World& world, Row row) {
@@ -217,6 +218,8 @@ void CoreHistories::sample(World& world, Nutrition& nutrition, BankSettlement& b
     auto& region = regions.at(row);
     auto begin = world.regions.actor_offsets[row], end = world.regions.actor_offsets[row + 1];
     for (const auto& constant : region.constants) append(world, constant.items, constant.value, constant.floating);
+    append(world, region.disease_fatalities, region.active ? region.disease_fatalities_this_turn : 0, false);
+    region.disease_fatalities_this_turn = 0;
     sample_goods(world, nutrition, order, region, row, turn);
     uint64_t population = 0;
     for (const auto& good : region.goods) population += last(world, good.population);
