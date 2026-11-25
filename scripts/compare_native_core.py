@@ -825,6 +825,17 @@ def main():
                                   reason='population_estate_fixture')
             population_estate_fixture = dict(region=tile.name, actor_id=person.id,
                                              cash_before_deposit=100.0, deposit=50.0)
+            if args.population_multi_heir_estate_death:
+                remote_account = next((candidate for candidate in server.tiles
+                                       if candidate.bank is not None
+                                       and candidate.bank is not tile.bank), None)
+                if remote_account is None:
+                    raise AssertionError('Multi-heir estate fixture needs a second bank')
+                remote_account.bank.Deposit(
+                    person, 20.0, trace_region=remote_account, t=server.turn,
+                    reason='population_estate_remote_fixture')
+                population_estate_fixture['remote_bank_region'] = remote_account.name
+                population_estate_fixture['remote_deposit'] = 20.0
             if args.population_heir_estate_death or args.population_multi_heir_estate_death:
                 heir = next(actor for actor in tile.agents if actor is not person and actor.alive
                             and not actor.is_government and not actor.is_corporation
@@ -1944,6 +1955,21 @@ def main():
         native_charity_deposit = native_deposits.get(native_charity_id)
         python_deceased_deposit = region.bank.deposits.get(population_death_person)
         native_deceased_deposit = native_deposits.get(deceased_id)
+        remote_deposit_balances = None
+        if 'remote_bank_region' in population_estate_fixture:
+            remote_region = next(tile for tile in server.tiles
+                                 if tile.name == population_estate_fixture['remote_bank_region'])
+            python_remote_deposit = remote_region.bank.deposits.get(population_death_person, 0.0)
+            remote_institutions = objects[native_regions[remote_region.name]['_institutions']['ref']]['fields']
+            remote_bank = objects[remote_institutions['bank']['ref']]['fields']
+            native_remote_deposits = decode(remote_bank['deposits'])
+            native_remote_deposit = native_remote_deposits.get(deceased_id, 0.0)
+            compare('population_estate:remote_deceased_deposit', python_remote_deposit,
+                    native_remote_deposit)
+            compare('population_estate:remote_bank_total_deposits',
+                    remote_region.bank.total_deposits, remote_bank['total_deposits'])
+            remote_deposit_balances = dict(python=python_remote_deposit,
+                                           native=native_remote_deposit)
         python_income = region.gov.income_log[-1]['inheritance']
         native_income = decode(native_gov['income_log'])[-1]['inheritance']
         compare('population_estate:bank_total_deposits', region.bank.total_deposits,
@@ -2002,6 +2028,7 @@ def main():
             native_bank_liabilities=bank_fields['total_liabilities'],
             python_government_income=python_income,
             native_government_income=native_income,
+            remote_deceased_deposit=remote_deposit_balances,
             heir_id=population_estate_fixture.get('heir_id'), heir_ids=heir_ids,
             python_heir_cash=python_heir_cash,
             native_heir_cash=native_heir_cash,

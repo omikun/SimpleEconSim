@@ -2,6 +2,39 @@
 
 ## Current implementation plan
 
+### Remaining execution queue
+
+1. **Lifecycle estate conservation:** finish multi-bank deposit coverage and
+   combined cash, debt, wage-claim, cargo, inventory, and heir obligations. Use
+   the existing `household_lifecycle` gate and the existing estate fixtures;
+   do not introduce a second runtime flag.
+2. **Wilderness household transitions:** exercise household rebuilding,
+   dependent allocation, foraging/access, starvation, mortality, and census for
+   residents, arrivals, and newborns under `wilderness` and its existing
+   dependencies (`foraging`, `household_food`, `household_lifecycle`). Assert
+   resident-plus-journey conservation and order/identity parity.
+3. **Composed population gates:** extend continuation checks for
+   `chain_immigration`, `birth_benefits`, and `frontier_claims`, each with an
+   enabled/disabled fixture and cross-gate coverage.
+4. **Combined profile:** run 100-turn parity and save/resume checks, then report
+   domain fields, RNG, telemetry differences, and average/p95 timing separately.
+
+Each slice starts with a focused seeded comparison, fixes the behavior at its
+owning phase, then runs the enabled/disabled control before entering a longer
+profile. Keep the gate schema and phase ordering unchanged unless the plan
+identifies a missing dependency that is confirmed by a failing fixture.
+
+**Progress:** Multi-bank deposits now participate in heir estate closeout. The
+`--population-multi-heir-estate-death` fixture seeds a second-bank deposit and
+compares its closure, bank total, heir cash, local liabilities, domain fields,
+and RNG. Before the fix, native correctly included the remote deposit in the
+estate while Python left it behind; Python now finds bank accounts through the
+connected region graph, withdraws available deposits into the estate pool, and
+reassigns any balance that cannot be withdrawn to heirs. Seed 2 at two turns
+matches all 22,464 compared domain fields and RNG. Remaining in this slice:
+no-heir remote deposit probate, cross-bank simultaneous loan obligations, and
+broader inventory/cargo conservation.
+
 This is the execution order for remaining population parity work. Keep the
 existing gameplay gates; do not add a second flag layer.
 
@@ -194,7 +227,8 @@ final totals; equal population counts alone are not parity.
    A two-heir variant splits the debt, wage claim and succession across two
    descendants; both heirs' cash and loan balances, claim maps/details, company
    owner, all compared fields and RNG match over two turns. Continue with
-   multiple-bank assets and simultaneous estate obligations.
+   no-heir remote-deposit probate, cross-bank simultaneous loan obligations,
+   and broader inventory/cargo conservation.
 3. **Household food and wilderness** (`wilderness`, with `foraging`,
    `household_food`, and `household_lifecycle`). Compare household rebuilding,
    dependent food allocation, consumption, forage/access rights, starvation,
