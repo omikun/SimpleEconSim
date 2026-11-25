@@ -233,9 +233,10 @@ final totals; equal population counts alone are not parity.
    slower than Python in these profiles, though each remains below 0.5s/turn.
    Canonical full-state comparison for `population_immigration` still reports
    167,984 differences, mostly Python runtime globals and serializer-only
-   fields; this is not full serialized-state parity. Remaining: checkpoint/
-   resume, population and financial conservation, causal-recording-on timings,
-   and average/p95 measurements. Keep `<0.5s/turn where feasible` as a measured
+   fields; this is not full serialized-state parity. Population-immigration checkpoint/resume now passes for 100 turns, including
+   split continuation and save-every-turn state/cache/event parity. Remaining:
+   population and financial conservation, causal-recording-on timings, and
+   average/p95 measurements. Keep `<0.5s/turn where feasible` as a measured
    target, not a parity substitute.
 
 ## Current implementation checkpoint (2026-11-25)
@@ -246,7 +247,10 @@ final totals; equal population counts alone are not parity.
   Focused short comparisons now cover positive payroll borrowing and
   capacity-exhausted closure. A seed-2 100-turn `isolate:migration` run with
   the profitable credit-outlook fixture also matches all compared domain fields
-  and RNG; native phases take 5.86s and Python takes 13.12s, with recording off. The earlier 100-turn `--migration` run matched
+  and RNG; native phases take 5.86s and Python takes 13.12s, with recording off.
+  A 100-turn checkpoint/resume run from the population-immigration input also
+  matches 215,486 reachable objects, 242,396 ordered events, and execution
+  caches across uninterrupted, split-resume, and save-every-turn runs. The earlier 100-turn `--migration` run matched
   25,306 fields before those labor changes; rerun it in the final combined
   verification pass.
 
