@@ -272,6 +272,9 @@ Row World::government_for_actor(Row actor) const {
     auto government = government_by_citizen.find(source.integer(actor_id));
     return government == government_by_citizen.end() ? missing : government->second;
 }
+void World::register_citizen(Row government, uint64_t actor_id) {
+    government_by_citizen.try_emplace(actor_id, resolve(government));
+}
 Row World::actor_object(uint64_t id) const {
     auto found = actor_objects_by_id.find(id);
     return found == actor_objects_by_id.end() ? missing : found->second;

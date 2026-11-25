@@ -252,6 +252,7 @@ public:
     Row graph_root() const;
     Row object_of_type(std::string_view type) const;
     Row government_for_actor(Row actor) const;
+    void register_citizen(Row government, uint64_t actor_id);
     Row actor_object(uint64_t id) const;
     Row actor_row(Row object) const;
     Row farm_row(Row object) const;
