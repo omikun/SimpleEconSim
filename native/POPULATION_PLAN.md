@@ -102,10 +102,10 @@ mismatch was caused earlier, at turn 22: native admitted actor 955 as a trader
 without Python's prepared career-departure ledger, so trader-cap eligibility
 consumed a different draw in the next region. Native trader entry now checks
 the shared departure budget after the same random draw and records the same
-decision order. On seed 4243, the 100-turn combined run also preserves RNG and
-matches 12,199 compared fields, with one remaining farm-operator assignment
-difference in `r0c4`; investigate that transition before calling combined
-population parity complete.
+decision order. Native farm succession now preserves absentee ownership when
+an operator migrates away and dies in a different region, matching Python's
+region-local estate settlement. On seed 4243, the 40-turn regression and both
+100-turn combined profiles now match all compared domain fields and RNG.
 
 Each numbered slice is implemented and committed separately after its focused
 comparison passes. If a slice reveals a new mismatch, add it to this plan
@@ -274,17 +274,16 @@ final totals; equal population counts alone are not parity.
   conversion that bypassed Python's prepared career-departure ledger. Native
   conversion now checks and consumes the shared allowance after the eligibility
   draw, preserving both decision order and random consumption.
-- The same seed's 100-turn comparison matches RNG and 12,199 compared domain
-  fields, with one remaining difference: farm operator assignments in `r0c4`
-  diverge after lifecycle succession. Native phases take 16.18s (0.162s/turn);
-  Python takes 12.95s, causal recording off. Follow that transition through
-  farm succession and owner death before treating the composed profile as
-  complete.
-- A 40-turn run localizes a representative discrepancy to
-  `farm:r0c4-lord-1:192`: Python keeps operator 192 while native assigns lord
-  106. The same run reports a dependent work-allocation mismatch and exact RNG.
-  Identify whether 192 dies, leaves the region, or has an eligible heir before
-  changing succession ordering.
+- The seed-4243 40-turn regression and 100-turn combined profile now match all
+  compared fields and RNG after native farm succession was scoped to the
+  deceased operator's current region. Actor 192 moved from `r0c4` to `r0c3` at
+  turn 29 and died at turn 39; Python retained the source farm under absentee
+  owner 192, while native previously reassigned it to lord 106. The 100-turn
+  native phase takes 16.22s (0.162s/turn), Python 13.54s, recording off.
+- The 100-turn cross-bank migration + immigration composition also matches all
+  12,469 compared domain fields and RNG. Native phases take 17.60s and Python
+  takes 13.73s, with recording off. Its seeded cross-bank actor died before
+  arrival, while wallet and bank references still match.
 
 - The latest seed-2 100-turn `--population-immigration` run, after payroll and
   insolvency closeout, matches 9,718 compared fields and RNG with 1,301 actors.
