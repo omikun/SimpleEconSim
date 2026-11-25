@@ -1282,9 +1282,17 @@ def main():
         for loan_ref in native_loans:
             loan_fields = objects[loan_ref['ref']]['fields']
             native_principal += max(0.0, loan_fields['principle'] - loan_fields['principle_paid'])
-        if python_principal <= 0:
+        if args.migration_credit_capacity_exhausted:
+            if python_principal > 1e-9:
+                raise AssertionError('Capacity-exhausted payroll fixture unexpectedly borrowed in Python')
+        elif python_principal <= 0:
             raise AssertionError('Positive-outlook payroll shortfall did not borrow in Python')
         compare(f'{firm_id}:payroll_credit_principal', python_principal, native_principal)
+        if args.migration_payroll_shortfall and args.migration_credit_capacity_exhausted:
+            if python_firm.max_employees != 0 or python_firm.employees:
+                raise AssertionError('Capacity-exhausted payroll fixture did not close its insolvent firm')
+            compare(f'{firm_id}:closed_max_employees', 0, native_firm['max_employees'])
+            compare(f'{firm_id}:closed_employees', [], employee_ids(native_firm['employees']))
 
     for tile in server.tiles:
         for actor in tile.agents:
@@ -1300,7 +1308,7 @@ def main():
             if getattr(actor, 'is_corporation', False):
                 for name in ('machinery_level', 'broken_machinery', 'surplus_value_extracted',
                              'rate_of_exploitation', 'is_corporation', 'alive', 'last_reproduction',
-                             'shift_hours', 'wage', 'safety_investment'):
+                             'shift_hours', 'wage', 'safety_investment', 'max_employees'):
                     compare(f'{actor.id}:{name}', getattr(actor, name, None), row.get(name))
                 actual_employees = employee_ids(row['employees'])
                 compare(f'{actor.id}:employees', [worker.id for worker in actor.employees], actual_employees)

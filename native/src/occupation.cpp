@@ -3,6 +3,7 @@
 #include "market_credit.hpp"
 #include "market_outlook.hpp"
 #include "work_allocation.hpp"
+#include "funds.hpp"
 #include <algorithm>
 
 namespace coc {
@@ -87,6 +88,66 @@ void append_labor_status(World& world, Row region, Row worker, Row firm, uint64_
     rows.push_back(values);
     world.set_attribute(world.regions.objects[region], "labor_status_events", world.new_list(rows));
 }
+void close_insolvent_firm(World& world, BankSettlement& banks, Funds& funds,
+                          Row region, Row firm_row, uint64_t turn, RecordWriter& evidence) {
+    const Row firm = world.actors.objects[firm_row];
+    Row recipient = missing;
+    Row owner = world.attribute(firm, "owner");
+    if (owner != missing && !world.source.is_null(owner)) {
+        const Row candidate = world.actor_row(world.resolve(owner));
+        if (candidate != missing && world.actors.alive[candidate]) recipient = candidate;
+    }
+    if (recipient == missing) {
+        const Row institutions = world.field(world.regions.objects[region], "_institutions");
+        const Row government = world.field(institutions, "gov");
+        if (government != missing && !world.source.is_null(government)) {
+            const Row agent = world.field(world.resolve(government), "agent");
+            if (agent != missing && !world.source.is_null(agent)) recipient = world.actor_row(world.resolve(agent));
+        }
+    }
+    const Row bank = world.regions.banks[region];
+    if (bank != missing) {
+        const double deposit = banks.deposit_balance(bank, firm);
+        const double accessible = banks.accessible_deposits(bank, firm);
+        if (deposit > 0 && accessible + 1e-9 >= deposit)
+            banks.withdraw(world, bank, firm, deposit, {region, turn, "firm_liquidation"});
+    }
+    const double cash = std::max(0.0, funds.cash(funds.bind(firm)));
+    if (cash > 0 && recipient != missing) {
+        funds.change(funds.bind(firm), -cash);
+        funds.change(funds.bind(world.actors.objects[recipient]), cash);
+    }
+    if (recipient != missing) {
+        const Row recipient_begin = world.actors.inventory_offsets[recipient];
+        const Row firm_begin = world.actors.inventory_offsets[firm_row];
+        const Row firm_end = world.actors.inventory_offsets[firm_row + 1];
+        const size_t count = firm_end - firm_begin;
+        for (size_t good = 0; good < count; ++good) {
+            const double quantity = world.actors.inventory[firm_begin + good];
+            if (quantity <= 0) continue;
+            world.actors.inventory[firm_begin + good] = 0;
+            world.actors.inventory[recipient_begin + good] += quantity;
+            world.set_actor_inventory_graph_number(firm_row, uint32_t(good), 0);
+            world.set_actor_inventory_graph_number(recipient, uint32_t(good),
+                world.actors.inventory[recipient_begin + good]);
+        }
+    }
+    world.set_attribute(firm, "business_closed", world.source.add_boolean(true));
+    world.actors.business_closed[firm_row] = 1;
+    world.set_attribute(firm, "closed_turn", world.source.add_integer(int64_t(turn)));
+    world.set_attribute(firm, "max_employees", world.source.add_integer(0));
+    if (owner != missing && !world.source.is_null(owner)) {
+        const Row owner_row = world.actor_row(world.resolve(owner));
+        if (owner_row != missing && world.actors.company_owner_slots[owner_row] == firm_row) {
+            world.set_attribute(world.actors.objects[owner_row], "company_owned", world.source.add_null());
+            world.actors.company_owned[owner_row] = 0;
+            world.actors.company_owner_slots[owner_row] = missing;
+        }
+    }
+    evidence << "{\"turn\":" << turn << ",\"kind\":\"firm_closed\",\"firm_id\":"
+             << world.actors.ids[firm_row] << ",\"recipient_id\":"
+             << (recipient == missing ? -1 : int64_t(world.actors.ids[recipient])) << "}\n";
+}
 }
 OccupationEntry::OccupationEntry(World& world) {
     for (Row row = 0; row < world.actors.objects.size(); ++row) append_actor(world, row);
@@ -113,7 +174,8 @@ void OccupationEntry::evaluate_firm_contracts(World& world, Row region, uint64_t
     const Row end = world.regions.actor_offsets.at(region + 1);
     for (Row position = begin; position < end; ++position) {
         const Row firm_row = world.regions.actor_roster[position];
-        if (!world.actors.alive[firm_row] || !world.has_actor_role(firm_row, CorporationRole)) continue;
+        if (!world.actors.alive[firm_row] || world.actors.business_closed[firm_row]
+                || !world.has_actor_role(firm_row, CorporationRole)) continue;
         const Row firm = world.actors.objects[firm_row];
         double shift = world.actors.shift_hours[firm_row];
         if (shift > cap) shift = cap;
@@ -140,7 +202,8 @@ void OccupationEntry::evaluate_firm_contracts(World& world, Row region, uint64_t
 }
 void OccupationEntry::fund_opening_payroll(World& world, BankSettlement& banks, MarketResults& results,
                                             const WorkAllocation& work, const MarketSales& sales,
-                                            Row region, uint64_t turn) {
+                                            Funds& funds, Row region, uint64_t turn,
+                                            RecordWriter& evidence) {
     const Row bank = world.regions.banks.at(region);
     if (bank == missing) return;
     const Row begin = world.regions.actor_offsets.at(region);
@@ -185,6 +248,8 @@ void OccupationEntry::fund_opening_payroll(World& world, BankSettlement& banks, 
             world.rebuild_employee_index();
             required = std::max(0.0, required - removed_pay);
         }
+        if (world.employee_count(firm_row) == 0 && world.actors.cash[firm_row] <= 20.0)
+            close_insolvent_firm(world, banks, funds, region, firm_row, turn, evidence);
     }
 }
 void OccupationEntry::enter(const World& world, Row actor, uint64_t turn, RecordWriter& evidence) {
