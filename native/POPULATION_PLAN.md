@@ -489,9 +489,11 @@ final totals; equal population counts alone are not parity.
    payroll funding now uses the shared credit policy, accessible deposits and
    corporate outlook after the 20-turn loss window, then lays off from the end
    of the employee roster until funded. Negative and positive outlook plus
-   gate-off migration controls match. Add a focused positive-outlook payroll
-   shortfall fixture, insufficient-capacity case, insolvent firm closure and
-   labor trace parity. Do not special-case migration fixtures.
+   gate-off migration controls match. A positive-outlook payroll-shortfall
+   fixture now forces a firm to borrow after 20 loss turns; the comparator
+   asserts positive outstanding principal and matches its exact amount across
+   runtimes. Remaining: insufficient-capacity payroll, insolvent firm closure
+   and labor trace parity. Do not special-case migration fixtures.
 2. **Close the already implemented population gates:** fill targeted gaps in
    migration credit and decision ordering, lifecycle conservation, wilderness
    resident/journey counts, immigration sponsor and transfer checks, birth
@@ -513,11 +515,10 @@ final totals; equal population counts alone are not parity.
   positive-outlook migration fixtures plus the `--migration-off` two-turn
   control compare all domain fields and RNG. In the negative fixture, employees
   61 and 62 are released while employee 60 stays, matching Python. Remaining
-  labor parity: add a focused payroll shortfall fixture that proves positive
-  outlook borrowing, close an empty insolvent company, and match the
-  corresponding trace records. Keep the funding requirement aligned with
-  Python's `contractual_payroll` calculation. These should be implemented
-  through shared credit and closeout rules, not migration fixture conditions.
+  labor parity: test insufficient bank capacity, close an empty insolvent
+  company, and match corresponding trace records. Keep funding requirements
+  aligned with Python's `contractual_payroll` calculation. Implement these via
+  shared credit and closeout rules, not migration fixture conditions.
 - The seed-2 100-turn `--population-immigration` run after the contract ratchet
   and payroll step compares 9,718 fields and RNG exactly. Native phase time is
   12.159s and Python wall time is 12.39s, with causal recording off. The

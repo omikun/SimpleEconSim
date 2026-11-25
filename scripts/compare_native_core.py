@@ -578,6 +578,8 @@ def main():
                         help='Seed profitable-company credit after the 20-turn loss window.')
     parser.add_argument('--migration-credit-outlook-negative', action='store_true',
                         help='Seed a vacancy whose operating outlook remains negative after the loss window.')
+    parser.add_argument('--migration-payroll-shortfall', action='store_true',
+                        help='Start the profitable credit fixture below its opening payroll requirement.')
     parser.add_argument('--migration-frozen-bank', action='store_true',
                         help='Check migration choices with the source bank frozen.')
     parser.add_argument('--migration-credit-capacity-exhausted', action='store_true',
@@ -601,6 +603,8 @@ def main():
         parser.error('migration credit outlook fixtures require --migration-planning')
     if args.migration_credit_outlook and args.migration_credit_outlook_negative:
         parser.error('choose only one migration credit outlook fixture')
+    if args.migration_payroll_shortfall and not args.migration_credit_outlook:
+        parser.error('--migration-payroll-shortfall requires --migration-credit-outlook')
     migration_guard_fixture = (args.migration_frozen_bank or args.migration_credit_capacity_exhausted
                                or args.migration_cooldown or args.migration_destination_full)
     if migration_guard_fixture and not args.migration_planning:
@@ -1029,6 +1033,12 @@ def main():
         if args.migration_credit_outlook or args.migration_credit_outlook_negative:
             migration_credit_fixture = seed_migration_credit_outlook(
                 source, server.turn, profitable=args.migration_credit_outlook)
+            if args.migration_payroll_shortfall:
+                firm = next(actor for actor in source.agents
+                            if actor.id == migration_credit_fixture['firm_id'])
+                firm.cash = 0.0
+                migration_credit_fixture['payroll_shortfall'] = True
+                migration_credit_fixture['firm_opening_cash'] = firm.cash
     if args.wilderness or args.population_bankless_estate_death:
         adult_id, child_id = seed_wilderness_household(server.tiles)
         if args.population_bankless_estate_death:
@@ -1258,6 +1268,23 @@ def main():
             if key == name:
                 return value
         return None
+
+    if args.migration_payroll_shortfall:
+        firm_id = migration_credit_fixture['firm_id']
+        python_firm = next(actor for tile in server.tiles for actor in tile.agents
+                           if actor.id == firm_id)
+        native_firm = fields[firm_id]
+        python_principal = sum(max(0.0, loan.principle - loan.principle_paid)
+                               for loan in python_firm.loans if not loan.isPaid())
+        native_loans_ref = native_firm.get('loans')
+        native_loans = objects[native_loans_ref['ref']]['items'] if isinstance(native_loans_ref, dict) else []
+        native_principal = 0.0
+        for loan_ref in native_loans:
+            loan_fields = objects[loan_ref['ref']]['fields']
+            native_principal += max(0.0, loan_fields['principle'] - loan_fields['principle_paid'])
+        if python_principal <= 0:
+            raise AssertionError('Positive-outlook payroll shortfall did not borrow in Python')
+        compare(f'{firm_id}:payroll_credit_principal', python_principal, native_principal)
 
     for tile in server.tiles:
         for actor in tile.agents:
