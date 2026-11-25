@@ -275,7 +275,8 @@ void settle_wallet_estate(World& world, Row region, Row deceased_row,
     }
 }
 double settle_deposit_estate(World& world, BankSettlement& banks, Row region, Row deceased_row,
-                             uint64_t turn, const std::vector<Heir>& heirs) {
+                             uint64_t turn, const std::vector<Heir>& heirs,
+                             double* government_receipt) {
     const Row deceased = world.actors.objects[deceased_row];
     Row government = missing, government_agent = missing;
     Row charity = missing, charity_agent = missing;
@@ -297,6 +298,26 @@ double settle_deposit_estate(World& world, BankSettlement& banks, Row region, Ro
     for (Row bank = 0; bank < world.bank_objects.size(); ++bank) {
         const double balance = banks.deposit_balance(bank, deceased);
         if (balance <= 0) continue;
+        if (heirs.empty() && (government_agent != missing || charity_agent != missing)) {
+            double probate = 0;
+            if (government_agent != missing) {
+                const Row rate = world.attribute(world.resolve(government), "probate_fee_rate");
+                if (rate != missing && !world.source.is_null(rate))
+                    probate = std::clamp(world.source.numeric(rate), 0.0, 1.0);
+            }
+            const double public_share = government_agent == missing ? 0
+                : charity_agent == missing ? balance : balance * probate;
+            const double charity_share = balance - public_share;
+            if (public_share > 0) {
+                banks.transfer_deposit(world, bank, deceased, government_agent, public_share,
+                    {region, turn, "estate_deposit_probate"});
+                if (government_receipt) *government_receipt += public_share;
+            }
+            if (charity_share > 0)
+                banks.transfer_deposit(world, bank, deceased, charity_agent, charity_share,
+                    {region, turn, "estate_deposit_charity"});
+            continue;
+        }
         collected += banks.withdraw(world, bank, deceased, balance,
             {region, turn, "estate_deposit_distribution"});
         const double remaining = banks.deposit_balance(bank, deceased);
@@ -449,8 +470,10 @@ double settle_estate(World& world, BankSettlement& banks, InstitutionFood& insti
     banks.settle_estate_debt(world, world.regions.banks[region], deceased,
                              living_heirs, region, turn);
 
+    double government_receipt = 0;
     double estate_cash = std::max(0.0, world.actors.cash[actor_row]);
-    estate_cash += settle_deposit_estate(world, banks, region, actor_row, turn, heirs);
+    estate_cash += settle_deposit_estate(world, banks, region, actor_row, turn, heirs,
+                                         &government_receipt);
     if (!heirs.empty()) {
         const double share = std::floor(estate_cash / heirs.size());
         const double remainder = estate_cash - share * heirs.size();
@@ -467,13 +490,12 @@ double settle_estate(World& world, BankSettlement& banks, InstitutionFood& insti
     } else {
         Row institution = world.field(world.regions.objects[region], "_institutions");
         Row government = world.field(institution, "gov");
-        double government_receipt = 0;
         if (!source.is_null(government)) {
             Row gov_agent = world.resolve(world.field(world.resolve(government), "agent"));
             double probate = 0;
             Row rate = world.attribute(world.resolve(government), "probate_fee_rate");
             if (rate != missing && !source.is_null(rate)) probate = source.numeric(rate);
-            government_receipt = estate_cash * std::clamp(probate, 0.0, 1.0);
+            government_receipt += estate_cash * std::clamp(probate, 0.0, 1.0);
             banks.change_cash(world, bank, gov_agent, government_receipt);
             Row charity = world.field(institution, "charity");
             if (source.is_null(charity)) {
