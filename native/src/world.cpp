@@ -565,11 +565,24 @@ void World::index() {
     // not need to walk the serialized nation/province/tile graph each turn.
     std::vector<uint8_t> scheduled(regions.objects.size());
     Row nations = source.field(resolve(dictionary(root, "nations")), "items");
+    regions.nation_rows.assign(regions.objects.size(), missing);
+    regions.province_rows.assign(regions.objects.size(), missing);
     for (uint32_t nation_index = 0; nation_index < source.nodes[nations].count; ++nation_index) {
         Row nation = resolve(source.child(nations, nation_index));
+        const Row nation_row = this->nations.objects.size();
+        this->nations.objects.push_back(nation);
+        Row nation_name = field(nation, "name");
+        Row nation_currency = field(nation, "currency");
+        this->nations.names.emplace_back(nation_name == missing ? std::string_view{} : source.string(nation_name));
+        this->nations.currencies.emplace_back(nation_currency == missing ? std::string_view{} : source.string(nation_currency));
         Row provinces = source.field(resolve(field(nation, "provinces")), "items");
         for (uint32_t province_index = 0; province_index < source.nodes[provinces].count; ++province_index) {
             Row province = resolve(source.child(provinces, province_index));
+            const Row province_row = this->provinces.objects.size();
+            this->provinces.objects.push_back(province);
+            this->provinces.nation_rows.push_back(nation_row);
+            Row province_name = field(province, "name");
+            this->provinces.names.emplace_back(province_name == missing ? std::string_view{} : source.string(province_name));
             Row province_tiles = source.field(resolve(field(province, "tiles")), "items");
             regions.turn_group_is_provincial.push_back(1);
             for (uint32_t tile_index = 0; tile_index < source.nodes[province_tiles].count; ++tile_index) {
@@ -578,9 +591,15 @@ void World::index() {
                 require(!scheduled[region], "Region in multiple provinces");
                 scheduled[region] = 1;
                 regions.turn_group_regions.push_back(region);
+                regions.nation_rows[region] = nation_row;
+                regions.province_rows[region] = province_row;
+                this->provinces.tile_regions.push_back(region);
             }
             regions.turn_group_offsets.push_back(regions.turn_group_regions.size());
+            this->provinces.tile_offsets.push_back(this->provinces.tile_regions.size());
+            this->nations.province_rows.push_back(province_row);
         }
+        this->nations.province_offsets.push_back(this->nations.province_rows.size());
     }
     for (Row region = 0; region < regions.objects.size(); ++region) {
         if (scheduled[region]) continue;
