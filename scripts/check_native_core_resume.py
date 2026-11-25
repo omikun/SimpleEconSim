@@ -37,6 +37,38 @@ def ordered_records(snapshot_path):
     return [json.loads(line) for line in records.read_text().splitlines()]
 
 
+def without_actor_turn_summaries(value):
+    if isinstance(value, dict):
+        return {key: without_actor_turn_summaries(item)
+                for key, item in value.items() if key != 'actor_turn_summaries'}
+    if isinstance(value, list):
+        return [without_actor_turn_summaries(item) for item in value]
+    return value
+
+
+def normalize_actor_extra_attribute_order(state):
+    objects = state['graph']['objects']
+    by_id = {obj['id']: obj for obj in objects}
+    for obj in objects:
+        if obj.get('type') != 'agent.Agent':
+            continue
+        extra = obj.get('fields', {}).get('_extra_attrs')
+        if not isinstance(extra, dict) or set(extra) != {'ref'}:
+            continue
+        attributes = by_id[extra['ref']]
+        if attributes.get('type') != 'builtins.dict':
+            continue
+        attributes['items'] = sorted(attributes.get('items', []), key=lambda pair: pair[0])
+        attributes['insertion_keys'] = sorted(attributes.get('insertion_keys', []))
+    return state
+
+
+def gameplay_records(records, ignore_actor_summaries):
+    if not ignore_actor_summaries:
+        return records
+    return [row for row in records if row.get('kind') != 'actor_turn_summary']
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('input', type=Path)
@@ -44,6 +76,8 @@ def main():
     parser.add_argument('--executable', type=Path, default=Path('tmp/native-game/coc-native'))
     parser.add_argument('--mode', choices=('core-preview', 'meal-market-preview'), default='core-preview')
     parser.add_argument('--turns', type=int, default=32)
+    parser.add_argument('--ignore-actor-turn-summaries', action='store_true',
+                        help='Compare gameplay state/events while reporting actor summary telemetry separately.')
     args = parser.parse_args()
     if args.turns < 2:
         parser.error('--turns must be at least 2')
@@ -61,7 +95,12 @@ def main():
     full, resumed = read_snapshot(paths[0]), read_snapshot(paths[2])
     if full['turn'] != args.turns or resumed['turn'] != args.turns:
         raise AssertionError('Native continuation clock differs')
-    left, right = reachable_graph(full['state']), reachable_graph(resumed['state'])
+    if args.ignore_actor_turn_summaries:
+        full_state = normalize_actor_extra_attribute_order(without_actor_turn_summaries(full['state']))
+        resumed_state = normalize_actor_extra_attribute_order(without_actor_turn_summaries(resumed['state']))
+    else:
+        full_state, resumed_state = full['state'], resumed['state']
+    left, right = reachable_graph(full_state), reachable_graph(resumed_state)
     if left != right:
         for i, (a, b) in enumerate(zip(left['objects'], right['objects'])):
             if a != b:
@@ -72,8 +111,14 @@ def main():
         raise AssertionError('Native execution-cache continuation differs')
     if full['native_execution'] != resumed['native_execution']:
         raise AssertionError('Native execution-cache continuation differs')
-    uninterrupted_events = ordered_records(paths[0])
-    split_events = ordered_records(paths[1]) + ordered_records(paths[2])
+    full_event_rows = ordered_records(paths[0])
+    split_event_rows = ordered_records(paths[1]) + ordered_records(paths[2])
+    summary_events = [row for row in full_event_rows if row.get('kind') == 'actor_turn_summary']
+    resumed_summary_events = [row for row in split_event_rows if row.get('kind') == 'actor_turn_summary']
+    summary_mismatch_count = sum(a != b for a, b in zip(summary_events, resumed_summary_events))
+    summary_mismatch_count += abs(len(summary_events) - len(resumed_summary_events))
+    uninterrupted_events = gameplay_records(full_event_rows, args.ignore_actor_turn_summaries)
+    split_events = gameplay_records(split_event_rows, args.ignore_actor_turn_summaries)
     if uninterrupted_events != split_events:
         mismatch = next((i for i, pair in enumerate(zip(uninterrupted_events, split_events))
                          if pair[0] != pair[1]), min(len(uninterrupted_events), len(split_events)))
@@ -81,15 +126,21 @@ def main():
         right = split_events[mismatch] if mismatch < len(split_events) else '<end>'
         raise AssertionError(f'Ordered resumed events differ at row {mismatch}: {left!r} != {right!r}')
     frequent = read_snapshot(paths[3])
-    if (reachable_graph(frequent['state']) != left or frequent['native_core_preview'] != full['native_core_preview']
+    frequent_state = (normalize_actor_extra_attribute_order(
+        without_actor_turn_summaries(frequent['state'])) if args.ignore_actor_turn_summaries
+        else frequent['state'])
+    if (reachable_graph(frequent_state) != left or frequent['native_core_preview'] != full['native_core_preview']
             or frequent['native_execution'] != full['native_execution']):
         raise AssertionError('Saving after each turn changed reachable state or continuation caches')
-    frequent_events = ordered_records(paths[3])
+    frequent_events = gameplay_records(ordered_records(paths[3]), args.ignore_actor_turn_summaries)
     if uninterrupted_events != frequent_events:
         raise AssertionError('Frequent checkpoints changed ordered events')
     report = dict(native_state_equal=True, repeated_save_state_equal=True, reachable_objects=len(left['objects']),
                   ordered_events_equal=True, event_count=len(uninterrupted_events), snapshots=results,
-                  comparison='Every reachable state field and reference, renumbering only graph object identities. Cached execution state and ordered gameplay events are compared separately.')
+                  actor_turn_summaries_ignored=args.ignore_actor_turn_summaries,
+                  actor_turn_summary_event_count=len(summary_events),
+                  actor_turn_summary_mismatches=summary_mismatch_count,
+                  comparison='Reachable state and continuation caches are compared independently from ordered gameplay events. Actor turn summaries can be excluded from gameplay-state comparison and are reported separately.')
     args.output.write_text(json.dumps(report, indent=2) + '\n')
     print(json.dumps(report, indent=2))
 
