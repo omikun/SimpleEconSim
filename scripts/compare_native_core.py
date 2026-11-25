@@ -179,7 +179,7 @@ def seed_wilderness_household(tiles):
 
 def seed_frontier_claim(tiles, *, repelled=False, displacement=False,
                         foreign_wallet=False, force_new_province=False,
-                        multiple=False, nations=()):
+                        multiple=False, capacity_race=False, nations=()):
     """Seed a successful claim or force the customary-defense branch."""
     from agent import Agent
     from agent import _agentid_counter
@@ -198,6 +198,7 @@ def seed_frontier_claim(tiles, *, repelled=False, displacement=False,
                          and len(neighbor.province.tiles) < getattr(neighbor.province, 'max_tiles', 5)), None)
             if (host is None
                     or candidates and host[0] is not candidates[0][1]
+                    or capacity_race and candidates and host[1] is not candidates[0][2]
                     or any(tile in prior.neighbors.values() for prior, _, _ in candidates)):
                 continue
             candidates.append((tile, *host))
@@ -205,6 +206,14 @@ def seed_frontier_claim(tiles, *, repelled=False, displacement=False,
                 break
         if len(candidates) != 2:
             raise AssertionError('Frontier multi-claim fixture needs two nonadjacent eligible tiles')
+        if capacity_race:
+            shared_province = candidates[0][2]
+            shared_province.max_tiles = len(shared_province.tiles) + 1
+            for tile, _, _ in candidates:
+                for neighbor in tile.neighbors.values():
+                    province = getattr(neighbor, 'province', None)
+                    if province is not None and province is not shared_province:
+                        province.max_tiles = 0
         claimants = []
         for tile, nation, province in candidates:
             settler = Agent(-22)
@@ -219,9 +228,11 @@ def seed_frontier_claim(tiles, *, repelled=False, displacement=False,
             tile.wilderness_pop = 0
             tile.agents.append(settler)
             claimants.append(dict(tile=tile.name, settler_id=settler.id,
-                                  nation=nation.name, initial_province=province.name))
+                                  nation=nation.name, initial_province=province.name,
+                                  expected_fresh=capacity_race and len(claimants) == 1))
         first = claimants[0]
-        first.update(multiple_claims=claimants[1:], multiple=True)
+        first.update(multiple_claims=claimants[1:], multiple=True,
+                     capacity_race=capacity_race)
         first.update(expected_claim=True, province=first['initial_province'],
                      initial_population=1, native_population=0,
                      homesteader_ids=[claim['settler_id'] for claim in claimants])
@@ -547,6 +558,10 @@ def main():
                                 help='Seed two independent successful frontier claims in one turn.')
     native_profile.add_argument('--frontier-claim-multiple-off', action='store_true',
                                 help='Seed two frontier claims while the claim gate is disabled.')
+    native_profile.add_argument('--frontier-claim-capacity-race', action='store_true',
+                                help='Seed two claims competing for one remaining province tile slot.')
+    native_profile.add_argument('--frontier-claim-capacity-race-off', action='store_true',
+                                help='Seed the same capacity race while frontier claims are disabled.')
     parser.add_argument('--migration-credit-outlook', action='store_true',
                         help='Seed profitable-company credit after the 20-turn loss window.')
     parser.add_argument('--migration-credit-outlook-negative', action='store_true',
@@ -598,7 +613,8 @@ def main():
                'isolate:household_lifecycle' if args.chain_immigration_off else
                'isolate:frontier_claims' if args.frontier_claim or args.frontier_claim_repelled
                    or args.frontier_claim_displacement or args.frontier_claim_wallets
-                   or args.frontier_claim_foundation or args.frontier_claim_multiple else
+                   or args.frontier_claim_foundation or args.frontier_claim_multiple
+                   or args.frontier_claim_capacity_race else
                'isolate:wilderness' if args.population_bankless_estate_death else
                'isolate:household_lifecycle' if args.population_starvation_death or args.population_estate_death or args.population_heir_estate_death else
                'isolate:household_lifecycle' if args.migration_off else
@@ -628,19 +644,23 @@ def main():
     wallet_claim_fixture = args.frontier_claim_wallets or args.frontier_claim_wallets_off
     foundation_claim_fixture = args.frontier_claim_foundation or args.frontier_claim_foundation_off
     multiple_claim_fixture = args.frontier_claim_multiple or args.frontier_claim_multiple_off
+    capacity_race_fixture = (args.frontier_claim_capacity_race
+                             or args.frontier_claim_capacity_race_off)
     frontier_claim_fixture = (seed_frontier_claim(server.tiles, repelled=repelled_claim_fixture,
                                                    displacement=displacement_claim_fixture,
                                                    foreign_wallet=wallet_claim_fixture,
                                                    force_new_province=foundation_claim_fixture,
-                                                   multiple=multiple_claim_fixture,
+                                                   multiple=multiple_claim_fixture or capacity_race_fixture,
+                                                   capacity_race=capacity_race_fixture,
                                                    nations=server.nations)
                               if args.frontier_claim or repelled_claim_fixture or displacement_claim_fixture
                               or args.frontier_claim_off or wallet_claim_fixture or foundation_claim_fixture
                               or multiple_claim_fixture
+                              or capacity_race_fixture
                               else None)
     lifecycle_template = None
     if (lifecycle_enabled or args.chain_immigration or args.frontier_claim_displacement
-            or args.frontier_claim_foundation):
+            or args.frontier_claim_foundation or args.frontier_claim_capacity_race):
         from agent import Agent, _agentid_counter
         counter = _agentid_counter[0]
         lifecycle_template = Agent(0)
@@ -1103,6 +1123,7 @@ def main():
         enabled = (args.frontier_claim or args.frontier_claim_repelled
                    or args.frontier_claim_displacement or args.frontier_claim_wallets
                    or args.frontier_claim_foundation or args.frontier_claim_multiple)
+        enabled = enabled or args.frontier_claim_capacity_race
         expected_claim = bool(frontier_claim_fixture['expected_claim']) if enabled else False
 
         def graph_name(value):
@@ -1134,6 +1155,10 @@ def main():
             compare(f"frontier_claim:{claim['tile']}:homesteader",
                     next(actor for actor in claimed_tile.agents if actor.id == claim['settler_id']).is_homesteader,
                     decode(fields[claim['settler_id']].get('is_homesteader')))
+            if claim.get('expected_fresh') and enabled:
+                compare(f"frontier_claim:{claim['tile']}:fresh_province",
+                        claimed_tile.province.name != claim['initial_province'],
+                        native_claim_province != claim['initial_province'])
         compare('frontier_claim:settler_homesteader', tile.agents[
             next(i for i, actor in enumerate(tile.agents) if actor.id == settler_id)].is_homesteader,
             decode(native_settler.get('is_homesteader')))
@@ -1142,7 +1167,7 @@ def main():
                 not bool(decode(native_tile.get('wilderness'))))
         compare('frontier_claim:wilderness_population', tile.wilderness_pop,
                 decode(native_tile.get('wilderness_pop')))
-        if foundation_claim_fixture:
+        if foundation_claim_fixture or capacity_race_fixture:
             python_nation = next(n for n in server.nations
                                  if n.name == frontier_claim_fixture['nation'])
             python_provinces = [province.name for province in python_nation.provinces]
