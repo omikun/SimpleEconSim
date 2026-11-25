@@ -230,6 +230,7 @@ public:
     bool birth_benefits_enabled = false;
     bool chain_immigration_enabled = false;
     bool migration_enabled = false;
+    bool frontier_claims_enabled = false;
     bool household_food_enabled = false;
     bool wilderness_enabled = false;
     bool taxation_enabled = false;

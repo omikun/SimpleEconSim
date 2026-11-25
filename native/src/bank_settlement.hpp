@@ -30,6 +30,7 @@ public:
     void relocate_member(Row actor, Row source_bank, Row destination_bank);
     void forget_depositor(World& world, Row object);
     double equity(Row bank) const;
+    void subscribe_capital(Row bank, double amount);
     double loan_rate(Row bank) const;
     double lending_capacity(Row bank, double withdrawal = 0) const;
     double issue_loan(World& world, Row bank, Row borrower, double requested,

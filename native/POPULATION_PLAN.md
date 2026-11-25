@@ -17,7 +17,7 @@ larger profile.
 | Household migration | `migration` | Resolve scheduled arrivals before local work; plan moves after trade/forex, reserve destination capacity, carry household and financial state, enforce restrictions and cooldown | Native arrivals have been exercised on a serialized input: actor 4 moved from `r0c3` to `r0c4`, and the source journey cleared. Two-turn seeded planning matches journey decisions after candidate order was aligned to Python's household insertion order. Corporate expected-profit outlook matches Python in positive ($61) and negative (-$30,006) direct fixtures; household outlook matches ($15.97). A matched single-household decision fixture now proves credit affects migration: with a positive vacancy outlook and available bank capacity, actor 6 stays; with the bank frozen or capacity exhausted, actor 6 moves to `r0c4`; a negative outlook with capacity available also moves the same household. Python and C++ journeys and RNG match in all cases. The fixture feeds and shelters other households, closes alternative companies, gives the target firm $30 for its existing payroll, and removes its selected workers' farm tenure, so only vacancy financing controls the target decision. The newly reachable outlook path exposed and fixed C++ decoding of recipe input goods stored as enum objects. A cooldown fixture gives the second next-turn buyer a future migration timestamp; both runtimes suppress that buyer and select [6, 8, 9]. A zero-capacity destination fixture yields no journeys in either runtime and matching RNG. A two-turn `--migration-off` fixture leaves actor 6 at `r0c3` with its scheduled arrival intact in both runtimes; all compared domain fields and RNG match. A two-turn cross-bank arrival fixture deposits $40 for actor 886 at `r3c3` and moves the household to `r4c4`, which uses a separate bank in the same currency. Both runtimes match on arrival region, cash, zero balance retained at the origin, no destination deposit, destination-bank reference, and RNG after raising the source and destination charity donation thresholds. All bank and cash fields match; remaining profile differences are food, hunger, farm, and work allocation. Whole-domain parity is still incomplete: the credit fixture reports inventory, farm, work-allocation, and shift-history differences; trace/schema parity and full gate parity remain open. |
 | Chain immigration | `chain_immigration` | Sponsor eligibility, schedule, household size, identity/trait inheritance, transfers, citizenship and same-turn registration | The isolated 10-turn fixture matches sponsor choices, immigrant state, transfers, inventory, career fields, roster order, all compared domain fields and final RNG state; 20 sponsor decisions and 120 regional shuffle signatures match. A matching gate-off fixture configures an active schedule but produces no arrivals, decisions, domain differences or RNG differences. C++ refills the shared random cache before raw sponsor draws, initializes primary livelihood and start turn as Python does, and appends immigrants before same-turn shuffle rather than inserting them beside sponsors. A 100-turn `population_immigration` run (seed 2) matches all 9,718 compared domain fields and final RNG; serialization-level canonical state still differs in 167,984 fields, largely because native does not preserve Python runtime globals. |
 | Birth benefits | `birth_benefits` | Apply government-configured baby bonuses and parental leave in Python phase order; pause grants and balances when disabled | Enabled and gate-off seeded two-turn birth fixtures both match all compared domain fields and RNG. The enabled case exercises a $50 bonus and $3 leave payments; the disabled case forces the same birth with no policy effects. Native resolves the citizen's nation government for fertility, citizenship, bonus, and leave policy, matching Python's `find_government_for_agent`; newborns enter the next census sample, matching Python's roster publication phase. A 100-turn `population_benefits` run (seed 2) matches all 9,628 compared domain fields and RNG, with 1,565 final actors. Larger conservation and additional nation-mapping fixtures remain. |
-| Frontier claims | `frontier_claims` | Apply claims and settlement after migration according to existing rules | Claim behavior is not implemented in the native runtime. Native records now index nation/province/tile membership, flattened tile adjacency, terrain/ocean/wilderness population, and actor homesteader/origin-nation/military experience. The two-turn wilderness regression matches all 25,342 compared fields and RNG after adding these columns. Remaining claim behavior needs graph mutation for province adoption/foundation, displaced population, government registration, currency conversion, bank charter transfers, forex links and event logs. Keep this gate disabled in native profiles until those transitions and a forced-claim parity fixture are implemented. |
+| Frontier claims | `frontier_claims` | Apply claims and settlement after migration according to existing rules | Initial implementation supports defense repelling and adoption into an adjacent province with space when wilderness native population is zero. Enabled one-turn domain fields/RNG match; the two-turn gate-off control is exact. On claim, the tile transfers out of its wilderness schedule group, adopts active-region history bindings at the turn boundary, and initializes identity factions. The enabled two-turn continuation now matches all checked fields and RNG except the two reciprocal forex desk logs; this is recorded for the currency/FX slice. Remaining: native displacement/refugees, new province and government-agent foundation, non-home wallet conversion and desk logs, complete identity/faction behavior and event/trace details, and multi-claim ordering/conservation. Keep the gate disabled in combined profiles until these transitions and focused fixtures pass. |
 
 ## Remaining population work, ordered by gate
 
@@ -110,9 +110,21 @@ final totals; equal population counts alone are not parity.
    phase and RNG parity. A gate-off two-turn fixture also matches without
    changing treasury cash or leave state. Add additional citizen/nation
    mappings and longer-run population/cash conservation.
-6. **Frontier claims** (`frontier_claims`). Verify claims after migration,
-   including eligible claimant order, ownership/citizenship, settlement and
-   access, then confirm the gate-off run leaves claim state untouched.
+6. **Frontier claims** (`frontier_claims`), in bounded transition slices:
+   (a) verify eligible-claimant counting, strict-majority/force checks,
+   rejection memories and ordered claim logs; (b) adopt a zero-native-population
+   claim into a neighboring province with capacity, converting settlers,
+   citizenship, cash, bank charter and reciprocal FX desks; (c) rebind the
+   claimed tile's active-region history, work schedule, charity and actor
+   caches at the turn boundary; (d) settle displaced residents and distribute
+   refugees to neighboring wilderness while conserving population; (e) create
+   a province and seat/register its government when no adjacent province has
+   room; (f) convert every non-trader foreign-currency wallet and refresh
+   province/nation membership; (g) verify simultaneous claims and multi-turn
+   continuation. Each slice needs an enabled and gate-off seeded comparison,
+   checking actor identity/order, region ownership, citizen membership, money,
+   bank equity, population and RNG. Do not enable the combined profile until
+   all claim transitions are covered.
 7. **Combined population profile.** A 100-turn `population_immigration` run
    (seed 2) matches all compared domain fields and RNG: 9,718 comparisons, no
    mismatches. It took 12.82 seconds native and 11.85 seconds Python with
@@ -235,6 +247,15 @@ final totals; equal population counts alone are not parity.
   Python 4.23 s total and native core phases 3.06 s total. This is not the
   combined 100-turn performance result, and comparator overhead is included in
   Python orchestration time.
+- Frontier claim native path currently handles a forced zero-native-population
+  claim into an adjacent province with room. The one-turn enabled fixture and
+  two-turn gate-off control match all compared domain fields and RNG. A claimed
+  tile now leaves its wilderness turn group, joins the host province schedule,
+  rebinds its active-region history handles after the completed turn, and gains
+  identity-faction records. Enabled two-turn continuation matches population,
+  histories, faction data and RNG; only reciprocal forex desk logs still
+  differ. Displacement/refugees, province foundation, foreign wallet conversion,
+  desk log behavior and simultaneous claims remain gated work.
 
 ## Phase ordering
 

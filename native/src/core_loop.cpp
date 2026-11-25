@@ -1,4 +1,5 @@
 #include "core_loop.hpp"
+#include "frontier_claims.hpp"
 #include "market_finance.hpp"
 #include "market_concessions.hpp"
 #include "market_journal.hpp"
@@ -569,7 +570,33 @@ void CoreLoop::step(RecordWriter& evidence) {
     if (world.regional_trade_enabled) trade_market_sales.seal(world, histories);
     if (forex_cycle) forex_cycle->update_quotes(opening.costs);
     migration.plan(turn, nutrition, foraging, farms, market_results, work, market_sales, evidence);
+    bool topology_changed = false;
+    if (world.frontier_claims_enabled) {
+        FrontierClaims claims;
+        const auto claim_events = claims.apply(world, banks, turn);
+        for (const auto& event : claim_events) {
+            evidence << "{\"turn\":" << turn << ",\"kind\":\""
+                     << (event.repelled ? "frontier_claim_repelled" : "frontier_claim")
+                     << "\",\"tile\":\"" << event.tile << "\",\"nation\":\""
+                     << event.nation << "\",\"origin_count\":" << event.origin_count
+                     << ",\"population\":" << event.population << "}\n";
+            if (!event.repelled) {
+                settled[event.region] = 1;
+                topology_changed = true;
+            }
+        }
+        if (topology_changed) {
+            charity.save(world);
+            schedule = TurnSchedule(world);
+            charity = Charity(world, schedule);
+            if (world.forex_enabled) forex_cycle = std::make_unique<ForexCycle>(world, order);
+        }
+    }
     histories.close_world(world);
+    // Claims happen after this turn's regional histories are sampled. Rebind
+    // history handles only after closing those samples so a newly settled tile
+    // uses active-region histories from the next turn onward.
+    if (topology_changed) histories = CoreHistories(world, schedule);
     closeout.advance_world(world, turn);
     if (meal_market_preview) market_sales.refresh(world, turn);
     actor_trace.save(world, banks, nutrition, work, turn, evidence);
