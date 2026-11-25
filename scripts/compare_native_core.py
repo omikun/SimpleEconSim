@@ -303,13 +303,15 @@ def seed_frontier_claim(tiles, *, repelled=False, displacement=False,
     raise AssertionError('Frontier fixture needs wilderness beside a province with room')
 
 
-def seed_migration_credit_outlook(region, turn, *, profitable=True):
-    """Create a funded vacancy with a controlled outlook after the loss window."""
+def seed_migration_credit_outlook(region, turn, *, profitable=True, sector='furniture'):
+    """Create a funded vacancy with a controlled production-sector outlook."""
     from agent import Agent
     from goods import Goods
-    recipe = region.recipes.get(Goods.furniture)
-    if not recipe or recipe.get('input') != Goods.wood:
-        raise AssertionError('Migration outlook fixture needs a wood-to-furniture recipe')
+    output = getattr(Goods, sector)
+    recipe = region.recipes.get(output)
+    input_good = recipe.get('input') if recipe else None
+    if not recipe or input_good not in (Goods.wood, Goods.wool):
+        raise AssertionError(f'Migration outlook fixture has no supported recipe for {sector}')
     from career_transitions import working_adult
     from households import rebuild
     rebuild(region, turn)
@@ -336,7 +338,7 @@ def seed_migration_credit_outlook(region, turn, *, profitable=True):
     firm._bank_ref = region.bank
     firm.is_corporation = True
     firm.company_name = 'Migration Credit Outlook Works'
-    firm.output = Goods.furniture
+    firm.output = output
     firm.employees = selected_workers
     firm.max_employees = 4
     # Make the single vacancy cover a household meal as well as meet payroll;
@@ -355,8 +357,8 @@ def seed_migration_credit_outlook(region, turn, *, profitable=True):
     firm.credit_unprofitable_borrow_turns = 20
     firm.credit_result_turn = 0
     firm.native_credit_history = []
-    firm.inv_set(Goods.wood, 1000)
-    firm.inv_set(Goods.furniture, 0)
+    firm.inv_set(input_good, 1000)
+    firm.inv_set(output, 0)
     for existing_firm in region.agents:
         if existing_firm.is_corporation:
             existing_firm.business_closed = True
@@ -388,7 +390,7 @@ def seed_migration_credit_outlook(region, turn, *, profitable=True):
         resident.energy_reserve_kcal = 160000.0
         resident.calorie_deficit_kcal = 0.0
         resident.hungry_steps = 0.0
-    buyer.inv_set(Goods.wood, 0)
+    buyer.inv_set(input_good, 0)
     sale_buyer = next((actor for actor in region.agents if actor.is_trader), None)
     if sale_buyer is None:
         sale_buyer = next(actor for actor in region.agents if actor.is_government)
@@ -397,17 +399,18 @@ def seed_migration_credit_outlook(region, turn, *, profitable=True):
     farmer.inv_set(Goods.food, 10000)
     sale_turn = max(0, turn - 1)
     region.native_market_sales = [{'turn': sale_turn, 'buyer': sale_buyer.id,
-                                  'good': Goods.furniture.name, 'quantity': 100}]
+                                  'good': output.name, 'quantity': 100}]
     region.economic_events = [*region.economic_events, {
         'kind': 'spot_sale', 'turn': sale_turn, 'payer_id': sale_buyer.id,
-        'good': Goods.furniture.name, 'quantity': 100,
+        'good': output.name, 'quantity': 100,
     }]
     return {'region': region.name, 'firm_id': firm.id, 'buyer_id': buyer.id,
             'expected_outlook': 'positive' if profitable else 'negative',
             'firm_opening_cash': 30.0,
             'target_member_ids': sorted(target_members),
             'employee_ids': [worker.id for worker in firm.employees],
-            'sale_buyer_id': sale_buyer.id}
+            'sale_buyer_id': sale_buyer.id, 'sector': output.name,
+            'input_good': input_good.name}
 
 
 def seed_birth_benefits(regions, turn, benefits_enabled=True):
@@ -584,6 +587,8 @@ def main():
                         help='Seed profitable-company credit after the 20-turn loss window.')
     parser.add_argument('--migration-credit-outlook-negative', action='store_true',
                         help='Seed a vacancy whose operating outlook remains negative after the loss window.')
+    parser.add_argument('--migration-outlook-sector', choices=('furniture', 'cloth'), default='furniture',
+                        help='Production chain for the migration credit-outlook fixture.')
     parser.add_argument('--migration-payroll-shortfall', action='store_true',
                         help='Start the profitable credit fixture below its opening payroll requirement.')
     parser.add_argument('--migration-payroll-arrears', action='store_true',
@@ -623,6 +628,9 @@ def main():
         parser.error('chain immigration schedule options require a chain-immigration fixture')
     if (args.migration_credit_outlook or args.migration_credit_outlook_negative) and not args.migration_planning:
         parser.error('migration credit outlook fixtures require --migration-planning')
+    if args.migration_outlook_sector != 'furniture' and not (
+            args.migration_credit_outlook or args.migration_credit_outlook_negative):
+        parser.error('--migration-outlook-sector requires a migration credit outlook fixture')
     if args.migration_credit_outlook and args.migration_credit_outlook_negative:
         parser.error('choose only one migration credit outlook fixture')
     if args.migration_payroll_shortfall and not args.migration_credit_outlook:
@@ -1063,7 +1071,8 @@ def main():
             destination.commons_capacity = 0
         if args.migration_credit_outlook or args.migration_credit_outlook_negative:
             migration_credit_fixture = seed_migration_credit_outlook(
-                source, server.turn, profitable=args.migration_credit_outlook)
+                source, server.turn, profitable=args.migration_credit_outlook,
+                sector=args.migration_outlook_sector)
             if args.migration_payroll_shortfall:
                 firm = next(actor for actor in source.agents
                             if actor.id == migration_credit_fixture['firm_id'])
