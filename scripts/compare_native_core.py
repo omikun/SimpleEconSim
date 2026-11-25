@@ -180,13 +180,12 @@ def seed_wilderness_household(tiles):
 def seed_migration_credit_outlook(region, turn):
     """Create a funded vacancy whose outlook is positive after the loss window."""
     from agent import Agent
-    from career_transitions import working_adult
-    from households import rebuild
-
     from goods import Goods
     recipe = region.recipes.get(Goods.furniture)
     if not recipe or recipe.get('input') != Goods.wood:
         raise AssertionError('Migration outlook fixture needs a wood-to-furniture recipe')
+    from career_transitions import working_adult
+    from households import rebuild
     rebuild(region, turn)
     buyer = next((actor for row in region.households.values() if row.get('members')
                   for actor in region.agents if actor.id == row.get('buyer_id')
@@ -498,13 +497,17 @@ def main():
             source.bank.total_liabilities = max(1_000_000_000,
                                                source.bank.total_liabilities + 1_000_000_000)
         if args.migration_cooldown:
-            from career_transitions import working_adult
             from households import rebuild
             rebuild(source, server.turn)
-            person = next(actor for row in source.households.values()
-                          for actor in source.agents if actor.id == row['buyer_id']
-                          and working_adult(actor, server.turn + 1))
-            person.last_migration_turn = server.turn + 1
+            from career_transitions import working_adult
+            candidates = [next(actor for actor in source.agents if actor.id == row['buyer_id'])
+                          for row in source.households.values()
+                          if row.get('members') and any(actor.id == row['buyer_id']
+                              and working_adult(actor, server.turn + 1) for actor in source.agents)]
+            if len(candidates) < 2:
+                raise AssertionError('Migration cooldown fixture needs two working adult households')
+            person = candidates[1]
+            person.last_migration_turn = server.turn + 2
         if args.migration_destination_full:
             destination.commons_capacity = 0
         if args.migration_credit_outlook:

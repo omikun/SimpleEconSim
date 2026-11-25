@@ -450,7 +450,7 @@ void HouseholdMigration::plan(uint64_t turn, const Nutrition& nutrition, const F
             const Row last_migration = world.attribute(person_object, "last_migration_turn");
             if (last_migration != missing && !world.source.is_null(last_migration)) {
                 const uint64_t last = world.source.integer(last_migration);
-                if (last > 0 && turn - last < cooldown) continue;
+                if (last > 0 && (turn < last || turn - last < cooldown)) continue;
             }
 
             Row neighbors = world.field(tile, "neighbors");
