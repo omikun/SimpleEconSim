@@ -114,12 +114,8 @@ void ActorOrder::save(World& world) const {
         Row items = world.source.field(world.resolve(world.field(world.regions.objects[region], "agents")), "items");
         auto begin = world.regions.actor_offsets[region];
         auto end = world.regions.actor_offsets[region + 1];
-        // Reuse the reference nodes rather than introducing new domain objects.
         std::vector<Row> reordered;
-        const auto original_count = end - begin;
-        const auto current_count = world.source.nodes[items].count;
-        const auto appended_count = current_count > original_count ? current_count - original_count : 0;
-        reordered.reserve(original_count + appended_count);
+        reordered.reserve(end - begin + appended_by_region[region].size());
         std::unordered_set<Row> included;
         auto append_once = [&](Row reference) {
             if (included.insert(world.resolve(reference)).second) reordered.push_back(reference);
@@ -128,13 +124,9 @@ void ActorOrder::save(World& world) const {
             for (Row newborn : births_by_parent.at(rows[i])) append_once(newborn);
             if (world.actors.alive[rows[i]]) append_once(references[rows[i]]);
         }
-        // Population growth may append new actor references after this order
-        // cache was built. Preserve new actors until World rebuilds its actor rows.
-        // Some integrated lifecycle paths also leave an already-indexed actor in
-        // this tail, so keep each object exactly once.
-        for (uint32_t i = uint32_t(original_count); i < current_count; ++i) {
-            append_once(world.source.child(items, i));
-        }
+        // Keep unsynchronized actors explicitly recorded by their creator. Old
+        // graph-list tails can contain residents who have since migrated away.
+        for (Row reference : appended_by_region[region]) append_once(reference);
         world.source.replace_children(items, reordered);
     }
 }
