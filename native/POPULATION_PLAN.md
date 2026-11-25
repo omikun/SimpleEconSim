@@ -66,6 +66,13 @@ final totals; equal population counts alone are not parity.
    arrival fixture confirms matching location, origin zero-account retention,
    destination account absence and bank reference; other bank and cash deltas
    remain outside the focused assertion. Trace/schema fixtures remain open.
+   A fresh seed-2, two-turn `--migration` comparison confirms RNG parity but
+   still has whole-domain residuals: 10 cash and `_start_cash` fields, 27
+   inventories, four each for hunger/energy/calorie fields, one farm, two food
+   initialization fields, three bank cash/deposit and charity/government-stock
+   histories, plus hunger and work-allocation fields. Keep decision/arrival
+   parity separate from this economy-wide residual until a focused moved-
+   household trace identifies the first divergent write.
    The two-turn `isolate:migration` fixture now matches Python journey/log
    decisions after preserving rebuilt household order. A two-turn
    `isolate:household_lifecycle` comparison also exposed and fixed disabled
