@@ -668,7 +668,7 @@ double settle_estate(World& world, BankSettlement& banks, InstitutionFood& insti
 }
 }
 
-void liquidate_firm_wage_arrears(World& world, Funds& funds, Row firm_row) {
+void liquidate_firm_wage_arrears(World& world, Funds& funds, Row region, Row firm_row) {
     const Row firm = world.actors.objects.at(firm_row);
     Row claims = world.attribute(firm, "wage_arrears_by_worker");
     std::vector<std::pair<uint64_t, double>> outstanding;
@@ -731,6 +731,25 @@ void liquidate_firm_wage_arrears(World& world, Funds& funds, Row firm_row) {
     }
     Row claimants = world.attribute(firm, "wage_arrears_claimants");
     if (claimants != missing && !world.source.is_null(claimants)) claimants = world.resolve(claimants);
+    const Row currency_row = world.regions.home_currency_rows[region];
+    const std::string currency = currency_row == missing ? std::string{}
+        : world.actors.wallet_currencies[currency_row];
+    const Row institution_set = world.field(world.regions.objects[region], "_institutions");
+    Row government_agent = missing, charity_agent = missing;
+    if (institution_set != missing && !world.source.is_null(institution_set)) {
+        const Row government = world.field(institution_set, "gov");
+        const Row charity = world.field(institution_set, "charity");
+        if (government != missing && !world.source.is_null(government)) {
+            const Row agent = world.field(world.resolve(government), "agent");
+            if (agent != missing && !world.source.is_null(agent)) government_agent = world.resolve(agent);
+        }
+        if (charity != missing && !world.source.is_null(charity)) {
+            const Row agent = world.field(world.resolve(charity), "agent");
+            if (agent != missing && !world.source.is_null(agent)) charity_agent = world.resolve(agent);
+        }
+    }
+    const Row local_bank = world.regions.banks[region] == missing
+        ? missing : world.bank_objects[world.regions.banks[region]];
     double cash = std::max(0.0, funds.cash(funds.bind(firm)));
     for (const auto& [worker_id, claim] : outstanding) {
         Row worker = world.actor_object(worker_id);
@@ -738,11 +757,22 @@ void liquidate_firm_wage_arrears(World& world, Funds& funds, Row firm_row) {
             Row ref = id_map_value(world, claimants, worker_id);
             if (ref != missing && !world.source.is_null(ref)) worker = world.resolve(ref);
         }
+        const Row worker_row = worker == missing ? missing : world.actor_row(worker);
         const bool alive = worker != missing && world.flag(worker, "alive");
         const double paid = alive ? std::min(claim, cash) : 0;
         if (paid > 0) {
+            const bool local_institution = worker == government_agent || worker == charity_agent;
+            const bool local_worker = (worker_row != missing && world.actors.regions[worker_row] == region)
+                || local_institution;
+            Row worker_bank = world.attribute(worker, "_bank_ref");
+            worker_bank = worker_bank == missing || world.source.is_null(worker_bank)
+                ? missing : world.resolve(worker_bank);
+            const bool wallet_payment = !currency.empty()
+                && (!local_worker || worker_bank != local_bank);
             funds.change(funds.bind(firm), -paid);
-            funds.change(funds.bind(worker), paid);
+            if (wallet_payment && worker_row != missing)
+                world.set_wallet_balance(worker, currency, world.wallet_balance(worker, currency) + paid);
+            else funds.change(funds.bind(worker), paid);
             cash -= paid;
             reduce_wage_liability_details(world, firm, worker_id, paid, "paid_amount");
         }

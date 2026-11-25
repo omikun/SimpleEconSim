@@ -582,6 +582,8 @@ def main():
                         help='Start the profitable credit fixture below its opening payroll requirement.')
     parser.add_argument('--migration-payroll-arrears', action='store_true',
                         help='Seed an unpaid worker claim for insolvent payroll closeout.')
+    parser.add_argument('--migration-payroll-foreign-wallet', action='store_true',
+                        help='Pay the insolvency claim into a worker wallet on another bank.')
     parser.add_argument('--migration-frozen-bank', action='store_true',
                         help='Check migration choices with the source bank frozen.')
     parser.add_argument('--migration-credit-capacity-exhausted', action='store_true',
@@ -610,6 +612,8 @@ def main():
     if args.migration_payroll_arrears and not (args.migration_payroll_shortfall
                                                 and args.migration_credit_capacity_exhausted):
         parser.error('--migration-payroll-arrears requires payroll shortfall and exhausted capacity')
+    if args.migration_payroll_foreign_wallet and not args.migration_payroll_arrears:
+        parser.error('--migration-payroll-foreign-wallet requires --migration-payroll-arrears')
     migration_guard_fixture = (args.migration_frozen_bank or args.migration_credit_capacity_exhausted
                                or args.migration_cooldown or args.migration_destination_full)
     if migration_guard_fixture and not args.migration_planning:
@@ -1056,6 +1060,10 @@ def main():
                                               'amount': 5.0, 'status': 'unpaid'}]
                     worker.wage_claim_creditors = {firm.id: firm}
                     migration_credit_fixture['wage_arrears_worker_id'] = worker_id
+                    if args.migration_payroll_foreign_wallet:
+                        foreign_bank = next(tile.bank for tile in server.tiles
+                                            if tile.bank is not None and tile.bank is not source.bank)
+                        worker._bank_ref = foreign_bank
     if args.wilderness or args.population_bankless_estate_death:
         adult_id, child_id = seed_wilderness_household(server.tiles)
         if args.population_bankless_estate_death:
@@ -1376,6 +1384,8 @@ def main():
         worker_extra = decode(native_worker.get('_extra_attrs', {}))
         compare(f'{worker_id}:wage_claim_creditors', python_worker.wage_claim_creditors,
                 worker_extra.get('wage_claim_creditors', {}))
+        compare(f'{worker_id}:wallets', getattr(python_worker, 'wallets', {}) or {},
+                decode(native_worker.get('wallets', {})))
     native_regions = {obj['fields']['name']: obj['fields'] for obj in objects if obj['type'] == 'micro.region.core.Region'}
     birth_benefits_outcome = None
     if birth_benefits_fixture is not None:
