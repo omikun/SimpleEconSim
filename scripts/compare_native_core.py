@@ -1311,11 +1311,10 @@ def main():
         first_id = birth_benefits_fixture['first_newborn_id']
         python_newborns = sorted(
             (actor for region in server.tiles for actor in region.agents
-             if actor.id >= first_id and actor.is_native_child), key=lambda actor: actor.id)
+             if actor.id >= first_id and actor.alive), key=lambda actor: actor.id)
         native_newborns = sorted(
             actor_id_value for actor_id_value, row in fields.items()
-            if actor_id_value >= first_id and decode(row.get('is_native_child'))
-            and decode(row.get('alive')))
+            if actor_id_value >= first_id and decode(row.get('alive')))
         compare('birth_benefits:newborn_ids',
                 [actor.id for actor in python_newborns], native_newborns)
         newborn_by_id = {actor.id: actor for actor in python_newborns}
