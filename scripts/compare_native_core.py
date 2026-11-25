@@ -817,6 +817,11 @@ def main():
             tile.charity.agent.inv_set(Goods.food, 0)
         tile.granary_stock = 0.0
         person.inventory_export[Goods.wood.value] = 20
+        parked = [0] * len(Goods)
+        parked[Goods.food.value] = 5
+        parked[Goods.wood.value] = 3
+        parked[Goods.furniture.value] = 2
+        person.parked_foreign = {route.dst.name: parked}
         if route.post(person, Goods.wood, 20, unit_cost=1.0) != 20:
             raise AssertionError('Could not seed route cargo for dying trader')
         route.deliver_pending()
@@ -825,7 +830,8 @@ def main():
                                         lifecycle_enabled=not args.population_route_cargo_off)
         population_cargo_fixture = dict(region=tile.name, route=route.name,
                                         actor_id=person.id, good=Goods.wood.value,
-                                        units=20)
+                                        units=20, parked_region=route.dst.name,
+                                        parked_goods={'food': 5, 'wood': 3, 'furniture': 2})
     birth_benefits_fixture = None
     if args.population_benefits or args.population_benefits_off:
         birth_benefits_fixture = seed_birth_benefits(
@@ -1539,13 +1545,36 @@ def main():
         native_in_transit = [entry[0] for entry in decode(native_route['in_transit'])]
         compare('population_cargo:pending_actor_ids', python_pending, native_pending)
         compare('population_cargo:in_transit_actor_ids', python_in_transit, native_in_transit)
+        parked_region = next(tile for tile in server.tiles
+                             if tile.name == population_cargo_fixture['parked_region'])
+        native_parked_region = native_regions[parked_region.name]
+        native_institutions = objects[native_parked_region['_institutions']['ref']]['fields']
+        native_government = objects[native_institutions['gov']['ref']]['fields']
+        native_food_sites = decode(native_government.get('food_by_site_milli', {})) or {}
+        python_public_food = parked_region.gov.food_at(parked_region)
+        native_public_food = native_food_sites.get(parked_region.name, 0) / 1000.0
+        compare('population_cargo:parked_public_food', python_public_food, native_public_food)
+        native_gov_agent = fields[actor_id(native_government['agent'])]
+        python_gov_goods = {}
+        native_gov_goods = {}
+        for good_name in ('wood', 'furniture'):
+            good_id = getattr(Goods, good_name).value
+            python_amount = parked_region.gov.agent.inventory[good_id]
+            native_amount = objects[native_gov_agent['inventory']['ref']]['items'][good_id]
+            python_gov_goods[good_name] = python_amount
+            native_gov_goods[good_name] = native_amount
+            compare(f'population_cargo:parked_{good_name}', python_amount, native_amount)
         population_cargo_outcome = dict(
             actor_id=actor.id, python_alive=actor.alive,
             native_alive=native_actor['alive'] if native_actor is not None else False,
             python_export_after_reclaim=python_export,
             native_actor_retained=native_actor is not None,
             python_pending=python_pending, native_pending=native_pending,
-            python_in_transit=python_in_transit, native_in_transit=native_in_transit)
+            python_in_transit=python_in_transit, native_in_transit=native_in_transit,
+            parked_region=parked_region.name, python_public_food=python_public_food,
+            native_public_food=native_public_food,
+            python_government_goods=python_gov_goods,
+            native_government_goods=native_gov_goods)
     for tile in server.tiles:
         native_tile = native_regions[tile.name]
         compare(f'{tile.name}:agent_roster', [actor.id for actor in tile.agents],
