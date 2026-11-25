@@ -27,13 +27,15 @@ identifies a missing dependency that is confirmed by a failing fixture.
 **Progress:** Multi-bank deposits now participate in heir estate closeout. The
 `--population-multi-heir-estate-death` fixture seeds a second-bank deposit and
 compares its closure, bank total, heir cash, local liabilities, domain fields,
-and RNG. Before the fix, native correctly included the remote deposit in the
-estate while Python left it behind; Python now finds bank accounts through the
-connected region graph, withdraws available deposits into the estate pool, and
-reassigns any balance that cannot be withdrawn to heirs. Seed 2 at two turns
-matches all 22,464 compared domain fields and RNG. Remaining in this slice:
-no-heir remote deposit probate, cross-bank simultaneous loan obligations, and
-broader inventory/cargo conservation.
+and RNG. Python now finds bank accounts through the connected region graph,
+withdraws available deposits into the estate pool, and reassigns any balance
+that cannot be withdrawn to heirs. The two-turn run matches all 22,464 compared
+domain fields and RNG; the ten-turn run matches all 26,299 fields and RNG.
+The `--population-estate-death` fixture now also seeds a remote deposit for a
+heirless death. Python applies the same probate and charity shares as native;
+the two-turn run matches all 25,322 compared fields and RNG. Remaining in this
+slice: cross-bank simultaneous loan obligations and broader inventory/cargo
+conservation.
 
 This is the execution order for remaining population parity work. Keep the
 existing gameplay gates; do not add a second flag layer.
@@ -227,8 +229,8 @@ final totals; equal population counts alone are not parity.
    A two-heir variant splits the debt, wage claim and succession across two
    descendants; both heirs' cash and loan balances, claim maps/details, company
    owner, all compared fields and RNG match over two turns. Continue with
-   no-heir remote-deposit probate, cross-bank simultaneous loan obligations,
-   and broader inventory/cargo conservation.
+   cross-bank simultaneous loan obligations and broader inventory/cargo
+   conservation.
 3. **Household food and wilderness** (`wilderness`, with `foraging`,
    `household_food`, and `household_lifecycle`). Compare household rebuilding,
    dependent food allocation, consumption, forage/access rights, starvation,
