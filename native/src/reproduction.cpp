@@ -1,4 +1,5 @@
 #include "reproduction.hpp"
+#include "crop_production.hpp"
 #include <algorithm>
 #include <cmath>
 #include <cstdlib>
@@ -512,6 +513,8 @@ Row Reproduction::attempt(Row region, Row parent, Row parent_row, uint64_t turn,
             world.set_attribute(parent, "last_reproduction", world.source.add_integer(int64_t(turn)));
             double loss = std::min(1.0, parent_food);
             nutrition.consume_food(world, parent_row, loss);
+            CropProduction::record_actor_food_loss(world, region, turn, parent_row, loss,
+                                                   "birth_food_cost", "failed_birth_provisions");
             return missing;
         }
     }

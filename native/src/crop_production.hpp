@@ -4,6 +4,7 @@
 #include "work_allocation.hpp"
 #include "core_histories.hpp"
 #include "trace_writer.hpp"
+#include <string_view>
 #include <unordered_map>
 
 namespace coc {
@@ -14,6 +15,9 @@ public:
     void spoil_region(World& world, Row region, uint64_t turn);
     double create_commons_food(World& world, Row region, uint64_t turn, Row actor,
                                double quantity, double work, double capacity);
+    static void record_actor_food_loss(World& world, Row region, uint64_t turn, Row actor,
+                                       double quantity, std::string_view kind,
+                                       std::string_view reason);
     void begin_region(World& world, const FarmOpening& farms, const Water& water,
                       Row region, uint64_t turn);
     void produce_region(World& world, const Water& water,
