@@ -97,8 +97,20 @@ def Live(t, agents, context: LiveContext):
             if immigrants:
                 agents.extend(immigrants)
     if flags.birth_benefits:
-        for government in ctx.governments:
-            government.process_parental_leave(t, agents, region=ctx.source_region)
+        import government as government_module
+        recipients_by_government = {}
+        for agent in agents:
+            if agent.is_corporation or agent.alive is False:
+                continue
+            if getattr(agent, '_parental_leave_turns_remaining', 0) <= 0:
+                continue
+            government = (government_module.find_government_for_agent(agent)
+                          or ctx.default_gov)
+            if government is not None:
+                recipients_by_government.setdefault(government, []).append(agent)
+        for government, recipients in recipients_by_government.items():
+            government.process_parental_leave(t, recipients,
+                                              region=ctx.source_region)
 
     # Public grain purchased in the market is delivered before households eat
     # and before a calorie deficit can cause death this turn.
