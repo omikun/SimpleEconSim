@@ -842,7 +842,10 @@ def main():
         person.hungry_steps = 100.0
         population_death_person = person
         population_death_fixture = dict(region=tile.name, actor_id=person.id,
-                                        lifecycle_enabled=not args.population_starvation_death_off)
+                                        lifecycle_enabled=not args.population_starvation_death_off,
+                                        population_total_before=sum(
+                                            sum(1 for actor in region.agents if actor.alive)
+                                            + region.wilderness_pop for region in server.tiles))
     if args.population_route_cargo_death or args.population_route_cargo_off:
         from goods import Goods
         route = next(route for route in tile.routes.values() if not route.dst.wilderness)
@@ -896,7 +899,10 @@ def main():
         route.deliver_pending()
         population_death_person = person
         population_death_fixture = dict(region=tile.name, actor_id=person.id,
-                                        lifecycle_enabled=not args.population_route_cargo_off)
+                                        lifecycle_enabled=not args.population_route_cargo_off,
+                                        population_total_before=sum(
+                                            sum(1 for actor in region.agents if actor.alive)
+                                            + region.wilderness_pop for region in server.tiles))
         population_cargo_fixture = dict(region=tile.name, route=route.name,
                                         actor_id=person.id, good=Goods.wood.value,
                                         units=20, parked_region=route.dst.name,
@@ -1118,7 +1124,10 @@ def main():
             child.calorie_deficit_kcal = 0.0
             population_death_person = adult
             population_death_fixture = dict(region=region.name, actor_id=adult_id,
-                                            lifecycle_enabled=True)
+                                            lifecycle_enabled=True,
+                                            population_total_before=sum(
+                                                sum(1 for actor in tile.agents if actor.alive)
+                                                + tile.wilderness_pop for tile in server.tiles))
             population_bankless_estate_fixture = dict(
                 region=region.name, actor_id=adult_id, cash=23.0, wood=5.0,
                 child_id=child_id)
@@ -2001,6 +2010,25 @@ def main():
                 decode(native_regions[fixture_region.name]['dead_pop']))
         compare('population_death:starvation_history', list(fixture_region.dead_starved_population),
                 decode(native_regions[fixture_region.name]['dead_starved_population']))
+        python_population_after = sum(
+            sum(1 for actor in region.agents if actor.alive) + region.wilderness_pop
+            for region in server.tiles)
+        native_population_after = sum(
+            decode(native_regions[region.name].get('wilderness_pop', 0))
+            + sum(1 for ident in decode(native_regions[region.name].get('agents', []))
+                  if ident in fields and decode(fields[ident].get('alive')))
+            for region in server.tiles)
+        if args.turns <= 2:
+            expected_population_after = population_death_fixture['population_total_before'] - int(expected_death)
+            compare('population_death:python_population_conservation',
+                    expected_population_after, python_population_after)
+            compare('population_death:native_population_conservation',
+                    expected_population_after, native_population_after)
+        else:
+            # Longer lifecycle runs can contain ordinary births and departures;
+            # compare their full resident-plus-wilderness totals across runtimes.
+            compare('population_death:population_total_parity',
+                    python_population_after, native_population_after)
         population_death_outcome = dict(
             actor_id=actor_id,
             region=fixture_region.name,
@@ -2013,7 +2041,10 @@ def main():
             python_dead_pop=list(fixture_region.dead_pop),
             native_dead_pop=decode(native_regions[fixture_region.name]['dead_pop']),
             python_starved_deaths=list(fixture_region.dead_starved_population),
-            native_starved_deaths=decode(native_regions[fixture_region.name]['dead_starved_population']))
+            native_starved_deaths=decode(native_regions[fixture_region.name]['dead_starved_population']),
+            population_total_before=population_death_fixture['population_total_before'],
+            python_population_after=python_population_after,
+            native_population_after=native_population_after)
     infant_loss_outcome = None
     if infant_loss_fixture is not None:
         region = next(tile for tile in server.tiles if tile.name == infant_loss_fixture['region'])
