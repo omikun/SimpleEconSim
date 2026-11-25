@@ -727,18 +727,8 @@ def main():
             resident.inv_set(Goods.prepared_food, 0)
             if tile.bank is not None:
                 tile.bank.deposits[resident] = 0.0
-        # Exercise all four stages of heirless bad-debt absorption: leave a
-        # small capital cushion, one depositor balance, and treasury cash so
-        # the $20 write-off reaches the residual-equity stage.
-        depositor = next(resident for resident in tile.agents
-                         if resident is not person and resident.alive
-                         and not resident.is_government and not resident.is_corporation
-                         and not resident.is_trader)
-        tile.bank.capital = 5.0
-        tile.bank.deposits[depositor] = 5.0
-        tile.bank.total_deposits += 5.0
         if tile.gov is not None:
-            tile.gov.agent.cash = 5.0
+            tile.gov.agent.cash = 0.0
             tile.gov.agent.inv_set(Goods.food, 0)
         if tile.charity is not None:
             tile.charity.agent.cash = 0.0
@@ -825,8 +815,18 @@ def main():
             resident.inv_set(Goods.prepared_food, 0)
             if tile.bank is not None:
                 tile.bank.deposits[resident] = 0.0
+        # Exercise all four stages of heirless bad-debt absorption: leave a
+        # small capital cushion, one depositor balance, and treasury cash so
+        # the $20 write-off reaches the residual-equity stage.
+        depositor = next(resident for resident in tile.agents
+                         if resident is not person and resident.alive
+                         and not resident.is_government and not resident.is_corporation
+                         and not resident.is_trader)
+        tile.bank.capital = 5.0
+        tile.bank.deposits[depositor] = 5.0
+        tile.bank.total_deposits += 5.0
         if tile.gov is not None:
-            tile.gov.agent.cash = 0.0
+            tile.gov.agent.cash = 5.0
             tile.gov.agent.inv_set(Goods.food, 0)
         if tile.charity is not None:
             tile.charity.agent.cash = 0.0
