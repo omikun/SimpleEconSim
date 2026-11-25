@@ -580,6 +580,8 @@ def main():
                         help='Seed a vacancy whose operating outlook remains negative after the loss window.')
     parser.add_argument('--migration-payroll-shortfall', action='store_true',
                         help='Start the profitable credit fixture below its opening payroll requirement.')
+    parser.add_argument('--migration-payroll-arrears', action='store_true',
+                        help='Seed an unpaid worker claim for insolvent payroll closeout.')
     parser.add_argument('--migration-frozen-bank', action='store_true',
                         help='Check migration choices with the source bank frozen.')
     parser.add_argument('--migration-credit-capacity-exhausted', action='store_true',
@@ -605,6 +607,9 @@ def main():
         parser.error('choose only one migration credit outlook fixture')
     if args.migration_payroll_shortfall and not args.migration_credit_outlook:
         parser.error('--migration-payroll-shortfall requires --migration-credit-outlook')
+    if args.migration_payroll_arrears and not (args.migration_payroll_shortfall
+                                                and args.migration_credit_capacity_exhausted):
+        parser.error('--migration-payroll-arrears requires payroll shortfall and exhausted capacity')
     migration_guard_fixture = (args.migration_frozen_bank or args.migration_credit_capacity_exhausted
                                or args.migration_cooldown or args.migration_destination_full)
     if migration_guard_fixture and not args.migration_planning:
@@ -1039,6 +1044,18 @@ def main():
                 firm.cash = 0.0
                 migration_credit_fixture['payroll_shortfall'] = True
                 migration_credit_fixture['firm_opening_cash'] = firm.cash
+                if args.migration_payroll_arrears:
+                    firm.cash = 2.0
+                    migration_credit_fixture['firm_opening_cash'] = firm.cash
+                    worker_id = migration_credit_fixture['employee_ids'][0]
+                    worker = next(actor for actor in source.agents if actor.id == worker_id)
+                    firm.wage_arrears_balance = 5.0
+                    firm.wage_arrears_by_worker = {worker_id: 5.0}
+                    firm.wage_arrears_claimants = {worker_id: worker}
+                    firm.wage_liabilities = [{'worker_id': worker_id, 'turn': server.turn,
+                                              'amount': 5.0, 'status': 'unpaid'}]
+                    worker.wage_claim_creditors = {firm.id: firm}
+                    migration_credit_fixture['wage_arrears_worker_id'] = worker_id
     if args.wilderness or args.population_bankless_estate_death:
         adult_id, child_id = seed_wilderness_household(server.tiles)
         if args.population_bankless_estate_death:
@@ -1341,6 +1358,24 @@ def main():
                 return {k: decode(v) for k, v in obj['fields'].items()}
             raise AssertionError('Unsupported domain projection ' + obj['type'])
         return {k: decode(v) for k, v in value.items()}
+    if args.migration_payroll_arrears:
+        extra = decode(native_firm.get('_extra_attrs', {}))
+        claims = {int(key): float(value) for key, value in
+                  (getattr(python_firm, 'wage_arrears_by_worker', {}) or {}).items()}
+        native_claims = {int(key): float(value) for key, value in
+                         (extra.get('wage_arrears_by_worker', {}) or {}).items()}
+        compare(f'{firm_id}:wage_arrears_balance', python_firm.wage_arrears_balance,
+                extra.get('wage_arrears_balance'))
+        compare(f'{firm_id}:wage_arrears_claims', claims, native_claims)
+        compare(f'{firm_id}:wage_liabilities', python_firm.wage_liabilities,
+                extra.get('wage_liabilities', []))
+        worker_id = migration_credit_fixture['wage_arrears_worker_id']
+        python_worker = next(actor for tile in server.tiles for actor in tile.agents
+                             if actor.id == worker_id)
+        native_worker = fields[worker_id]
+        worker_extra = decode(native_worker.get('_extra_attrs', {}))
+        compare(f'{worker_id}:wage_claim_creditors', python_worker.wage_claim_creditors,
+                worker_extra.get('wage_claim_creditors', {}))
     native_regions = {obj['fields']['name']: obj['fields'] for obj in objects if obj['type'] == 'micro.region.core.Region'}
     birth_benefits_outcome = None
     if birth_benefits_fixture is not None:

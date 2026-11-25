@@ -1,5 +1,6 @@
 #include "mortality.hpp"
 #include "trade_routes.hpp"
+#include "funds.hpp"
 #include <algorithm>
 #include <charconv>
 #include <cmath>
@@ -665,6 +666,96 @@ double settle_estate(World& world, BankSettlement& banks, InstitutionFood& insti
     }
     return 0;
 }
+}
+
+void liquidate_firm_wage_arrears(World& world, Funds& funds, Row firm_row) {
+    const Row firm = world.actors.objects.at(firm_row);
+    Row claims = world.attribute(firm, "wage_arrears_by_worker");
+    std::vector<std::pair<uint64_t, double>> outstanding;
+    if (claims != missing && !world.source.is_null(claims)) {
+        claims = world.resolve(claims);
+        const Row items = world.source.field(claims, "items");
+        for (uint32_t i = 0; i < world.source.nodes[items].count; ++i) {
+            const Row pair = world.source.child(items, i);
+            Row key = world.source.child(pair, 0);
+            uint64_t worker_id = 0;
+            if (world.source.nodes[key].tag == 's') {
+                const auto value = world.source.string(key);
+                auto [end, error] = std::from_chars(value.data(), value.data() + value.size(), worker_id);
+                if (error != std::errc{} || end != value.data() + value.size()) continue;
+            } else if (world.source.nodes[key].tag == 'i' || world.source.nodes[key].tag == 'd')
+                worker_id = uint64_t(std::max(0.0, world.source.numeric(key)));
+            else continue;
+            const double amount = std::max(0.0, world.source.numeric(world.source.child(pair, 1)));
+            if (amount > 1e-9) outstanding.emplace_back(worker_id, amount);
+        }
+    }
+    const double payable_before = std::max(0.0, number(world, firm, "wage_arrears_balance"));
+    if (outstanding.empty()) {
+        Row detail = world.attribute(firm, "wage_liabilities");
+        if (detail != missing && !world.source.is_null(detail)) {
+            const Row items = world.source.field(world.resolve(detail), "items");
+            for (uint32_t i = 0; i < world.source.nodes[items].count; ++i) {
+                const Row row = world.source.child(items, i);
+                const Row worker = world.dictionary_find(row, "worker_id");
+                const Row status = world.dictionary_find(row, "status");
+                if (worker == missing || world.source.is_null(worker)) continue;
+                const auto state = status == missing ? std::string_view("unpaid")
+                    : world.source.string(status);
+                if (state == "paid" || state == "settled" || state == "written_off"
+                        || state == "forgiven" || state == "cancelled" || state == "inherited") continue;
+                const auto worker_id = uint64_t(std::max<int64_t>(0, world.source.integer(worker)));
+                const double amount = std::max(0.0, liability_number(world, row, "amount")
+                    - liability_number(world, row, "paid_amount")
+                    - liability_number(world, row, "written_off_amount")
+                    - liability_number(world, row, "inherited_amount"));
+                if (amount <= 1e-9) continue;
+                auto found = std::find_if(outstanding.begin(), outstanding.end(),
+                    [&](const auto& item) { return item.first == worker_id; });
+                if (found == outstanding.end()) outstanding.emplace_back(worker_id, amount);
+                else found->second += amount;
+            }
+        }
+    }
+    if (outstanding.empty()) {
+        if (payable_before > 0)
+            world.set_attribute(firm, "wage_arrears_balance", world.source.add_number(0));
+        return;
+    }
+    std::sort(outstanding.begin(), outstanding.end(), [](const auto& a, const auto& b) {
+        return a.first < b.first;
+    });
+    if (claims == missing || world.source.is_null(claims)) {
+        claims = world.new_dictionary();
+        world.set_attribute(firm, "wage_arrears_by_worker", claims);
+    }
+    Row claimants = world.attribute(firm, "wage_arrears_claimants");
+    if (claimants != missing && !world.source.is_null(claimants)) claimants = world.resolve(claimants);
+    double cash = std::max(0.0, funds.cash(funds.bind(firm)));
+    for (const auto& [worker_id, claim] : outstanding) {
+        Row worker = world.actor_object(worker_id);
+        if (worker == missing && claimants != missing) {
+            Row ref = id_map_value(world, claimants, worker_id);
+            if (ref != missing && !world.source.is_null(ref)) worker = world.resolve(ref);
+        }
+        const bool alive = worker != missing && world.flag(worker, "alive");
+        const double paid = alive ? std::min(claim, cash) : 0;
+        if (paid > 0) {
+            funds.change(funds.bind(firm), -paid);
+            funds.change(funds.bind(worker), paid);
+            cash -= paid;
+            reduce_wage_liability_details(world, firm, worker_id, paid, "paid_amount");
+        }
+        const double written_off = claim - paid;
+        if (written_off > 1e-9)
+            reduce_wage_liability_details(world, firm, worker_id, written_off, "written_off_amount");
+        if (claims != missing)
+            set_id_map_value(world, claims, worker_id, missing, true);
+        if (claimants != missing)
+            set_id_map_value(world, claimants, worker_id, missing, true);
+        if (worker != missing) set_actor_claim(world, worker, world.actors.ids[firm_row], firm, false);
+    }
+    if (payable_before > 0) world.set_attribute(firm, "wage_arrears_balance", world.source.add_number(0));
 }
 
 Mortality::Mortality(World& state, RandomCache& random_cache, Nutrition& nutrition_state,

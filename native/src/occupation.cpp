@@ -2,6 +2,7 @@
 #include "gameplay_schema.hpp"
 #include "market_credit.hpp"
 #include "market_outlook.hpp"
+#include "mortality.hpp"
 #include "work_allocation.hpp"
 #include "funds.hpp"
 #include <algorithm>
@@ -91,6 +92,7 @@ void append_labor_status(World& world, Row region, Row worker, Row firm, uint64_
 void close_insolvent_firm(World& world, BankSettlement& banks, Funds& funds,
                           Row region, Row firm_row, uint64_t turn, RecordWriter& evidence) {
     const Row firm = world.actors.objects[firm_row];
+    liquidate_firm_wage_arrears(world, funds, firm_row);
     Row recipient = missing;
     Row owner = world.attribute(firm, "owner");
     if (owner != missing && !world.source.is_null(owner)) {
