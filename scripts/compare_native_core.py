@@ -439,23 +439,33 @@ def seed_birth_benefits(regions, turn, benefits_enabled=True):
     parent.calorie_deficit_kcal = 0.0
     parent.cash = 0.0
     parent._parental_leave_turns_remaining = 2
-    from government import find_government_for_agent
     government = region.gov
-    fertility_government = find_government_for_agent(parent) or government
-    for policy_government in (government, fertility_government):
-        policy_government.fertility_multiplier = 1000.0
-        policy_government.baby_bonus_enabled = True
-        policy_government.baby_bonus_amount = 50.0
-        policy_government.parental_leave_enabled = True
-        policy_government.parental_leave_duration = 10
-        policy_government.parental_leave_amount_per_turn = 3.0
-        policy_government.agent.cash = max(1000.0, policy_government.agent.cash)
+    import econsim_states
+    fertility_government = next((candidate for candidate in econsim_states.governments
+                                 if candidate is not government
+                                 and candidate.currency == region.home_currency), None)
+    if fertility_government is None:
+        raise AssertionError('Birth-benefit fixture needs a second government in the same currency')
+    for candidate in econsim_states.governments:
+        candidate.citizen_ids.discard(parent.id)
+    fertility_government._add_citizen(parent)
+    government.fertility_multiplier = 1.0
+    government.baby_bonus_enabled = False
+    government.parental_leave_enabled = False
+    fertility_government.fertility_multiplier = 1000.0
+    fertility_government.baby_bonus_enabled = True
+    fertility_government.baby_bonus_amount = 50.0
+    fertility_government.parental_leave_enabled = True
+    fertility_government.parental_leave_duration = 10
+    fertility_government.parental_leave_amount_per_turn = 3.0
+    fertility_government.agent.cash = max(1000.0, fertility_government.agent.cash)
     return {'region': region.name, 'parent_id': parent.id,
             'beneficiary_id': parent.id, 'seeded_leave_turns': 2,
             'fertility_government': fertility_government.name,
+            'local_government': government.name,
             'benefits_enabled': benefits_enabled,
-            'bonus': government.baby_bonus_amount,
-            'leave_per_turn': government.parental_leave_amount_per_turn,
+            'bonus': fertility_government.baby_bonus_amount,
+            'leave_per_turn': fertility_government.parental_leave_amount_per_turn,
             'first_newborn_id': _agentid_counter[0]}
 
 
@@ -1579,13 +1589,26 @@ def main():
             and 'citizen_ids' in obj.get('fields', {}))
         python_citizens = policy_government.citizen_ids
         native_citizens = set(decode(native_policy['citizen_ids']))
+        parent_id = birth_benefits_fixture['parent_id']
+        local_government = next(tile.gov for tile in server.tiles
+                                if tile.name == birth_benefits_fixture['region'])
+        native_local_policy = next(
+            obj['fields'] for obj in objects
+            if obj.get('fields', {}).get('name') == local_government.name
+            and 'citizen_ids' in obj.get('fields', {}))
+        compare('birth_benefits:parent_policy_government_membership',
+                parent_id in python_citizens,
+                parent_id in set(decode(native_policy['citizen_ids'])))
+        compare('birth_benefits:parent_not_local_government_member',
+                parent_id not in local_government.citizen_ids,
+                parent_id not in set(decode(native_local_policy['citizen_ids'])))
         for newborn_id in [actor.id for actor in python_newborns]:
             compare(f'birth_benefits:{newborn_id}:citizenship',
                     newborn_id in python_citizens, newborn_id in native_citizens)
-        region = next(tile for tile in server.tiles
-                      if tile.name == birth_benefits_fixture['region'])
-        python_transfer_events = list(region.economic_events)
-        native_transfer_events = decode(native_regions[region.name].get('economic_events', []))
+        python_transfer_events = [event for tile in server.tiles
+                                  for event in getattr(tile, 'economic_events', [])]
+        native_transfer_events = [event for native_region in native_regions.values()
+                                  for event in decode(native_region.get('economic_events', []))]
         beneficiary_id = birth_benefits_fixture['beneficiary_id']
         relevant = {'baby_bonus', 'parental_leave'}
         select_transfers = lambda events: [
@@ -1603,8 +1626,12 @@ def main():
                            if event['kind'] == 'baby_bonus')
         actual_leave = sum(event['amount'] for event in python_transfers
                            if event['kind'] == 'parental_leave')
-        compare('birth_benefits:bonus_amount', expected_bonus, actual_bonus)
-        compare('birth_benefits:leave_amount', expected_leave, actual_leave)
+        # Economic event journals are bounded in long runs, so assert fixture
+        # totals only while the seeded events are still inside the retained
+        # history window. Cross-runtime event parity is checked at every length.
+        if args.turns <= 2:
+            compare('birth_benefits:bonus_amount', expected_bonus, actual_bonus)
+            compare('birth_benefits:leave_amount', expected_leave, actual_leave)
         birth_benefits_outcome = dict(
             newborn_ids=[actor.id for actor in python_newborns],
             native_newborn_ids=native_newborns,
@@ -1614,6 +1641,7 @@ def main():
             actual_bonus=actual_bonus,
             expected_leave=expected_leave,
             actual_leave=actual_leave,
+            transfer_history_complete=(args.turns <= 2),
             citizen_membership_matches=all(
                 (actor.id in python_citizens) == (actor.id in native_citizens)
                 for actor in python_newborns))
