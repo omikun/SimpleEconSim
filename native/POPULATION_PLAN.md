@@ -192,6 +192,10 @@ final totals; equal population counts alone are not parity.
   leaves that actor alive in both, with no death-history increment. The full
   comparator still reports farm and work-allocation differences in this
   fixture, so it is not a clean all-domain lifecycle parity result.
+- At two turns, the enabled fixture keeps the actor absent and records the
+  same cumulative death histories in both runtimes; the gate-off control keeps
+  the actor present and records no deaths. Final RNG still matches in both
+  cases, which checks that estate/death handling is not repeated next turn.
 - Estate cleanup removes dead actors' zero-balance deposit entries from all
   native bank dictionaries, matching Python. This eliminated the bank-deposit
   mismatches in the seeded death fixture; conservation with nonzero cross-bank
