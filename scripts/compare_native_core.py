@@ -1254,6 +1254,7 @@ def main():
     python_shuffle_audit = []
     python_immigration_audit = []
     python_immigrants_created = []
+    python_immigrant_births = {}
     immigration_methods = []
     if chain_immigration_fixture is not None:
         for tile in server.tiles:
@@ -1265,6 +1266,10 @@ def main():
             def capture_immigrants(turn, agents, _spawn=original_spawn):
                 immigrants = _spawn(turn, agents)
                 python_immigrants_created.extend(immigrants)
+                for immigrant in immigrants:
+                    python_immigrant_births[immigrant.id] = dict(
+                        parent_id=immigrant.parent.id, cash=immigrant.cash,
+                        food=immigrant.inv_get(Goods.food, 0))
                 return immigrants
 
             government.spawn_immigrants = capture_immigrants
@@ -1325,6 +1330,12 @@ def main():
     objects = graph['objects']
     root = dict(objects[graph['root']['ref']]['items'])
     fields = {o['fields']['id']: o['fields'] for o in objects if o['type'] == 'agent.Agent'}
+    native_immigration_events = []
+    records_path = Path(str(target) + '.records.jsonl')
+    if records_path.exists():
+        native_immigration_events = [
+            row for line in records_path.read_text().splitlines()
+            if (row := json.loads(line)).get('kind') == 'chain_immigration']
     mismatches = []
     counts = {}
     checked = 0
@@ -1721,9 +1732,11 @@ def main():
              if actor.id >= first_id and getattr(actor, 'parent', None) is not None
              and getattr(actor, 'founding_age_offset', 0) > 0), key=lambda actor: actor.id)
         native_immigrants = sorted(
-            actor_id_value for actor_id_value, row in fields.items()
-            if actor_id_value >= first_id and actor_id(row.get('parent')) is not None
-            and float(decode(extra_field(row, 'founding_age_offset')) or 0) > 0)
+            int(row['actor_id']) for row in native_immigration_events
+            if int(row['actor_id']) >= first_id)
+        native_immigration_by_id = {
+            int(row['actor_id']): row for row in native_immigration_events
+            if int(row['actor_id']) >= first_id}
         compare('chain_immigration:actor_ids',
                 [actor.id for actor in python_immigrants], native_immigrants)
         if args.chain_immigration or args.population_migration_immigration:
@@ -1737,16 +1750,23 @@ def main():
         python_immigrant_by_id = {actor.id: actor for actor in python_immigrants}
         for immigrant_id in sorted(set(python_immigrant_by_id) & native_immigrant_set):
             immigrant = python_immigrant_by_id[immigrant_id]
-            row = fields[immigrant_id]
+            event = native_immigration_by_id[immigrant_id]
             compare(f'chain_immigration:{immigrant_id}:parent', immigrant.parent.id,
-                    actor_id(row.get('parent')))
-            for name in ('origin_nation', 'home_currency', 'output', 'primary_livelihood',
-                         'ambition', 'loyalty', 'charisma', 'risk_tolerance',
-                         'productivity', 'fertility', 'religiousness', 'bigotry',
-                         'assigned_plot_id'):
-                python_value = getattr(immigrant, name, None)
-                native_value = decode(extra_field(row, name))
-                compare(f'chain_immigration:{immigrant_id}:{name}', python_value, native_value)
+                    int(event['parent_id']))
+            birth = python_immigrant_births[immigrant_id]
+            compare(f'chain_immigration:{immigrant_id}:cash_at_creation',
+                    birth['cash'], event['cash'])
+            compare(f'chain_immigration:{immigrant_id}:food_at_creation',
+                    birth['food'], event['food'])
+            row = fields.get(immigrant_id)
+            if row is not None:
+                for name in ('origin_nation', 'home_currency', 'output', 'primary_livelihood',
+                             'ambition', 'loyalty', 'charisma', 'risk_tolerance',
+                             'productivity', 'fertility', 'religiousness', 'bigotry',
+                             'assigned_plot_id'):
+                    python_value = getattr(immigrant, name, None)
+                    native_value = decode(extra_field(row, name))
+                    compare(f'chain_immigration:{immigrant_id}:{name}', python_value, native_value)
         if args.chain_immigration_single_sponsor and args.chain_immigration:
             parents = [python_immigrant_by_id[immigrant_id].parent.id
                        for immigrant_id in sorted(python_immigrant_by_id)]
