@@ -1,5 +1,6 @@
 """Compare the native core integration loop with complete Python core turns."""
 import argparse
+import copy
 import json
 import os
 from pathlib import Path
@@ -974,6 +975,9 @@ def main():
         chain_immigration_fixture['population_total_before'] = sum(
             sum(1 for actor in tile.agents if actor.alive) + tile.wilderness_pop
             for tile in server.tiles)
+        chain_immigration_fixture['journeys_before'] = {
+            tile.name: copy.deepcopy(getattr(tile, 'subsistence_journeys', []))
+            for tile in server.tiles}
     migration_cross_bank_fixture = None
     if args.migration_cross_bank_arrival:
         from households import rebuild
@@ -1678,6 +1682,14 @@ def main():
                     [chain_immigration_fixture['sponsor_id']] * len(parents), parents)
         region = next(tile for tile in server.tiles
                       if tile.name == chain_immigration_fixture['region'])
+        for tile in server.tiles:
+            python_journeys = getattr(tile, 'subsistence_journeys', [])
+            native_journeys = decode(native_regions[tile.name].get('subsistence_journeys', []))
+            initial_journeys = chain_immigration_fixture['journeys_before'][tile.name]
+            compare(f'chain_immigration:{tile.name}:journey_conservation',
+                    initial_journeys, python_journeys)
+            compare(f'chain_immigration:{tile.name}:native_journey_conservation',
+                    python_journeys, native_journeys)
         native_region = native_regions[region.name]
         bundle_ref = native_region.get('_institutions', {}).get('ref')
         native_bundle = objects[bundle_ref]['fields'] if bundle_ref is not None else {}
