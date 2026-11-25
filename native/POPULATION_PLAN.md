@@ -502,11 +502,21 @@ final totals; equal population counts alone are not parity.
    100-turn performance and parity record. Keep each commit scoped to one
    generic responsibility with its evidence in this document.
 
-- The first labor slice is underway. The profitable credit migration fixture,
-  exhausted-capacity control, and `--migration-off` compare all domain fields
-  and RNG after the contract ratchet. The negative-outlook case still differs
-  because native does not yet perform Python's opening payroll credit and
-  reverse-order layoff; that is the next implementation target.
+- The labor contract ratchet is committed (`8382075`). Native now also runs a
+  generic opening payroll-funding/layoff step: cash shortfalls draw on accessible
+  deposits, then bank loans allowed by the shared capacity and consecutive-loss
+  policy; after the 20-turn loss window it uses the shared corporate operating
+  outlook and subtracts the interest cost of the requested payroll loan. Any
+  remaining shortfall releases workers from the end of the roster, deactivates
+  their agreements and appends the labor-status transition. The negative- and
+  positive-outlook migration fixtures plus the `--migration-off` two-turn
+  control compare all domain fields and RNG. In the negative fixture, employees
+  61 and 62 are released while employee 60 stays, matching Python. Remaining
+  labor parity: add a focused payroll shortfall fixture that proves positive
+  outlook borrowing, close an empty insolvent company, and match the
+  corresponding trace records. Keep the funding requirement aligned with
+  Python's `contractual_payroll` calculation. These should be implemented
+  through shared credit and closeout rules, not migration fixture conditions.
 - The seed-2 100-turn `--population-immigration` run after the contract ratchet
   compares 9,718 fields and RNG exactly. Native phase time is 12.211s and Python
   wall time is 11.90s, with causal recording off.
