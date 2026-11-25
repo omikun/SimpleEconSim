@@ -7,7 +7,7 @@
 namespace coc {
 class TradeRoutes;
 class Funds;
-void liquidate_firm_wage_arrears(World& world, Funds& funds, Row firm_row);
+void liquidate_firm_wage_arrears(World& world, Funds& funds, Row region, Row firm_row);
 class Mortality {
 public:
     Mortality(World& world, RandomCache& random, Nutrition& nutrition,
