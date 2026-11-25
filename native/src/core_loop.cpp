@@ -14,6 +14,7 @@
 #include <stdexcept>
 #include <limits>
 #include <unordered_map>
+#include <unordered_set>
 
 namespace coc {
 namespace {
@@ -47,6 +48,49 @@ void assess_fixed_cash_tax(World& world, CashObligations& obligations, Row regio
                 double(turn) - world.actors.birth_round[actor] < 14.0) continue;
         obligations.assess(world, region, world.actors.ids[actor], world.actors.ids[creditor],
                            "cash_tax", amount, turn, 0, std::nullopt, &evidence);
+    }
+}
+
+void append_passive_fx_log(World& world, Row region, Row neighbor, uint64_t turn) {
+    const Row desks = world.attribute(world.regions.objects[region], "forex_desks");
+    if (desks == missing || world.source.is_null(desks)) return;
+    const Row desk_ref = world.dictionary_find(desks, world.regions.names[neighbor]);
+    if (desk_ref == missing || world.source.is_null(desk_ref)) return;
+    const Row desk = world.resolve(desk_ref);
+    const Row log = world.attribute(desk, "log");
+    if (log == missing || world.source.is_null(log)) return;
+    const Row entries = world.source.field(world.resolve(log), "items");
+    const Row currency = world.attribute(desk, "other");
+    const Row mid = world.attribute(desk, "mid");
+    const Row bank_index = world.regions.banks[region];
+    double reserves = 0;
+    if (bank_index != missing && currency != missing && !world.source.is_null(currency)) {
+        const Row reserve_map = world.attribute(world.bank_objects[bank_index], "foreign_reserves");
+        const Row balance = reserve_map == missing || world.source.is_null(reserve_map)
+            ? missing : world.dictionary_find(reserve_map, world.source.string(currency));
+        if (balance != missing && !world.source.is_null(balance))
+            reserves = world.source.numeric(balance);
+    }
+    world.source.append_child(entries, world.source.add_collection('l', {
+        world.source.add_integer(int64_t(turn)), world.source.add_number(world.source.numeric(mid)),
+        world.source.add_number(reserves)}));
+}
+
+void record_new_claim_passive_fx_logs(World& world, const std::vector<Row>& claimed_regions,
+                                      uint64_t turn) {
+    std::unordered_set<uint64_t> recorded_pairs;
+    for (Row claimed : claimed_regions) {
+        for (uint32_t i = world.regions.neighbor_offsets[claimed];
+             i < world.regions.neighbor_offsets[claimed + 1]; ++i) {
+            const Row neighbor = world.regions.neighbor_regions[i];
+            if (world.regions.wilderness[neighbor]) continue;
+            const uint64_t forward = (uint64_t(claimed) << 32) | neighbor;
+            if (recorded_pairs.insert(forward).second)
+                append_passive_fx_log(world, claimed, neighbor, turn);
+            const uint64_t reverse = (uint64_t(neighbor) << 32) | claimed;
+            if (recorded_pairs.insert(reverse).second)
+                append_passive_fx_log(world, neighbor, claimed, turn);
+        }
     }
 }
 }
@@ -569,6 +613,9 @@ void CoreLoop::step(RecordWriter& evidence) {
     if (meal_market_preview) market_results.save(world);
     if (world.regional_trade_enabled) trade_market_sales.seal(world, histories);
     if (forex_cycle) forex_cycle->update_quotes(opening.costs);
+    else if (!pending_frontier_fx_log_regions.empty())
+        record_new_claim_passive_fx_logs(world, pending_frontier_fx_log_regions, turn);
+    pending_frontier_fx_log_regions.clear();
     migration.plan(turn, nutrition, foraging, farms, market_results, work, market_sales, evidence);
     bool topology_changed = false;
     if (world.frontier_claims_enabled) {
@@ -582,6 +629,7 @@ void CoreLoop::step(RecordWriter& evidence) {
                      << ",\"population\":" << event.population << "}\n";
             if (!event.repelled) {
                 settled[event.region] = 1;
+                pending_frontier_fx_log_regions.push_back(event.region);
                 topology_changed = true;
             }
         }
