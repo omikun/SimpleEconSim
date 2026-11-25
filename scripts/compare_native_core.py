@@ -837,6 +837,14 @@ def main():
                     reason='population_estate_remote_fixture')
                 population_estate_fixture['remote_bank_region'] = remote_account.name
                 population_estate_fixture['remote_deposit'] = 20.0
+                if args.population_multi_heir_estate_death:
+                    from econsim_trade_money import Loan
+                    remote_loan = Loan(remote_account.bank, person, 30.0,
+                                       remote_account.bank.interest_rate)
+                    person.loans.append(remote_loan)
+                    remote_account.bank.loans.append(remote_loan)
+                    remote_account.bank.total_liabilities += remote_loan.principle
+                    population_estate_fixture['remote_loan_principal'] = remote_loan.principle
             if args.population_heir_estate_death or args.population_multi_heir_estate_death:
                 heir = next(actor for actor in tile.agents if actor is not person and actor.alive
                             and not actor.is_government and not actor.is_corporation
@@ -1969,6 +1977,9 @@ def main():
                     native_remote_deposit)
             compare('population_estate:remote_bank_total_deposits',
                     remote_region.bank.total_deposits, remote_bank['total_deposits'])
+            compare('population_estate:remote_bank_total_liabilities',
+                    remote_region.bank.total_liabilities,
+                    remote_bank['total_liabilities'])
             remote_deposit_balances = dict(python=python_remote_deposit,
                                            native=native_remote_deposit)
         python_income = region.gov.income_log[-1]['inheritance']

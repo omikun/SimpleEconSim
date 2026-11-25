@@ -33,8 +33,12 @@ that cannot be withdrawn to heirs. The two-turn run matches all 22,464 compared
 domain fields and RNG; the ten-turn run matches all 26,299 fields and RNG.
 The `--population-estate-death` fixture now also seeds a remote deposit for a
 heirless death. Python applies the same probate and charity shares as native;
-the two-turn run matches all 25,322 compared fields and RNG. Remaining in this
-slice: cross-bank simultaneous loan obligations and broader inventory/cargo
+the two-turn run matches all 25,322 compared fields and RNG. The multi-heir
+fixture also seeds a loan at the remote bank. Estate settlement pays that bank
+from its matching deposit before transferring residual principal to heirs,
+matching native bank liabilities and heir balances. With the remote loan, the
+two-turn run matches all 25,329 fields and RNG, and the ten-turn run matches
+all 26,300 fields and RNG. Remaining in this slice: broader inventory/cargo
 conservation.
 
 This is the execution order for remaining population parity work. Keep the
@@ -229,8 +233,7 @@ final totals; equal population counts alone are not parity.
    A two-heir variant splits the debt, wage claim and succession across two
    descendants; both heirs' cash and loan balances, claim maps/details, company
    owner, all compared fields and RNG match over two turns. Continue with
-   cross-bank simultaneous loan obligations and broader inventory/cargo
-   conservation.
+   broader inventory/cargo conservation.
 3. **Household food and wilderness** (`wilderness`, with `foraging`,
    `household_food`, and `household_lifecycle`). Compare household rebuilding,
    dependent food allocation, consumption, forage/access rights, starvation,
