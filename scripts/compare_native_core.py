@@ -178,7 +178,7 @@ def seed_wilderness_household(tiles):
 
 
 def seed_frontier_claim(tiles, *, repelled=False, displacement=False,
-                        foreign_wallet=False, nations=()):
+                        foreign_wallet=False, force_new_province=False, nations=()):
     """Seed a successful claim or force the customary-defense branch."""
     from agent import Agent
     from agent import _agentid_counter
@@ -190,8 +190,14 @@ def seed_frontier_claim(tiles, *, repelled=False, displacement=False,
         for neighbor in tile.neighbors.values():
             nation = getattr(neighbor, 'owner_nation', None)
             province = getattr(neighbor, 'province', None)
-            if nation is None or province is None or len(province.tiles) >= 5:
+            if nation is None or province is None:
                 continue
+            if not force_new_province and len(province.tiles) >= getattr(province, 'max_tiles', 5):
+                continue
+            if force_new_province:
+                for adjacent in tile.neighbors.values():
+                    if getattr(adjacent, 'owner_nation', None) is nation:
+                        adjacent.province.max_tiles = 0
             settler = Agent(-22)
             settler.region = tile.name
             settler.output = Goods.none
@@ -490,6 +496,10 @@ def main():
                                 help='Claim with a foreign-currency resident wallet to exercise immediate conversion.')
     native_profile.add_argument('--frontier-claim-wallets-off', action='store_true',
                                 help='Seed a foreign-currency wallet while frontier claims are disabled.')
+    native_profile.add_argument('--frontier-claim-foundation', action='store_true',
+                                help='Force an adjacent claim to found a province with a new government seat.')
+    native_profile.add_argument('--frontier-claim-foundation-off', action='store_true',
+                                help='Force a foundation candidate while frontier claims are disabled.')
     parser.add_argument('--migration-credit-outlook', action='store_true',
                         help='Seed profitable-company credit after the 20-turn loss window.')
     parser.add_argument('--migration-credit-outlook-negative', action='store_true',
@@ -540,7 +550,8 @@ def main():
                'isolate:chain_immigration' if args.chain_immigration else
                'isolate:household_lifecycle' if args.chain_immigration_off else
                'isolate:frontier_claims' if args.frontier_claim or args.frontier_claim_repelled
-                   or args.frontier_claim_displacement or args.frontier_claim_wallets else
+                   or args.frontier_claim_displacement or args.frontier_claim_wallets
+                   or args.frontier_claim_foundation else
                'isolate:wilderness' if args.population_bankless_estate_death else
                'isolate:household_lifecycle' if args.population_starvation_death or args.population_estate_death or args.population_heir_estate_death else
                'isolate:household_lifecycle' if args.migration_off else
@@ -568,15 +579,18 @@ def main():
     repelled_claim_fixture = args.frontier_claim_repelled or args.frontier_claim_repelled_off
     displacement_claim_fixture = args.frontier_claim_displacement or args.frontier_claim_displacement_off
     wallet_claim_fixture = args.frontier_claim_wallets or args.frontier_claim_wallets_off
+    foundation_claim_fixture = args.frontier_claim_foundation or args.frontier_claim_foundation_off
     frontier_claim_fixture = (seed_frontier_claim(server.tiles, repelled=repelled_claim_fixture,
                                                    displacement=displacement_claim_fixture,
                                                    foreign_wallet=wallet_claim_fixture,
+                                                   force_new_province=foundation_claim_fixture,
                                                    nations=server.nations)
                               if args.frontier_claim or repelled_claim_fixture or displacement_claim_fixture
-                              or args.frontier_claim_off or wallet_claim_fixture
+                              or args.frontier_claim_off or wallet_claim_fixture or foundation_claim_fixture
                               else None)
     lifecycle_template = None
-    if lifecycle_enabled or args.chain_immigration or args.frontier_claim_displacement:
+    if (lifecycle_enabled or args.chain_immigration or args.frontier_claim_displacement
+            or args.frontier_claim_foundation):
         from agent import Agent, _agentid_counter
         counter = _agentid_counter[0]
         lifecycle_template = Agent(0)
@@ -1037,7 +1051,8 @@ def main():
         settler_id = frontier_claim_fixture['settler_id']
         native_settler = fields[settler_id]
         enabled = (args.frontier_claim or args.frontier_claim_repelled
-                   or args.frontier_claim_displacement or args.frontier_claim_wallets)
+                   or args.frontier_claim_displacement or args.frontier_claim_wallets
+                   or args.frontier_claim_foundation)
         expected_claim = bool(frontier_claim_fixture['expected_claim']) if enabled else False
 
         def graph_name(value):
@@ -1065,6 +1080,41 @@ def main():
                 not bool(decode(native_tile.get('wilderness'))))
         compare('frontier_claim:wilderness_population', tile.wilderness_pop,
                 decode(native_tile.get('wilderness_pop')))
+        if foundation_claim_fixture:
+            python_nation = next(n for n in server.nations
+                                 if n.name == frontier_claim_fixture['nation'])
+            python_provinces = [province.name for province in python_nation.provinces]
+            province_refs = native_nation['fields'].get('provinces', {}).get('ref')
+            native_provinces = [objects[ref['ref']]['fields']['name'] for ref in objects[province_refs]['items']]
+            compare('frontier_foundation:province_names', python_provinces, native_provinces)
+
+            if expected_claim:
+                python_bundle = getattr(tile.province, 'institutions', None)
+                python_gov_agent = getattr(getattr(python_bundle, 'gov', None), 'agent', None)
+                python_charity_agent = getattr(getattr(python_bundle, 'charity', None), 'agent', None)
+                native_bundle_ref = native_tile.get('_institutions', {}).get('ref')
+                native_bundle = objects[native_bundle_ref]['fields'] if native_bundle_ref is not None else {}
+
+                def agent_id(reference):
+                    if not isinstance(reference, dict) or 'ref' not in reference:
+                        return None
+                    return objects[reference['ref']]['fields'].get('id')
+
+                native_gov_ref = native_bundle.get('gov', {}).get('ref')
+                native_charity_ref = native_bundle.get('charity', {}).get('ref')
+                native_government_agent = (agent_id(objects[native_gov_ref]['fields'].get('agent'))
+                                           if native_gov_ref is not None else None)
+                native_charity_agent = (agent_id(objects[native_charity_ref]['fields'].get('agent'))
+                                        if native_charity_ref is not None else None)
+                compare('frontier_foundation:government_agent',
+                        getattr(python_gov_agent, 'id', None), native_government_agent)
+                compare('frontier_foundation:charity_agent',
+                        getattr(python_charity_agent, 'id', None), native_charity_agent)
+                python_capital = getattr(getattr(python_bundle, 'bank', None), 'capital', None)
+                native_bank_ref = native_bundle.get('bank', {}).get('ref')
+                native_capital = (decode(objects[native_bank_ref]['fields'].get('capital'))
+                                  if native_bank_ref is not None else None)
+                compare('frontier_foundation:bank_capital', python_capital, native_capital)
         if wallet_claim_fixture:
             python_settler = next(actor for actor in tile.agents if actor.id == settler_id)
             compare('frontier_claim:wallet_conversion', python_settler.wallets,

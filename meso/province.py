@@ -66,6 +66,9 @@ class Province:
                  zero_capital=False):
         self.name = name
         self.nation = nation
+        # Capacity is province data so frontier selection and future map
+        # rules can share one policy instead of duplicating a hidden limit.
+        self.max_tiles = 5
         self.tiles: list = []
         self.food_shipments: list[dict] = []
         if recipes is None:

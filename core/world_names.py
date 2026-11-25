@@ -793,7 +793,8 @@ def assign_world_identities(tiles, nations, seed=None):
 def claim_wilderness_tile(tile, nation, prov=None):
     """Dynamically assign an authentic city and province name when a wilderness tile is claimed."""
     country_name = getattr(nation, 'display_name', nation.name)
-    country_data = GLOBAL_NATION_DATA.get(country_name, {})
+    country_data = (getattr(nation, 'frontier_province_names', None)
+                    or GLOBAL_NATION_DATA.get(country_name, {}))
     if not country_data:
         tile.province_display = getattr(prov, 'display_name', 'Core') if prov else 'Core'
         tile.nation_display = country_name

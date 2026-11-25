@@ -68,7 +68,7 @@ def _find_host_province(tile, target_nation):
         if getattr(other, 'owner_nation', None) is not target_nation:
             continue
         prov = getattr(other, 'province', None)
-        if prov is not None and len(prov.tiles) < MAX_PROVINCE_TILES:
+        if prov is not None and len(prov.tiles) < getattr(prov, 'max_tiles', MAX_PROVINCE_TILES):
             candidates.append(prov)
     if not candidates:
         return None

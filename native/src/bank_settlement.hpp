@@ -14,6 +14,8 @@ struct BankPosting {
 class BankSettlement {
 public:
     BankSettlement(World& world, Funds& funds);
+    Row register_frontier_bank(World& world, Row bank_object, Row region,
+                               const std::vector<Row>& members);
     const std::vector<InterestPayment>& pay_interest(World& world);
     const std::vector<InterestPayment>& pay_interest(World& world, Row bank, const std::vector<Row>& members,
                                                      BankPosting posting = {});

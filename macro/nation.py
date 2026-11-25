@@ -68,6 +68,11 @@ class Nation:
                          else DEFAULT_LEGITIMACY)))
         self.tiles: list = []
         self.provinces: list = []   # v3 province model (shared institutions)
+        # Data-driven names used when a frontier claim founds a province.
+        # Keeping this on the nation makes the naming policy available to the
+        # native runtime instead of leaving it as Python module-only state.
+        from world_names import GLOBAL_NATION_DATA
+        self.frontier_province_names = GLOBAL_NATION_DATA.get(name, {})
         self.claims: dict = {name: 1.0}
         # ---- M3 regime state (population-driven consent / ruling faction) ----
         # ruling_faction: name of the faction currently holding power (None =
