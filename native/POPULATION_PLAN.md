@@ -280,6 +280,11 @@ final totals; equal population counts alone are not parity.
   Python takes 12.95s, causal recording off. Follow that transition through
   farm succession and owner death before treating the composed profile as
   complete.
+- A 40-turn run localizes a representative discrepancy to
+  `farm:r0c4-lord-1:192`: Python keeps operator 192 while native assigns lord
+  106. The same run reports a dependent work-allocation mismatch and exact RNG.
+  Identify whether 192 dies, leaves the region, or has an eligible heir before
+  changing succession ordering.
 
 - The latest seed-2 100-turn `--population-immigration` run, after payroll and
   insolvency closeout, matches 9,718 compared fields and RNG with 1,301 actors.
