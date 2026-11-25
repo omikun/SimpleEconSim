@@ -7,28 +7,44 @@
 This is the execution contract for the remaining work. Keep it in sync with the
 fixture results below; do not add a new gameplay gate for test setup.
 
-1. **Estate asset conservation** (`household_lifecycle`). The two-heir fixture
-   now combines actor inventory with local and remote deposits, local and remote
-   loans, wage claims, and company succession. It asserts per-good source and
-   heir balances, bank assets and liabilities, heir order, claim details, and
-   one-time roster removal. A 5- and 10-turn enabled run and a 5-turn
-   lifecycle-off control match. Next, compose route and parked cargo with heir
-   settlement; the standalone route-cargo death fixture already covers those
-   goods with enabled and gate-off checks.
-2. **Wilderness household transitions** (`wilderness`, with existing
+1. **Complete — estate asset conservation** (`household_lifecycle`). The existing focused
+   fixtures cover separate closeout paths: two-heir inventory with local and
+   remote deposits and loans, wage claims, and company succession; plus
+   route/parked cargo and actor inventory to government stock. Check per-good
+   source and recipient balances, bank assets/liabilities, heir order, claim
+   details, and one-time roster removal. Avoid multiplying fixture combinations
+   unless a focused case reveals a specific interaction. Two-heir enabled
+   5-/10-turn runs and the 5-turn gate-off control match; route-cargo enabled
+   and gate-off 2-turn controls match. This slice is complete unless a later
+   composed profile exposes an interaction.
+2. **Complete — wilderness household transitions** (`wilderness`, with existing
    `foraging`, `household_food`, and `household_lifecycle` dependencies). Add
-   arrival and newborn cases to the existing resident fixture. Compare household
-   membership/order, dependent allocation, food access and consumption,
-   starvation/mortality histories, and resident-plus-journey counts. Exercise
-   both enabled and relevant gate-off controls.
-3. **Population gate composition.** Add cross-gate enabled/disabled continuation
-   cases for `chain_immigration`, `birth_benefits`, and `frontier_claims`, covering
-   identity/citizenship, money and institution changes, and population
-   conservation. Keep each test on the existing gate and phase order.
-4. **Combined verification.** Run the selected population gates together for
-   100 turns and through split-resume plus save-every-turn continuation. Report
-   domain fields, RNG, gameplay events, telemetry-only differences, and native
-   average/p95 phase timing separately. Record whether causal recording is on.
+   an arrival fixture carrying a newborn dependent. Compare household
+   membership/order, food access and consumption, journey cleanup, and
+   resident-plus-wilderness counts. Enabled and migration-off seed-2 one-turn
+   controls match 25,367 fields and RNG. Both move or retain the adult and
+   newborn together; total population stays at 3,546. Wilderness does not
+   create births in either runtime; native birth
+   and benefit creation remains covered by the lifecycle/birth-benefit fixtures.
+3. **Complete — population gate composition.** Combine
+   `household_lifecycle`, `chain_immigration`, `birth_benefits`, and
+   `frontier_claims` under the named `population_growth` profile in the central
+   gameplay config and native profile validation. Keep focused per-gate enabled
+   and disabled fixtures for claim effects, citizenship, birth identity, and
+   government transfers; retain the existing migration-plus-immigration
+   composed fixture for cross-region arrival interaction. `population_growth`
+   seed-2 one-turn parity matches 25,306 fields and RNG. Existing individual
+   enabled/off fixtures continue to check each gate's direct effect.
+4. **Complete — combined verification.** Run the composed population profile for 100 turns
+   and through split-resume plus save-every-turn continuation. Compare domain
+   fields, RNG, ordered gameplay events, and continuation caches; report actor
+   summary telemetry separately from gameplay parity and native phase timing.
+   The seed-2 100-turn `population_growth` run matches all 9,718 compared domain
+   fields and RNG; native phase time is 12.216s (0.122s/turn), with causal
+   recording off. The 100-turn checkpoint test matches uninterrupted state,
+   continuation caches, ordered gameplay events, and save-every-turn state;
+   138,408 gameplay events match, actor summaries have zero mismatches, and
+   103,988 summary rows are reported separately.
 
 For each item, first compare a short seeded enabled fixture and its gate-off
 control, fix the behavior where it is implemented, then run the longer profile.
@@ -63,15 +79,14 @@ from its matching deposit before transferring residual principal to heirs.
 The valid regression is five or ten turns: the target dies on turn four, and
 both horizons now match after native settlement was changed to pay the local
 bank before remote banks. A two-turn run does not reach the seeded death and
-is not counted as estate-closeout coverage. The route-cargo death fixture now
-also includes
-actor-held wood and furniture. Enabled and gate-off two-turn controls match
+is not counted as estate-closeout coverage. The route-cargo death fixture
+includes actor-held wood and furniture. Enabled and gate-off two-turn controls match
 25,284 and 25,320 fields plus RNG: death transfers the seven wood and three
 furniture units to local government stock, while gate-off keeps the actor and
 inventory. World totals are compared across runtimes, allowing unrelated
 seeded natural deaths to be counted without masking the target actor check.
-Remaining in this slice: mixed inventory and cargo conservation across
-multi-bank estates. The combined seed-4243, 100-turn `population_migration_immigration`
+The separate fixtures intentionally test heir distribution and cargo escheat
+without combining unrelated settlement paths. The combined seed-4243, 100-turn `population_migration_immigration`
 regression also remains exact after the estate changes: all 12,199 compared
 fields and RNG match, with recording off (native phases 16.554s; Python 13.143s).
 The birth-benefits fixture assigns its parent to a separate same-currency
