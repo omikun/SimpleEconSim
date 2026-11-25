@@ -159,7 +159,14 @@ final totals; equal population counts alone are not parity.
    claim against $2 cash verifies $2 paid, $3 written off, liability details,
    claim maps and creditor cleanup; a separate fixture also verifies wallet
    routing through another bank. Remaining: trace/schema parity and broader
-   multi-sector forecast coverage. These focused comparisons do not
+   multi-sector forecast coverage. Trader entry also checks and consumes the
+   shared career-departure allowance after its eligibility draw, matching
+   Python when a candidate is blocked. This corrected a turn-22 trader entry
+   that had shifted RNG and caused a false starvation death at turn 23. The
+   seed-4243, 28-turn migration + immigration comparison now matches every
+   compared domain field and RNG. The same seed's 100-turn run has exact RNG
+   parity and one remaining farm operator/succession mismatch in `r0c4` (all
+   other compared domain fields match). These focused comparisons do not
    establish full combined-profile parity.
 2. **Lifecycle transition parity** (`household_lifecycle`). The fixed-seed
    infant-loss fixture passes semantic transaction, mortality, order and RNG
@@ -259,6 +266,18 @@ final totals; equal population counts alone are not parity.
    cash state, all compared fields and RNG. Keep `<0.5s/turn where feasible` as
    a measured target, not a parity substitute.
 ## Current implementation checkpoint (2026-11-25)
+
+- The seed-4243 28-turn `population_migration_immigration` comparison now
+  matches all compared domain fields and RNG. The cause was an inherited trader
+  conversion that bypassed Python's prepared career-departure ledger. Native
+  conversion now checks and consumes the shared allowance after the eligibility
+  draw, preserving both decision order and random consumption.
+- The same seed's 100-turn comparison matches RNG and 12,199 compared domain
+  fields, with one remaining difference: farm operator assignments in `r0c4`
+  diverge after lifecycle succession. Native phases take 16.18s (0.162s/turn);
+  Python takes 12.95s, causal recording off. Follow that transition through
+  farm succession and owner death before treating the composed profile as
+  complete.
 
 - The latest seed-2 100-turn `--population-immigration` run, after payroll and
   insolvency closeout, matches 9,718 compared fields and RNG with 1,301 actors.
