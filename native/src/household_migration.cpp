@@ -211,8 +211,23 @@ std::pair<bool, std::string_view> movement_allowed(World& world, Row source, Row
 
 bool career_departure_possible(World& world, Row person, Row region) {
     const Row employer = world.actors.employers[person];
-    const std::string_view profession = employer == missing
+    std::string_view profession = employer == missing
         ? world.actor_output_name(person) : world.actor_output_name(employer);
+    // Python's career_transitions.profession falls back from a missing actor
+    // output to primary_livelihood. Keep the same fallback for quota checks;
+    // otherwise an actor with a livelihood can incorrectly bypass an exhausted
+    // departure budget and have a funded local offer suppress migration.
+    if (employer == missing && world.actors.outputs[person] == missing
+            && world.actors.has_primary_livelihood[person]) {
+        const Row livelihood = world.attribute(world.actors.objects[person], "primary_livelihood");
+        if (livelihood != missing && !world.source.is_null(livelihood)) {
+            Row name = livelihood;
+            if (world.source.nodes[world.resolve(livelihood)].tag != 's')
+                name = world.source.field(world.resolve(livelihood), "name");
+            if (name != missing && !world.source.is_null(name))
+                profession = world.source.string(name);
+        }
+    }
     if (profession.empty() || profession == "none" || profession == "gov") return true;
     const Row state = world.attribute(world.regions.objects[region], "career_transition_state");
     const Row budgets = state == missing || world.source.is_null(state)
@@ -395,12 +410,20 @@ void HouseholdMigration::plan(uint64_t turn, const Nutrition& nutrition, const F
 
     FarmMarketView market_farms(world, farms, turn);
     std::vector<double> offered(world.actors.ids.size(), 0);
-    for (Row actor : world.regions.actor_roster)
-        if (human(world, actor) && !world.has_actor_role(actor, TraderRole))
-            offered[actor] = public_food_surplus(world, households, nutrition, market_farms, actor, false);
 
     for (Row source = 0; source < world.regions.objects.size(); ++source) {
         households.rebuild(world, source, turn);
+        // Household protections can change at the turn boundary (for example,
+        // when a child ages into a buyer). Python calculates seller surplus
+        // lazily after rebuilding each source tile, so do the same here rather
+        // than using the previous turn's household cache for migration quotes.
+        for (Row position = world.regions.actor_offsets[source];
+             position < world.regions.actor_offsets[source + 1]; ++position) {
+            const Row actor = world.regions.actor_roster[position];
+            offered[actor] = human(world, actor) && !world.has_actor_role(actor, TraderRole)
+                ? public_food_surplus(world, households, nutrition, market_farms, actor, false)
+                : 0;
+        }
         size_t moved = 0;
         const Row tile = world.regions.objects[source];
         // Python visits rebuilt household rows in insertion order. Household

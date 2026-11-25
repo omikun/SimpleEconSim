@@ -1305,9 +1305,17 @@ def main():
             before = rng_signature() if track else None
             original_shuffle(items)
             if track:
+                actor_hash = 14695981039346656037
+                actor_ids = []
+                for actor in items:
+                    actor_ids.append(actor.id)
+                    for shift in range(0, 64, 8):
+                        actor_hash ^= (actor.id >> shift) & 0xff
+                        actor_hash = (actor_hash * 1099511628211) & 0xffffffffffffffff
                 python_shuffle_audit.append({
                     'region': getattr(items[0], 'region', None), 'count': len(items),
-                    'state_before': before, 'state_after': rng_signature()})
+                    'state_before': before, 'state_after': rng_signature(),
+                    'actor_hash': str(actor_hash), 'actor_ids': actor_ids})
 
         def audited_choice(items):
             caller = inspect.currentframe().f_back
@@ -2128,7 +2136,16 @@ def main():
             bank = objects[institution['bank']['ref']]['fields']
             for name in ('capital', 'total_deposits', 'total_liabilities', 'total_deposit_interest_paid'):
                 compare(f'{tile.name}:bank.{name}', getattr(tile.bank, name), bank[name])
-            compare(f'{tile.name}:bank.deposits', {a.id: value for a, value in tile.bank.deposits.items()}, decode(bank['deposits']))
+            # Python retains zero-balance depositor keys after withdrawals and
+            # death cleanup. Native stores only live deposit accounts; zero
+            # entries cannot earn interest or fund a transaction, so compare
+            # the monetary account state without treating an empty key as a
+            # gameplay difference.
+            python_deposits = {a.id: value for a, value in tile.bank.deposits.items()
+                               if abs(value) > 1e-9}
+            native_deposits = {int(actor_id): value for actor_id, value in decode(bank['deposits']).items()
+                               if abs(value) > 1e-9}
+            compare(f'{tile.name}:bank.deposits', python_deposits, native_deposits)
         if tile.charity is not None and isinstance(institution.get('charity'), dict):
             charity = objects[institution['charity']['ref']]['fields']
             compare(f'{tile.name}:charity_log', tile.charity.log, decode(charity['log']))
