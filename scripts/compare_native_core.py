@@ -178,7 +178,7 @@ def seed_wilderness_household(tiles):
 
 
 def seed_migration_credit_outlook(region, turn):
-    """Create a profitable vacancy whose credit loss clock is exhausted."""
+    """Create a funded vacancy whose outlook is positive after the loss window."""
     from agent import Agent
     from career_transitions import working_adult
     from households import rebuild
@@ -228,9 +228,11 @@ def seed_migration_credit_outlook(region, turn):
         worker.work_fatigue = 0.0
         worker.is_striking = worker.in_revolt = False
     region.agents.append(firm)
-    buyer.cash = 1.0
-    # This household has no current profession, so its vacancy can be taken
-    # without a separate career-mobility departure slot in this isolated test.
+    # Can buy only a fraction of the meal; this ensures the planner evaluates
+    # the funded-job branch instead of concluding that food is already covered.
+    buyer.cash = 0.25
+    # Give this household no current profession so the seeded vacancy is
+    # reachable without enabling the separate career-mobility gate.
     buyer.output = Goods.none
     buyer.primary_livelihood = None
     buyer.inv_set(Goods.food, 0)
@@ -240,7 +242,7 @@ def seed_migration_credit_outlook(region, turn):
         sale_buyer = next(actor for actor in region.agents if actor.is_government)
     sale_buyer.cash = 1000.0
     farmer = next(actor for actor in region.agents if actor.output == Goods.food)
-    farmer.inv_set(Goods.food, 1)
+    farmer.inv_set(Goods.food, 100)
     sale_turn = max(0, turn - 1)
     region.native_market_sales = [{'turn': sale_turn, 'buyer': sale_buyer.id,
                                   'good': Goods.furniture.name, 'quantity': 100}]
@@ -365,6 +367,14 @@ def main():
                                 help='Isolate migration with a seeded subsistence failure and open destination commons.')
     parser.add_argument('--migration-credit-outlook', action='store_true',
                         help='Seed profitable-company credit after the 20-turn loss window.')
+    parser.add_argument('--migration-frozen-bank', action='store_true',
+                        help='Check migration choices with the source bank frozen.')
+    parser.add_argument('--migration-credit-capacity-exhausted', action='store_true',
+                        help='Check a profitable vacancy when the source bank cannot lend.')
+    parser.add_argument('--migration-cooldown', action='store_true',
+                        help='Put the first household inside its migration cooldown.')
+    parser.add_argument('--migration-destination-full', action='store_true',
+                        help='Remove destination commons capacity before planning.')
     native_profile.add_argument('--wilderness', action='store_true',
                                 help='Run unclaimed regions with foraging, household food, and lifecycle.')
     native_profile.add_argument('--native-preview', action='store_true',
@@ -378,6 +388,12 @@ def main():
         parser.error('--corporate-shift-hours must be positive')
     if args.migration_credit_outlook and not args.migration_planning:
         parser.error('--migration-credit-outlook requires --migration-planning')
+    migration_guard_fixture = (args.migration_frozen_bank or args.migration_credit_capacity_exhausted
+                               or args.migration_cooldown or args.migration_destination_full)
+    if migration_guard_fixture and not args.migration_planning:
+        parser.error('migration guard fixtures require --migration-planning')
+    if args.migration_credit_capacity_exhausted and not args.migration_credit_outlook:
+        parser.error('--migration-credit-capacity-exhausted requires --migration-credit-outlook')
     if args.corporate_shift_hours != 8.0 and not (args.production or args.production_population or args.native_preview):
         parser.error('--corporate-shift-hours requires --production or --production-population')
     from sim_server.sim_server import SimServer
@@ -469,12 +485,28 @@ def main():
             if actor.is_government or actor.is_corporation or actor.is_trader:
                 continue
             actor.inv_set(Goods.food, 0)
+            actor.inv_set(Goods.prepared_food, 0)
             actor.cash = 0
             if source.bank is not None:
                 source.bank.deposits[actor] = 0
         for plot in getattr(getattr(destination, 'tenure', None), 'plots', ()):
             plot.tenure = TenureStatus.COMMONS
         destination.commons_capacity = max(10000, getattr(destination, 'commons_capacity', 0))
+        if args.migration_frozen_bank and source.bank is not None:
+            source.bank.is_frozen = True
+        if args.migration_credit_capacity_exhausted and source.bank is not None:
+            source.bank.total_liabilities = max(1_000_000_000,
+                                               source.bank.total_liabilities + 1_000_000_000)
+        if args.migration_cooldown:
+            from career_transitions import working_adult
+            from households import rebuild
+            rebuild(source, server.turn)
+            person = next(actor for row in source.households.values()
+                          for actor in source.agents if actor.id == row['buyer_id']
+                          and working_adult(actor, server.turn + 1))
+            person.last_migration_turn = server.turn + 1
+        if args.migration_destination_full:
+            destination.commons_capacity = 0
         if args.migration_credit_outlook:
             migration_credit_fixture = seed_migration_credit_outlook(source, server.turn)
     if args.wilderness:
@@ -813,6 +845,14 @@ def main():
     saved = root['python_rng']['tuple']
     rng_equal = (saved[0], tuple(saved[1]['tuple']), saved[2]) == random.getstate()
     trace = check(str(target) + '.records.jsonl')
+    migration_outcomes = {'python': {}, 'native': {}}
+    if args.migration or args.migration_planning:
+        for tile in server.tiles:
+            python_moves = getattr(tile, 'subsistence_journeys', [])
+            native_moves = decode(native_regions[tile.name].get('subsistence_journeys', []))
+            if python_moves or native_moves:
+                migration_outcomes['python'][tile.name] = python_moves
+                migration_outcomes['native'][tile.name] = native_moves
     rng_audit = None
     if args.rng_audit:
         records_path = Path(str(target) + '.records.jsonl')
@@ -837,6 +877,7 @@ def main():
                   corporate_workshop_fixture=production_enabled,
                   corporate_shift_hours=args.corporate_shift_hours if production_enabled else None,
                   migration_credit_fixture=migration_credit_fixture,
+                  migration_outcomes=migration_outcomes,
                   chain_immigration_fixture=chain_immigration_fixture,
                   birth_benefits_fixture=birth_benefits_fixture,
                   python_immigration_audit=python_immigration_audit,
