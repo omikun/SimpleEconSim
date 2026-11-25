@@ -157,6 +157,7 @@ Row Reproduction::enum_value(std::string_view name) const {
 }
 
 void Reproduction::seed_traits(Row child, Row parent) {
+    const bool founder = parent == missing || world.source.is_null(parent);
     static constexpr std::string_view identity_names[] = {"ethnicity", "religion", "politics"};
     static constexpr std::string_view identity_pools[][4] = {
         {"yoro", "kest", "veln", "omar"},
@@ -164,8 +165,8 @@ void Reproduction::seed_traits(Row child, Row parent) {
         {"conservative", "liberal", "populist", ""}};
     static constexpr uint32_t identity_sizes[] = {4, 3, 3};
     for (size_t i = 0; i < std::size(identity_names); ++i) {
-        Row inherited = world.attribute(parent, identity_names[i]);
-        if (inherited == missing || world.source.is_null(inherited) || random.uniform() < .02) {
+        Row inherited = founder ? missing : world.attribute(parent, identity_names[i]);
+        if (founder || inherited == missing || world.source.is_null(inherited) || random.uniform() < .02) {
             auto pick = random.below(identity_sizes[i]);
             world.set_attribute(child, identity_names[i], world.source.add_text(identity_pools[i][pick]));
         } else {
@@ -175,11 +176,12 @@ void Reproduction::seed_traits(Row child, Row parent) {
     static constexpr std::string_view traits[] = {"ambition", "loyalty", "charisma", "risk_tolerance",
         "productivity", "fertility", "religiousness"};
     for (auto name : traits) {
-        double value = number(world, parent, name, .5) + random.gaussian() * .15;
+        double value = founder ? random.uniform()
+                               : number(world, parent, name, .5) + random.gaussian() * .15;
         assign_number(world, child, name, std::clamp(value, 0.0, 1.0));
     }
     Row child_bigotry = world.attribute(child, "bigotry");
-    Row parent_bigotry = world.attribute(parent, "bigotry");
+    Row parent_bigotry = founder ? missing : world.attribute(parent, "bigotry");
     if (parent_bigotry != missing && !world.source.is_null(parent_bigotry)) {
         Row entries = world.source.field(world.resolve(parent_bigotry), "items");
         for (uint32_t i = 0; i < world.source.nodes[entries].count; ++i) {
@@ -189,6 +191,53 @@ void Reproduction::seed_traits(Row child, Row parent) {
             world.dictionary_put(child_bigotry, world.source.string(group), world.source.add_number(std::clamp(value, 0.0, 1.0)));
         }
     }
+}
+
+Row Reproduction::create_displaced_resident(Row region, Row nation, uint64_t turn, ActorOrder& order) {
+    if (template_agent == missing)
+        throw std::runtime_error("Native frontier displacement requires native_agent_template in graph extra");
+    Row person_ref = world.clone_instance(template_agent);
+    Row person = world.resolve(person_ref);
+    const uint64_t id = next_id++;
+    world.set_attribute(person, "id", world.source.add_integer(int64_t(id)));
+    world.set_attribute(person, "birth_round", world.source.add_integer(int64_t(turn)));
+    world.set_attribute(person, "is_native_child", world.source.add_boolean(false));
+    seed_traits(person, missing);
+    // The agent template's output is Goods.none; the commodity table omits
+    // that sentinel, so leave the cloned enum object intact.
+    world.set_attribute(person, "primary_livelihood", world.source.add_null());
+    world.set_attribute(person, "livelihood_started_turn", world.source.add_integer(int64_t(turn)));
+    world.set_attribute(person, "cash", world.source.add_integer(0));
+    world.set_attribute(person, "is_homesteader", world.source.add_boolean(false));
+    world.set_attribute(person, "homestead_since", world.source.add_null());
+    world.set_attribute(person, "origin_nation", world.source.add_text(world.nations.names[nation]));
+    world.set_attribute(person, "home_currency", world.source.add_text(world.nations.currencies[nation]));
+    const Row bank = world.regions.banks[region];
+    world.set_attribute(person, "_bank_ref", bank == missing ? world.source.add_null()
+        : world.reference(world.bank_objects[bank]));
+    Row inventory = world.attribute(person, "inventory");
+    Row items = list_items(world, inventory);
+    for (uint32_t i = 0; i < world.source.nodes[items].count; ++i)
+        world.source.edges[world.source.nodes[items].start + i] = world.source.add_integer(0);
+    world.set_attribute(person, "region", world.source.add_text(world.regions.names[region]));
+    world.set_attribute(person, "social_class", world.source.add_text("dispossessed"));
+    Row memory_ref = world.new_dictionary();
+    world.set_attribute(person, "memory", memory_ref);
+    Row eviction = world.new_list({});
+    world.dictionary_put(memory_ref, "mem_eviction", eviction);
+    world.source.append_child(list_items(world, eviction), world.source.add_number(1.0));
+    Row agents = list_field(world, world.regions.objects[region], "agents");
+    const Row reference = world.reference(person);
+    world.source.append_child(agents, reference);
+    order.record_appended(world, region, reference);
+    if (id_counter != missing) world.source.set_integer(id_counter, int64_t(next_id));
+    Row government = world.field(world.field(world.regions.objects[region], "_institutions"), "gov");
+    if (government != missing && !world.source.is_null(government)) {
+        Row citizens = world.attribute(world.resolve(government), "citizen_ids");
+        if (citizens != missing && !world.source.is_null(citizens))
+            world.source.append_child(list_items(world, citizens), world.source.add_integer(int64_t(id)));
+    }
+    return person_ref;
 }
 
 Row Reproduction::create_child(Row region, Row parent, Row parent_row, uint64_t turn,
