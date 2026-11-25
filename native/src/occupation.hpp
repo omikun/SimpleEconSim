@@ -20,7 +20,7 @@ public:
     void save(World& world);
     bool entered_primary(Row actor) const { return entered.at(actor); }
 private:
-    struct Entry { Row actor; uint64_t turn; std::string old_name, new_name; };
+    struct Entry { Row actor, region; uint64_t turn; std::string old_name, new_name; };
     std::vector<uint8_t> eligible, entered;
     std::vector<std::string> prior;
     std::vector<Entry> events;
