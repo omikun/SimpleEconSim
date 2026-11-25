@@ -412,6 +412,7 @@ def seed_migration_credit_outlook(region, turn, *, profitable=True):
 
 def seed_birth_benefits(regions, turn, benefits_enabled=True):
     """Force one resident birth plus a leave payment in the benefits profile."""
+    from agent import _agentid_counter
     from labor_choice import career_lifecycle_age
     from goods import Goods
     region = next(tile for tile in regions if not tile.wilderness and tile.gov)
@@ -450,7 +451,8 @@ def seed_birth_benefits(regions, turn, benefits_enabled=True):
             'fertility_government': fertility_government.name,
             'benefits_enabled': benefits_enabled,
             'bonus': government.baby_bonus_amount,
-            'leave_per_turn': government.parental_leave_amount_per_turn}
+            'leave_per_turn': government.parental_leave_amount_per_turn,
+            'first_newborn_id': _agentid_counter[0]}
 
 
 def seed_chain_immigration(regions, turn):
@@ -1304,6 +1306,51 @@ def main():
             raise AssertionError('Unsupported domain projection ' + obj['type'])
         return {k: decode(v) for k, v in value.items()}
     native_regions = {obj['fields']['name']: obj['fields'] for obj in objects if obj['type'] == 'micro.region.core.Region'}
+    birth_benefits_outcome = None
+    if birth_benefits_fixture is not None:
+        first_id = birth_benefits_fixture['first_newborn_id']
+        python_newborns = sorted(
+            (actor for region in server.tiles for actor in region.agents
+             if actor.id >= first_id and actor.is_native_child), key=lambda actor: actor.id)
+        native_newborns = sorted(
+            actor_id_value for actor_id_value, row in fields.items()
+            if actor_id_value >= first_id and decode(row.get('is_native_child'))
+            and decode(row.get('alive')))
+        compare('birth_benefits:newborn_ids',
+                [actor.id for actor in python_newborns], native_newborns)
+        newborn_by_id = {actor.id: actor for actor in python_newborns}
+        for newborn_id in sorted(set(newborn_by_id) & set(native_newborns)):
+            newborn = newborn_by_id[newborn_id]
+            row = fields[newborn_id]
+            compare(f'birth_benefits:{newborn_id}:parent', newborn.parent.id,
+                    actor_id(row.get('parent')))
+            for name in ('birth_round', 'origin_nation', 'home_currency', 'output',
+                         'primary_livelihood', 'ambition', 'loyalty', 'charisma',
+                         'risk_tolerance', 'productivity', 'fertility', 'religiousness',
+                         'bigotry', 'assigned_plot_id'):
+                compare(f'birth_benefits:{newborn_id}:{name}',
+                        getattr(newborn, name, None), decode(extra_field(row, name)))
+        python_governments = [tile.gov for tile in server.tiles if tile.gov is not None]
+        python_governments.extend(nation.government for nation in server.nations)
+        policy_government = next(
+            government for government in python_governments
+            if government.name == birth_benefits_fixture['fertility_government'])
+        native_policy = next(
+            obj['fields'] for obj in objects
+            if obj.get('fields', {}).get('name') == policy_government.name
+            and 'citizen_ids' in obj.get('fields', {}))
+        python_citizens = policy_government.citizen_ids
+        native_citizens = set(decode(native_policy['citizen_ids']))
+        for newborn_id in [actor.id for actor in python_newborns]:
+            compare(f'birth_benefits:{newborn_id}:citizenship',
+                    newborn_id in python_citizens, newborn_id in native_citizens)
+        birth_benefits_outcome = dict(
+            newborn_ids=[actor.id for actor in python_newborns],
+            native_newborn_ids=native_newborns,
+            policy_government=policy_government.name,
+            citizen_membership_matches=all(
+                (actor.id in python_citizens) == (actor.id in native_citizens)
+                for actor in python_newborns))
     frontier_claim_outcome = None
     if frontier_claim_fixture is not None:
         tile = next(tile for tile in server.tiles if tile.name == frontier_claim_fixture['tile'])
@@ -2017,6 +2064,7 @@ def main():
                   chain_immigration_fixture=chain_immigration_fixture,
                   chain_immigration_outcome=chain_immigration_outcome,
                   birth_benefits_fixture=birth_benefits_fixture,
+                  birth_benefits_outcome=birth_benefits_outcome,
                   population_infant_loss_fixture=infant_loss_fixture,
                   population_infant_loss_outcome=infant_loss_outcome,
                   population_age_boundary_fixture=age_boundary_fixture,
