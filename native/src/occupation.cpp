@@ -108,8 +108,7 @@ void close_insolvent_firm(World& world, BankSettlement& banks, Funds& funds,
     const Row bank = world.regions.banks[region];
     if (bank != missing) {
         const double deposit = banks.deposit_balance(bank, firm);
-        const double accessible = banks.accessible_deposits(bank, firm);
-        if (deposit > 0 && accessible + 1e-9 >= deposit)
+        if (deposit > 0 && !banks.is_frozen(bank))
             banks.withdraw(world, bank, firm, deposit, {region, turn, "firm_liquidation"});
     }
     const double cash = std::max(0.0, funds.cash(funds.bind(firm)));

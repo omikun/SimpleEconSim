@@ -135,9 +135,9 @@ final totals; equal population counts alone are not parity.
    state, all compared domain fields and RNG match on the targeted controls.
    Opening payroll is now covered by a generic labor step: a positive-outlook
    payroll-shortfall fixture asserts equal outstanding loan principal after the
-   loss window; the capacity-exhausted variant verifies reverse-order layoffs,
-   company closure and owner inventory recovery; the negative-outlook control
-   matches layoffs and social classes. Remaining: trace/schema parity and
+   loss window; capacity-exhausted and frozen-bank variants verify reverse-order
+   layoffs, company closure and owner inventory recovery; the negative-outlook
+   control matches layoffs and social classes. Remaining: trace/schema parity and
    broader multi-sector forecast coverage. These focused comparisons do not
    establish full combined-profile parity.
 2. **Lifecycle transition parity** (`household_lifecycle`). The fixed-seed

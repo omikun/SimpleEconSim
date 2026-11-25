@@ -425,4 +425,7 @@ void BankSettlement::subscribe_capital(Row row, double amount) {
 double BankSettlement::loan_rate(Row row) const {
     return banks.at(row).loan_rate;
 }
+bool BankSettlement::is_frozen(Row row) const {
+    return banks.at(row).frozen;
+}
 }
