@@ -698,6 +698,7 @@ def main():
     population_bankless_estate_fixture = None
     if args.population_route_cargo_death or args.population_route_cargo_off:
         candidates = [(region, actor) for region in server.tiles if not region.wilderness
+                      and region.bank is not None
                       and any(not route.dst.wilderness for route in region.routes.values())
                       for actor in region.agents
                       if actor.alive and not actor.is_government and not actor.is_corporation
@@ -726,8 +727,18 @@ def main():
             resident.inv_set(Goods.prepared_food, 0)
             if tile.bank is not None:
                 tile.bank.deposits[resident] = 0.0
+        # Exercise all four stages of heirless bad-debt absorption: leave a
+        # small capital cushion, one depositor balance, and treasury cash so
+        # the $20 write-off reaches the residual-equity stage.
+        depositor = next(resident for resident in tile.agents
+                         if resident is not person and resident.alive
+                         and not resident.is_government and not resident.is_corporation
+                         and not resident.is_trader)
+        tile.bank.capital = 5.0
+        tile.bank.deposits[depositor] = 5.0
+        tile.bank.total_deposits += 5.0
         if tile.gov is not None:
-            tile.gov.agent.cash = 0.0
+            tile.gov.agent.cash = 5.0
             tile.gov.agent.inv_set(Goods.food, 0)
         if tile.charity is not None:
             tile.charity.agent.cash = 0.0
@@ -800,6 +811,11 @@ def main():
         person.energy_reserve_kcal = 0.0
         person.calorie_deficit_kcal = 1_000_000.0
         person.hungry_steps = 100.0
+        from econsim_trade_money import Loan
+        estate_loan = Loan(tile.bank, person, 20.0, 0.01)
+        person.loans.append(estate_loan)
+        tile.bank.loans.append(estate_loan)
+        tile.bank.total_liabilities += estate_loan.principle
         tile.food_economy_version = 2
         tile.food_initialization = {'mode': 'authored', 'turn': server.turn}
         for resident in tile.agents:
@@ -831,6 +847,10 @@ def main():
         population_cargo_fixture = dict(region=tile.name, route=route.name,
                                         actor_id=person.id, good=Goods.wood.value,
                                         units=20, parked_region=route.dst.name,
+                                        loan_principal=estate_loan.principle,
+                                        writeoff_waterfall={'capital': 5.0,
+                                                            'depositor_pool': 5.0,
+                                                            'treasury_cash': 5.0},
                                         parked_goods={'food': 5, 'wood': 3, 'furniture': 2})
     birth_benefits_fixture = None
     if args.population_benefits or args.population_benefits_off:
