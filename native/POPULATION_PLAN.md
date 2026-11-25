@@ -230,20 +230,19 @@ final totals; equal population counts alone are not parity.
    checking actor identity/order, region ownership, citizen membership, money,
    bank equity, population and RNG. Do not enable the combined profile until
    all claim transitions are covered.
-7. **Combined population profile.** The latest seed-2 100-turn runs with
-   causal recording off match all compared domain fields and RNG: `population_immigration`
-   9,718 fields (latest: 12.04s native, 11.64s Python), `population_health` 6,838
-   fields (14.94s native, 11.61s Python), and `population_benefits` 9,628
-   fields with 1,565 final actors (15.47s native, 12.79s Python). Native is
-   slower than Python in these profiles, though each remains below 0.5s/turn.
-   Canonical full-state comparison for `population_immigration` still reports
-   167,984 differences, mostly Python runtime globals and serializer-only
-   fields; this is not full serialized-state parity. Population-immigration checkpoint/resume now passes for 100 turns, including
-   split continuation and save-every-turn state/cache/event parity. Remaining:
-   population and financial conservation, causal-recording-on timings, and
-   average/p95 measurements. Keep `<0.5s/turn where feasible` as a measured
-   target, not a parity substitute.
-
+7. **Combined population profile.** The seed-2 100-turn composed
+   `population_migration_immigration` run matches all compared domain fields
+   and RNG, creates 200 immigrants, and ends at 2,851 residents. Native phase
+   time is 18.89s (0.189s/turn); Python wall time is 13.91s, with recording
+   off. Its 32-turn checkpoint run also matches 149,635 reachable objects,
+   execution caches, and 44,194 ordered gameplay events across uninterrupted,
+   split-resume, and save-every-turn runs when actor-turn summaries are treated
+   as telemetry. The checker reports 1,392 differing actor summary events out
+   of 39,478; these values do not feed simulation behavior. Remaining: make
+   those work-summary metrics stable across reload, cover cross-bank arrivals
+   alongside immigration, and gather causal-recording-on plus average/p95
+   timing evidence. Keep `<0.5s/turn where feasible` as a measured target, not
+   a parity substitute.
 ## Current implementation checkpoint (2026-11-25)
 
 - The latest seed-2 100-turn `--population-immigration` run, after payroll and
