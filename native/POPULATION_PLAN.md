@@ -12,10 +12,18 @@ existing gameplay gates; do not add a second flag layer.
    seed-2 100-turn run and the gate-off and cross-bank-arrival controls now
    match all compared domain fields and RNG.
 2. Isolate the `migration-planning` credit-outlook fixture residuals in their
-   own tests. Compare inventories, farm tenure/opening, work allocation and
-   shift histories by phase; change only the phase ordering or state transition
-   that differs from Python. Preserve the already-matching journey decisions
-   and RNG.
+   own tests. The one-turn seed-2 fixture shows that most of the inventory,
+   cash, bank, charity and work-allocation differences come from farm setup:
+   Python ensures farm operations during food preparation even with crop
+   production disabled, while native currently gates that setup on production.
+   An unconditional native `ensure_operations` trial removed the fixture's
+   household food-stock mismatch, but produced 12 farm seed-balance mismatches
+   in migration and gate-off controls because farm creation and opening
+   endowment order are not yet aligned. That trial was reverted. Implement the
+   shared food-opening sequence and seed reservations under existing gates,
+   then verify both migration and credit-outlook fixtures. The company
+   `shift_hours` and `avg_shift_hours_log` mismatch also remains. Preserve the
+   already-matching journey decisions and RNG.
 3. Complete lifecycle / estate conservation cases under
    `household_lifecycle`: births, infant loss, aging, succession, death cleanup,
    and transfers of cash, deposits, loans, wages, goods, cargo, ownership and
