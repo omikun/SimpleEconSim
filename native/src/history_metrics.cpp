@@ -113,6 +113,7 @@ void CoreHistories::begin_region(World& world, const BankSettlement& banks, cons
         world.set_attribute(world.actors.objects[actor], "_start_deposits",
                             world.source.add_number(start_deposits[actor]));
         if (world.has_actor_role(actor, CorporationRole)) {
+            employees[actor] = world.employee_count(actor);
             workers += employees[actor];
             weighted += world.actors.shift_hours[actor] * std::max<uint32_t>(1, employees[actor]);
         }

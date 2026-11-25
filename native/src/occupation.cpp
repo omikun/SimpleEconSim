@@ -265,7 +265,7 @@ void OccupationEntry::enter(const World& world, Row actor, uint64_t turn, Record
     entered[actor] = true;
     const std::string output(world.actor_output_name(actor));
     if (prior[actor] == output) return;
-    events.push_back({actor, turn, prior[actor], output});
+    events.push_back({actor, world.actors.regions[actor], turn, prior[actor], output});
     evidence << "{\"turn\":" << turn << ",\"kind\":\"youth_livelihood_entry\",\"actor_id\":" << world.actors.ids[actor]
              << ",\"old\":\"" << prior[actor] << "\",\"new\":\"" << output << "\",\"reason\":\"adult_entry\"}\n";
 }
@@ -285,7 +285,7 @@ void OccupationEntry::save(World& world) {
         world.dictionary_put(values, "reason", world.source.add_text("adult_entry"));
         Row no = world.source.nodes.size(); world.source.nodes.push_back({'t', 0, 0, 0});
         world.dictionary_put(values, "voluntary", no);
-        by_region[world.actors.regions[event.actor]].push_back(values);
+        by_region[event.region].push_back(values);
         if (event.old_name != "none" && event.old_name != "gov") {
             Row memory = world.field(actor, "memory");
             Row history = world.dictionary_find(memory, "mem_career_history");

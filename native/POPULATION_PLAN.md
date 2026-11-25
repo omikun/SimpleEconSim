@@ -244,7 +244,9 @@ final totals; equal population counts alone are not parity.
   insolvency closeout, matches 9,718 compared fields and RNG with 1,301 actors.
   Native phase time is 11.94s and Python wall time is 11.82s, recording off.
   Focused short comparisons now cover positive payroll borrowing and
-  capacity-exhausted closure. The earlier 100-turn `--migration` run matched
+  capacity-exhausted closure. A seed-2 100-turn `isolate:migration` run with
+  the profitable credit-outlook fixture also matches all compared domain fields
+  and RNG; native phases take 5.86s and Python takes 13.12s, with recording off. The earlier 100-turn `--migration` run matched
   25,306 fields before those labor changes; rerun it in the final combined
   verification pass.
 
