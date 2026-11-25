@@ -3,6 +3,7 @@
 #include "random.hpp"
 #include "institution_food.hpp"
 #include "wealth.hpp"
+#include "trace_writer.hpp"
 
 namespace coc {
 class TradeRoutes;
@@ -14,7 +15,8 @@ public:
                  double cost_of_living, size_t current_population,
                  double carrying_capacity, bool* died_of_starvation = nullptr,
                  double* government_inheritance = nullptr,
-                 TradeRoutes* trade_routes = nullptr);
+                 TradeRoutes* trade_routes = nullptr,
+                 bool rng_audit = false, RecordWriter* evidence = nullptr);
 private:
     World& world;
     RandomCache& random;

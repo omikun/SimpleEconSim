@@ -29,6 +29,7 @@ public:
     RandomCache(World& world, Random& random);
     void reset();
     double uniform();
+    size_t cursor_index() const { return cursor; }
     void save(World& world) const;
 private:
     Random& random;

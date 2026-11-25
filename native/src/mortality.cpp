@@ -555,7 +555,8 @@ Mortality::Mortality(World& state, RandomCache& random_cache, Nutrition& nutriti
 bool Mortality::attempt(Row region, Row actor_row, uint64_t turn,
                         double cost_of_living, size_t current_population,
                         double carrying_capacity, bool* died_of_starvation,
-                        double* government_inheritance, TradeRoutes* trade_routes) {
+                        double* government_inheritance, TradeRoutes* trade_routes,
+                        bool rng_audit, RecordWriter* evidence) {
     if (died_of_starvation) *died_of_starvation = false;
     if (government_inheritance) *government_inheritance = 0;
     if (!world.actors.alive[actor_row]) return false;
@@ -568,6 +569,21 @@ bool Mortality::attempt(Row region, Row actor_row, uint64_t turn,
     const double hazard = std::min(.8, (1.0 - std::exp(-.7 * deficit / baseline))
                                            * std::exp(-reserve / 5000.0));
     const double starvation_draw = hazard > 0 ? random.uniform() : 1.0;
+    std::vector<double> audit_draws;
+    if (hazard > 0) audit_draws.push_back(starvation_draw);
+    auto write_rng_audit = [&] {
+        if (!rng_audit || !evidence) return;
+        *evidence << "{\"turn\":" << turn << ",\"kind\":\"mortality_rng_audit\",\"region\":"
+                  << region << ",\"actor_id\":" << world.actors.ids[actor_row]
+                  << ",\"hazard\":" << hazard << ",\"need\":" << baseline
+                  << ",\"deficit\":" << deficit << ",\"reserve\":" << reserve
+                  << ",\"draws\":[";
+        for (size_t index = 0; index < audit_draws.size(); ++index) {
+            if (index) *evidence << ',';
+            *evidence << audit_draws[index];
+        }
+        *evidence << "],\"cache_cursor\":" << random.cursor_index() << "}\n";
+    };
     const bool starved = hazard > 0 && starvation_draw < hazard;
     bool died = starved;
     bool disease_attributed = false;
@@ -628,12 +644,17 @@ bool Mortality::attempt(Row region, Row actor_row, uint64_t turn,
         }
 
         if (last_of_profession(world, region, actor_row,
-                               world.actor_output_name(actor_row))) return false;
+                               world.actor_output_name(actor_row))) {
+            write_rng_audit();
+            return false;
+        }
         const double death_draw = random.uniform();
+        audit_draws.push_back(death_draw);
         died = death_draw <= probability;
         disease_attributed = died && disease_adjusted && death_draw > probability_without_disease;
     }
 
+    write_rng_audit();
     if (!died) return false;
     world.actors.alive[actor_row] = false;
     world.set_attribute(object, "alive", world.source.add_boolean(false));

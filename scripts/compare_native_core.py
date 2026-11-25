@@ -711,6 +711,25 @@ def main():
     server = SimServer(seed=args.seed, terrain_seed=args.seed, nation_seed=args.seed,
                        topology='hex', gameplay_profile=profile,
                        gameplay_flags=resolve_gameplay_flags(profile=profile), trace_enabled=False)
+    # Preserve the planner's ordered transition decisions even after journeys
+    # arrive and disappear from the final region snapshots.
+    import sim_engine
+    python_migration_plans = []
+    original_run_migrations = sim_engine.run_migrations
+    def audited_run_migrations(turn, regions):
+        events = original_run_migrations(turn, regions)
+        for event in events:
+            if not event.get('planned'):
+                continue
+            source = next(region for region in regions if region.name == event['from'])
+            journey = next(move for move in source.subsistence_journeys
+                           if move['departure_turn'] == turn
+                           and event['agent_id'] in move['member_ids'])
+            python_migration_plans.append({
+                'turn': turn, 'region': event['from'], 'actor_id': event['agent_id'],
+                'destination': event['to'], 'member_ids': journey['member_ids']})
+        return events
+    sim_engine.run_migrations = audited_run_migrations
     repelled_claim_fixture = args.frontier_claim_repelled or args.frontier_claim_repelled_off
     displacement_claim_fixture = args.frontier_claim_displacement or args.frontier_claim_displacement_off
     wallet_claim_fixture = args.frontier_claim_wallets or args.frontier_claim_wallets_off
@@ -2338,6 +2357,18 @@ def main():
     migration_outcomes = {'python': {}, 'native': {}}
     if (args.migration or args.migration_cross_bank_arrival or args.migration_planning
             or combined_population_migration_immigration):
+        records_path = Path(str(target) + '.records.jsonl')
+        native_migration_plans = []
+        for line in records_path.read_text().splitlines():
+            row = json.loads(line)
+            if row.get('kind') != 'subsistence_migration_planned':
+                continue
+            native_migration_plans.append({
+                'turn': row['turn'], 'region': server.tiles[int(row['region'])].name,
+                'actor_id': row['actor_id'], 'destination': row['destination'],
+                'member_ids': row['member_ids']})
+        compare('trace:subsistence_migration_plans', python_migration_plans,
+                native_migration_plans)
         for tile in server.tiles:
             python_moves = getattr(tile, 'subsistence_journeys', [])
             native_moves = decode(native_regions[tile.name].get('subsistence_journeys', []))
