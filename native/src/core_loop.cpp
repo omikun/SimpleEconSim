@@ -262,7 +262,7 @@ void CoreLoop::step(RecordWriter& evidence) {
                             double inheritance_income = 0;
                             if (mortality.attempt(region, actor, turn, opening.costs[region], end - begin,
                                                   capacity, &starved, &inheritance_income,
-                                                  trade_routes.get())) {
+                                                  trade_routes.get(), rng_audit, &evidence)) {
                                 Row cause = world.attribute(object, "death_cause");
                                 const bool disease_attributed = cause != missing && !world.source.is_null(cause)
                                     && world.source.string(cause) == "disease";
@@ -544,7 +544,7 @@ void CoreLoop::step(RecordWriter& evidence) {
                     double inheritance_income = 0;
                     if (mortality.attempt(region, actor, turn, opening.costs[region], end - begin,
                                           capacity, &starved, &inheritance_income,
-                                          trade_routes.get())) {
+                                          trade_routes.get(), rng_audit, &evidence)) {
                         Row cause = world.attribute(object, "death_cause");
                         const bool disease_attributed = cause != missing && !world.source.is_null(cause)
                             && world.source.string(cause) == "disease";

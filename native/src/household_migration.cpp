@@ -547,7 +547,12 @@ void HouseholdMigration::plan(uint64_t turn, const Nutrition& nutrition, const F
             evidence << "{\"turn\":" << turn << ",\"kind\":\"subsistence_migration_planned\",\"region\":"
                      << source << ",\"actor_id\":" << world.actors.ids[person]
                      << ",\"destination\":\"" << world.regions.names[destination]
-                     << "\",\"household_size\":" << family.size() << "}\n";
+                     << "\",\"household_size\":" << family.size() << ",\"member_ids\":[";
+            for (size_t index = 0; index < family.size(); ++index) {
+                if (index) evidence << ',';
+                evidence << world.actors.ids[family[index]];
+            }
+            evidence << "]}\n";
             ++moved;
         }
     }

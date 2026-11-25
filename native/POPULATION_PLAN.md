@@ -93,12 +93,17 @@ existing gameplay gates; do not add a second flag layer.
    globals, plus average/p95 turn time with recording mode stated.
 
 The cross-bank + immigration composition matches all compared domain fields
-and RNG through 100 turns. The first mismatch was caused by native career
-quota lookup ignoring `primary_livelihood` when `output` was absent; the native
-migration planner now follows Python's `profession()` fallback. The comparator
-treats absent bank depositor keys and explicit zero balances as equivalent:
-Python retains some zero-valued keys after withdrawals or death, while native
-omits empty accounts. Nonzero account balances remain compared.
+and RNG through 100 turns after native career quota lookup began falling back
+from missing `output` to `primary_livelihood`. The comparator treats absent
+bank depositor keys and explicit zero balances as equivalent; nonzero balances
+remain compared. A separate seed-4243, 28-turn migration + immigration run
+now fails at turn 23: the migration plan identities and household member IDs
+match, but actor 1005 dies in Python and survives natively. Its mortality hazard
+inputs match; the random-cache draws do not. The first observed cache offset is
+in `r1c3` around actor 1120, after the prior actor's mortality call. Optional
+`--rng-audit` records now include per-attempt mortality draws and cache cursors
+to trace the missing/extra draw. Keep the combined profile open until this is
+resolved and the full seeded comparison passes.
 
 Each numbered slice is implemented and committed separately after its focused
 comparison passes. If a slice reveals a new mismatch, add it to this plan
