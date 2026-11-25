@@ -94,6 +94,54 @@ void remove_from_employer(World& world, Row worker) {
     world.set_attribute(worker, "employer", world.source.add_null());
 }
 
+bool permit_voluntary_departure(World& world, Row actor, Row region) {
+    const Row employer = world.actors.employers[actor];
+    std::string_view profession = employer == missing
+        ? world.actor_output_name(actor) : world.actor_output_name(employer);
+    if ((profession.empty() || profession == "none") && employer == missing
+            && world.actors.outputs[actor] == missing && world.actors.has_primary_livelihood[actor]) {
+        Row livelihood = world.attribute(world.actors.objects[actor], "primary_livelihood");
+        if (livelihood != missing && !world.source.is_null(livelihood)) {
+            livelihood = world.resolve(livelihood);
+            Row name = world.source.nodes[livelihood].tag == 's'
+                ? livelihood : world.source.field(livelihood, "name");
+            if (name != missing && !world.source.is_null(name)) profession = world.source.string(name);
+        }
+    }
+    if (profession.empty() || profession == "none" || profession == "gov") return true;
+
+    Row state = world.attribute(world.regions.objects[region], "career_transition_state");
+    // Python's opening phase creates a career ledger every turn even when the
+    // career-mobility gate is off. An absent ledger therefore cannot grant a
+    // voluntary departure in native execution.
+    if (state == missing || world.source.is_null(state)) return false;
+    state = world.resolve(state);
+    if (!world.flag(state, "prepared")) return false;
+    Row budgets = world.dictionary(state, "budgets");
+    Row budget = budgets == missing ? missing : world.dictionary_find(budgets, profession);
+    if (budget == missing || world.source.is_null(budget)) return false;
+    const double used = number(world, budget, "used");
+    const double quota = number(world, budget, "quota");
+    if (used >= quota) return false;
+
+    Row committed = world.dictionary(state, "committed");
+    Row ids = committed == missing || world.source.is_null(committed)
+        ? missing : world.source.field(world.resolve(committed), "items");
+    const uint64_t actor_id = world.actors.ids[actor];
+    if (ids != missing) for (uint32_t i = 0; i < world.source.nodes[ids].count; ++i)
+        if (world.source.integer(world.source.child(ids, i)) == actor_id) return false;
+
+    Row used_cell = world.dictionary_find(budget, "used");
+    if (used_cell == missing) world.dictionary_put(budget, "used", world.source.add_number(used + 1));
+    else world.source.set_number(used_cell, used + 1);
+    std::vector<Row> rows;
+    if (ids != missing) for (uint32_t i = 0; i < world.source.nodes[ids].count; ++i)
+        rows.push_back(world.source.child(ids, i));
+    rows.push_back(world.source.add_integer(int64_t(actor_id)));
+    world.set_attribute(state, "committed", world.new_list(rows));
+    return true;
+}
+
 void make_trader(World& world, Row region, Row actor) {
     Row best_good = missing;
     double best_gap = -1;
@@ -214,15 +262,19 @@ std::vector<Row> process_trader_conversions(World& world, const std::vector<Row>
             && double(turn) - world.actors.birth_round[actor] < 14;
         if (parent_trader && !is_trader && !child && trader_count < max_traders
                 && random.uniform() < .5) {
-            make_trader(world, region_object, object);
-            converted.push_back(actor);
-            ++trader_count;
+            if (permit_voluntary_departure(world, actor, region)) {
+                make_trader(world, region_object, object);
+                converted.push_back(actor);
+                ++trader_count;
+            }
         } else if (!is_trader && !child && arbitrage
                 && (world.actors.cash[actor] < 20 || world.actors.hungry_steps[actor] > 0)
                 && trader_count < max_traders && random.uniform() < .003) {
-            make_trader(world, region_object, object);
-            converted.push_back(actor);
-            ++trader_count;
+            if (permit_voluntary_departure(world, actor, region)) {
+                make_trader(world, region_object, object);
+                converted.push_back(actor);
+                ++trader_count;
+            }
         }
     }
     return converted;
