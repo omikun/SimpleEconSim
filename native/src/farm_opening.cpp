@@ -154,6 +154,11 @@ void FarmOpening::settle_succession(World& world, const ActorOrder& order,
         for (Row farm_row : world.farms.region_rows[region]) {
             uint64_t operator_id = world.farms.operator_ids[farm_row];
             auto operator_row = actors.find(operator_id);
+            // Python settles succession only in the dead owner's home region.
+            // An absentee owner's estate does not reach back to farms left
+            // behind in a source region after migration.
+            if (operator_row != actors.end()
+                    && world.actors.regions[operator_row->second] != region) continue;
             if (operator_row != actors.end() && world.actors.alive[operator_row->second]) continue;
             Row former = operator_row == actors.end()
                 ? world.actor_object(operator_id)
