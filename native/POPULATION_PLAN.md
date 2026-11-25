@@ -11,19 +11,22 @@ existing gameplay gates; do not add a second flag layer.
    region-opening phase so later moves retain the last active snapshot. The
    seed-2 100-turn run and the gate-off and cross-bank-arrival controls now
    match all compared domain fields and RNG.
-2. Isolate the `migration-planning` credit-outlook fixture residuals in their
-   own tests. The one-turn seed-2 fixture shows that most of the inventory,
-   cash, bank, charity and work-allocation differences come from farm setup:
-   Python ensures farm operations during food preparation even with crop
-   production disabled, while native currently gates that setup on production.
-   An unconditional native `ensure_operations` trial removed the fixture's
-   household food-stock mismatch, but produced 12 farm seed-balance mismatches
-   in migration and gate-off controls because farm creation and opening
-   endowment order are not yet aligned. That trial was reverted. Implement the
-   shared food-opening sequence and seed reservations under existing gates,
-   then verify both migration and credit-outlook fixtures. The company
-   `shift_hours` and `avg_shift_hours_log` mismatch also remains. Preserve the
-   already-matching journey decisions and RNG.
+2. **Food and farm opening parity is implemented.** Native now prepares and
+   saves seeded farm operations before `ensure_operations`, even when crop
+   production is off, matching Python food preparation without overwriting
+   opening grain or seed reservations. New native farm rows serialize a null
+   `employer_id` explicitly. The seed-2 migration-planning credit fixture now
+   matches food inventories, farm stocks, work allocation, cash, banks and
+   charity; its only remaining differences are firm 1096's `shift_hours`
+   (Python 8.5, native 8.0) and the derived `avg_shift_hours_log`. Python's
+   `micro/labor_contract.evaluate_firm_contracts` raises this cash-constrained
+   corporation's shift by 0.5h during `run_labour`; native does not yet mirror
+   that labor-market behavior. Track that as labor parity work, not as a
+   migration exception. Seed-2 `--migration`, `--migration-off`, and
+   `--migration-cross-bank-arrival` short controls still match all compared
+   domain fields and RNG. A 100-turn `--migration` run matches all 25,306
+   compared fields and RNG (native 6.62s, Python 13.64s). The planner credit
+   fixture remains pending the shared labor behavior.
 3. Complete lifecycle / estate conservation cases under
    `household_lifecycle`: births, infant loss, aging, succession, death cleanup,
    and transfers of cash, deposits, loans, wages, goods, cargo, ownership and

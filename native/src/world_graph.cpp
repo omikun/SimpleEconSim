@@ -618,6 +618,7 @@ void World::flush_farm_records() {
             dictionary_put(farm, "work_history", history);
             farms.work_histories[row] = history;
             dictionary_put(farm, "harvest_total", source.add_number(farms.harvest_total[row]));
+            dictionary_put(farm, "employer_id", source.add_null());
             farms.objects[row] = farm;
             farms.rows_by_object.resize(source.nodes.size(), missing);
             farms.rows_by_object[resolve(farm)] = row;
@@ -1150,6 +1151,15 @@ void World::set_attribute(Row object, std::string_view name, Row value) {
     if (actor != missing && name == "work_fatigue") {
         actors.work_fatigue[actor] = source.is_null(value) ? 0 : source.numeric(value);
         actors.work_fatigue_dirty[actor] = 1;
+        return;
+    }
+    if (actor != missing && name == "subsistence_travel_work") {
+        actors.subsistence_travel_work[actor] = source.is_null(value) ? .5 : source.numeric(value);
+        return;
+    }
+    if (actor != missing && name == "subsistence_arrival_turn") {
+        actors.subsistence_arrival_turn[actor] = source.is_null(value)
+            ? UINT64_MAX : source.integer(value);
         return;
     }
     if (actor != missing && name == "remainingCash") {
