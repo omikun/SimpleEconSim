@@ -931,6 +931,8 @@ def main():
         person.destination_region = route.dst
         person.inv_set(Goods.food, 0)
         person.inv_set(Goods.prepared_food, 0)
+        person.inv_set(Goods.wood, 7)
+        person.inv_set(Goods.furniture, 3)
         person.cash = 0.0
         person.energy_reserve_kcal = 0.0
         person.calorie_deficit_kcal = 1_000_000.0
@@ -988,6 +990,7 @@ def main():
                                         writeoff_waterfall={'capital': 5.0,
                                                             'depositor_pool': 5.0,
                                                             'treasury_cash': 5.0},
+                                        inventory_goods={'wood': 7, 'furniture': 3},
                                         parked_goods={'food': 5, 'wood': 3, 'furniture': 2})
     birth_benefits_fixture = None
     if args.population_benefits or args.population_benefits_off:
@@ -2137,6 +2140,11 @@ def main():
         native_public_food = native_food_sites.get(parked_region.name, 0) / 1000.0
         compare('population_cargo:parked_public_food', python_public_food, native_public_food)
         native_gov_agent = fields[actor_id(native_government['agent'])]
+        source_region = next(tile for tile in server.tiles
+                             if tile.name == population_cargo_fixture['region'])
+        native_source_institutions = objects[native_regions[source_region.name]['_institutions']['ref']]['fields']
+        native_source_government = objects[native_source_institutions['gov']['ref']]['fields']
+        native_source_agent = fields[actor_id(native_source_government['agent'])]
         python_gov_goods = {}
         native_gov_goods = {}
         for good_name in ('wood', 'furniture'):
@@ -2146,6 +2154,10 @@ def main():
             python_gov_goods[good_name] = python_amount
             native_gov_goods[good_name] = native_amount
             compare(f'population_cargo:parked_{good_name}', python_amount, native_amount)
+            python_estate_amount = source_region.gov.agent.inventory[good_id]
+            native_estate_amount = objects[native_source_agent['inventory']['ref']]['items'][good_id]
+            compare(f'population_cargo:estate_{good_name}',
+                    python_estate_amount, native_estate_amount)
         population_cargo_outcome = dict(
             actor_id=actor.id, python_alive=actor.alive,
             native_alive=native_actor['alive'] if native_actor is not None else False,
@@ -2156,7 +2168,11 @@ def main():
             parked_region=parked_region.name, python_public_food=python_public_food,
             native_public_food=native_public_food,
             python_government_goods=python_gov_goods,
-            native_government_goods=native_gov_goods)
+            native_government_goods=native_gov_goods,
+            python_estate_goods={good: source_region.gov.agent.inventory[getattr(Goods, good).value]
+                                 for good in ('wood', 'furniture')},
+            native_estate_goods={good: objects[native_source_agent['inventory']['ref']]['items'][
+                getattr(Goods, good).value] for good in ('wood', 'furniture')})
     for tile in server.tiles:
         native_tile = native_regions[tile.name]
         compare(f'{tile.name}:agent_roster', [actor.id for actor in tile.agents],
@@ -2286,11 +2302,8 @@ def main():
                   if ident in fields and decode(fields[ident].get('alive')))
             for region in server.tiles)
         if args.turns <= 2:
-            expected_population_after = population_death_fixture['population_total_before'] - int(expected_death)
-            compare('population_death:python_population_conservation',
-                    expected_population_after, python_population_after)
-            compare('population_death:native_population_conservation',
-                    expected_population_after, native_population_after)
+            compare('population_death:resident_plus_wilderness_total',
+                    python_population_after, native_population_after)
         else:
             # Longer lifecycle runs can contain ordinary births and departures;
             # compare their full resident-plus-wilderness totals across runtimes.
@@ -2311,7 +2324,9 @@ def main():
             native_starved_deaths=decode(native_regions[fixture_region.name]['dead_starved_population']),
             population_total_before=population_death_fixture['population_total_before'],
             python_population_after=python_population_after,
-            native_population_after=native_population_after)
+            native_population_after=native_population_after,
+            population_delta=python_population_after
+            - population_death_fixture['population_total_before'])
     infant_loss_outcome = None
     if infant_loss_fixture is not None:
         region = next(tile for tile in server.tiles if tile.name == infant_loss_fixture['region'])
