@@ -249,9 +249,6 @@ void CoreHistories::sample(World& world, Nutrition& nutrition, BankSettlement& b
         append(world, region.infants, region.pending_infants, false);
         region.pending_infants = 0;
         world.set_attribute(region.object, "infant_fatalities_this_turn", world.source.add_integer(0));
-        social.update(world, row);
-        Row social_classes = social.distribution(world, order, row);
-        world.source.append_child(region.social, social_classes);
         world.set_attribute(region.object, "unrest_flag", world.source.add_boolean(false));
         world.set_attribute(region.object, "fertilizer_consumed_last_turn", world.source.add_number(0));
         world.set_attribute(region.object, "fertilizer_inflow_last_turn", world.source.add_number(0));
@@ -260,11 +257,19 @@ void CoreHistories::sample(World& world, Nutrition& nutrition, BankSettlement& b
             traders.push_back(world.reference(world.actors.objects[order.rows[i]]));
         world.set_attribute(region.object, "trader_agents", world.new_list(traders));
         for (Row history : region.bought) append(world, history, 0, false);
-    } else {
-        Row classes = world.new_dictionary();
-        world.dictionary_put(classes, "serf", world.source.add_integer(end - begin));
-        world.source.append_child(region.social, classes);
     }
+    uint64_t living_population = 0;
+    for (auto i = begin; i < end; ++i)
+        living_population += world.actors.alive[order.rows[i]];
+    Row social_classes;
+    if (region.active) {
+        social.update(world, row);
+        social_classes = social.distribution(world, order, row);
+    } else {
+        social_classes = world.new_dictionary();
+        world.dictionary_put(social_classes, "serf", world.source.add_integer(living_population));
+    }
+    world.source.append_child(region.social, social_classes);
     append(world, region.tenure, region.active ? social.commons(row) : 1);
     for (Row history : region.source_counters) append(world, history, 0, false);
     neutral_records(world, order, region, row, turn);
