@@ -825,7 +825,8 @@ def main():
                                   reason='population_estate_fixture')
             population_estate_fixture = dict(region=tile.name, actor_id=person.id,
                                              cash_before_deposit=100.0, deposit=50.0)
-            if args.population_multi_heir_estate_death:
+            if (args.population_estate_death or
+                    args.population_multi_heir_estate_death):
                 remote_account = next((candidate for candidate in server.tiles
                                        if candidate.bank is not None
                                        and candidate.bank is not tile.bank), None)

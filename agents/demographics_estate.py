@@ -941,6 +941,115 @@ def _estate_deposit_accounts(ctx, agent):
     return accounts
 
 
+def _probate_remote_deposit(region, t, agent, bank, balance, government,
+                            charity, probate, operation_root):
+    """Allocate a remote bank balance to public estate beneficiaries."""
+    if balance <= 0:
+        return []
+    recipients = []
+    gov_share = balance * probate if government is not None else 0.0
+    charity_share = balance - gov_share
+    bank_regions = getattr(bank, '_attached_regions', ())
+    bank_name = getattr(bank_regions[0], 'name', region.name) if bank_regions else region.name
+    currency = (getattr(bank_regions[0], 'home_currency', None)
+                if bank_regions else None) or getattr(agent, 'home_currency', None)
+    account_sum_before = sum(float(value) for value in bank.deposits.values())
+    bank_total_before = float(bank.total_deposits)
+    bank.deposits[agent] = 0.0
+    trace_ids = []
+
+    if gov_share > 0:
+        beneficiary = government.agent
+        before = float(bank.deposits.get(beneficiary, 0.0))
+        public_change = begin_public_change(region, beneficiary, bank=bank,
+                                            cash=False, deposit=True)
+        bank.deposits[beneficiary] = before + gov_share
+        write_ids = finish_public_change(public_change,
+                                         'estate_probate_deposit_receipt')
+        from finance_trace import emit_public_account_flow
+        emit_public_account_flow(
+            region, beneficiary, kind='government_estate_deposit_receipt',
+            signed_amount=gov_share,
+            inputs={'operation_id': f'{operation_root}:remote-deposit:{bank_name}:government',
+                    'decedent_id': agent.id},
+            cause_event_ids=write_ids or None)
+        government.record_income(t, 'inheritance', gov_share)
+        recipients.append((beneficiary, gov_share, before, before + gov_share,
+                           'government_probate'))
+    if charity is not None and charity_share > 0:
+        beneficiary = charity.agent
+        before = float(bank.deposits.get(beneficiary, 0.0))
+        bank.deposits[beneficiary] = before + charity_share
+        recipients.append((beneficiary, charity_share, before, before + charity_share,
+                           'charity'))
+    elif government is not None and charity_share > 0:
+        beneficiary = government.agent
+        before = float(bank.deposits.get(beneficiary, 0.0))
+        public_change = begin_public_change(region, beneficiary, bank=bank,
+                                            cash=False, deposit=True)
+        bank.deposits[beneficiary] = before + charity_share
+        write_ids = finish_public_change(public_change,
+                                         'estate_fallback_deposit_receipt')
+        from finance_trace import emit_public_account_flow
+        emit_public_account_flow(
+            region, beneficiary, kind='government_estate_deposit_receipt',
+            signed_amount=charity_share,
+            inputs={'operation_id': f'{operation_root}:remote-deposit:{bank_name}:government-fallback',
+                    'decedent_id': agent.id},
+            cause_event_ids=write_ids or None)
+        government.record_income(t, 'inheritance', charity_share)
+        recipients.append((beneficiary, charity_share, before, before + charity_share,
+                           'government_charity_share_fallback'))
+    elif charity_share > 0:
+        from ledger import record as record_destination
+        record_destination(t, currency, charity_share, 'heirless-no-state-deposit')
+
+    from economy.actor_accounts import record as record_economic_event
+    for index, (beneficiary, amount, before, after, destination) in enumerate(recipients):
+        record_economic_event(
+            region, 'bank_deposit_inheritance', turn=t,
+            payer_id=agent.id, recipient_id=beneficiary.id, amount=amount,
+            asset_id=f'bank:{bank_name}', source_id=f'estate:{agent.id}',
+            currency=currency,
+            detail={'settlement': 'deposit_reassignment',
+                    'operation_id':
+                        f'{operation_root}:remote-deposit:{bank_name}:{beneficiary.id}:{index}',
+                    'bank_total_deposits_before': bank_total_before,
+                    'bank_total_deposits_after': float(bank.total_deposits),
+                    'cash_movement': False})
+        event_id = _estate_deposit_allocation_trace(
+            region, t, agent, beneficiary, amount, currency,
+            f'{operation_root}:remote-deposit:{bank_name}:{beneficiary.id}:{index}',
+            bank, balance, before, after, recipient_type='bank_deposit',
+            extra_inputs={'destination': destination,
+                          'bank_total_deposits_before': bank_total_before,
+                          'bank_total_deposits_after': float(bank.total_deposits),
+                          'bank_deposit_account_sum_before': account_sum_before,
+                          'bank_deposit_account_sum_after':
+                              sum(float(value) for value in bank.deposits.values())})
+        if event_id is not None:
+            trace_ids.append(event_id)
+    closeout_id = _estate_trace(
+        region, kind='estate_decedent_deposit_closed',
+        record_class='outcome', phase='demographics',
+        subject={'type': 'agent', 'id': agent.id, 'tile': region.name},
+        metric_id='finance.estate_deposit', unit=currency,
+        before=balance, after=0.0,
+        formula_id='estate.heirless_deposit_closeout.v1',
+        inputs={'turn': t, 'decedent_id': agent.id,
+                'bank_total_deposits_before': bank_total_before,
+                'bank_total_deposits_after': float(bank.total_deposits),
+                'bank_deposit_account_sum_before': account_sum_before,
+                'bank_deposit_account_sum_after':
+                    sum(float(value) for value in bank.deposits.values()),
+                'allocated_amount': sum(row[1] for row in recipients),
+                'unallocated_amount': max(0.0, balance - sum(row[1] for row in recipients)),
+                'deposit_recipient_count': len(recipients)})
+    if closeout_id is not None:
+        trace_ids.append(closeout_id)
+    return trace_ids
+
+
 def handle_wealth_inheritance(ctx, t, agent, living_descendants):
     """Distribute remaining cash, deposits, and inventory to heirs or government/charity."""
     # Cash is an asset pool; a tiny negative repayment remainder must not floor
@@ -1176,6 +1285,7 @@ def handle_wealth_inheritance(ctx, t, agent, living_descendants):
             if inventory_event_id is not None:
                 trace_event_ids.append(inventory_event_id)
     else:
+        inheritance_deposits = float(ctx.bank.deposits.get(agent, 0.0))
         probate = getattr(government, 'probate_fee_rate', 0.0) if government else 0.0
         gov_share = inheritance_cash * probate
         charity_share = inheritance_cash - gov_share
@@ -1437,6 +1547,13 @@ def handle_wealth_inheritance(ctx, t, agent, living_descendants):
                 cause_event_ids=deposit_event_ids or None)
             if deposit_closeout_id is not None:
                 trace_event_ids.append(deposit_closeout_id)
+
+        for deposit_bank, balance in estate_deposit_accounts:
+            if deposit_bank is ctx.bank:
+                continue
+            trace_event_ids.extend(_probate_remote_deposit(
+                region, t, agent, deposit_bank, balance, government,
+                getattr(ctx, 'charity', None), probate, operation_root))
 
         for g_enum in Goods:
             if g_enum == Goods.none:
