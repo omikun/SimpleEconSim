@@ -37,8 +37,10 @@ existing gameplay gates; do not add a second flag layer.
    ledger event IDs differ because Python records 150 earlier food-account
    events that native does not yet emit; compare population transaction
    semantics separately and retain full food-ledger prefix parity as open
-   work. Continue with age boundaries, succession variants, cargo/wage
-   liabilities and asset/liability conservation.
+   work. The `--population-age-boundary` fixture now compares a resident at
+   age 14, who enters a livelihood, with one at age 13, who remains ineligible;
+   all compared fields and RNG match. Continue with succession variants,
+   cargo/wage liabilities and asset/liability conservation.
    Check identity/order and conservation, not just totals.
 4. **Turn-boundary state and checkpoint parity.** Per-turn `food_foraged`,
    `food_purchased`, and `temporary_work_share` resets now run at turn opening,
@@ -82,7 +84,7 @@ separate aging subsystem or flag.
 
 | Mechanic | Gate | Required behavior | Current status |
 | --- | --- | --- | --- |
-| Birth, aging, mortality, death cleanup, succession | `household_lifecycle` | Eligibility, newborn state, citizenship/access, infant loss and death records; clean employment, tenure and ownership exactly once | Core birth/mortality and basic succession run natively. Newborns are registered for later same-turn phases. Enabled death, gate-off death, no-heir estate, one-heir estate and ten-turn bankless-estate fixtures now match every compared field and RNG. Work snapshots retain pre-death farm operators even when succession updates the live farm record later that turn. Native water-contamination infant mortality records the failed-birth food cost in `food_accounts`; the focused fixture matches 59 losses, their order and semantic transaction fields, fatality history and RNG. Food-account event IDs differ because Python records earlier transactions native does not yet emit; full ledger-prefix parity remains. Age is derived from turn and birth turn; age-boundary tests, broader succession, cargo/wage liability, and long-run conservation cases remain. |
+| Birth, aging, mortality, death cleanup, succession | `household_lifecycle` | Eligibility, newborn state, citizenship/access, infant loss and death records; clean employment, tenure and ownership exactly once | Core birth/mortality and basic succession run natively. Newborns are registered for later same-turn phases. Enabled death, gate-off death, no-heir estate, one-heir estate and ten-turn bankless-estate fixtures now match every compared field and RNG. Work snapshots retain pre-death farm operators even when succession updates the live farm record later that turn. Native water-contamination infant mortality records the failed-birth food cost in `food_accounts`; the focused fixture matches 59 losses, their order and semantic transaction fields, fatality history and RNG. Food-account event IDs differ because Python records earlier transactions native does not yet emit; full ledger-prefix parity remains. Age is derived from turn and birth turn; the age-14 eligibility fixture now confirms an age-14 livelihood entry and no entry at age 13 with full domain/RNG parity. Broader succession, cargo/wage liability, and long-run conservation cases remain. |
 | Estate closeout | `household_lifecycle` | Settle cash, deposits, loans, wages, cargo and heirs atomically on death; conserve assets and liabilities | Parked goods escheat, queued route cargo returns to export stock, foreign wallets repay matching loans, wage claims pass to descendants/probate, and cross-bank deposits are settled. No-heir and one-heir fixtures match probate/deposit transfers, bank totals, government income and heir cash. Fixed a double count where deposit probate income was also credited as hand-cash; this had funded an erroneous $15 welfare transfer. Remaining: non-institution estates, wage/cargo liabilities, and end-to-end asset/liability conservation. |
 | Household food and wilderness life | `wilderness` plus dependencies `foraging`, `household_food`, `household_lifecycle` | Rebuild households, share/consume food, forage, record population and mortality; use bankless estate rules | Household membership now rebuilds before active-region work/foraging, and gated household food allocates before meals. Actor state, every compared domain field and RNG match through 32 wilderness turns (29,068 fields). Wilderness class history counts living residents under the existing `serf` key. Hunger histories retain the pre-life-cycle resident sample, matching Python when deaths leave the finalized roster before logging. Fixed zero-valued commons activity snapshots and first-turn dependent-need initialization order. Per-turn food/work metrics reset at turn opening; saving is state-neutral. Uninterrupted/split-resume/save-every-turn wilderness continuation matches state, caches and ordered events. Full-world settlement parity and long-run parity remain. |
 | Disease exposure and mortality | `disease`; route spread also requires `trade_epidemic_spread` | Apply onset risks in the health phase, medical treatment, disease records and mortality modifiers | Disease runs after meals, births, deaths, welfare and roster synchronization. Onset, treatment and provider selection use Python's shuffled resident order. Fixed-seed `--disease` matches all compared domain fields, treatment spending and RNG across five turns; all 60 regional shuffle signatures match. `--population-health-trade` matches all compared domain fields and RNG for one turn with route transmission enabled. A 100-turn `population_health` run initially found that native disease-fatality histories stayed at zero despite disease-attributed deaths; the counter is now gathered from death causes and sampled per turn, and all 6,838 compared fields plus RNG match. Neutral tax history now appends only when fiscal settlement did not record a sample, removing the duplicate zero entry. Pollution revolt IDs retain Python's set representation. |
@@ -161,9 +163,10 @@ final totals; equal population counts alone are not parity.
    phase. A matched gate-off fixture now forces the same birth while preserving
    cash and leave state. Longer-run cash/population conservation and additional
    nation-mapping cases remain.
-2. **Lifecycle transition parity** (`household_lifecycle`). The new fixed-seed
+2. **Lifecycle transition parity** (`household_lifecycle`). The fixed-seed
    infant-loss fixture passes semantic transaction, mortality, order and RNG
-   comparisons. Next cover age thresholds and succession variants. Assert each
+   comparisons. Age-14 entry and age-13 ineligibility also match. Next cover
+   succession variants. Assert each
    resident enters/leaves the roster once; employer, tenure, ownership,
    citizenship, household membership, wages, cargo, deposits, loans, and
    estates transition in Python phase order. Seeded no-heir and one-heir deaths

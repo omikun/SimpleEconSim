@@ -522,6 +522,8 @@ def main():
                                 help='Force a birth while keeping the birth-benefit gate disabled.')
     native_profile.add_argument('--population-infant-loss', action='store_true',
                                 help='Force an infant loss from contaminated water under household_lifecycle.')
+    native_profile.add_argument('--population-age-boundary', action='store_true',
+                                help='Move one resident through the age-14 livelihood-entry threshold.')
     native_profile.add_argument('--population-immigration', action='store_true',
                                 help='Run household lifecycle with chain immigration enabled.')
     native_profile.add_argument('--chain-immigration', action='store_true',
@@ -611,6 +613,7 @@ def main():
                'population_benefits' if args.population_benefits else
                'isolate:household_lifecycle' if args.population_benefits_off else
                'isolate:household_lifecycle' if args.population_infant_loss else
+               'isolate:household_lifecycle' if args.population_age_boundary else
                'population_immigration' if args.population_immigration else
                'isolate:chain_immigration' if args.chain_immigration else
                'isolate:household_lifecycle' if args.chain_immigration_off else
@@ -634,6 +637,7 @@ def main():
                          or args.population_health_trade
                          or args.population_benefits or args.population_benefits_off
                          or args.population_infant_loss
+                         or args.population_age_boundary
                          or args.population_starvation_death or args.population_estate_death
                          or args.population_heir_estate_death
                          or args.population_bankless_estate_death
@@ -765,6 +769,28 @@ def main():
         government.fertility_multiplier = 1000.0
         infant_loss_fixture = dict(region=region.name, parent_ids=[actor.id for actor in adults],
                                    pollution_water=region.pollution_water)
+    age_boundary_fixture = None
+    if args.population_age_boundary:
+        from goods import Goods
+        region = next(tile for tile in server.tiles if not tile.wilderness and tile.agents)
+        candidates = [person for person in region.agents if person.alive
+                      and not person.is_government and not person.is_corporation
+                      and not person.is_trader and not person.is_native_child
+                      and not person.is_lord and person.employer is None
+                      and getattr(person, 'assigned_plot_id', None) is None
+                      and person.output not in (Goods.none, Goods.gov, Goods.food)]
+        if len(candidates) < 2:
+            raise AssertionError('Age-boundary fixture needs two unassigned residents')
+        crossing, below = candidates[:2]
+        for person, age in ((crossing, 14), (below, 13)):
+            person.is_native_child = True
+            person.birth_round = server.turn + 1 - age
+            person.primary_livelihood = None
+            person.last_reproduction = server.turn
+        age_boundary_fixture = dict(region=region.name,
+                                    crossing_id=crossing.id, crossing_age=14,
+                                    crossing_livelihood=getattr(crossing.output, 'name', None),
+                                    below_id=below.id, below_age=13)
     chain_immigration_fixture = None
     if args.chain_immigration or args.chain_immigration_off:
         chain_immigration_fixture = seed_chain_immigration(server.tiles, server.turn)
@@ -974,6 +1000,7 @@ def main():
     snapshot['migration_credit_fixture'] = migration_credit_fixture
     snapshot['population_death_fixture'] = population_death_fixture
     snapshot['population_infant_loss_fixture'] = infant_loss_fixture
+    snapshot['population_age_boundary_fixture'] = age_boundary_fixture
     snapshot['chain_immigration_fixture'] = chain_immigration_fixture
     args.output.parent.mkdir(parents=True, exist_ok=True)
     source = args.output.with_suffix('.input.coc')
@@ -1518,6 +1545,60 @@ def main():
                                    python_events=python_events, native_events=native_events,
                                    python_fatalities=list(region.infant_fatalities_log),
                                    native_fatalities=decode(native_region['infant_fatalities_log']))
+    age_boundary_outcome = None
+    if age_boundary_fixture is not None:
+        region = next(tile for tile in server.tiles if tile.name == age_boundary_fixture['region'])
+        crossing_id = age_boundary_fixture['crossing_id']
+        crossing = next(person for person in region.agents if person.id == crossing_id)
+        native_crossing = fields[crossing_id]
+        below_id = age_boundary_fixture['below_id']
+        below = next(person for person in region.agents if person.id == below_id)
+        native_below = fields[below_id]
+        python_events = [event for event in region.career_events
+                         if event.get('person_id') == crossing_id]
+        native_events = [event for event in decode(native_regions[region.name]['career_events'])
+                         if event.get('person_id') == crossing_id]
+        python_below_events = [event for event in region.career_events
+                               if event.get('person_id') == below_id]
+        native_below_events = [event for event in decode(native_regions[region.name]['career_events'])
+                               if event.get('person_id') == below_id]
+        event_fields = ('turn', 'person_id', 'old', 'new', 'reason', 'voluntary')
+        python_event_semantics = [{key: event.get(key) for key in event_fields}
+                                  for event in python_events]
+        native_event_semantics = [{key: event.get(key) for key in event_fields}
+                                  for event in native_events]
+        compare('population_age_boundary:crossing_age', age_boundary_fixture['crossing_age'],
+                crossing.age(server.turn))
+        compare('population_age_boundary:below_age', age_boundary_fixture['below_age'],
+                below.age(server.turn))
+        compare('population_age_boundary:entry_event', len(python_events), 1)
+        compare('population_age_boundary:native_entry_event', python_event_semantics,
+                native_event_semantics)
+        compare('population_age_boundary:below_entry_event', len(python_below_events), 0)
+        compare('population_age_boundary:native_below_entry_event', python_below_events,
+                native_below_events)
+        compare('population_age_boundary:primary_livelihood',
+                age_boundary_fixture['crossing_livelihood'],
+                getattr(crossing.primary_livelihood, 'name', None))
+        compare('population_age_boundary:native_primary_livelihood',
+                getattr(crossing.primary_livelihood, 'name', None),
+                decode(native_crossing['primary_livelihood']))
+        compare('population_age_boundary:below_primary_livelihood', None,
+                getattr(below.primary_livelihood, 'name', None))
+        compare('population_age_boundary:native_below_primary_livelihood',
+                getattr(below.primary_livelihood, 'name', None),
+                decode(native_below['primary_livelihood']))
+        age_boundary_outcome = dict(region=region.name,
+                                    crossing_id=crossing_id, crossing_age=crossing.age(server.turn),
+                                    python_events=python_event_semantics,
+                                    native_events=native_event_semantics,
+                                    below_id=below_id, below_age=below.age(server.turn),
+                                    below_python_events=python_below_events,
+                                    below_native_events=native_below_events,
+                                    python_primary_livelihood=getattr(crossing.primary_livelihood, 'name', None),
+                                    native_primary_livelihood=decode(native_crossing['primary_livelihood']),
+                                    below_primary_livelihood=getattr(below.primary_livelihood, 'name', None),
+                                    native_below_primary_livelihood=decode(native_below['primary_livelihood']))
     saved = root['python_rng']['tuple']
     rng_equal = (saved[0], tuple(saved[1]['tuple']), saved[2]) == random.getstate()
     trace = check(str(target) + '.records.jsonl')
@@ -1612,6 +1693,8 @@ def main():
                   birth_benefits_fixture=birth_benefits_fixture,
                   population_infant_loss_fixture=infant_loss_fixture,
                   population_infant_loss_outcome=infant_loss_outcome,
+                  population_age_boundary_fixture=age_boundary_fixture,
+                  population_age_boundary_outcome=age_boundary_outcome,
                   python_immigration_audit=python_immigration_audit,
                   python_seconds=python_seconds, compared_domain_fields_equal=not counts,
                   rng_shuffle_audit=rng_audit,
