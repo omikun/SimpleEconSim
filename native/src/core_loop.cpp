@@ -180,7 +180,9 @@ void CoreLoop::step(RecordWriter& evidence) {
     households.prepare(world, turn);
     farms.initialize(world, turn, water);
     farms.save(world);
-    if (world.production_enabled) farms.ensure_operations(world, turn);
+    // Seeded opening farms must be indexed before ensure_operations checks for
+    // existing operators; otherwise its zero-stock records can overwrite them.
+    farms.ensure_operations(world, turn);
     // Python prepares food endowments and opens farm operations before
     // scheduled arrivals, then rebuilds households before regional work.
     // Arriving first here changed the source tile's opening farm roster.
