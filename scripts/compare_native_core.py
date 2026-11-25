@@ -548,6 +548,8 @@ def main():
                                 help='Run household lifecycle with chain immigration enabled.')
     native_profile.add_argument('--population-migration-immigration', action='store_true',
                                 help='Run migration, chain immigration and lifecycle together.')
+    native_profile.add_argument('--population-migration-immigration-cross-bank', action='store_true',
+                                help='Combine immigration with a scheduled cross-bank household arrival.')
     native_profile.add_argument('--chain-immigration', action='store_true',
                                 help='Isolate chain immigration with a seeded government interval.')
     native_profile.add_argument('--chain-immigration-off', action='store_true',
@@ -623,13 +625,17 @@ def main():
     parser.add_argument('--executable', type=Path, default=Path('tmp/native-game/coc-native'))
     parser.add_argument('--output', type=Path, required=True)
     args = parser.parse_args()
+    combined_population_migration_immigration = (
+        args.population_migration_immigration
+        or args.population_migration_immigration_cross_bank)
     if args.corporate_shift_hours <= 0:
         parser.error('--corporate-shift-hours must be positive')
     if args.chain_immigration_interval < 1 or args.chain_immigration_per_interval < 1:
         parser.error('chain immigration interval and arrival count must be positive')
     if (args.chain_immigration_interval != 1 or args.chain_immigration_per_interval != 2
             or args.chain_immigration_single_sponsor
-            ) and not (args.chain_immigration or args.chain_immigration_off):
+            ) and not (args.chain_immigration or args.chain_immigration_off
+                       or combined_population_migration_immigration):
         parser.error('chain immigration schedule options require a chain-immigration fixture')
     if (args.migration_credit_outlook or args.migration_credit_outlook_negative) and not args.migration_planning:
         parser.error('migration credit outlook fixtures require --migration-planning')
@@ -666,7 +672,7 @@ def main():
                'isolate:household_lifecycle' if args.population_benefits_off else
                'isolate:household_lifecycle' if args.population_infant_loss else
                'isolate:household_lifecycle' if args.population_age_boundary else
-               'population_migration_immigration' if args.population_migration_immigration else
+               'population_migration_immigration' if combined_population_migration_immigration else
                'population_immigration' if args.population_immigration else
                'isolate:chain_immigration' if args.chain_immigration else
                'isolate:household_lifecycle' if args.chain_immigration_off else
@@ -691,7 +697,7 @@ def main():
                          or args.population_benefits or args.population_benefits_off
                          or args.population_infant_loss
                          or args.population_age_boundary
-                         or args.population_migration_immigration
+                         or combined_population_migration_immigration
                          or args.population_route_cargo_death
                          or args.population_starvation_death or args.population_estate_death
                          or args.population_heir_estate_death
@@ -699,7 +705,7 @@ def main():
                          or args.population_bankless_estate_death
                          or args.migration_off or args.native_preview)
     lifecycle_enabled = (lifecycle_enabled or args.population_immigration
-                         or args.population_migration_immigration or args.chain_immigration_off
+                         or combined_population_migration_immigration or args.chain_immigration_off
                          or args.wilderness)
     market_enabled = profile in ('isolate:local_market', 'market_trade', 'native_preview')
     server = SimServer(seed=args.seed, terrain_seed=args.seed, nation_seed=args.seed,
@@ -987,7 +993,8 @@ def main():
                                     crossing_livelihood=getattr(crossing.output, 'name', None),
                                     below_id=below.id, below_age=13)
     chain_immigration_fixture = None
-    if args.chain_immigration or args.chain_immigration_off or args.population_migration_immigration:
+    if (args.chain_immigration or args.chain_immigration_off
+            or combined_population_migration_immigration):
         chain_immigration_fixture = seed_chain_immigration(
             server.tiles, server.turn,
             interval=args.chain_immigration_interval,
@@ -1000,13 +1007,17 @@ def main():
             tile.name: copy.deepcopy(getattr(tile, 'subsistence_journeys', []))
             for tile in server.tiles}
     migration_cross_bank_fixture = None
-    if args.migration_cross_bank_arrival:
+    if args.migration_cross_bank_arrival or args.population_migration_immigration_cross_bank:
         from households import rebuild
         from career_transitions import working_adult
+        immigration_region = (chain_immigration_fixture['region']
+                              if args.population_migration_immigration_cross_bank else None)
         bank_pair = next(((tile, neighbor) for tile in server.tiles
                           if not tile.wilderness and tile.gov and tile.bank is not None
+                          and tile.name != immigration_region
                           for neighbor in tile.neighbors.values()
                           if not neighbor.is_ocean and neighbor.bank is not None
+                          and neighbor.name != immigration_region
                           and neighbor.bank is not tile.bank
                           and tile.home_currency == neighbor.home_currency), None)
         if bank_pair is None:
@@ -1739,7 +1750,7 @@ def main():
             if int(row['actor_id']) >= first_id}
         compare('chain_immigration:actor_ids',
                 [actor.id for actor in python_immigrants], native_immigrants)
-        if args.chain_immigration or args.population_migration_immigration:
+        if args.chain_immigration or combined_population_migration_immigration:
             expected_immigrants = (args.turns // chain_immigration_fixture['interval']) * \
                 chain_immigration_fixture['per_interval']
             compare('chain_immigration:configured_arrival_count',
@@ -1778,7 +1789,7 @@ def main():
             python_journeys = getattr(tile, 'subsistence_journeys', [])
             native_journeys = decode(native_regions[tile.name].get('subsistence_journeys', []))
             initial_journeys = chain_immigration_fixture['journeys_before'][tile.name]
-            if not args.population_migration_immigration:
+            if not combined_population_migration_immigration:
                 compare(f'chain_immigration:{tile.name}:journey_conservation',
                         initial_journeys, python_journeys)
             compare(f'chain_immigration:{tile.name}:native_journey_conservation',
@@ -1803,7 +1814,7 @@ def main():
             native_population_after += sum(
                 1 for resident_id in decode(native_tile.get('agents', []))
                 if resident_id in fields and decode(fields[resident_id].get('alive')))
-        if args.population_migration_immigration:
+        if combined_population_migration_immigration:
             compare('chain_immigration:combined_population_parity',
                     python_population_after, native_population_after)
         elif args.chain_immigration:
@@ -2284,7 +2295,7 @@ def main():
             python_layoffs=[event['person_id'] for event in python_status])
     migration_outcomes = {'python': {}, 'native': {}}
     if (args.migration or args.migration_cross_bank_arrival or args.migration_planning
-            or args.population_migration_immigration):
+            or combined_population_migration_immigration):
         for tile in server.tiles:
             python_moves = getattr(tile, 'subsistence_journeys', [])
             native_moves = decode(native_regions[tile.name].get('subsistence_journeys', []))
