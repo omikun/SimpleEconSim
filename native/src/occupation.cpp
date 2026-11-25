@@ -6,6 +6,42 @@ namespace {
 Row integer(World& world, uint64_t value) {
     Row node = world.source.add_number(0); world.source.set_integer(node, value); return node;
 }
+double number(World& world, Row object, std::string_view name, double fallback = 0) {
+    Row value = world.attribute(object, name);
+    return value == missing || world.source.is_null(value) ? fallback : world.source.numeric(value);
+}
+Row agreement(World& world, Row worker, Row firm, uint64_t turn, double hours) {
+    Row current = world.attribute(worker, "labor_agreement");
+    if (current != missing && !world.source.is_null(current)) {
+        current = world.resolve(current);
+        const double firm_id = number(world, current, "firm_id", -1);
+        const Row active = world.attribute(current, "active");
+        if (firm_id == double(world.source.integer(world.field(firm, "id")))
+                && active != missing && world.flag(current, "active")) {
+            world.set_attribute(current, "hours", world.source.add_number(hours));
+            return current;
+        }
+    }
+    Row fields = world.source.add_collection('o', {});
+    world.source.put(fields, "worker_id", world.source.add_integer(
+        world.source.integer(world.field(worker, "id"))));
+    world.source.put(fields, "firm_id", world.source.field(firm, "id"));
+    world.source.put(fields, "regime", world.source.add_text("wage"));
+    world.source.put(fields, "start_turn", world.source.add_integer(int64_t(turn)));
+    world.source.put(fields, "term_turns", world.source.add_integer(0));
+    world.source.put(fields, "hours", world.source.add_number(hours));
+    world.source.put(fields, "pay_mode", world.source.add_text("cash"));
+    world.source.put(fields, "pay_rate", world.source.add_number(number(world, firm, "wage", 0)));
+    world.source.put(fields, "deduction_rule", world.source.add_text("none"));
+    world.source.put(fields, "exit_rule", world.source.add_text("voluntary"));
+    world.source.put(fields, "active", world.source.add_boolean(true));
+    world.source.put(fields, "pace", world.source.add_number(1));
+    world.source.put(fields, "piece_rate", world.source.add_number(0));
+    world.source.put(fields, "quota", world.source.add_number(0));
+    Row object = world.resolve(world.new_instance("micro.labor_institutions.LaborAgreement", fields));
+    world.set_attribute(worker, "labor_agreement", world.reference(object));
+    return object;
+}
 }
 OccupationEntry::OccupationEntry(World& world) {
     for (Row row = 0; row < world.actors.objects.size(); ++row) append_actor(world, row);
@@ -23,6 +59,39 @@ void OccupationEntry::append_actor(const World& world, Row row) {
         prior.emplace_back(world.actor_output_name(employer));
     }
     entered.push_back(0);
+}
+void OccupationEntry::evaluate_firm_contracts(World& world, Row region, uint64_t turn) {
+    const Row region_object = world.regions.objects.at(region);
+    const double cap = world.regions.workday_cap.at(region);
+    const double safety_mandate = number(world, region_object, "safety_mandate", 0);
+    const Row begin = world.regions.actor_offsets.at(region);
+    const Row end = world.regions.actor_offsets.at(region + 1);
+    for (Row position = begin; position < end; ++position) {
+        const Row firm_row = world.regions.actor_roster[position];
+        if (!world.actors.alive[firm_row] || !world.has_actor_role(firm_row, CorporationRole)) continue;
+        const Row firm = world.actors.objects[firm_row];
+        double shift = world.actors.shift_hours[firm_row];
+        if (shift > cap) shift = cap;
+        const size_t workers = world.employee_count(firm_row);
+        const double payroll = workers * world.actor_wage(firm_row, 1.0);
+        const size_t max_workers = size_t(std::max(0.0, number(world, firm, "max_employees", 10)));
+        if (shift < cap && (world.actors.cash[firm_row] < payroll * 4 || workers < max_workers))
+            shift = std::min(cap, shift + 0.5);
+        world.actors.shift_hours[firm_row] = shift;
+        world.set_attribute(firm, "shift_hours", world.source.add_number(shift));
+        world.actors.actor_state_dirty[firm_row] = 1;
+        if (number(world, firm, "safety_investment") < safety_mandate) {
+            world.set_attribute(firm, "safety_investment", world.source.add_number(safety_mandate));
+        }
+        for (size_t index = 0; index < workers; ++index) {
+            const Row worker_row = world.employee_at(firm_row, index);
+            const Row worker = world.actors.objects[worker_row];
+            world.actors.shift_hours[worker_row] = shift;
+            world.set_attribute(worker, "shift_hours", world.source.add_number(shift));
+            world.actors.actor_state_dirty[worker_row] = 1;
+            agreement(world, worker, firm, turn, shift);
+        }
+    }
 }
 void OccupationEntry::enter(const World& world, Row actor, uint64_t turn, RecordWriter& evidence) {
     while (eligible.size() <= actor) append_actor(world, eligible.size());
