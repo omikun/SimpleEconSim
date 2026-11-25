@@ -173,6 +173,17 @@ struct Regions {
     std::vector<uint32_t> turn_group_offsets{0};
     std::vector<Row> turn_group_regions;
     std::vector<uint8_t> turn_group_is_provincial;
+    std::vector<Row> nation_rows, province_rows;
+};
+struct NationRecords {
+    std::vector<Row> objects, province_rows;
+    std::vector<std::string> names, currencies;
+    std::vector<uint32_t> province_offsets{0};
+};
+struct ProvinceRecords {
+    std::vector<Row> objects, nation_rows, tile_regions;
+    std::vector<std::string> names;
+    std::vector<uint32_t> tile_offsets{0};
 };
 struct FarmRecords {
     std::vector<Row> objects, keys, regions, operators, employers, crops, work_histories;
@@ -222,6 +233,8 @@ public:
     uint64_t turn = 0;
     Actors actors;
     Regions regions;
+    NationRecords nations;
+    ProvinceRecords provinces;
     FarmRecords farms;
     std::vector<Row> bank_objects;
     size_t shared_bank_regions = 0;
