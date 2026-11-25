@@ -338,6 +338,10 @@ def main():
     native_profile.add_argument('--production', action='store_true', help='Enable production and seed a corporate workshop.')
     native_profile.add_argument('--household-lifecycle', action='store_true',
                                 help='Run the isolated household lifecycle profile for population parity.')
+    native_profile.add_argument('--population-starvation-death', action='store_true',
+                                help='Force one high-risk starvation death under household_lifecycle.')
+    native_profile.add_argument('--population-starvation-death-off', action='store_true',
+                                help='Seed the same high-risk household but keep lifecycle mortality disabled.')
     native_profile.add_argument('--food-spoilage', action='store_true',
                                 help='Run the isolated food-spoilage profile for account parity.')
     native_profile.add_argument('--foraging', action='store_true',
@@ -409,6 +413,7 @@ def main():
                'population_immigration' if args.population_immigration else
                'isolate:chain_immigration' if args.chain_immigration else
                'isolate:household_lifecycle' if args.chain_immigration_off else
+               'isolate:household_lifecycle' if args.population_starvation_death else
                'isolate:migration' if args.migration or args.migration_planning else
                'isolate:wilderness' if args.wilderness else
                'market_trade' if args.market_trade else 'isolate:local_market' if args.local_market
@@ -420,7 +425,8 @@ def main():
     production_enabled = args.production or args.production_population or args.native_preview
     lifecycle_enabled = (args.household_lifecycle or args.production_population or args.population_health
                          or args.population_health_trade
-                         or args.population_benefits or args.population_benefits_off or args.native_preview)
+                         or args.population_benefits or args.population_benefits_off
+                         or args.population_starvation_death or args.native_preview)
     lifecycle_enabled = lifecycle_enabled or args.population_immigration or args.chain_immigration_off or args.wilderness
     market_enabled = profile in ('isolate:local_market', 'market_trade', 'native_preview')
     server = SimServer(seed=args.seed, terrain_seed=args.seed, nation_seed=args.seed,
@@ -444,6 +450,42 @@ def main():
                     person.energy_reserve_kcal = 160000.0
                     person.calorie_deficit_kcal = 0.0
                     person.hungry_steps = 0.0
+    population_death_fixture = None
+    population_death_person = None
+    if args.population_starvation_death or args.population_starvation_death_off:
+        candidates = [(tile, person) for tile in server.tiles if not tile.wilderness
+                      for person in tile.agents if person.alive and not person.is_government
+                      and not person.is_corporation and not person.is_trader and not person.is_lord
+                      and not person.is_native_child and person.employer is None
+                      and person.output == Goods.food]
+        if not candidates:
+            raise AssertionError('Starvation fixture needs an unassigned household food producer')
+        tile, person = candidates[0]
+        # Freeze out the one-time opening pantry and local relief so the
+        # seeded hunger state survives until the life-cycle mortality phase.
+        tile.food_economy_version = 2
+        tile.food_initialization = {'mode': 'authored', 'turn': server.turn}
+        for resident in tile.agents:
+            if resident.is_government or resident.is_corporation or resident.is_trader:
+                continue
+            resident.inv_set(Goods.food, 0)
+            resident.inv_set(Goods.prepared_food, 0)
+            if tile.bank is not None:
+                tile.bank.deposits[resident] = 0.0
+        if tile.gov is not None:
+            tile.gov.agent.cash = 0.0
+            tile.gov.agent.inv_set(Goods.food, 0)
+        if tile.charity is not None:
+            tile.charity.agent.cash = 0.0
+            tile.charity.agent.inv_set(Goods.food, 0)
+        tile.granary_stock = 0.0
+        person.cash = 0
+        person.energy_reserve_kcal = 0.0
+        person.calorie_deficit_kcal = 1_000_000.0
+        person.hungry_steps = 100.0
+        population_death_person = person
+        population_death_fixture = dict(region=tile.name, actor_id=person.id,
+                                        lifecycle_enabled=not args.population_starvation_death_off)
     birth_benefits_fixture = None
     if args.population_benefits or args.population_benefits_off:
         birth_benefits_fixture = seed_birth_benefits(
@@ -587,6 +629,7 @@ def main():
                     goods=[dict(name=g.name, value=g.value) for g in Goods],
                     state=state_at(0))
     snapshot['migration_credit_fixture'] = migration_credit_fixture
+    snapshot['population_death_fixture'] = population_death_fixture
     snapshot['chain_immigration_fixture'] = chain_immigration_fixture
     args.output.parent.mkdir(parents=True, exist_ok=True)
     source = args.output.with_suffix('.input.coc')
@@ -845,6 +888,33 @@ def main():
             if row is not None:
                 compare(f'{actor.id}:output', getattr(actor.output, 'name', None), decode(row['output']))
                 compare(f'{actor.id}:primary_livelihood', getattr(actor.primary_livelihood, 'name', None), decode(row['primary_livelihood']))
+    population_death_outcome = None
+    if population_death_person is not None:
+        actor_id = population_death_person.id
+        fixture_region = next(tile for tile in server.tiles if tile.name == population_death_fixture['region'])
+        python_alive = bool(population_death_person.alive)
+        native_actor = fields.get(actor_id)
+        native_alive = bool(decode(native_actor['alive'])) if native_actor is not None else False
+        python_roster = any(actor.id == actor_id for actor in fixture_region.agents)
+        native_roster = actor_id in decode(native_regions[fixture_region.name]['agents'])
+        compare('population_death:alive', python_alive, native_alive)
+        compare('population_death:roster', python_roster, native_roster)
+        expected_death = bool(args.population_starvation_death)
+        compare('population_death:fixture_expectation', expected_death, not python_alive)
+        compare('population_death:native_fixture_expectation', expected_death, not native_alive)
+        population_death_outcome = dict(
+            actor_id=actor_id,
+            region=fixture_region.name,
+            lifecycle_enabled=not args.population_starvation_death_off,
+            expected_death=expected_death,
+            python_alive=python_alive,
+            native_alive=native_alive,
+            python_in_roster=python_roster,
+            native_in_roster=native_roster,
+            python_dead_pop=list(fixture_region.dead_pop),
+            native_dead_pop=decode(native_regions[fixture_region.name]['dead_pop']),
+            python_starved_deaths=list(fixture_region.dead_starved_population),
+            native_starved_deaths=decode(native_regions[fixture_region.name]['dead_starved_population']))
     saved = root['python_rng']['tuple']
     rng_equal = (saved[0], tuple(saved[1]['tuple']), saved[2]) == random.getstate()
     trace = check(str(target) + '.records.jsonl')
@@ -881,6 +951,8 @@ def main():
                   corporate_shift_hours=args.corporate_shift_hours if production_enabled else None,
                   migration_credit_fixture=migration_credit_fixture,
                   migration_outcomes=migration_outcomes,
+                  population_death_fixture=population_death_fixture,
+                  population_death_outcome=population_death_outcome,
                   chain_immigration_fixture=chain_immigration_fixture,
                   birth_benefits_fixture=birth_benefits_fixture,
                   python_immigration_audit=python_immigration_audit,

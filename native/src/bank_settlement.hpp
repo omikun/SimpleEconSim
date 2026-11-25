@@ -28,6 +28,7 @@ public:
     double transfer_deposit(World& world, Row bank, Row from, Row to, double amount,
                             BankPosting posting = {});
     void relocate_member(Row actor, Row source_bank, Row destination_bank);
+    void forget_depositor(World& world, Row object);
     double equity(Row bank) const;
     double loan_rate(Row bank) const;
     double lending_capacity(Row bank, double withdrawal = 0) const;
@@ -42,7 +43,7 @@ public:
                               const std::vector<Row>& heirs, Row region, uint64_t turn);
     double service_public_debt(World& world, Row bank, Row borrower, Row region, uint64_t turn);
 private:
-    struct Deposit { Row account, object, value_cell; uint64_t actor_id; double balance; bool dirty = false; };
+    struct Deposit { Row account, object, value_cell; uint64_t actor_id; double balance; bool dirty = false; bool active = true; };
     struct Loan {
         Row object, borrower, bank;
         double principal, rate, interest_paid, principal_paid;
