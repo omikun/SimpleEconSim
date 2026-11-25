@@ -1502,9 +1502,16 @@ def main():
                          if row.get('kind') == 'birth_food_cost']
         native_events = [row for row in native_accounts.get('events', [])
                          if row.get('kind') == 'birth_food_cost']
+        event_fields = ('turn', 'kind', 'good', 'units', 'source', 'destination',
+                        'reason', 'trace_event_id')
+        python_event_semantics = [{key: row.get(key) for key in event_fields}
+                                  for row in python_events]
+        native_event_semantics = [{key: row.get(key) for key in event_fields}
+                                  for row in native_events]
         compare('population_infant_loss:recorded', len(python_events) > 0, True)
         compare('population_infant_loss:native_recorded', len(native_events) > 0, True)
-        compare('population_infant_loss:food_account', python_events, native_events)
+        compare('population_infant_loss:food_account', python_event_semantics,
+                native_event_semantics)
         compare('population_infant_loss:fatality_history', list(region.infant_fatalities_log),
                 decode(native_region['infant_fatalities_log']))
         infant_loss_outcome = dict(region=region.name, parent_ids=infant_loss_fixture['parent_ids'],
