@@ -408,6 +408,11 @@ final totals; equal population counts alone are not parity.
   turn's interest accrual) to the heir. The comparator explicitly checks bank
   total liabilities and heir loan principal, in addition to heir cash, deposit
   closeout, the full domain projection and RNG.
+- Native now skips route-cargo reclamation when the deceased region has no
+  probate bank, matching Python's early return that retains the estate with
+  its owner. The existing ten-turn wilderness bankless-estate comparison still
+  matches all compared fields and RNG, retaining the deceased actor's $23 cash
+  and five wood units outside the active roster.
 - The isolated wilderness run matches all compared actor fields, domain fields
   and RNG through 32 turns. Latest timing with full comparator instrumentation:
   Python 4.23 s total and native core phases 3.06 s total. This is not the
