@@ -504,6 +504,10 @@ def main():
                                 help='Seed a death whose remaining cash and deposits pass to one heir.')
     native_profile.add_argument('--population-bankless-estate-death', action='store_true',
                                 help='Force a wilderness death and verify its estate remains unclaimed.')
+    native_profile.add_argument('--population-route-cargo-death', action='store_true',
+                                help='Kill a resident with route cargo and verify cargo reclamation.')
+    native_profile.add_argument('--population-route-cargo-off', action='store_true',
+                                help='Keep the seeded resident and route cargo with lifecycle disabled.')
     native_profile.add_argument('--food-spoilage', action='store_true',
                                 help='Run the isolated food-spoilage profile for account parity.')
     native_profile.add_argument('--foraging', action='store_true',
@@ -622,7 +626,7 @@ def main():
                    or args.frontier_claim_foundation or args.frontier_claim_multiple
                    or args.frontier_claim_capacity_race else
                'isolate:wilderness' if args.population_bankless_estate_death else
-               'isolate:household_lifecycle' if args.population_starvation_death or args.population_estate_death or args.population_heir_estate_death else
+               'isolate:household_lifecycle' if args.population_starvation_death or args.population_estate_death or args.population_heir_estate_death or args.population_route_cargo_death else
                'isolate:household_lifecycle' if args.migration_off else
                'isolate:migration' if args.migration or args.migration_cross_bank_arrival or args.migration_planning else
                'isolate:wilderness' if args.wilderness else
@@ -638,6 +642,7 @@ def main():
                          or args.population_benefits or args.population_benefits_off
                          or args.population_infant_loss
                          or args.population_age_boundary
+                         or args.population_route_cargo_death
                          or args.population_starvation_death or args.population_estate_death
                          or args.population_heir_estate_death
                          or args.population_bankless_estate_death
@@ -689,8 +694,18 @@ def main():
     population_death_person = None
     population_estate_fixture = None
     population_wage_claim_fixture = None
+    population_cargo_fixture = None
     population_bankless_estate_fixture = None
-    if (args.population_starvation_death or args.population_starvation_death_off
+    if args.population_route_cargo_death or args.population_route_cargo_off:
+        candidates = [(region, actor) for region in server.tiles if not region.wilderness
+                      and any(not route.dst.wilderness for route in region.routes.values())
+                      for actor in region.agents
+                      if actor.alive and not actor.is_government and not actor.is_corporation
+                      and not actor.is_trader and not actor.is_lord and actor.output == Goods.food]
+        if not candidates:
+            raise AssertionError('Route-cargo death fixture needs a resident in a route region')
+        tile, person = candidates[0]
+    elif (args.population_starvation_death or args.population_starvation_death_off
             or args.population_estate_death or args.population_heir_estate_death):
         candidates = [(tile, person) for tile in server.tiles if not tile.wilderness
                       for person in tile.agents if person.alive and not person.is_government
@@ -774,6 +789,43 @@ def main():
         population_death_person = person
         population_death_fixture = dict(region=tile.name, actor_id=person.id,
                                         lifecycle_enabled=not args.population_starvation_death_off)
+    if args.population_route_cargo_death or args.population_route_cargo_off:
+        from goods import Goods
+        route = next(route for route in tile.routes.values() if not route.dst.wilderness)
+        person.trade_good = Goods.wood
+        person.destination_region = route.dst
+        person.inv_set(Goods.food, 0)
+        person.inv_set(Goods.prepared_food, 0)
+        person.cash = 0.0
+        person.energy_reserve_kcal = 0.0
+        person.calorie_deficit_kcal = 1_000_000.0
+        person.hungry_steps = 100.0
+        tile.food_economy_version = 2
+        tile.food_initialization = {'mode': 'authored', 'turn': server.turn}
+        for resident in tile.agents:
+            if resident.is_government or resident.is_corporation or resident.is_trader:
+                continue
+            resident.inv_set(Goods.food, 0)
+            resident.inv_set(Goods.prepared_food, 0)
+            if tile.bank is not None:
+                tile.bank.deposits[resident] = 0.0
+        if tile.gov is not None:
+            tile.gov.agent.cash = 0.0
+            tile.gov.agent.inv_set(Goods.food, 0)
+        if tile.charity is not None:
+            tile.charity.agent.cash = 0.0
+            tile.charity.agent.inv_set(Goods.food, 0)
+        tile.granary_stock = 0.0
+        person.inventory_export[Goods.wood.value] = 20
+        if route.post(person, Goods.wood, 20, unit_cost=1.0) != 20:
+            raise AssertionError('Could not seed route cargo for dying trader')
+        route.deliver_pending()
+        population_death_person = person
+        population_death_fixture = dict(region=tile.name, actor_id=person.id,
+                                        lifecycle_enabled=not args.population_route_cargo_off)
+        population_cargo_fixture = dict(region=tile.name, route=route.name,
+                                        actor_id=person.id, good=Goods.wood.value,
+                                        units=20)
     birth_benefits_fixture = None
     if args.population_benefits or args.population_benefits_off:
         birth_benefits_fixture = seed_birth_benefits(
@@ -1038,6 +1090,7 @@ def main():
     snapshot['population_infant_loss_fixture'] = infant_loss_fixture
     snapshot['population_age_boundary_fixture'] = age_boundary_fixture
     snapshot['population_wage_claim_fixture'] = population_wage_claim_fixture
+    snapshot['population_cargo_fixture'] = population_cargo_fixture
     snapshot['chain_immigration_fixture'] = chain_immigration_fixture
     args.output.parent.mkdir(parents=True, exist_ok=True)
     source = args.output.with_suffix('.input.coc')
@@ -1468,6 +1521,31 @@ def main():
             python_company_owner=python_owner_id, native_company_owner=native_owner_id,
             python_is_corporation=firm.is_corporation,
             native_is_corporation=native_firm['is_corporation'])
+    population_cargo_outcome = None
+    if population_cargo_fixture is not None:
+        from goods import Goods
+        actor = population_death_person
+        native_actor = fields.get(actor.id)
+        good = population_cargo_fixture['good']
+        python_export = actor.inventory_export[good]
+        route = next(route for tile in server.tiles for route in tile.routes.values()
+                     if route.name == population_cargo_fixture['route'])
+        native_route = next(obj['fields'] for obj in objects
+                            if obj['type'] == 'transporter.Route'
+                            and obj['fields']['name'] == route.name)
+        python_pending = [entry[0].id for entry in route.pending]
+        python_in_transit = [entry[0].id for entry in route.in_transit]
+        native_pending = [entry[0] for entry in decode(native_route['pending'])]
+        native_in_transit = [entry[0] for entry in decode(native_route['in_transit'])]
+        compare('population_cargo:pending_actor_ids', python_pending, native_pending)
+        compare('population_cargo:in_transit_actor_ids', python_in_transit, native_in_transit)
+        population_cargo_outcome = dict(
+            actor_id=actor.id, python_alive=actor.alive,
+            native_alive=native_actor['alive'] if native_actor is not None else False,
+            python_export_after_reclaim=python_export,
+            native_actor_retained=native_actor is not None,
+            python_pending=python_pending, native_pending=native_pending,
+            python_in_transit=python_in_transit, native_in_transit=native_in_transit)
     for tile in server.tiles:
         native_tile = native_regions[tile.name]
         compare(f'{tile.name}:agent_roster', [actor.id for actor in tile.agents],
@@ -1570,7 +1648,8 @@ def main():
         compare('population_death:roster', python_roster, native_roster)
         expected_death = bool(args.population_starvation_death or args.population_estate_death
                               or args.population_heir_estate_death
-                              or args.population_bankless_estate_death)
+                              or args.population_bankless_estate_death
+                              or args.population_route_cargo_death)
         compare('population_death:fixture_expectation', expected_death, not python_alive)
         compare('population_death:native_fixture_expectation', expected_death, not native_alive)
         compare('population_death:death_history', list(fixture_region.dead_pop),
@@ -1580,7 +1659,7 @@ def main():
         population_death_outcome = dict(
             actor_id=actor_id,
             region=fixture_region.name,
-            lifecycle_enabled=not args.population_starvation_death_off,
+            lifecycle_enabled=population_death_fixture['lifecycle_enabled'],
             expected_death=expected_death,
             python_alive=python_alive,
             native_alive=native_alive,
@@ -1758,6 +1837,8 @@ def main():
                   population_estate_outcome=population_estate_outcome,
                   population_wage_claim_fixture=population_wage_claim_fixture,
                   population_wage_claim_outcome=population_wage_claim_outcome,
+                  population_cargo_fixture=population_cargo_fixture,
+                  population_cargo_outcome=population_cargo_outcome,
                   population_bankless_estate_fixture=population_bankless_estate_fixture,
                   population_bankless_estate_outcome=population_bankless_estate_outcome,
                   frontier_claim_fixture=frontier_claim_fixture,

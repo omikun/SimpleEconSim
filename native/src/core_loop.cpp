@@ -148,7 +148,11 @@ CoreLoop::CoreLoop(World& state, bool market_preview) : world(state), random(wor
             assigned[found->second] = true;
         }
     }
-    if (world.regional_trade_enabled || world.local_market_enabled) {
+    // Lifecycle estate settlement must reclaim cargo already on routes even
+    // when no trading gate is active this turn. Construct the route index for
+    // that cleanup, while keeping route advancement/export execution gated.
+    if (world.regional_trade_enabled || world.local_market_enabled
+            || world.household_lifecycle_enabled) {
         try { trade_routes = std::make_unique<TradeRoutes>(world, funds, institutions, order); }
         catch (const std::exception& error) {
             throw std::runtime_error("Native route setup failed: " + std::string(error.what()));
