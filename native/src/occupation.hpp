@@ -7,6 +7,7 @@
 namespace coc {
 class WorkAllocation;
 class MarketSales;
+class Funds;
 class OccupationEntry {
 public:
     explicit OccupationEntry(World& world);
@@ -14,7 +15,7 @@ public:
     void evaluate_firm_contracts(World& world, Row region, uint64_t turn);
     void fund_opening_payroll(World& world, BankSettlement& banks, MarketResults& results,
                               const WorkAllocation& work, const MarketSales& sales,
-                              Row region, uint64_t turn);
+                              Funds& funds, Row region, uint64_t turn, RecordWriter& evidence);
     void enter(const World& world, Row actor, uint64_t turn, RecordWriter& evidence);
     void save(World& world);
     bool entered_primary(Row actor) const { return entered.at(actor); }

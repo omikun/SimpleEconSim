@@ -220,7 +220,8 @@ void CoreLoop::step(RecordWriter& evidence) {
             // Python's opening phase resets its cached random stream before
             // work and demographics use it (including immigration sponsors).
             cache.reset();
-            occupation.fund_opening_payroll(world, banks, market_results, work, market_sales, region, turn);
+            occupation.fund_opening_payroll(world, banks, market_results, work, market_sales,
+                                            funds, region, turn, evidence);
             occupation.evaluate_firm_contracts(world, region, turn);
             if (world.food_spoilage_enabled) crops.spoil_region(world, region, turn);
             if (!settled[region]) {
