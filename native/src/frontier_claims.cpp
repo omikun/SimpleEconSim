@@ -406,6 +406,10 @@ std::vector<FrontierClaimEvent> FrontierClaims::apply(World& world, BankSettleme
             if (government != missing) {
                 Row citizens = world.attribute(government, "citizen_ids");
                 append_set(world, citizens, world.source.add_integer(int64_t(world.actors.ids[actor])));
+                // Birth policy and government resolution use this runtime
+                // index after loading; keep it in sync with citizen_ids when
+                // a homesteader becomes a citizen mid-simulation.
+                world.register_citizen(government, world.actors.ids[actor]);
             }
             const double subscription = std::min(std::max(0.0, world.actors.cash[actor]), 10.0) * .05;
             if (subscription > 0 && world.regions.banks[region] != missing) {
