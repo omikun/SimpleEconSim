@@ -455,6 +455,7 @@ def seed_birth_benefits(regions, turn, benefits_enabled=True):
 
 def seed_chain_immigration(regions, turn):
     """Configure a repeatable sponsor and immigration schedule for gate checks."""
+    from agent import _agentid_counter
     from labor_choice import career_lifecycle_age
     tile = next(tile for tile in regions if not tile.wilderness and tile.gov
                 and any(not actor.is_government and not actor.is_corporation and actor.alive
@@ -471,7 +472,8 @@ def seed_chain_immigration(regions, turn):
     sponsor.inv_set(Goods.food, 20)
     return {'region': tile.name, 'sponsor_id': sponsor.id,
             'interval': tile.gov.immigration_interval,
-            'per_interval': tile.gov.immigration_per_interval}
+            'per_interval': tile.gov.immigration_per_interval,
+            'first_immigrant_id': _agentid_counter[0]}
 
 
 def main():
@@ -918,6 +920,9 @@ def main():
     chain_immigration_fixture = None
     if args.chain_immigration or args.chain_immigration_off:
         chain_immigration_fixture = seed_chain_immigration(server.tiles, server.turn)
+        chain_immigration_fixture['population_total_before'] = sum(
+            sum(1 for actor in tile.agents if actor.alive) + tile.wilderness_pop
+            for tile in server.tiles)
     migration_cross_bank_fixture = None
     if args.migration_cross_bank_arrival:
         from households import rebuild
@@ -1465,6 +1470,77 @@ def main():
         frontier_claim_outcome['population_total_before'] = frontier_claim_fixture['population_total_before']
         frontier_claim_outcome['python_population_after'] = python_population_after
         frontier_claim_outcome['native_population_after'] = native_population_after
+    chain_immigration_outcome = None
+    if chain_immigration_fixture is not None:
+        first_id = chain_immigration_fixture['first_immigrant_id']
+        python_immigrants = sorted(
+            (actor for region in server.tiles for actor in region.agents
+             if actor.id >= first_id and getattr(actor, 'parent', None) is not None
+             and getattr(actor, 'founding_age_offset', 0) > 0), key=lambda actor: actor.id)
+        native_immigrants = sorted(
+            actor_id_value for actor_id_value, row in fields.items()
+            if actor_id_value >= first_id and actor_id(row.get('parent')) is not None
+            and float(decode(extra_field(row, 'founding_age_offset')) or 0) > 0)
+        compare('chain_immigration:actor_ids',
+                [actor.id for actor in python_immigrants], native_immigrants)
+        native_immigrant_set = set(native_immigrants)
+        python_immigrant_by_id = {actor.id: actor for actor in python_immigrants}
+        for immigrant_id in sorted(set(python_immigrant_by_id) & native_immigrant_set):
+            immigrant = python_immigrant_by_id[immigrant_id]
+            row = fields[immigrant_id]
+            compare(f'chain_immigration:{immigrant_id}:parent', immigrant.parent.id,
+                    actor_id(row.get('parent')))
+            for name in ('origin_nation', 'home_currency', 'output', 'primary_livelihood',
+                         'ambition', 'loyalty', 'charisma', 'risk_tolerance',
+                         'productivity', 'fertility', 'religiousness', 'bigotry',
+                         'assigned_plot_id'):
+                python_value = getattr(immigrant, name, None)
+                native_value = decode(extra_field(row, name))
+                compare(f'chain_immigration:{immigrant_id}:{name}', python_value, native_value)
+        region = next(tile for tile in server.tiles
+                      if tile.name == chain_immigration_fixture['region'])
+        native_region = native_regions[region.name]
+        bundle_ref = native_region.get('_institutions', {}).get('ref')
+        native_bundle = objects[bundle_ref]['fields'] if bundle_ref is not None else {}
+        government_ref = native_bundle.get('gov', {}).get('ref')
+        native_government = objects[government_ref]['fields'] if government_ref is not None else {}
+        python_citizens = region.gov.citizen_ids
+        native_citizens = set(decode(native_government.get('citizen_ids', [])))
+        for immigrant_id in [actor.id for actor in python_immigrants]:
+            compare(f'chain_immigration:{immigrant_id}:citizenship',
+                    immigrant_id in python_citizens, immigrant_id in native_citizens)
+        python_population_after = sum(
+            sum(1 for actor in tile.agents if actor.alive) + tile.wilderness_pop
+            for tile in server.tiles)
+        native_population_after = 0
+        for tile in server.tiles:
+            native_tile = native_regions[tile.name]
+            native_population_after += decode(native_tile.get('wilderness_pop', 0))
+            native_population_after += sum(
+                1 for resident_id in decode(native_tile.get('agents', []))
+                if resident_id in fields and decode(fields[resident_id].get('alive')))
+        if args.chain_immigration:
+            expected_population = (chain_immigration_fixture['population_total_before']
+                                   + len(python_immigrants))
+            compare('chain_immigration:python_population_conservation',
+                    expected_population, python_population_after)
+            compare('chain_immigration:native_population_conservation',
+                    expected_population, native_population_after)
+        else:
+            # The gate-off control keeps household_lifecycle enabled, so births
+            # remain legal even though immigration is disabled.
+            compare('chain_immigration:population_control_parity',
+                    python_population_after, native_population_after)
+        chain_immigration_outcome = dict(
+            immigrant_count=len(python_immigrants),
+            immigrant_ids=[actor.id for actor in python_immigrants],
+            native_immigrant_ids=native_immigrants,
+            population_total_before=chain_immigration_fixture['population_total_before'],
+            python_population_after=python_population_after,
+            native_population_after=native_population_after,
+            citizen_ids_match=all((actor.id in python_citizens) ==
+                                  (actor.id in native_citizens)
+                                  for actor in python_immigrants))
     migration_cross_bank_outcome = None
     if migration_cross_bank_fixture is not None:
         actor_id = migration_cross_bank_fixture['actor_id']
@@ -1939,6 +2015,7 @@ def main():
                   frontier_claim_fixture=frontier_claim_fixture,
                   frontier_claim_outcome=frontier_claim_outcome,
                   chain_immigration_fixture=chain_immigration_fixture,
+                  chain_immigration_outcome=chain_immigration_outcome,
                   birth_benefits_fixture=birth_benefits_fixture,
                   population_infant_loss_fixture=infant_loss_fixture,
                   population_infant_loss_outcome=infant_loss_outcome,
