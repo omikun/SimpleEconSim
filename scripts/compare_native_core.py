@@ -208,7 +208,10 @@ def seed_migration_credit_outlook(region, turn):
     firm.output = Goods.furniture
     firm.employees = workers[:3]
     firm.max_employees = 4
-    firm.wage = 1.0
+    # Make the single vacancy cover a household meal as well as meet payroll;
+    # otherwise the fixture forecasts profit but never reaches the funded-job
+    # suppression branch in the migration planner.
+    firm.wage = max(8.0, region.recipes[Goods.food]['price'] * 8.0)
     firm.shift_hours = 8.0
     firm.machinery_level = 1.0
     firm.broken_machinery = 0.0
@@ -226,6 +229,10 @@ def seed_migration_credit_outlook(region, turn):
         worker.is_striking = worker.in_revolt = False
     region.agents.append(firm)
     buyer.cash = 1.0
+    # This household has no current profession, so its vacancy can be taken
+    # without a separate career-mobility departure slot in this isolated test.
+    buyer.output = Goods.none
+    buyer.primary_livelihood = None
     buyer.inv_set(Goods.food, 0)
     buyer.inv_set(Goods.wood, 0)
     sale_buyer = next((actor for actor in region.agents if actor.is_trader), None)
