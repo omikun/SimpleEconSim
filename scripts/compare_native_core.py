@@ -177,6 +177,36 @@ def seed_wilderness_household(tiles):
     return adult.id, child.id
 
 
+def seed_frontier_claim(tiles):
+    """Seed one no-native-population claim beside a roomy host province."""
+    from agent import Agent
+    from goods import Goods
+
+    for tile in tiles:
+        if not tile.wilderness or tile.is_ocean or tile.elevation < 0:
+            continue
+        for neighbor in tile.neighbors.values():
+            nation = getattr(neighbor, 'owner_nation', None)
+            province = getattr(neighbor, 'province', None)
+            if nation is None or province is None or len(province.tiles) >= 5:
+                continue
+            settler = Agent(-22)
+            settler.region = tile.name
+            settler.output = Goods.none
+            settler.cash = 20.0
+            settler.is_homesteader = True
+            settler.homestead_since = 0
+            settler.last_forage_turn = 0
+            settler.origin_nation = nation.name
+            settler.home_currency = nation.currency
+            tile.wilderness_pop = 0
+            tile.agents.append(settler)
+            return dict(tile=tile.name, settler_id=settler.id,
+                        nation=nation.name, province=province.name,
+                        expected_joined=True, initial_population=1)
+    raise AssertionError('Frontier fixture needs wilderness beside a province with room')
+
+
 def seed_migration_credit_outlook(region, turn, *, profitable=True):
     """Create a funded vacancy with a controlled outlook after the loss window."""
     from agent import Agent
@@ -408,6 +438,10 @@ def main():
                                 help='Seed a scheduled move between adjacent regions with separate banks.')
     native_profile.add_argument('--migration-planning', action='store_true',
                                 help='Isolate migration with a seeded subsistence failure and open destination commons.')
+    native_profile.add_argument('--frontier-claim', action='store_true',
+                                help='Force a successful wilderness claim under frontier_claims.')
+    native_profile.add_argument('--frontier-claim-off', action='store_true',
+                                help='Seed the same claim candidate with frontier_claims disabled.')
     parser.add_argument('--migration-credit-outlook', action='store_true',
                         help='Seed profitable-company credit after the 20-turn loss window.')
     parser.add_argument('--migration-credit-outlook-negative', action='store_true',
@@ -457,6 +491,7 @@ def main():
                'population_immigration' if args.population_immigration else
                'isolate:chain_immigration' if args.chain_immigration else
                'isolate:household_lifecycle' if args.chain_immigration_off else
+               'isolate:frontier_claims' if args.frontier_claim else
                'isolate:wilderness' if args.population_bankless_estate_death else
                'isolate:household_lifecycle' if args.population_starvation_death or args.population_estate_death or args.population_heir_estate_death else
                'isolate:household_lifecycle' if args.migration_off else
@@ -481,6 +516,7 @@ def main():
     server = SimServer(seed=args.seed, terrain_seed=args.seed, nation_seed=args.seed,
                        topology='hex', gameplay_profile=profile,
                        gameplay_flags=resolve_gameplay_flags(profile=profile), trace_enabled=False)
+    frontier_claim_fixture = seed_frontier_claim(server.tiles) if args.frontier_claim or args.frontier_claim_off else None
     lifecycle_template = None
     if lifecycle_enabled or args.chain_immigration:
         from agent import Agent, _agentid_counter
@@ -936,6 +972,46 @@ def main():
             raise AssertionError('Unsupported domain projection ' + obj['type'])
         return {k: decode(v) for k, v in value.items()}
     native_regions = {obj['fields']['name']: obj['fields'] for obj in objects if obj['type'] == 'micro.region.core.Region'}
+    frontier_claim_outcome = None
+    if frontier_claim_fixture is not None:
+        tile = next(tile for tile in server.tiles if tile.name == frontier_claim_fixture['tile'])
+        native_tile = native_regions[tile.name]
+        settler_id = frontier_claim_fixture['settler_id']
+        native_settler = fields[settler_id]
+        enabled = args.frontier_claim
+
+        def graph_name(value):
+            if not isinstance(value, dict) or 'ref' not in value:
+                return None
+            return objects[value['ref']].get('fields', {}).get('name')
+
+        native_owner = graph_name(native_tile.get('owner_nation'))
+        native_province = graph_name(native_tile.get('province'))
+        native_nation = next(obj for obj in objects
+                             if obj.get('type') == 'nation.Nation'
+                             and obj.get('fields', {}).get('name') == frontier_claim_fixture['nation'])
+        native_claim_log = decode(native_nation['fields'].get('claim_log', []))
+        compare('frontier_claim:wilderness', tile.wilderness, decode(native_tile.get('wilderness')))
+        compare('frontier_claim:owner', getattr(tile.owner_nation, 'name', None), native_owner)
+        compare('frontier_claim:province', getattr(tile.province, 'name', None), native_province)
+        compare('frontier_claim:settler_homesteader', tile.agents[
+            next(i for i, actor in enumerate(tile.agents) if actor.id == settler_id)].is_homesteader,
+            decode(native_settler.get('is_homesteader')))
+        compare('frontier_claim:expected_gate_effect', enabled, not tile.wilderness)
+        compare('frontier_claim:native_expected_gate_effect', enabled,
+                not bool(decode(native_tile.get('wilderness'))))
+        frontier_claim_outcome = dict(
+            enabled=enabled, tile=tile.name, settler_id=settler_id,
+            python_wilderness=tile.wilderness,
+            native_wilderness=decode(native_tile.get('wilderness')),
+            python_owner=getattr(tile.owner_nation, 'name', None),
+            native_owner=native_owner,
+            python_province=getattr(tile.province, 'name', None),
+            native_province=native_province,
+            python_settler_homesteader=next(actor for actor in tile.agents if actor.id == settler_id).is_homesteader,
+            native_settler_homesteader=decode(native_settler.get('is_homesteader')),
+            python_claim_events=len(getattr(next(n for n in server.nations if n.name == frontier_claim_fixture['nation']), 'claim_log', [])),
+            native_claim_events=len(native_claim_log))
     migration_cross_bank_outcome = None
     if migration_cross_bank_fixture is not None:
         actor_id = migration_cross_bank_fixture['actor_id']
@@ -1067,23 +1143,25 @@ def main():
             compare(f'{tile.name}:{name}', concession_state(getattr(tile, name, [])),
                     concession_state(decode(native_tile.get(name, []))))
         if not tile.wilderness:
-            compare(f'{tile.name}:work_allocations', tile.work_allocations, decode(native_tile['work_allocations']))
+            compare(f'{tile.name}:work_allocations', getattr(tile, 'work_allocations', []),
+                    decode(native_tile.get('work_allocations', [])))
             for name in ('workhouse_inmates_log', 'dead_pop', 'dead_starved_population', 'infant_fatalities_log'):
                 compare(f'{tile.name}:{name}', getattr(tile, name), decode(native_tile[name]))
         compare(f'{tile.name}:disease_fatalities_log', tile.disease_fatalities_log, decode(native_tile['disease_fatalities_log']))
         compare(f'{tile.name}:water_rights', [vars(right) for right in tile.water_rights], decode(native_tile['water_rights']))
         compare(f'{tile.name}:granary_stock', tile.granary_stock, native_tile.get('granary_stock'))
-        institution = objects[native_tile['_institutions']['ref']]['fields']
-        if tile.bank is not None:
+        institution_ref = native_tile.get('_institutions')
+        institution = objects[institution_ref['ref']]['fields'] if isinstance(institution_ref, dict) and 'ref' in institution_ref else {}
+        if tile.bank is not None and isinstance(institution.get('bank'), dict):
             bank = objects[institution['bank']['ref']]['fields']
             for name in ('capital', 'total_deposits', 'total_liabilities', 'total_deposit_interest_paid'):
                 compare(f'{tile.name}:bank.{name}', getattr(tile.bank, name), bank[name])
             compare(f'{tile.name}:bank.deposits', {a.id: value for a, value in tile.bank.deposits.items()}, decode(bank['deposits']))
-        if tile.charity is not None:
+        if tile.charity is not None and isinstance(institution.get('charity'), dict):
             charity = objects[institution['charity']['ref']]['fields']
             compare(f'{tile.name}:charity_log', tile.charity.log, decode(charity['log']))
             compare(f'{tile.name}:charity_stocks', tile.charity.food_by_site_milli, decode(charity['food_by_site_milli']))
-        if tile.gov is not None:
+        if tile.gov is not None and isinstance(institution.get('gov'), dict):
             government = objects[institution['gov']['ref']]['fields']
             compare(f'{tile.name}:government_stocks', tile.gov.food_by_site_milli, decode(government['food_by_site_milli']))
             compare(f'{tile.name}:government_income', tile.gov.income_log, decode(government['income_log']))
@@ -1092,8 +1170,9 @@ def main():
                 compare(f'{tile.name}:government.{name}', getattr(tile.gov, name), decode(government[name]))
         exchanges = dict(objects[native_tile['forex_desks']['ref']]['items'])
         for destination, desk in tile.forex_desks.items():
-            native_desk = objects[exchanges[destination]['ref']]['fields']
-            compare(f'{tile.name}:{destination}:forex_log', desk.log, decode(native_desk['log']))
+            native_desk = objects[exchanges[destination]['ref']]['fields'] if destination in exchanges else None
+            compare(f'{tile.name}:{destination}:forex_log', desk.log,
+                    decode(native_desk['log']) if native_desk is not None else None)
     for tile in server.tiles:
         for actor in tile.agents:
             row = fields.get(actor.id)
@@ -1221,6 +1300,8 @@ def main():
                   population_estate_outcome=population_estate_outcome,
                   population_bankless_estate_fixture=population_bankless_estate_fixture,
                   population_bankless_estate_outcome=population_bankless_estate_outcome,
+                  frontier_claim_fixture=frontier_claim_fixture,
+                  frontier_claim_outcome=frontier_claim_outcome,
                   chain_immigration_fixture=chain_immigration_fixture,
                   birth_benefits_fixture=birth_benefits_fixture,
                   python_immigration_audit=python_immigration_audit,

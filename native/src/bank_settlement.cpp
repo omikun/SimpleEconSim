@@ -393,6 +393,10 @@ double BankSettlement::equity(Row row) const {
     const auto& bank = banks.at(row);
     return bank.capital + bank.total_deposits - bank.liabilities;
 }
+void BankSettlement::subscribe_capital(Row row, double amount) {
+    if (row == missing || amount <= 0) return;
+    banks.at(row).capital += amount;
+}
 double BankSettlement::loan_rate(Row row) const {
     return banks.at(row).loan_rate;
 }
