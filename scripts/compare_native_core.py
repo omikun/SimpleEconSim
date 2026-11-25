@@ -177,9 +177,10 @@ def seed_wilderness_household(tiles):
     return adult.id, child.id
 
 
-def seed_frontier_claim(tiles, *, repelled=False):
+def seed_frontier_claim(tiles, *, repelled=False, displacement=False):
     """Seed a successful claim or force the customary-defense branch."""
     from agent import Agent
+    from agent import _agentid_counter
     from goods import Goods
 
     for tile in tiles:
@@ -199,11 +200,12 @@ def seed_frontier_claim(tiles, *, repelled=False):
             settler.last_forage_turn = 0
             settler.origin_nation = nation.name
             settler.home_currency = nation.currency
-            tile.wilderness_pop = 2 if repelled else 0
+            tile.wilderness_pop = 2 if repelled else 6 if displacement else 0
             tile.agents.append(settler)
-            if repelled:
-                settler.military_xp = 0.0
-                for _ in range(2):
+            if repelled or displacement:
+                settler.military_xp = 0.0 if repelled else 0.5
+                extra_homesteaders = 2 if repelled else 6
+                for _ in range(extra_homesteaders):
                     native = Agent(-22)
                     native.region = tile.name
                     native.output = Goods.none
@@ -212,13 +214,22 @@ def seed_frontier_claim(tiles, *, repelled=False):
                     native.last_forage_turn = 0
                     native.origin_nation = nation.name
                     native.home_currency = nation.currency
-                    native.military_xp = 0.0
+                    native.military_xp = 0.0 if repelled else 0.5
                     tile.agents.append(native)
+            wilderness_neighbors = [neighbor for neighbor in tile.neighbors.values()
+                                    if neighbor.wilderness and not neighbor.is_ocean
+                                    and neighbor.elevation >= 0]
+            displaced_start_id = _agentid_counter[0]
+            displaced_count = max(1, tile.wilderness_pop // 2) if displacement else 0
             return dict(tile=tile.name, settler_id=settler.id,
                         homesteader_ids=[actor.id for actor in tile.agents if actor.is_homesteader],
                         nation=nation.name, province=province.name,
-                        expected_claim=not repelled, initial_population=1 + 2 * repelled,
-                        native_population=tile.wilderness_pop)
+                        expected_claim=not repelled, initial_population=(1 + 2 * repelled + 6 * displacement),
+                        native_population=tile.wilderness_pop,
+                        displaced_start_id=displaced_start_id, displaced_count=displaced_count,
+                        wilderness_neighbors=[dict(name=neighbor.name,
+                                                   population=neighbor.wilderness_pop)
+                                              for neighbor in wilderness_neighbors])
     raise AssertionError('Frontier fixture needs wilderness beside a province with room')
 
 
@@ -459,6 +470,10 @@ def main():
                                 help='Force a claim attempt repelled by customary inhabitants.')
     native_profile.add_argument('--frontier-claim-repelled-off', action='store_true',
                                 help='Seed the same defended claim while frontier_claims is disabled.')
+    native_profile.add_argument('--frontier-claim-displacement', action='store_true',
+                                help='Force a successful claim with native displacement and refugees.')
+    native_profile.add_argument('--frontier-claim-displacement-off', action='store_true',
+                                help='Seed the same population while frontier_claims is disabled.')
     native_profile.add_argument('--frontier-claim-off', action='store_true',
                                 help='Seed the same claim candidate with frontier_claims disabled.')
     parser.add_argument('--migration-credit-outlook', action='store_true',
@@ -510,7 +525,8 @@ def main():
                'population_immigration' if args.population_immigration else
                'isolate:chain_immigration' if args.chain_immigration else
                'isolate:household_lifecycle' if args.chain_immigration_off else
-               'isolate:frontier_claims' if args.frontier_claim or args.frontier_claim_repelled else
+               'isolate:frontier_claims' if args.frontier_claim or args.frontier_claim_repelled
+                   or args.frontier_claim_displacement else
                'isolate:wilderness' if args.population_bankless_estate_death else
                'isolate:household_lifecycle' if args.population_starvation_death or args.population_estate_death or args.population_heir_estate_death else
                'isolate:household_lifecycle' if args.migration_off else
@@ -536,11 +552,14 @@ def main():
                        topology='hex', gameplay_profile=profile,
                        gameplay_flags=resolve_gameplay_flags(profile=profile), trace_enabled=False)
     repelled_claim_fixture = args.frontier_claim_repelled or args.frontier_claim_repelled_off
-    frontier_claim_fixture = (seed_frontier_claim(server.tiles, repelled=repelled_claim_fixture)
-                              if args.frontier_claim or repelled_claim_fixture or args.frontier_claim_off
+    displacement_claim_fixture = args.frontier_claim_displacement or args.frontier_claim_displacement_off
+    frontier_claim_fixture = (seed_frontier_claim(server.tiles, repelled=repelled_claim_fixture,
+                                                   displacement=displacement_claim_fixture)
+                              if args.frontier_claim or repelled_claim_fixture or displacement_claim_fixture
+                              or args.frontier_claim_off
                               else None)
     lifecycle_template = None
-    if lifecycle_enabled or args.chain_immigration:
+    if lifecycle_enabled or args.chain_immigration or args.frontier_claim_displacement:
         from agent import Agent, _agentid_counter
         counter = _agentid_counter[0]
         lifecycle_template = Agent(0)
@@ -1000,7 +1019,7 @@ def main():
         native_tile = native_regions[tile.name]
         settler_id = frontier_claim_fixture['settler_id']
         native_settler = fields[settler_id]
-        enabled = args.frontier_claim or args.frontier_claim_repelled
+        enabled = args.frontier_claim or args.frontier_claim_repelled or args.frontier_claim_displacement
         expected_claim = bool(frontier_claim_fixture['expected_claim']) if enabled else False
 
         def graph_name(value):
@@ -1039,6 +1058,35 @@ def main():
                                    for key in ('mem_casualties', 'mem_promises')}
                 compare(f'frontier_claim:{actor_id}:defense_memories',
                         python_memories, native_memories)
+        if args.frontier_claim_displacement:
+            start_id = frontier_claim_fixture['displaced_start_id']
+            count = frontier_claim_fixture['displaced_count'] if enabled else 0
+            expected_ids = list(range(start_id, start_id + count))
+            python_ids = sorted(actor.id for actor in tile.agents
+                                if start_id <= actor.id < start_id + frontier_claim_fixture['displaced_count'])
+            native_roster = decode(native_tile.get('agents', []))
+            native_ids = sorted(actor_id for actor_id in native_roster
+                                if start_id <= actor_id < start_id + frontier_claim_fixture['displaced_count'])
+            compare('frontier_claim:displaced_actor_ids', expected_ids, python_ids)
+            compare('frontier_claim:native_displaced_actor_ids', python_ids, native_ids)
+            for actor_id in expected_ids:
+                person = next(actor for actor in tile.agents if actor.id == actor_id)
+                native_person = fields[actor_id]
+                compare(f'frontier_claim:{actor_id}:displaced_class',
+                        person.social_class, decode(native_person.get('social_class')))
+                compare(f'frontier_claim:{actor_id}:displaced_region',
+                        person.region, decode(native_person.get('region')))
+            wilderness_populations = []
+            for adjacent in frontier_claim_fixture['wilderness_neighbors']:
+                neighbor = next(region for region in server.tiles if region.name == adjacent['name'])
+                native_neighbor = native_regions[neighbor.name]
+                compare(f'frontier_claim:{neighbor.name}:refugee_population',
+                        neighbor.wilderness_pop, decode(native_neighbor.get('wilderness_pop')))
+                wilderness_populations.append(dict(region=neighbor.name,
+                                                   python=neighbor.wilderness_pop,
+                                                   native=decode(native_neighbor.get('wilderness_pop'))))
+            frontier_claim_fixture['displaced_ids'] = python_ids
+            frontier_claim_fixture['refugee_populations'] = wilderness_populations
         frontier_claim_outcome = dict(
             enabled=enabled, tile=tile.name, settler_id=settler_id,
             python_wilderness=tile.wilderness,

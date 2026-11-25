@@ -620,7 +620,7 @@ void CoreLoop::step(RecordWriter& evidence) {
     bool topology_changed = false;
     if (world.frontier_claims_enabled) {
         FrontierClaims claims;
-        const auto claim_events = claims.apply(world, banks, turn);
+        const auto claim_events = claims.apply(world, banks, reproduction, order, turn);
         for (const auto& event : claim_events) {
             evidence << "{\"turn\":" << turn << ",\"kind\":\""
                      << (event.repelled ? "frontier_claim_repelled" : "frontier_claim")
@@ -648,6 +648,7 @@ void CoreLoop::step(RecordWriter& evidence) {
     closeout.advance_world(world, turn);
     if (meal_market_preview) market_sales.refresh(world, turn);
     actor_trace.save(world, banks, nutrition, work, turn, evidence);
+    if (world.actor_roster_dirty) sync_actor_changes();
     // Refresh next-turn opening caches from the post-settlement prices. This
     // matches a rebuilt engine's constructor at the saved boundary while
     // keeping the engine alive.

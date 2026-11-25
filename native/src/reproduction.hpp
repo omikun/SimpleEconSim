@@ -15,6 +15,7 @@ public:
     Row attempt(Row region, Row parent, Row parent_row, uint64_t turn,
                 double cost_of_living, size_t next_agents_count, CoreHistories& histories);
     size_t spawn_immigrants(Row region, uint64_t turn, ActorOrder& order, RecordWriter& evidence);
+    Row create_displaced_resident(Row region, Row nation, uint64_t turn, ActorOrder& order);
 private:
     World& world;
     Random& random;

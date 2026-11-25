@@ -588,12 +588,23 @@ void World::index() {
     for (Row region = 0; region < regions.objects.size(); ++region) {
         Row neighbors = attribute(regions.objects[region], "neighbors");
         if (neighbors != missing && !source.is_null(neighbors)) {
-            Row entries = source.field(resolve(neighbors), "items");
-            for (uint32_t i = 0; i < source.nodes[entries].count; ++i) {
-                Row neighbor = resolve(source.child(source.child(entries, i), 1));
-                auto found = region_rows_by_object.at(neighbor);
-                require(found != missing, "Neighbor tile is outside imported regions");
-                regions.neighbor_regions.push_back(found);
+            Row keys = source.field(resolve(neighbors), "insertion_keys");
+            if (keys != missing) {
+                for (uint32_t i = 0; i < source.nodes[keys].count; ++i) {
+                    const auto name = source.string(source.child(keys, i));
+                    Row neighbor = dictionary_find(neighbors, name);
+                    auto found = region_rows_by_object.at(resolve(neighbor));
+                    require(found != missing, "Neighbor tile is outside imported regions");
+                    regions.neighbor_regions.push_back(found);
+                }
+            } else {
+                Row entries = source.field(resolve(neighbors), "items");
+                for (uint32_t i = 0; i < source.nodes[entries].count; ++i) {
+                    Row neighbor = resolve(source.child(source.child(entries, i), 1));
+                    auto found = region_rows_by_object.at(neighbor);
+                    require(found != missing, "Neighbor tile is outside imported regions");
+                    regions.neighbor_regions.push_back(found);
+                }
             }
         }
         regions.neighbor_offsets.push_back(regions.neighbor_regions.size());

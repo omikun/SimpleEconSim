@@ -1,6 +1,7 @@
 #pragma once
 #include "world.hpp"
 #include "bank_settlement.hpp"
+#include "reproduction.hpp"
 #include <cstdint>
 #include <string>
 #include <vector>
@@ -15,7 +16,8 @@ struct FrontierClaimEvent {
 
 class FrontierClaims {
 public:
-    std::vector<FrontierClaimEvent> apply(World& world, BankSettlement& banks, uint64_t turn);
+    std::vector<FrontierClaimEvent> apply(World& world, BankSettlement& banks,
+                                          Reproduction& reproduction, ActorOrder& order, uint64_t turn);
 private:
     static void append(World& world, Row list, Row value);
     static void connect_desks(World& world, Row region, Row neighbor, uint64_t turn);

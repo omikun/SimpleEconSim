@@ -250,7 +250,9 @@ void initialize_identity_factions(World& world, Row tile) {
 }
 }
 
-std::vector<FrontierClaimEvent> FrontierClaims::apply(World& world, BankSettlement& banks, uint64_t turn) {
+std::vector<FrontierClaimEvent> FrontierClaims::apply(World& world, BankSettlement& banks,
+                                                       Reproduction& reproduction, ActorOrder& order,
+                                                       uint64_t turn) {
     std::vector<FrontierClaimEvent> events;
     if (!world.frontier_claims_enabled) return events;
     for (Row region = 0; region < world.regions.objects.size(); ++region) {
@@ -319,7 +321,6 @@ std::vector<FrontierClaimEvent> FrontierClaims::apply(World& world, BankSettleme
             events.push_back(std::move(result));
             continue;
         }
-        if (native_population > 0) continue; // Displacement/refugees are the next isolated sub-slice.
         Row host = missing;
         size_t host_size = std::numeric_limits<size_t>::max();
         for (uint32_t i = world.regions.neighbor_offsets[region];
@@ -348,6 +349,36 @@ std::vector<FrontierClaimEvent> FrontierClaims::apply(World& world, BankSettleme
         world.set_attribute(tile, "is_national_capital", world.source.add_boolean(false));
         world.set_attribute(tile, "is_provincial_capital", world.source.add_boolean(host_size == 0));
         world.set_attribute(tile, "display_name", world.attribute(tile, "city_name"));
+        uint64_t displaced_count = 0;
+        uint64_t refugee_count = 0;
+        if (native_population > 0) {
+            displaced_count = std::max<uint64_t>(1, native_population / 2);
+            refugee_count = native_population - displaced_count;
+            std::vector<Row> wilderness_neighbors;
+            for (uint32_t i = world.regions.neighbor_offsets[region];
+                 i < world.regions.neighbor_offsets[region + 1]; ++i) {
+                const Row neighbor = world.regions.neighbor_regions[i];
+                if (!world.regions.wilderness[neighbor] || world.regions.ocean[neighbor]
+                        || world.regions.elevation[neighbor] < 0) continue;
+                wilderness_neighbors.push_back(neighbor);
+            }
+            if (wilderness_neighbors.empty()) {
+                displaced_count += refugee_count;
+                refugee_count = 0;
+            } else if (refugee_count > 0) {
+                const uint64_t per_tile = refugee_count / wilderness_neighbors.size();
+                const uint64_t remainder = refugee_count % wilderness_neighbors.size();
+                for (size_t i = 0; i < wilderness_neighbors.size(); ++i) {
+                    const Row neighbor = wilderness_neighbors[i];
+                    const uint64_t added = per_tile + (i < remainder ? 1 : 0);
+                    world.regions.wilderness_population[neighbor] += double(added);
+                    world.set_attribute(world.regions.objects[neighbor], "wilderness_pop",
+                        world.source.add_integer(int64_t(world.regions.wilderness_population[neighbor])));
+                }
+            }
+            for (uint64_t i = 0; i < displaced_count; ++i)
+                reproduction.create_displaced_resident(region, target_nation, turn, order);
+        }
         for (Row i = start; i < stop; ++i) {
             const Row actor = world.regions.actor_roster[i];
             Row person = world.actors.objects[actor];
@@ -385,11 +416,11 @@ std::vector<FrontierClaimEvent> FrontierClaims::apply(World& world, BankSettleme
         const Row government_agent = world.resolve(world.field(government, "agent"));
         const Row charity = world.resolve(world.field(institution, "charity"));
         const Row charity_agent = world.resolve(world.field(charity, "agent"));
+        result.joined = true;
         Row claim_event = make_event(world, result, turn, share);
         world.dictionary_put(claim_event, "currency", world.source.add_text(currency));
         world.dictionary_put(claim_event, "province", world.source.add_text(province_name));
         append(world, claim_log, claim_event);
-        result.joined = true;
         for (uint32_t i = world.regions.neighbor_offsets[region];
              i < world.regions.neighbor_offsets[region + 1]; ++i) {
             Row neighbor = world.regions.neighbor_regions[i];
