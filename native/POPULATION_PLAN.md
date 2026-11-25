@@ -535,6 +535,8 @@ final totals; equal population counts alone are not parity.
   welfare, succession and resident roster synchronization.
 - Births, deaths and estate settlement remain an atomic lifecycle transition;
   newborns enter native actor columns before later same-turn phases.
+- Opening payroll funding and layoffs run before the firm contract ratchet,
+  matching Python's `borrow_or_layoff` before `evaluate_firm_contracts` order.
 - Immigration and benefits remain at their existing Python-equivalent points
   and must register new actors before later phases read actor columns.
 
