@@ -455,7 +455,8 @@ def seed_birth_benefits(regions, turn, benefits_enabled=True):
             'first_newborn_id': _agentid_counter[0]}
 
 
-def seed_chain_immigration(regions, turn, *, interval=1, per_interval=2):
+def seed_chain_immigration(regions, turn, *, interval=1, per_interval=2,
+                           single_sponsor=False):
     """Configure a repeatable sponsor and immigration schedule for gate checks."""
     from agent import _agentid_counter
     from labor_choice import career_lifecycle_age
@@ -469,6 +470,11 @@ def seed_chain_immigration(regions, turn, *, interval=1, per_interval=2):
     sponsor = next(actor for actor in tile.agents if not actor.is_government
                    and not actor.is_corporation and actor.alive and actor.cash > 40
                    and career_lifecycle_age(actor, turn) > 20)
+    if single_sponsor:
+        for actor in tile.agents:
+            if actor is sponsor or actor.is_government or actor.is_corporation or actor.is_trader:
+                continue
+            actor.cash = 0.0
     sponsor.cash = max(100, sponsor.cash)
     from goods import Goods
     sponsor.inv_set(Goods.food, 20)
@@ -596,6 +602,8 @@ def main():
                         help='Configured turns between chain-immigration arrivals.')
     parser.add_argument('--chain-immigration-per-interval', type=int, default=2,
                         help='Configured arrivals per chain-immigration interval.')
+    parser.add_argument('--chain-immigration-single-sponsor', action='store_true',
+                        help='Make one resident the only eligible immigration sponsor.')
     native_profile.add_argument('--wilderness', action='store_true',
                                 help='Run unclaimed regions with foraging, household food, and lifecycle.')
     native_profile.add_argument('--native-preview', action='store_true',
@@ -610,6 +618,7 @@ def main():
     if args.chain_immigration_interval < 1 or args.chain_immigration_per_interval < 1:
         parser.error('chain immigration interval and arrival count must be positive')
     if (args.chain_immigration_interval != 1 or args.chain_immigration_per_interval != 2
+            or args.chain_immigration_single_sponsor
             ) and not (args.chain_immigration or args.chain_immigration_off):
         parser.error('chain immigration schedule options require a chain-immigration fixture')
     if (args.migration_credit_outlook or args.migration_credit_outlook_negative) and not args.migration_planning:
@@ -946,7 +955,8 @@ def main():
         chain_immigration_fixture = seed_chain_immigration(
             server.tiles, server.turn,
             interval=args.chain_immigration_interval,
-            per_interval=args.chain_immigration_per_interval)
+            per_interval=args.chain_immigration_per_interval,
+            single_sponsor=args.chain_immigration_single_sponsor)
         chain_immigration_fixture['population_total_before'] = sum(
             sum(1 for actor in tile.agents if actor.alive) + tile.wilderness_pop
             for tile in server.tiles)
@@ -1643,6 +1653,11 @@ def main():
                 python_value = getattr(immigrant, name, None)
                 native_value = decode(extra_field(row, name))
                 compare(f'chain_immigration:{immigrant_id}:{name}', python_value, native_value)
+        if args.chain_immigration_single_sponsor and args.chain_immigration:
+            parents = [python_immigrant_by_id[immigrant_id].parent.id
+                       for immigrant_id in sorted(python_immigrant_by_id)]
+            compare('chain_immigration:single_sponsor_with_replacement',
+                    [chain_immigration_fixture['sponsor_id']] * len(parents), parents)
         region = next(tile for tile in server.tiles
                       if tile.name == chain_immigration_fixture['region'])
         native_region = native_regions[region.name]
@@ -1688,7 +1703,9 @@ def main():
                                   (actor.id in native_citizens)
                                   for actor in python_immigrants),
             configured_interval=chain_immigration_fixture['interval'],
-            configured_per_interval=chain_immigration_fixture['per_interval'])
+            configured_per_interval=chain_immigration_fixture['per_interval'],
+            immigrant_parent_ids=[python_immigrant_by_id[i].parent.id
+                                  for i in sorted(python_immigrant_by_id)])
     migration_cross_bank_outcome = None
     if migration_cross_bank_fixture is not None:
         actor_id = migration_cross_bank_fixture['actor_id']
