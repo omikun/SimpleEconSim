@@ -1253,6 +1253,22 @@ def main():
     started = time.perf_counter()
     python_shuffle_audit = []
     python_immigration_audit = []
+    python_immigrants_created = []
+    immigration_methods = []
+    if chain_immigration_fixture is not None:
+        for tile in server.tiles:
+            government = tile.gov
+            if government is None or any(row[0] is government for row in immigration_methods):
+                continue
+            original_spawn = government.spawn_immigrants
+
+            def capture_immigrants(turn, agents, _spawn=original_spawn):
+                immigrants = _spawn(turn, agents)
+                python_immigrants_created.extend(immigrants)
+                return immigrants
+
+            government.spawn_immigrants = capture_immigrants
+            immigration_methods.append((government, original_spawn))
     if args.rng_audit:
         original_shuffle = random.shuffle
         original_choice = random.choice
@@ -1296,6 +1312,8 @@ def main():
         for _ in range(args.turns):
             server.step()
     finally:
+        for government, original_spawn in immigration_methods:
+            government.spawn_immigrants = original_spawn
         if args.rng_audit:
             random.shuffle = original_shuffle
             random.choice = original_choice
@@ -1699,7 +1717,7 @@ def main():
     if chain_immigration_fixture is not None:
         first_id = chain_immigration_fixture['first_immigrant_id']
         python_immigrants = sorted(
-            (actor for region in server.tiles for actor in region.agents
+            (actor for actor in python_immigrants_created
              if actor.id >= first_id and getattr(actor, 'parent', None) is not None
              and getattr(actor, 'founding_age_offset', 0) > 0), key=lambda actor: actor.id)
         native_immigrants = sorted(
