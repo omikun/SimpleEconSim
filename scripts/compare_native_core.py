@@ -546,6 +546,11 @@ def main():
             raise AssertionError('Could not find an adjacent same-currency cross-bank region pair')
         source, destination = bank_pair
         rebuild(source, server.turn)
+        # Keep a same-turn charity donation from obscuring the migration
+        # cash/deposit transfer under test.
+        for region in (source, destination):
+            if region.charity is not None:
+                region.charity.wealth_donation_threshold = 1e20
         family = next((row for row in source.households.values()
                        if row['members'] and row['buyer_id']
                        and working_adult(next((a for a in source.agents if a.id == row['buyer_id']), None), server.turn)), None)
@@ -565,7 +570,8 @@ def main():
         migration_cross_bank_fixture = dict(source=source.name, destination=destination.name,
             actor_id=person.id, amount=40.0, source_bank_total_at_start=source.bank.total_deposits,
             destination_bank_total_at_start=destination.bank.total_deposits,
-            same_currency=source.home_currency == destination.home_currency)
+            same_currency=source.home_currency == destination.home_currency,
+            charity_threshold=1e20)
     migration_off_fixture = None
     if args.migration or args.migration_off:
         from households import rebuild
