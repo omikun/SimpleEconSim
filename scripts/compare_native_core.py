@@ -520,6 +520,8 @@ def main():
                                 help='Run household lifecycle with baby bonuses and parental leave enabled.')
     native_profile.add_argument('--population-benefits-off', action='store_true',
                                 help='Force a birth while keeping the birth-benefit gate disabled.')
+    native_profile.add_argument('--population-infant-loss', action='store_true',
+                                help='Force an infant loss from contaminated water under household_lifecycle.')
     native_profile.add_argument('--population-immigration', action='store_true',
                                 help='Run household lifecycle with chain immigration enabled.')
     native_profile.add_argument('--chain-immigration', action='store_true',
@@ -608,6 +610,7 @@ def main():
                'population_health' if args.population_health else
                'population_benefits' if args.population_benefits else
                'isolate:household_lifecycle' if args.population_benefits_off else
+               'isolate:household_lifecycle' if args.population_infant_loss else
                'population_immigration' if args.population_immigration else
                'isolate:chain_immigration' if args.chain_immigration else
                'isolate:household_lifecycle' if args.chain_immigration_off else
@@ -630,6 +633,7 @@ def main():
     lifecycle_enabled = (args.household_lifecycle or args.production_population or args.population_health
                          or args.population_health_trade
                          or args.population_benefits or args.population_benefits_off
+                         or args.population_infant_loss
                          or args.population_starvation_death or args.population_estate_death
                          or args.population_heir_estate_death
                          or args.population_bankless_estate_death
@@ -734,6 +738,33 @@ def main():
     if args.population_benefits or args.population_benefits_off:
         birth_benefits_fixture = seed_birth_benefits(
             server.tiles, server.turn, benefits_enabled=args.population_benefits)
+    infant_loss_fixture = None
+    if args.population_infant_loss:
+        from labor_choice import career_lifecycle_age
+        region = next(tile for tile in server.tiles if not tile.wilderness and tile.gov)
+        adults = [actor for actor in region.agents if actor.alive and not actor.is_government
+                  and not actor.is_corporation and not actor.is_trader
+                  and not actor.is_native_child and career_lifecycle_age(actor, server.turn) >= 18]
+        if not adults:
+            raise AssertionError('Infant-loss fixture needs a resident adult')
+        for tile in server.tiles:
+            for actor in tile.agents:
+                if actor.alive and not actor.is_government and not actor.is_corporation \
+                        and not actor.is_trader and not actor.is_native_child:
+                    actor.last_reproduction = server.turn
+        for parent in adults:
+            parent.last_reproduction = server.turn - 10
+            parent.inv_set(Goods.food, 20)
+            parent.energy_reserve_kcal = 160000.0
+            parent.calorie_deficit_kcal = 0.0
+        region.pollution_water = 1000.0
+        region.buildings = [building for building in region.buildings
+                            if getattr(building, 'name', '') != 'trunk_sewer']
+        from government import find_government_for_agent
+        government = find_government_for_agent(adults[0]) or region.gov
+        government.fertility_multiplier = 1000.0
+        infant_loss_fixture = dict(region=region.name, parent_ids=[actor.id for actor in adults],
+                                   pollution_water=region.pollution_water)
     chain_immigration_fixture = None
     if args.chain_immigration or args.chain_immigration_off:
         chain_immigration_fixture = seed_chain_immigration(server.tiles, server.turn)
@@ -942,6 +973,7 @@ def main():
                     state=state_at(0))
     snapshot['migration_credit_fixture'] = migration_credit_fixture
     snapshot['population_death_fixture'] = population_death_fixture
+    snapshot['population_infant_loss_fixture'] = infant_loss_fixture
     snapshot['chain_immigration_fixture'] = chain_immigration_fixture
     args.output.parent.mkdir(parents=True, exist_ok=True)
     source = args.output.with_suffix('.input.coc')
@@ -1460,6 +1492,25 @@ def main():
             native_dead_pop=decode(native_regions[fixture_region.name]['dead_pop']),
             python_starved_deaths=list(fixture_region.dead_starved_population),
             native_starved_deaths=decode(native_regions[fixture_region.name]['dead_starved_population']))
+    infant_loss_outcome = None
+    if infant_loss_fixture is not None:
+        region = next(tile for tile in server.tiles if tile.name == infant_loss_fixture['region'])
+        native_region = native_regions[region.name]
+        native_accounts = decode(native_region.get('food_accounts', {}))
+        python_accounts = getattr(region, 'food_accounts', {})
+        python_events = [row for row in python_accounts.get('events', [])
+                         if row.get('kind') == 'birth_food_cost']
+        native_events = [row for row in native_accounts.get('events', [])
+                         if row.get('kind') == 'birth_food_cost']
+        compare('population_infant_loss:recorded', len(python_events) > 0, True)
+        compare('population_infant_loss:native_recorded', len(native_events) > 0, True)
+        compare('population_infant_loss:food_account', python_events, native_events)
+        compare('population_infant_loss:fatality_history', list(region.infant_fatalities_log),
+                decode(native_region['infant_fatalities_log']))
+        infant_loss_outcome = dict(region=region.name, parent_ids=infant_loss_fixture['parent_ids'],
+                                   python_events=python_events, native_events=native_events,
+                                   python_fatalities=list(region.infant_fatalities_log),
+                                   native_fatalities=decode(native_region['infant_fatalities_log']))
     saved = root['python_rng']['tuple']
     rng_equal = (saved[0], tuple(saved[1]['tuple']), saved[2]) == random.getstate()
     trace = check(str(target) + '.records.jsonl')
@@ -1552,6 +1603,8 @@ def main():
                   frontier_claim_outcome=frontier_claim_outcome,
                   chain_immigration_fixture=chain_immigration_fixture,
                   birth_benefits_fixture=birth_benefits_fixture,
+                  population_infant_loss_fixture=infant_loss_fixture,
+                  population_infant_loss_outcome=infant_loss_outcome,
                   python_immigration_audit=python_immigration_audit,
                   python_seconds=python_seconds, compared_domain_fields_equal=not counts,
                   rng_shuffle_audit=rng_audit,

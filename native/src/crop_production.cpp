@@ -195,6 +195,20 @@ CropProduction::CropProduction(World& world) {
         actor_rows.emplace(world.actors.ids[actor], actor);
 }
 
+void CropProduction::record_actor_food_loss(World& world, Row region, uint64_t turn, Row actor,
+                                           double quantity, std::string_view kind,
+                                           std::string_view reason) {
+    const uint32_t food = world.commodity_id("food");
+    if (food == UINT32_MAX || quantity <= 0) return;
+    Account source{actor, missing, std::to_string(world.actors.ids.at(actor))};
+    const double after = balance(world, source, food);
+    record_food(world, region, turn, kind, quantity, &source, nullptr, food, "food", after + quantity, 0);
+    Row accounts = ensure_accounts(world, region);
+    Row events = world.source.field(world.resolve(world.dictionary(accounts, "events")), "items");
+    Row event = world.source.child(events, world.source.nodes[events].count - 1);
+    world.dictionary_put(event, "reason", world.source.add_text(reason));
+}
+
 void CropProduction::spoil_region(World& world, Row region, uint64_t turn) {
     const auto begin = world.regions.actor_offsets.at(region);
     const auto end = world.regions.actor_offsets.at(region + 1);
