@@ -396,6 +396,8 @@ def main():
                                 help='Configure immigration but keep the chain-immigration gate disabled.')
     native_profile.add_argument('--migration', action='store_true',
                                 help='Isolate migration with a seeded scheduled household arrival.')
+    native_profile.add_argument('--migration-cross-bank-arrival', action='store_true',
+                                help='Seed a scheduled move between adjacent regions with separate banks.')
     native_profile.add_argument('--migration-planning', action='store_true',
                                 help='Isolate migration with a seeded subsistence failure and open destination commons.')
     parser.add_argument('--migration-credit-outlook', action='store_true',
@@ -448,7 +450,7 @@ def main():
                'isolate:chain_immigration' if args.chain_immigration else
                'isolate:household_lifecycle' if args.chain_immigration_off else
                'isolate:household_lifecycle' if args.population_starvation_death else
-               'isolate:migration' if args.migration or args.migration_planning else
+               'isolate:migration' if args.migration or args.migration_cross_bank_arrival or args.migration_planning else
                'isolate:wilderness' if args.wilderness else
                'market_trade' if args.market_trade else 'isolate:local_market' if args.local_market
                else 'production_population' if args.production_population else
@@ -527,6 +529,40 @@ def main():
     chain_immigration_fixture = None
     if args.chain_immigration or args.chain_immigration_off:
         chain_immigration_fixture = seed_chain_immigration(server.tiles, server.turn)
+    migration_cross_bank_fixture = None
+    if args.migration_cross_bank_arrival:
+        from households import rebuild
+        from career_transitions import working_adult
+        bank_pair = next(((tile, neighbor) for tile in server.tiles
+                          if not tile.wilderness and tile.gov and tile.bank is not None
+                          for neighbor in tile.neighbors.values()
+                          if not neighbor.is_ocean and neighbor.bank is not None
+                          and neighbor.bank is not tile.bank
+                          and tile.home_currency == neighbor.home_currency), None)
+        if bank_pair is None:
+            raise AssertionError('Could not find an adjacent same-currency cross-bank region pair')
+        source, destination = bank_pair
+        rebuild(source, server.turn)
+        family = next((row for row in source.households.values()
+                       if row['members'] and row['buyer_id']
+                       and working_adult(next((a for a in source.agents if a.id == row['buyer_id']), None), server.turn)), None)
+        if family is None:
+            raise AssertionError('Could not seed a cross-bank household arrival')
+        person = next(a for a in source.agents if a.id == family['buyer_id'])
+        person.cash = 100.0
+        source.bank.Deposit(person, 40.0, trace_region=source, t=server.turn,
+                            reason='migration_cross_bank_fixture')
+        journey = {'departure_turn': server.turn - 1, 'arrival_turn': server.turn + 1,
+                   'destination': destination.name, 'member_ids': list(family['members']),
+                   'meal_need': 0, 'reason': 'local_subsistence_failed'}
+        source.subsistence_journeys = [journey]
+        for member in source.agents:
+            if member.id in journey['member_ids']:
+                member.subsistence_journey = dict(journey)
+        migration_cross_bank_fixture = dict(source=source.name, destination=destination.name,
+            actor_id=person.id, amount=40.0, source_bank_total_at_start=source.bank.total_deposits,
+            destination_bank_total_at_start=destination.bank.total_deposits,
+            same_currency=source.home_currency == destination.home_currency)
     if args.migration:
         from households import rebuild
         from career_transitions import working_adult
@@ -835,6 +871,37 @@ def main():
             raise AssertionError('Unsupported domain projection ' + obj['type'])
         return {k: decode(v) for k, v in value.items()}
     native_regions = {obj['fields']['name']: obj['fields'] for obj in objects if obj['type'] == 'micro.region.core.Region'}
+    migration_cross_bank_outcome = None
+    if migration_cross_bank_fixture is not None:
+        actor_id = migration_cross_bank_fixture['actor_id']
+        source = next(tile for tile in server.tiles if tile.name == migration_cross_bank_fixture['source'])
+        destination = next(tile for tile in server.tiles if tile.name == migration_cross_bank_fixture['destination'])
+        person = next(actor for actor in (*source.agents, *destination.agents) if actor.id == actor_id)
+        native_actor = fields[actor_id]
+
+        def native_bank_deposits(region_name):
+            institutions_ref = native_regions[region_name]['_institutions']['ref']
+            bank_ref = objects[institutions_ref]['fields']['bank']['ref']
+            return decode(objects[bank_ref]['fields']['deposits'])
+
+        python_source_balance = source.bank.deposits.get(person)
+        native_source_balance = native_bank_deposits(source.name).get(actor_id)
+        python_destination_balance = destination.bank.deposits.get(person)
+        native_destination_balance = native_bank_deposits(destination.name).get(actor_id)
+        compare('migration_cross_bank:arrival_region', destination.name, native_actor['region'])
+        compare('migration_cross_bank:origin_zero_account', python_source_balance, native_source_balance)
+        compare('migration_cross_bank:destination_account', python_destination_balance, native_destination_balance)
+        compare('migration_cross_bank:cash', person.cash, native_actor['cash'])
+        expected_bank_ref = objects[native_regions[destination.name]['_institutions']['ref']]['fields']['bank']
+        compare('migration_cross_bank:bank_reference', expected_bank_ref, native_actor.get('_bank_ref'))
+        migration_cross_bank_outcome = dict(
+            actor_id=actor_id, python_region=person.region, native_region=native_actor['region'],
+            python_cash=person.cash, native_cash=native_actor['cash'],
+            python_origin_balance=python_source_balance, native_origin_balance=native_source_balance,
+            python_destination_balance=python_destination_balance,
+            native_destination_balance=native_destination_balance,
+            cash_matches=person.cash == native_actor['cash'],
+            bank_reference_matches=expected_bank_ref == native_actor.get('_bank_ref'))
     for tile in server.tiles:
         native_tile = native_regions[tile.name]
         compare(f'{tile.name}:agent_roster', [actor.id for actor in tile.agents],
@@ -952,7 +1019,7 @@ def main():
     rng_equal = (saved[0], tuple(saved[1]['tuple']), saved[2]) == random.getstate()
     trace = check(str(target) + '.records.jsonl')
     migration_outcomes = {'python': {}, 'native': {}}
-    if args.migration or args.migration_planning:
+    if args.migration or args.migration_cross_bank_arrival or args.migration_planning:
         for tile in server.tiles:
             python_moves = getattr(tile, 'subsistence_journeys', [])
             native_moves = decode(native_regions[tile.name].get('subsistence_journeys', []))
@@ -983,6 +1050,8 @@ def main():
                   corporate_workshop_fixture=production_enabled,
                   corporate_shift_hours=args.corporate_shift_hours if production_enabled else None,
                   migration_credit_fixture=migration_credit_fixture,
+                  migration_cross_bank_fixture=migration_cross_bank_fixture,
+                  migration_cross_bank_outcome=migration_cross_bank_outcome,
                   migration_outcomes=migration_outcomes,
                   population_death_fixture=population_death_fixture,
                   population_death_outcome=population_death_outcome,
