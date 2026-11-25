@@ -240,6 +240,44 @@ Row Reproduction::create_displaced_resident(Row region, Row nation, uint64_t tur
     return person_ref;
 }
 
+Row Reproduction::create_frontier_institution_agent(Row region, Row bank_object, Row nation,
+                                                     uint64_t turn, bool government,
+                                                     ActorOrder& order) {
+    if (template_agent == missing)
+        throw std::runtime_error("Native frontier foundation requires native_agent_template in graph extra");
+    Row person = world.resolve(world.clone_instance(template_agent));
+    const uint64_t id = next_id++;
+    const std::string_view role = government ? "gov" : "food";
+    const Row output = world.commodity_id(role);
+    if (output == missing) throw std::runtime_error("Missing frontier institution commodity");
+    world.set_attribute(person, "id", world.source.add_integer(int64_t(id)));
+    world.set_attribute(person, "birth_round", world.source.add_integer(int64_t(government ? turn : 0)));
+    world.set_attribute(person, "output", world.commodity_value(output));
+    world.set_attribute(person, "cash", world.source.add_integer(0));
+    world.set_attribute(person, "is_government", world.source.add_boolean(government));
+    world.set_attribute(person, "is_charity", world.source.add_boolean(!government));
+    world.set_attribute(person, "is_corporation", world.source.add_boolean(false));
+    world.set_attribute(person, "is_homesteader", world.source.add_boolean(false));
+    for (auto name : {"inventory", "inventory_export", "inventory_foreign", "inventory_transit", "cost_basis"}) {
+        Row values = world.attribute(person, name);
+        if (values == missing || world.source.is_null(values)) continue;
+        Row items = list_items(world, values);
+        for (uint32_t i = 0; i < world.source.nodes[items].count; ++i)
+            world.source.edges[world.source.nodes[items].start + i] = world.source.add_integer(0);
+    }
+    if (government) {
+        world.set_attribute(person, "region", world.source.add_text(world.regions.names[region]));
+        world.set_attribute(person, "home_currency", world.source.add_text(world.nations.currencies[nation]));
+        world.set_attribute(person, "_bank_ref", world.reference(bank_object));
+        Row agents = list_field(world, world.regions.objects[region], "agents");
+        Row person_ref = world.reference(person);
+        world.source.append_child(agents, person_ref);
+        order.record_appended(world, region, person_ref);
+    }
+    if (id_counter != missing) world.source.set_integer(id_counter, int64_t(next_id));
+    return person;
+}
+
 Row Reproduction::create_child(Row region, Row parent, Row parent_row, uint64_t turn,
                                double cost_of_living, double wealth_value) {
     int stage = 0;

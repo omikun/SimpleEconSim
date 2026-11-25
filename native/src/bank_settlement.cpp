@@ -93,6 +93,31 @@ BankSettlement::BankSettlement(World& world, Funds& accounts) : funds(accounts) 
     for (const auto& bank : banks) count += bank.deposits.size();
     payments.reserve(count);
 }
+Row BankSettlement::register_frontier_bank(World& world, Row object, Row region,
+                                           const std::vector<Row>& members) {
+    auto& source = world.source;
+    Bank bank;
+    bank.object = object;
+    bank.frozen = world.flag(object, "is_frozen");
+    Row cap = world.attribute(object, "subsistence_withdrawal_cap");
+    bank.withdrawal_cap = cap == missing ? 5 : source.numeric(cap);
+    bank.capital = source.numeric(world.field(object, "capital"));
+    bank.total_deposits = source.numeric(world.field(object, "total_deposits"));
+    bank.liabilities = source.numeric(world.field(object, "total_liabilities"));
+    bank.loan_rate = source.numeric(world.field(object, "interest_rate"));
+    bank.reserve_fraction = source.numeric(world.field(object, "reserve_fraction"));
+    bank.total_interest_earned = source.numeric(world.field(object, "total_interest_earned"));
+    bank.base_rate = source.numeric(world.field(object, "base_deposit_interest_rate"));
+    bank.rate = source.numeric(world.field(object, "deposit_interest_rate"));
+    bank.earned_interest = source.numeric(world.field(object, "total_deposit_interest_paid"));
+    bank.loan_interest = 0;
+    bank.members = members;
+    const Row row = banks.size();
+    banks.push_back(std::move(bank));
+    world.bank_objects.push_back(object);
+    world.regions.banks[region] = row;
+    return row;
+}
 const std::vector<InterestPayment>& BankSettlement::pay_interest(World& world) {
     payments.clear();
     for (Row row = 0; row < banks.size(); ++row) settle_interest(world, row, banks[row].members, {});

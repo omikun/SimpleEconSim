@@ -9,6 +9,7 @@ namespace coc {
 class CoreCloseout {
 public:
     CoreCloseout(World& world, const TurnSchedule& schedule);
+    void refresh(World& world, const TurnSchedule& schedule);
     void seal_unassigned(World& world, uint64_t turn);
     void record_inheritance(Row region, double amount);
     void record_tax(Row government, double amount);

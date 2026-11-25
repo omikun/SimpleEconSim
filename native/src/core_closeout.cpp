@@ -3,6 +3,13 @@
 
 namespace coc {
 CoreCloseout::CoreCloseout(World& world, const TurnSchedule& schedule) {
+    refresh(world, schedule);
+}
+void CoreCloseout::refresh(World& world, const TurnSchedule& schedule) {
+    governments.clear();
+    government_by_object.clear();
+    region_governments.clear();
+    desks.clear();
     auto& source = world.source;
     region_governments.resize(world.regions.objects.size(), missing);
     std::unordered_map<Row, Row> by_government;

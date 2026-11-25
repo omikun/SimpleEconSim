@@ -81,6 +81,16 @@ bool site_present(const World& world, Row owner, const std::string& site) {
 }
 }
 InstitutionFood::InstitutionFood(World& world, Funds& accounts) : funds(accounts) {
+    refresh(world);
+}
+void InstitutionFood::refresh(World& world) {
+    regions.clear();
+    charity_log_opening.clear();
+    charity_unmapped_milli.clear();
+    government_unmapped_milli.clear();
+    selected.clear();
+    young.clear();
+    flows.clear();
     auto& source = world.source;
     Row goods = source.field(source.root, "goods");
     food_good = prepared_good = UINT32_MAX;
