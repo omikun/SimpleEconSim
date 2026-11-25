@@ -732,17 +732,32 @@ def main():
                 person.descendants = [heir]
                 heir.descendants = []
                 population_estate_fixture['heir_id'] = heir.id
-            firm = next((actor for actor in tile.agents if actor.alive
-                         and actor.is_corporation), None)
+            firm = next((actor for region in server.tiles for actor in region.agents
+                         if actor.alive and actor.is_corporation), None)
             if firm is None:
                 excluded = {person.id, population_estate_fixture.get('heir_id')}
-                firm = next(actor for actor in tile.agents if actor.alive and actor is not person
+                firm = next(actor for region in server.tiles if not region.wilderness
+                            for actor in region.agents if actor.alive and actor is not person
                             and actor.id not in excluded
                             and not actor.is_government and not actor.is_trader)
                 firm.is_corporation = True
                 firm.company_name = 'Population Estate Fixture Firm'
-                firm.employees = []
-                firm.business_closed = True
+            employees = list(getattr(firm, 'employees', ()) or ())
+            if not employees:
+                heir_id = population_estate_fixture.get('heir_id')
+                employee = next(actor for region in server.tiles if not region.wilderness
+                                for actor in region.agents if actor.alive
+                                and actor.id not in {person.id, firm.id, heir_id}
+                                and not actor.is_government and not actor.is_trader
+                                and not actor.is_corporation)
+                employee.employer = firm
+                firm.employees = [employee]
+            previous_owner = getattr(firm, 'owner', None)
+            if previous_owner is not None:
+                previous_owner.company_owned = None
+            firm.owner = person
+            person.company_owned = firm
+            firm.business_closed = True
             from economy.actor_accounts import accrue_wage_arrear
             claim = 8.0
             accrue_wage_arrear(firm, person.id, claim, worker=person)
@@ -751,6 +766,7 @@ def main():
             population_wage_claim_fixture = dict(region=tile.name, firm_id=firm.id,
                                                  worker_id=person.id, amount=claim,
                                                  heir_id=population_estate_fixture.get('heir_id'))
+            population_estate_fixture['company_id'] = firm.id
         person.cash = 0
         person.energy_reserve_kcal = 0.0
         person.calorie_deficit_kcal = 1_000_000.0
@@ -1437,12 +1453,21 @@ def main():
                 native_firm_value('wage_arrears_balance'))
         compare('population_wage_claim:claims_by_worker', python_claims, native_claims)
         compare('population_wage_claim:liability_details', python_liabilities, native_liabilities)
+        python_owner = getattr(firm, 'owner', None)
+        python_owner_id = python_owner.id if python_owner is not None else None
+        native_owner_id = decode(native_firm.get('owner'))
+        compare('population_company_succession:owner', python_owner_id, native_owner_id)
+        compare('population_company_succession:corporation', firm.is_corporation,
+                native_firm['is_corporation'])
         population_wage_claim_outcome = dict(
             firm_id=firm_id, worker_id=population_wage_claim_fixture['worker_id'],
             python_balance=firm.wage_arrears_balance,
             native_balance=native_firm_value('wage_arrears_balance'),
             python_claims=python_claims, native_claims=native_claims,
-            python_liabilities=python_liabilities, native_liabilities=native_liabilities)
+            python_liabilities=python_liabilities, native_liabilities=native_liabilities,
+            python_company_owner=python_owner_id, native_company_owner=native_owner_id,
+            python_is_corporation=firm.is_corporation,
+            native_is_corporation=native_firm['is_corporation'])
     for tile in server.tiles:
         native_tile = native_regions[tile.name]
         compare(f'{tile.name}:agent_roster', [actor.id for actor in tile.agents],
