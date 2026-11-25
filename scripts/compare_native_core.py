@@ -1436,10 +1436,12 @@ def main():
         first_id = birth_benefits_fixture['first_newborn_id']
         python_newborns = sorted(
             (actor for region in server.tiles for actor in region.agents
-             if actor.id >= first_id and actor.alive), key=lambda actor: actor.id)
+             if actor.id >= first_id and actor.alive
+             and getattr(actor, 'parent', None) is not None), key=lambda actor: actor.id)
         native_newborns = sorted(
             actor_id_value for actor_id_value, row in fields.items()
-            if actor_id_value >= first_id and decode(row.get('alive')))
+            if actor_id_value >= first_id and decode(row.get('alive'))
+            and actor_id(row.get('parent')) is not None)
         compare('birth_benefits:newborn_ids',
                 [actor.id for actor in python_newborns], native_newborns)
         newborn_by_id = {actor.id: actor for actor in python_newborns}
@@ -1468,10 +1470,38 @@ def main():
         for newborn_id in [actor.id for actor in python_newborns]:
             compare(f'birth_benefits:{newborn_id}:citizenship',
                     newborn_id in python_citizens, newborn_id in native_citizens)
+        region = next(tile for tile in server.tiles
+                      if tile.name == birth_benefits_fixture['region'])
+        python_transfer_events = list(region.economic_events)
+        native_transfer_events = decode(native_regions[region.name].get('economic_events', []))
+        beneficiary_id = birth_benefits_fixture['beneficiary_id']
+        relevant = {'baby_bonus', 'parental_leave'}
+        select_transfers = lambda events: [
+            {'kind': event.get('kind'), 'payer_id': event.get('payer_id'),
+             'recipient_id': event.get('recipient_id'), 'amount': event.get('amount')}
+            for event in events if event.get('kind') in relevant
+            and event.get('recipient_id') == beneficiary_id]
+        python_transfers = select_transfers(python_transfer_events)
+        native_transfers = select_transfers(native_transfer_events)
+        compare('birth_benefits:cash_transfers', python_transfers, native_transfers)
+        expected_bonus = birth_benefits_fixture['bonus'] if birth_benefits_fixture['benefits_enabled'] else 0
+        expected_leave = (min(args.turns, 10) * birth_benefits_fixture['leave_per_turn']
+                          if birth_benefits_fixture['benefits_enabled'] else 0)
+        actual_bonus = sum(event['amount'] for event in python_transfers
+                           if event['kind'] == 'baby_bonus')
+        actual_leave = sum(event['amount'] for event in python_transfers
+                           if event['kind'] == 'parental_leave')
+        compare('birth_benefits:bonus_amount', expected_bonus, actual_bonus)
+        compare('birth_benefits:leave_amount', expected_leave, actual_leave)
         birth_benefits_outcome = dict(
             newborn_ids=[actor.id for actor in python_newborns],
             native_newborn_ids=native_newborns,
             policy_government=policy_government.name,
+            parent_transfers=python_transfers,
+            expected_bonus=expected_bonus,
+            actual_bonus=actual_bonus,
+            expected_leave=expected_leave,
+            actual_leave=actual_leave,
             citizen_membership_matches=all(
                 (actor.id in python_citizens) == (actor.id in native_citizens)
                 for actor in python_newborns))
