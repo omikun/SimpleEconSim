@@ -915,12 +915,39 @@ def _record_wallet_estate_flow(region, t, agent, recipient_id, currency, amount,
                 **(detail or {})})
 
 
+def _estate_deposit_accounts(ctx, agent):
+    """Find positive deposits at the deceased's bank and reachable banks."""
+    region = getattr(ctx, 'source_region', None)
+    banks = set()
+    pending = [region] if region is not None else []
+    visited = set()
+    while pending:
+        current = pending.pop()
+        if current is None or id(current) in visited:
+            continue
+        visited.add(id(current))
+        bank = getattr(current, 'bank', None)
+        if bank is not None:
+            banks.add(bank)
+        pending.extend(getattr(current, 'neighbors', {}).values())
+    for bank in (getattr(ctx, 'bank', None), getattr(agent, '_bank_ref', None)):
+        if bank is not None:
+            banks.add(bank)
+    accounts = [(bank, float(bank.deposits.get(agent, 0.0)))
+                for bank in banks if float(bank.deposits.get(agent, 0.0)) > 1e-9]
+    accounts.sort(key=lambda item: min(
+        (getattr(region, 'name', '') for region in getattr(item[0], '_attached_regions', ())),
+        default=''))
+    return accounts
+
+
 def handle_wealth_inheritance(ctx, t, agent, living_descendants):
     """Distribute remaining cash, deposits, and inventory to heirs or government/charity."""
     # Cash is an asset pool; a tiny negative repayment remainder must not floor
     # to a whole negative share and debit otherwise solvent heirs.
     inheritance_cash = max(0.0, agent.cash)
-    inheritance_deposits = ctx.bank.deposits.get(agent, 0)
+    estate_deposit_accounts = _estate_deposit_accounts(ctx, agent)
+    inheritance_deposits = sum(balance for _, balance in estate_deposit_accounts)
     government = ctx.default_gov
     region = getattr(ctx, 'source_region', None)
     operation_root = f'estate-wealth:{getattr(region, "name", "untraced")}:{t}:{agent.id}'
@@ -930,11 +957,11 @@ def handle_wealth_inheritance(ctx, t, agent, living_descendants):
     source_cash_opening = float(agent.cash)
     if len(living_descendants) > 0:
         if inheritance_deposits > 0:
-            deposit_withdrawal_settled = ctx.bank.Withdraw(
-                agent, inheritance_deposits,
-                trace_region=region, t=t,
-                reason='estate_deposit_distribution',
-                trace_event_ids=deposit_withdrawal_event_ids)
+            for deposit_bank, deposit_balance in estate_deposit_accounts:
+                deposit_withdrawal_settled += deposit_bank.Withdraw(
+                    agent, deposit_balance, trace_region=region, t=t,
+                    reason='estate_deposit_distribution',
+                    trace_event_ids=deposit_withdrawal_event_ids)
             trace_event_ids.extend(deposit_withdrawal_event_ids)
             inheritance_cash += deposit_withdrawal_settled
         num_heirs = len(living_descendants)
@@ -1035,25 +1062,28 @@ def handle_wealth_inheritance(ctx, t, agent, living_descendants):
             if wallet_trace_id is not None:
                 trace_event_ids.append(wallet_trace_id)
 
-        remaining_deposit = float(ctx.bank.deposits.get(agent, 0.0))
-        if remaining_deposit > 0.0:
-            deposit_currency = (getattr(region, 'home_currency', None)
-                                or getattr(agent, 'home_currency', None)
-                                or 'local_currency')
-            num_heirs = len(living_descendants)
+        num_heirs = len(living_descendants)
+        for deposit_bank, _ in estate_deposit_accounts:
+            remaining_deposit = float(deposit_bank.deposits.get(agent, 0.0))
+            if remaining_deposit <= 0.0:
+                continue
+            bank_regions = getattr(deposit_bank, '_attached_regions', ())
+            deposit_currency = (getattr(bank_regions[0], 'home_currency', None)
+                                if bank_regions else None) \
+                or getattr(agent, 'home_currency', None) or 'local_currency'
             for index, descendent in enumerate(living_descendants):
-                source_before = float(ctx.bank.deposits.get(agent, 0.0))
+                source_before = float(deposit_bank.deposits.get(agent, 0.0))
                 deposit_share = (source_before if index == num_heirs - 1
                                  else remaining_deposit / num_heirs)
                 source_after = source_before - deposit_share
-                recipient_before = float(ctx.bank.deposits.get(descendent, 0.0))
+                recipient_before = float(deposit_bank.deposits.get(descendent, 0.0))
                 recipient_after = recipient_before + deposit_share
                 recipient_bank_before = getattr(descendent, '_bank_ref', None)
-                bank_total_before = float(ctx.bank.total_deposits)
-                ctx.bank.deposits[agent] = source_after
-                ctx.bank.deposits[descendent] = recipient_after
+                bank_total_before = float(deposit_bank.total_deposits)
+                deposit_bank.deposits[agent] = source_after
+                deposit_bank.deposits[descendent] = recipient_after
                 if getattr(descendent, '_bank_ref', None) is None:
-                    descendent._bank_ref = ctx.bank
+                    descendent._bank_ref = deposit_bank
                 if hasattr(descendent, 'clear_wealth_cache'):
                     descendent.clear_wealth_cache()
                 deposit_event = None
@@ -1062,25 +1092,26 @@ def handle_wealth_inheritance(ctx, t, agent, living_descendants):
                     deposit_event = record_economic_event(
                         region, 'bank_deposit_inheritance', turn=t,
                         payer_id=agent.id, recipient_id=descendent.id,
-                        amount=deposit_share, asset_id=f'bank:{region.name}',
+                        amount=deposit_share,
+                        asset_id=f'bank:{getattr(bank_regions[0], "name", region.name)}',
                         source_id=f'estate:{agent.id}', currency=deposit_currency,
                         detail={'settlement': 'deposit_reassignment',
                                 'operation_id':
                                     f'{operation_root}:deposit:{descendent.id}:{index}',
                                 'bank_total_deposits_before': bank_total_before,
                                 'bank_total_deposits_after':
-                                    float(ctx.bank.total_deposits),
+                                    float(deposit_bank.total_deposits),
                                 'cash_movement': False})
                 allocation_id = _estate_deposit_allocation_trace(
                     region, t, agent, descendent, deposit_share,
                     deposit_currency,
                     f'{operation_root}:deposit:{descendent.id}:{index}',
-                    ctx.bank, source_before, recipient_before, recipient_after,
+                    deposit_bank, source_before, recipient_before, recipient_after,
                     recipient_type='bank_deposit',
                     source_deposit_after=source_after,
                     extra_inputs={
                         'destination': 'heir_deposit_reassignment',
-                        'frozen_bank': bool(getattr(ctx.bank, 'is_frozen', False)),
+                        'frozen_bank': bool(getattr(deposit_bank, 'is_frozen', False)),
                         'recipient_bank_reference_before': getattr(
                             recipient_bank_before, 'name', None),
                         'economic_event_id': (deposit_event['id']
