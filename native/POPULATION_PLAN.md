@@ -518,8 +518,10 @@ final totals; equal population counts alone are not parity.
   Python's `contractual_payroll` calculation. These should be implemented
   through shared credit and closeout rules, not migration fixture conditions.
 - The seed-2 100-turn `--population-immigration` run after the contract ratchet
-  compares 9,718 fields and RNG exactly. Native phase time is 12.211s and Python
-  wall time is 11.90s, with causal recording off.
+  and payroll step compares 9,718 fields and RNG exactly. Native phase time is
+  12.159s and Python wall time is 12.39s, with causal recording off. The
+  opening payroll change did not alter the immigration decisions or final actor
+  count (1,301).
 
 - Scheduled migration arrivals happen after food endowment and farm-operation
   initialization, matching Python's `prepare_food_region` phase, but before
