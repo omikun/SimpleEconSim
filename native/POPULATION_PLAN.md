@@ -39,7 +39,9 @@ from its matching deposit before transferring residual principal to heirs,
 matching native bank liabilities and heir balances. With the remote loan, the
 two-turn run matches all 25,329 fields and RNG, and the ten-turn run matches
 all 26,300 fields and RNG. Remaining in this slice: broader inventory/cargo
-conservation.
+conservation. The combined seed-4243, 100-turn `population_migration_immigration`
+regression also remains exact after the estate changes: all 12,199 compared
+fields and RNG match, with recording off (native phases 16.554s; Python 13.143s).
 
 This is the execution order for remaining population parity work. Keep the
 existing gameplay gates; do not add a second flag layer.

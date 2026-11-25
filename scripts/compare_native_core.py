@@ -844,7 +844,8 @@ def main():
                     person.loans.append(remote_loan)
                     remote_account.bank.loans.append(remote_loan)
                     remote_account.bank.total_liabilities += remote_loan.principle
-                    population_estate_fixture['remote_loan_principal'] = remote_loan.principle
+                    population_estate_fixture['remote_loan_principal'] = \
+                        remote_loan.principle
             if args.population_heir_estate_death or args.population_multi_heir_estate_death:
                 heir = next(actor for actor in tile.agents if actor is not person and actor.alive
                             and not actor.is_government and not actor.is_corporation
