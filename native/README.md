@@ -97,6 +97,9 @@ and asset transfers are applied before household aid and meals. Arrivals join
 the actor columns for that turn. Compare with Python using
 `scripts/compare_native_core.py --population-immigration`.
 
+The `population_migration_immigration` profile composes the existing household
+lifecycle, migration, and chain-immigration gates for cross-gate parity checks.
+
 The isolated `migration` profile resolves scheduled household arrivals at the
 turn boundary and plans new departures after FX settlement. Arrival and
 subsistence-failure fixtures are available with

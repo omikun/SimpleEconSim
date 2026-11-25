@@ -14,6 +14,7 @@ def main():
                                               'population_health_trade',
                                               'isolate:chain_immigration',
                                               'population_benefits', 'population_immigration',
+                                              'population_migration_immigration',
                                               'isolate:wilderness', 'isolate:migration'), default='core')
     parser.add_argument('--output', type=Path, required=True)
     args = parser.parse_args()
@@ -31,7 +32,8 @@ def main():
         'pair_orders': server.pair_orders,
         'nation_history': server._nation_history}
     if args.profile in ('isolate:household_lifecycle', 'population_health', 'population_health_trade', 'isolate:chain_immigration', 'population_benefits',
-                        'population_immigration', 'isolate:wilderness'):
+                        'population_immigration', 'population_migration_immigration',
+                        'isolate:wilderness'):
         from agent import Agent, _agentid_counter
         counter = _agentid_counter[0]
         template = Agent(0)
