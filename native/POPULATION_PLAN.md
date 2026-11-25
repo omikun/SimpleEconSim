@@ -227,7 +227,7 @@ final totals; equal population counts alone are not parity.
    all claim transitions are covered.
 7. **Combined population profile.** The latest seed-2 100-turn runs with
    causal recording off match all compared domain fields and RNG: `population_immigration`
-   9,718 fields (12.80s native, 11.62s Python), `population_health` 6,838
+   9,718 fields (latest: 12.04s native, 11.64s Python), `population_health` 6,838
    fields (14.94s native, 11.61s Python), and `population_benefits` 9,628
    fields with 1,565 final actors (15.47s native, 12.79s Python). Native is
    slower than Python in these profiles, though each remains below 0.5s/turn.
@@ -242,7 +242,7 @@ final totals; equal population counts alone are not parity.
 
 - The latest seed-2 100-turn `--population-immigration` run, after payroll and
   insolvency closeout, matches 9,718 compared fields and RNG with 1,301 actors.
-  Native phase time is 11.94s and Python wall time is 11.82s, recording off.
+  Latest phase time is 12.04s native and Python wall time is 11.64s, recording off.
   Focused short comparisons now cover positive payroll borrowing and
   capacity-exhausted closure. A seed-2 100-turn `isolate:migration` run with
   the profitable credit-outlook fixture also matches all compared domain fields
@@ -400,7 +400,7 @@ final totals; equal population counts alone are not parity.
   behaviors use shared credit and closeout rules, not migration-specific paths.
 - The seed-2 100-turn `--population-immigration` run after the contract ratchet,
   payroll funding and insolvency closeout compares 9,718 fields and RNG exactly.
-  Native phase time is 11.943s and Python wall time is 11.82s, with causal
+  Latest native phase time is 12.04s and Python wall time is 11.64s, with causal
   recording off. These labor changes did not alter immigration decisions or
   the final actor count (1,301).
 
