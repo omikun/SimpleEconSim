@@ -101,8 +101,7 @@ CoreHistories::CoreHistories(World& world, const TurnSchedule& schedule) {
             constant(pair.first, source.numeric(world.field(object, pair.second)));
         constant("workday_cap_log", world.regions.workday_cap[row]);
         for (auto name : {"rent_collected_log", "rent_arrears_log", "tribute_collected_log"}) constant(name, 0);
-        Row fatalities = world.attribute(object, "disease_fatalities_this_turn");
-        constant("disease_fatalities_log", region.active && fatalities != missing ? source.numeric(fatalities) : 0, false);
+        region.disease_fatalities = list(world, object, "disease_fatalities_log");
         if (region.active) {
             uint64_t confined = 0;
             for (auto position = world.regions.actor_offsets[row]; position < world.regions.actor_offsets[row + 1]; ++position) {
