@@ -2,31 +2,23 @@
 
 ## Current implementation plan
 
-This is the execution order for the remaining population parity work. Keep the
+This is the execution order for remaining population parity work. Keep the
 existing gameplay gates; do not add a second flag layer.
 
-1. **Completed: migration transition parity.** Roster serialization and
-   region-opening cash/deposit snapshots match Python across the seed-2
-   100-turn run and gate-off/cross-bank controls. The latest run matches
-   all 25,306 compared fields and RNG (native 7.15s, Python 14.05s).
-2. **Food and farm opening parity is implemented.** Native now prepares and
-   saves seeded farm operations before `ensure_operations`, even when crop
-   production is off, matching Python food preparation without overwriting
-   opening grain or seed reservations. New native farm rows serialize a null
-   `employer_id` explicitly. The seed-2 migration-planning credit fixture now
-   matches food inventories, farm stocks, work allocation, cash, banks and
-   charity. Native now runs a shared firm-contract step at turn opening: it
-   enforces legal workday caps, applies Python's half-hour expansion rule and
-   updates employee shifts and labor agreements. The profitable credit fixture
-   now matches all compared fields and RNG, including firm 1096's 8.5h shift and
-   derived history; the exhausted-capacity and migration-off controls also
-   match. The negative-outlook decision still moves the same household, but its
-   wider state diverges because Python's opening payroll funding/layoff phase
-   leaves one worker while native retains three. That generic payroll phase
-   remains labor parity work. Seed-2 `--migration`, `--migration-off`, and
-   `--migration-cross-bank-arrival` short controls still match all compared
-   domain fields and RNG. The planner credit fixture remains pending the
-   shared labor behavior.
+1. **Migration and labor transitions.** Arrival, migration planning and the
+   post-grace corporate outlook now match on the targeted enabled/disabled
+   fixtures. Native labor contracts apply Python's shift ratchet and safety
+   rules. Opening payroll uses accessible deposits and shared credit policy;
+   reverse-order layoffs and empty-firm closeout return assets to the owner.
+   Seeded positive/negative outlook, payroll-shortfall, capacity-exhausted,
+   gate-off and 100-turn immigration comparisons pass all checked fields and
+   RNG. Wage-arrears closeout details and trace/schema parity remain open.
+2. **Food and farm opening parity is implemented.** Native prepares and saves
+   seeded farm operations before `ensure_operations`, even when crop production
+   is off, matching Python food preparation without overwriting opening grain
+   or seed reservations. New native farm rows serialize a null `employer_id`.
+   The two-turn migration, gate-off and cross-bank arrival controls match all
+   compared domain fields and RNG.
 3. **Lifecycle and estate parity: core targeted fixtures now pass.** The
    estate cash double-count is fixed, and work snapshots preserve pre-death
    farm ownership through succession. Enabled starvation death, no-heir
@@ -118,7 +110,7 @@ separate aging subsystem or flag.
 | Estate closeout | `household_lifecycle` | Settle cash, deposits, loans, wages, cargo and heirs atomically on death; conserve assets and liabilities | Parked goods escheat, queued route cargo returns to export stock, foreign wallets repay matching loans, wage claims pass to descendants/probate, and cross-bank deposits are settled. No-heir and one-heir fixtures match probate/deposit transfers, bank totals, government income and heir cash. Wage detail rows track inherited value and beneficiary rows; heir/probate detail, balances, claim maps and RNG match. Company ownership passes to an heir or earliest-hired employee, with corporation status matching Python. A route/parked-cargo estate fixture forces the full $20 heirless-debt waterfall ($5 capital, $5 deposit haircut, $5 treasury, $5 residual loss); enabled and gate-off comparisons match all compared fields and RNG while trading is disabled. A one-heir $200 debt fixture verifies repayment and the $150.20 loan balance transferred to the heir. Bankless wilderness estates retain the deceased owner's cash and goods outside the roster, matching the ten-turn Python run. Fixed a double count where deposit probate income was also credited as hand-cash; this had funded an erroneous $15 welfare transfer. Remaining: broader end-to-end asset/liability conservation and other succession combinations. |
 | Household food and wilderness life | `wilderness` plus dependencies `foraging`, `household_food`, `household_lifecycle` | Rebuild households, share/consume food, forage, record population and mortality; use bankless estate rules | Household membership now rebuilds before active-region work/foraging, and gated household food allocates before meals. Actor state and RNG match through 32 wilderness turns (29,068 fields) and the seed-2 100-turn run (14,002 fields, 1,299 actors); native phase time is 10.624s with recording off. Wilderness class history counts living residents under the existing `serf` key. Hunger histories retain the pre-life-cycle resident sample, matching Python when deaths leave the finalized roster before logging. Fixed zero-valued commons activity snapshots and first-turn dependent-need initialization order. Per-turn food/work metrics reset at turn opening; saving is state-neutral. Uninterrupted/split-resume/save-every-turn wilderness continuation matches state, caches and ordered events. Serialized runtime globals remain different; full-world settlement parity remains. |
 | Disease exposure and mortality | `disease`; route spread also requires `trade_epidemic_spread` | Apply onset risks in the health phase, medical treatment, disease records and mortality modifiers | Disease runs after meals, births, deaths, welfare and roster synchronization. Onset, treatment and provider selection use Python's shuffled resident order. Fixed-seed `--disease` matches all compared domain fields, treatment spending and RNG across five turns; all 60 regional shuffle signatures match. `--population-health-trade` matches all compared domain fields and RNG for one turn with route transmission enabled. A 100-turn `population_health` run initially found that native disease-fatality histories stayed at zero despite disease-attributed deaths; the counter is now gathered from death causes and sampled per turn, and all 6,838 compared fields plus RNG match. Neutral tax history now appends only when fiscal settlement did not record a sample, removing the duplicate zero entry. Pollution revolt IDs retain Python's set representation. |
-| Household migration | `migration` | Resolve scheduled arrivals before local work; plan moves after trade/forex, reserve destination capacity, carry household and financial state, enforce restrictions and cooldown | Native arrivals have been exercised on a serialized input: actor 4 moved from `r0c3` to `r0c4`, and the source journey cleared. Two-turn seeded planning matches journey decisions after candidate order was aligned to Python's household insertion order. Corporate expected-profit outlook matches Python in positive ($61) and negative (-$30,006) direct fixtures; household outlook matches ($15.97). A matched single-household decision fixture now proves credit affects migration: with a positive vacancy outlook and available bank capacity, actor 6 stays; with the bank frozen or capacity exhausted, actor 6 moves to `r0c4`; a negative outlook with capacity available also moves the same household. Python and C++ journeys and RNG match in all cases. The fixture feeds and shelters other households, closes alternative companies, gives the target firm $30 for its existing payroll, and removes its selected workers' farm tenure, so only vacancy financing controls the target decision. The newly reachable outlook path exposed and fixed C++ decoding of recipe input goods stored as enum objects. A cooldown fixture gives the second next-turn buyer a future migration timestamp; both runtimes suppress that buyer and select [6, 8, 9]. A zero-capacity destination fixture yields no journeys in either runtime and matching RNG. A two-turn `--migration-off` fixture leaves actor 6 at `r0c3` with its scheduled arrival intact in both runtimes; all compared domain fields and RNG match. A two-turn cross-bank arrival fixture deposits $40 for actor 886 at `r3c3` and moves the household to `r4c4`, which uses a separate bank in the same currency. After moving native arrivals behind food/farm opening setup, the enabled `--migration` profile, gate-off profile, profitable credit fixture and exhausted-capacity control match all compared domain fields and RNG; firm shift now matches at 8.5h. The negative-outlook fixture still has a broader payroll layoff difference: Python keeps one worker, native keeps three, producing two employee/social-class/history mismatches despite matching the migration decision and RNG. Trace/schema parity and full gate parity remain open. |
+| Household migration | `migration` | Resolve scheduled arrivals before local work; plan moves after trade/forex, reserve capacity, transfer household and financial state, enforce restrictions and cooldown | Positive/negative corporate outlooks, frozen bank, exhausted capacity, cooldown, destination capacity, gate-off and cross-bank arrival controls match Python's selected households, destinations, journeys and RNG. The shared C++ corporate forecast handles enum-shaped recipe inputs and ignores zero-stock suppliers. Two-turn migration and gate-off profiles match all compared domain fields and RNG. The contract shift and negative-outlook layoffs now match after implementing generic contract, payroll funding, reverse-order layoffs and insolvent-firm closeout. Positive payroll shortfall borrows matching principal after the 20-turn loss window; capacity exhaustion closes the firm and returns stock to its owner. Remaining: trace/schema parity, broader sector outlook coverage and wage-arrears closeout. |
 | Chain immigration | `chain_immigration` | Sponsor eligibility, interval and arrival count, identity/trait inheritance, transfers, citizenship and same-turn registration | The isolated 10-turn fixture matches sponsor choices, immigrant state, transfers, inventory, career fields, roster order, all compared domain fields and final RNG state; 20 sponsor decisions and 120 regional shuffle signatures match. The comparator now explicitly checks immigrant IDs, parents, inherited nation/currency/livelihood, scalar traits, identity, bigotry, access field and citizenship. The 10-turn enabled run conserves 3,543 starting population plus 20 immigrants; the gate-off control creates none while matching 63 ordinary births across runtimes. A 100-turn `isolate:chain_immigration` run now matches all 31,909 compared fields and final RNG, creates exactly 200 immigrants, and grows total population from 3,543 to 3,743 in both runtimes. Native phase time is 5.071s, Python wall time 12.41s, causal recording off. Canonical full-state comparison still differs in 14,760 fields, mostly Python runtime globals. C++ refills the shared random cache before raw sponsor draws, initializes primary livelihood and start turn as Python does, and appends immigrants before same-turn shuffle rather than inserting them beside sponsors. The 100-turn `population_immigration` profile also matches all compared domain fields and RNG. Remaining targeted work: configured arrivals-per-interval and sponsor-selection coverage, fuller resident/journey conservation and combined-profile checkpoint coverage. |
 | Birth benefits | `birth_benefits` | Apply government-configured baby bonuses and parental leave in Python phase order; pause grants and balances when disabled | Enabled and gate-off seeded two-turn birth fixtures both match all compared domain fields and RNG. The enabled case exercises a $50 bonus and $3 leave payments; the disabled case forces the same birth with no policy effects. The comparator checks newborn ID, parent, inherited nation/currency/livelihood, scalar traits, identity, bigotry, access field and citizenship under the selected policy government in both cases. Native resolves the citizen's nation government for fertility, citizenship, bonus, and leave policy, matching Python's `find_government_for_agent`; newborns enter the next census sample, matching Python's roster publication phase. A 100-turn `population_benefits` run (seed 2) matches all 9,629 compared domain fields and RNG with 1,565 final actors. Native phase time is 14.15s (0.141s/turn) and Python wall time is 13.32s, with causal recording off. The forced newborn check is exercised in enabled and gate-off two-turn fixtures; no fixture-created newborn remains alive at turn 100. Larger cash/population conservation and additional nation-mapping fixtures remain. |
 | Frontier claims | `frontier_claims` | Apply claims and settlement after migration according to existing rules | Enabled and disabled two-turn fixtures for successful adoption, repulsion and native displacement match every compared domain field and RNG. Repeated repulsion verifies ordered logs and casualty/promise memories. With six native residents, native claim code creates the same three dispossessed actors (matching IDs, traits, class and turn roster) and distributes the three refugees to the same adjacent wilderness tiles. Successful claims transfer the tile out of its wilderness schedule group, adopt active-region history bindings at the turn boundary, initialize identity factions and record reciprocal FX desk history through the regular closeout sampler without enabling FX trading. Claim-time non-trader wallet conversion uses the normal bank-backed FX helper; enabled and gate-off foreign-wallet fixtures match wallet, cash, every compared domain field and RNG. Claimants update the runtime citizen→government lookup as well as the serialized citizen set. Native fresh-province construction now creates the province, zero-capital bank, government and charity, seats their agents, updates nation/province schedule membership, and assigns the same province/city names as Python. Enabled and gate-off seed-2 foundation comparisons match all compared domain fields and RNG at two and ten turns. A same-nation, two-settler simultaneous-claim fixture matches all compared fields and RNG in enabled and gate-off runs at two and ten turns. A capacity-race fixture makes the first claim consume the last slot in a shared province and the second found a province; both gate states match through ten turns. Remaining: broader institution/bank/account checks, full identity/faction behavior, event/trace details and population conservation. Keep the gate disabled in combined profiles until all claim transitions pass. |
@@ -131,74 +123,23 @@ where available, and also verify it with the gate disabled. A slice is done
 only when the comparator checks transition identities and ordering as well as
 final totals; equal population counts alone are not parity.
 
-1. **Migration decision parity and credit outlook** (`migration`). Complete the
-   expected-profit vacancy outlook after the consecutive 20-turn loss window;
-   use the shared credit policy for eligibility. Compare Python and C++
-   candidate household order, selected buyer IDs, destinations, reason,
-   household member order, reservations, jobs, and cash/deposit/loan changes.
-   Add positive-outlook, negative-outlook, frozen-bank, exhausted-capacity,
-   cooldown, destination-capacity, and gate-off fixtures. The comparator now includes
-   `subsistence_journeys` and `subsistence_migration_log`; its latest seeded
-   case first exposed differing selected household IDs; matching household
-   insertion order removed the journey/log mismatch in the next comparison.
-   A direct forecast fixture now compares the native corporate outlook against
-   Python with positive and negative outcomes; the first comparison found and
-   fixed an input-ask mismatch where zero-stock suppliers inflated native
-   costs. The matched credit fixture now retains one hungry household, sets the
-   source commons capacity to zero without changing land tenure, feeds other
-   residents, and closes competing firms. Its target firm has enough cash for
-   its current payroll but not the added vacancy; its selected workers give up
-   their farm tenure so the Python operating outlook can evaluate the firm.
-   With a positive outlook, both runtimes suppress actor 6's move; freezing or
-   exhausting bank capacity makes both plan the move to `r0c4`. The
-   negative-outlook control also moves actor 6 despite available capacity. RNG
-   and journey records match. The profitable credit fixture now matches all compared domain fields,
-   including the firm contract shift and derived history. Its exhausted-capacity
-   control also matches. The negative-outlook control reaches the same migration
-   choice but still diverges in payroll layoffs and employee social classes.
-   The newly exercised C++ outlook path revealed that recipe inputs are
-   serialized as enum objects, not dictionaries; native
-   migration now reads the enum's `name` field directly and retains support for
-   dictionary-shaped inputs. A separate
-   cooldown fixture gives the second
-   next-turn buyer a future migration timestamp; the unsigned C++ turn
-   subtraction was corrected to match Python cooldown suppression, and both
-   runtimes then select [6, 8, 9]. A zero-capacity destination fixture produces
-   no journeys in either runtime. The funded-vacancy control now suppresses
-   the same buyer in both runtimes, while frozen-bank, exhausted-capacity, and
-   negative-outlook controls allow the move. Whole-domain state still differs
-   in unrelated cash, bank settlement, farm, and history fields. The gate-off
-   fixture matches every compared domain field and RNG while retaining the
-   seeded journey. The cross-bank arrival fixture confirms matching location,
-   origin zero-account retention, destination account absence and bank
-   reference; after aligning arrival order behind food/farm opening, it also
-   matches all compared fields and RNG. The fresh seed-2, two-turn
-   `--migration` profile now matches all compared domain fields and RNG. The
-   first divergence was a moved operator's source farm: Python created opening
-   farms before arrivals, while native moved the household first. Native now
-   follows Python's order. The focused profitable credit-decision fixture now matches all compared
-   domain fields and RNG after native added the shared firm-contract ratchet.
-   The exhausted-capacity and migration-off controls also match. The negative
-   outlook still differs in Python's payroll layoff result (one worker versus
-   three in native); implement the generic opening payroll credit/layoff phase
-   through the shared credit policy instead of adding a migration-specific fix.
-   Trace/schema parity remains open.
-   The two-turn `isolate:migration` fixture now matches Python journey/log
-   decisions after preserving rebuilt household order. A two-turn
-   `isolate:household_lifecycle` comparison also exposed and fixed disabled
-   disease-history shape; the profile now matches all compared domain fields
-   and RNG. These short fixtures are regression checks, not the full gate
-   completion criteria below.
-   The two-turn `--wilderness` profile now also matches all compared fields
-   and RNG after matching zero-valued commons activity records and the Python
-   ordering between opening food initialization and dependent-need updates.
-   The two-turn `population_benefits` fixture forces a birth, $50 bonus, and
-   leave payment and now matches every compared domain field and RNG. Native
-   government resolution follows the citizen's nation government for fertility
-   and birth policy, and histories follow Python's pre-roster-publication census
-   phase. A matched gate-off fixture now forces the same birth while preserving
-   cash and leave state. Longer-run cash/population conservation and additional
-   nation-mapping cases remain.
+1. **Migration decision parity and credit outlook** (`migration`). The shared
+   credit policy now governs vacancy borrowing after 20 consecutive loss turns,
+   using recent results or the corporate operating outlook. Seeded positive and
+   negative outlooks, frozen bank, exhausted lending capacity, cooldown,
+   destination capacity and gate-off fixtures cover the decision boundaries.
+   Positive outlook suppresses actor 6's move; negative outlook, frozen bank and
+   exhausted capacity allow it. The native outlook now handles enum-shaped
+   recipe inputs and excludes zero-stock suppliers from input asks. Candidate
+   household order, selected IDs, destination, journey logs, cross-bank arrival
+   state, all compared domain fields and RNG match on the targeted controls.
+   Opening payroll is now covered by a generic labor step: a positive-outlook
+   payroll-shortfall fixture asserts equal outstanding loan principal after the
+   loss window; the capacity-exhausted variant verifies reverse-order layoffs,
+   company closure and owner inventory recovery; the negative-outlook control
+   matches layoffs and social classes. Remaining: trace/schema parity and
+   broader multi-sector forecast coverage. These focused comparisons do not
+   establish full combined-profile parity.
 2. **Lifecycle transition parity** (`household_lifecycle`). The fixed-seed
    infant-loss fixture passes semantic transaction, mortality, order and RNG
    comparisons. Age-14 entry and age-13 ineligibility also match. Next cover
@@ -361,19 +302,15 @@ final totals; equal population counts alone are not parity.
    time, marking whether causal recording is enabled; retain the target of
    less than 0.5 seconds per turn where feasible.
 
-## Current implementation checkpoint (2026-11-24)
+## Current implementation checkpoint (2026-11-25)
 
-- The seed-2 100-turn `--migration` run now matches all 25,306 compared domain
-  fields and RNG. Native core phases took 7.15 seconds; Python took 14.05
-  seconds. Migrated residents retain the last active-region `_start_cash` and
-  `_start_deposits` values because native now writes them at region opening,
-  matching Python. `ActorOrder::save` serializes the current actor roster and
-  explicitly queued unsynchronized actors, rather than reviving stale entries
-  from the previous graph-list tail. The `--migration-off` and
-  `--migration-cross-bank-arrival` two-turn controls also match all compared
-  fields and RNG. The profitable migration credit-outlook fixture now also
-  matches its labor-contract shift; the negative-outlook payroll layoff
-  difference remains in the open labor parity work.
+- The latest seed-2 100-turn `--population-immigration` run, after payroll and
+  insolvency closeout, matches 9,718 compared fields and RNG with 1,301 actors.
+  Native phase time is 11.94s and Python wall time is 11.82s, recording off.
+  Focused short comparisons now cover positive payroll borrowing and
+  capacity-exhausted closure. The earlier 100-turn `--migration` run matched
+  25,306 fields before those labor changes; rerun it in the final combined
+  verification pass.
 
 - Birth benefits match enabled and disabled forced-birth fixtures; chain
   immigration matches enabled and disabled ten-turn fixtures.
