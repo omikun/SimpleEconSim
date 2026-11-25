@@ -669,6 +669,7 @@ bool Mortality::attempt(Row region, Row actor_row, uint64_t turn,
     cleanup_dead_employment(world, actor_row);
     if (trade_routes) trade_routes->reclaim_actor_cargo(object);
     double receipt = settle_estate(world, banks, institutions, region, actor_row, turn);
+    if (world.regions.banks[region] != missing) banks.forget_depositor(world, object);
     if (government_inheritance) *government_inheritance = receipt;
     return true;
 }

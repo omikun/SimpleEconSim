@@ -127,6 +127,7 @@ void BankSettlement::settle_interest(World& world, Row row, const std::vector<Ro
         double cap = std::min(bank.loan_interest * 0.6, std::max(0.0, bank.capital));
         double paid = 0;
         for (auto& deposit : bank.deposits) {
+            if (!deposit.active) continue;
             double amount = std::min(deposit.balance * bank.rate, std::max(0.0, cap - paid));
             if (amount <= 0) continue;
             funds.change(deposit.account, amount);
@@ -169,6 +170,16 @@ void BankSettlement::relocate_member(Row actor, Row source_bank, Row destination
     if (destination_bank != missing && destination_bank < banks.size()) {
         auto& members = banks[destination_bank].members;
         if (std::find(members.begin(), members.end(), actor) == members.end()) members.push_back(actor);
+    }
+}
+void BankSettlement::forget_depositor(World&, Row object) {
+    for (auto& bank : banks) {
+        const auto found = bank.deposit_by_object.find(object);
+        if (found == bank.deposit_by_object.end()) continue;
+        auto& deposit = bank.deposits[found->second];
+        if (std::abs(deposit.balance) > 1e-9) continue;
+        deposit.active = false;
+        bank.deposit_by_object.erase(found);
     }
 }
 double BankSettlement::accessible_deposits(Row bank, Row object) const {
@@ -316,7 +327,31 @@ void BankSettlement::save(World& world) {
         Row bank_loans = source.field(world.resolve(world.field(bank.object, "loans")), "items");
         source.replace_children(bank_loans, loan_references);
         Row items = missing, keys = missing;
+        bool has_removed_accounts = false;
+        for (const auto& deposit : bank.deposits) has_removed_accounts |= !deposit.active;
+        if (has_removed_accounts) {
+            Row dictionary = world.field(bank.object, "deposits");
+            items = source.field(world.resolve(dictionary), "items");
+            keys = source.field(world.resolve(dictionary), "insertion_keys");
+            std::vector<Row> pairs, ordered;
+            pairs.reserve(bank.deposits.size());
+            ordered.reserve(bank.deposits.size());
+            for (auto& deposit : bank.deposits) {
+                if (!deposit.active) continue;
+                Row key = world.reference(deposit.object);
+                Row value = deposit.value_cell;
+                if (value == missing || deposit.dirty) value = source.add_number(deposit.balance);
+                pairs.push_back(source.add_collection('l', {key, value}));
+                ordered.push_back(key);
+                deposit.value_cell = value;
+                deposit.dirty = false;
+            }
+            source.replace_children(items, pairs);
+            source.replace_children(keys, ordered);
+            continue;
+        }
         for (auto& deposit : bank.deposits) {
+            if (!deposit.active) continue;
             if (deposit.value_cell != missing) {
                 if (deposit.dirty) source.set_number(deposit.value_cell, deposit.balance);
             } else {
