@@ -671,6 +671,10 @@ def main():
                               or multiple_claim_fixture
                               or capacity_race_fixture
                               else None)
+    if frontier_claim_fixture is not None:
+        frontier_claim_fixture['population_total_before'] = sum(
+            sum(1 for actor in tile.agents if actor.alive) + tile.wilderness_pop
+            for tile in server.tiles)
     lifecycle_template = None
     if (lifecycle_enabled or args.chain_immigration or args.frontier_claim_displacement
             or args.frontier_claim_foundation or args.frontier_claim_capacity_race):
@@ -1429,6 +1433,23 @@ def main():
                                                    native=decode(native_neighbor.get('wilderness_pop'))))
             frontier_claim_fixture['displaced_ids'] = python_ids
             frontier_claim_fixture['refugee_populations'] = wilderness_populations
+        python_population_after = sum(
+            sum(1 for actor in region.agents if actor.alive) + region.wilderness_pop
+            for region in server.tiles)
+        native_population_after = 0
+        for region in server.tiles:
+            native_region = native_regions[region.name]
+            native_population_after += decode(native_region.get('wilderness_pop', 0))
+            native_population_after += sum(
+                1 for resident_id in decode(native_region.get('agents', []))
+                if resident_id in fields and decode(fields[resident_id].get('alive')))
+        compare('frontier_population:python_native_conservation',
+                python_population_after, native_population_after)
+        if not repelled_claim_fixture and args.turns <= 2:
+            compare('frontier_population:python_conservation',
+                    frontier_claim_fixture['population_total_before'], python_population_after)
+            compare('frontier_population:native_conservation',
+                    frontier_claim_fixture['population_total_before'], native_population_after)
         frontier_claim_outcome = dict(
             enabled=enabled, tile=tile.name, settler_id=settler_id,
             python_wilderness=tile.wilderness,
@@ -1441,6 +1462,9 @@ def main():
             native_settler_homesteader=decode(native_settler.get('is_homesteader')),
             python_claim_events=len(getattr(next(n for n in server.nations if n.name == frontier_claim_fixture['nation']), 'claim_log', [])),
             native_claim_events=len(native_claim_log))
+        frontier_claim_outcome['population_total_before'] = frontier_claim_fixture['population_total_before']
+        frontier_claim_outcome['python_population_after'] = python_population_after
+        frontier_claim_outcome['native_population_after'] = native_population_after
     migration_cross_bank_outcome = None
     if migration_cross_bank_fixture is not None:
         actor_id = migration_cross_bank_fixture['actor_id']
