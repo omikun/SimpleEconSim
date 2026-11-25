@@ -28,6 +28,7 @@ private:
     std::vector<uint8_t> commons_assignment_present;
     std::vector<double> available, engineering, main_work, used, commons_work;
     std::vector<std::vector<FarmAssignment>> farm_assignments;
+    std::vector<std::vector<Row>> snapshot_farms;
     std::vector<double> farm_supplied_by_row;
     std::unordered_map<uint64_t, Row> actors_by_id;
     std::vector<uint8_t> assign_main;

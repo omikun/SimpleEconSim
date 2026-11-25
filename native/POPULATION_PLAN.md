@@ -5,12 +5,10 @@
 This is the execution order for the remaining population parity work. Keep the
 existing gameplay gates; do not add a second flag layer.
 
-1. **Completed:** close the 100-turn `migration` parity gaps. Serialize only the current
-   region roster (while retaining unsynchronized newborn/immigrant references)
-   and persist start-cash/deposit snapshots immediately at the Python-equivalent
-   region-opening phase so later moves retain the last active snapshot. The
-   seed-2 100-turn run and the gate-off and cross-bank-arrival controls now
-   match all compared domain fields and RNG.
+1. **Completed: migration transition parity.** Roster serialization and
+   region-opening cash/deposit snapshots match Python across the seed-2
+   100-turn run and gate-off/cross-bank controls. The latest run matches
+   all 25,306 compared fields and RNG (native 7.15s, Python 14.05s).
 2. **Food and farm opening parity is implemented.** Native now prepares and
    saves seeded farm operations before `ensure_operations`, even when crop
    production is off, matching Python food preparation without overwriting
@@ -24,13 +22,15 @@ existing gameplay gates; do not add a second flag layer.
    that labor-market behavior. Track that as labor parity work, not as a
    migration exception. Seed-2 `--migration`, `--migration-off`, and
    `--migration-cross-bank-arrival` short controls still match all compared
-   domain fields and RNG. A 100-turn `--migration` run matches all 25,306
-   compared fields and RNG (native 6.62s, Python 13.64s). The planner credit
-   fixture remains pending the shared labor behavior.
-3. Complete lifecycle / estate conservation cases under
-   `household_lifecycle`: births, infant loss, aging, succession, death cleanup,
-   and transfers of cash, deposits, loans, wages, goods, cargo, ownership and
-   citizenship. Check identity/order and conservation, not just totals.
+   domain fields and RNG. The planner credit fixture remains pending the
+   shared labor behavior.
+3. **Lifecycle and estate parity: core targeted fixtures now pass.** The
+   estate cash double-count is fixed, and work snapshots preserve pre-death
+   farm ownership through succession. Enabled starvation death, no-heir
+   estate, one-heir estate, gate-off death and ten-turn bankless-estate fixtures
+   match all compared fields and RNG. Continue with infant loss, aging,
+   succession variants, cargo/wage liabilities and asset/liability conservation.
+   Check identity/order and conservation, not just totals.
 4. Complete wilderness household and food transitions under the existing
    `wilderness`, `foraging`, `household_food` and `household_lifecycle` gates;
    cover arrivals and newborns, resident/journey conservation, starvation and
@@ -56,12 +56,12 @@ larger profile.
 
 | Mechanic | Gate | Required behavior | Current status |
 | --- | --- | --- | --- |
-| Birth, aging, mortality, death cleanup, succession | `household_lifecycle` | Eligibility, newborn state, citizenship/access, infant loss and death records; clean employment, tenure and ownership exactly once | Core birth/mortality and basic succession run natively. Newborns are registered into actor columns at the end of the lifecycle phase so later same-turn systems can see them. Wage claims and cross-bank estate closeout are implemented. A paired seeded starvation-death/gate-off fixture now compares actor alive state, roster membership and death histories. Broader event parity and conservation checks remain. |
-| Estate closeout | `household_lifecycle` | Settle cash, deposits, loans, wages, cargo and heirs atomically on death; conserve assets and liabilities | Parked goods escheat to government, queued route cargo returns to export stock, foreign wallets repay matching loans then pass remaining balances to heirs/government, wage claims pass to descendants or probate beneficiaries, and inventory transfers mark graph cells for persistence. Estate debt settlement now uses deposits at each lender bank; remaining cross-bank deposits are collected or transferred to heirs/probate beneficiaries. Death cleanup removes zero-balance deposit keys from every native bank, matching Python. A focused cross-bank debt fixture repaid 44 from a 50 deposit and left 6. A no-heir death fixture with a $50 deposit matches Python's probate split ($15 government, $35 charity), bank totals and government inheritance income. A separate one-heir fixture matches the deceased account closeout, bank total, heir cash and government income. A ten-turn bankless death fixture retains the dead resident with $23 cash and 5 wood in the unclaimed estate, removes it from the roster, and matches death histories, every compared field and RNG. The fixtures exposed and fixed native probate deposits being converted into cash, a government-income overwrite, and wilderness death histories being appended when Python leaves them unchanged. Full death integration/parity, detailed wage-liability history, no-institution wallet escheat beyond retained estates and end-to-end asset/liability conservation remain. |
+| Birth, aging, mortality, death cleanup, succession | `household_lifecycle` | Eligibility, newborn state, citizenship/access, infant loss and death records; clean employment, tenure and ownership exactly once | Core birth/mortality and basic succession run natively. Newborns are registered for later same-turn phases. Enabled death, gate-off death, no-heir estate, one-heir estate and ten-turn bankless-estate fixtures now match every compared field and RNG. Work snapshots retain pre-death farm operators even when succession updates the live farm record later that turn. Infant-loss, aging, broader succession, cargo/wage liability, and long-run conservation cases remain. |
+| Estate closeout | `household_lifecycle` | Settle cash, deposits, loans, wages, cargo and heirs atomically on death; conserve assets and liabilities | Parked goods escheat, queued route cargo returns to export stock, foreign wallets repay matching loans, wage claims pass to descendants/probate, and cross-bank deposits are settled. No-heir and one-heir fixtures match probate/deposit transfers, bank totals, government income and heir cash. Fixed a double count where deposit probate income was also credited as hand-cash; this had funded an erroneous $15 welfare transfer. Remaining: non-institution estates, wage/cargo liabilities, and end-to-end asset/liability conservation. |
 | Household food and wilderness life | `wilderness` plus dependencies `foraging`, `household_food`, `household_lifecycle` | Rebuild households, share/consume food, forage, record population and mortality; use bankless estate rules | Household membership now rebuilds before active-region work/foraging, and gated household food allocates before meals. Actor state, every compared domain field and RNG match through 32 wilderness turns. Wilderness class history counts living residents under the existing `serf` key. Hunger histories retain the pre-life-cycle resident sample, matching Python when deaths leave the finalized roster before logging. Fixed zero-valued commons activity snapshots and first-turn dependent-need initialization order. Full-world settlement parity, checkpoint continuation and long-run parity remain. |
 | Disease exposure and mortality | `disease`; route spread also requires `trade_epidemic_spread` | Apply onset risks in the health phase, medical treatment, disease records and mortality modifiers | Disease runs after meals, births, deaths, welfare and roster synchronization. Onset, treatment and provider selection use Python's shuffled resident order. Fixed-seed `--disease` matches all compared domain fields, treatment spending and RNG across five turns; all 60 regional shuffle signatures match. `--population-health-trade` matches all compared domain fields and RNG for one turn with route transmission enabled. A 100-turn `population_health` run initially found that native disease-fatality histories stayed at zero despite disease-attributed deaths; the counter is now gathered from death causes and sampled per turn, and all 6,838 compared fields plus RNG match. Neutral tax history now appends only when fiscal settlement did not record a sample, removing the duplicate zero entry. Pollution revolt IDs retain Python's set representation. |
 | Household migration | `migration` | Resolve scheduled arrivals before local work; plan moves after trade/forex, reserve destination capacity, carry household and financial state, enforce restrictions and cooldown | Native arrivals have been exercised on a serialized input: actor 4 moved from `r0c3` to `r0c4`, and the source journey cleared. Two-turn seeded planning matches journey decisions after candidate order was aligned to Python's household insertion order. Corporate expected-profit outlook matches Python in positive ($61) and negative (-$30,006) direct fixtures; household outlook matches ($15.97). A matched single-household decision fixture now proves credit affects migration: with a positive vacancy outlook and available bank capacity, actor 6 stays; with the bank frozen or capacity exhausted, actor 6 moves to `r0c4`; a negative outlook with capacity available also moves the same household. Python and C++ journeys and RNG match in all cases. The fixture feeds and shelters other households, closes alternative companies, gives the target firm $30 for its existing payroll, and removes its selected workers' farm tenure, so only vacancy financing controls the target decision. The newly reachable outlook path exposed and fixed C++ decoding of recipe input goods stored as enum objects. A cooldown fixture gives the second next-turn buyer a future migration timestamp; both runtimes suppress that buyer and select [6, 8, 9]. A zero-capacity destination fixture yields no journeys in either runtime and matching RNG. A two-turn `--migration-off` fixture leaves actor 6 at `r0c3` with its scheduled arrival intact in both runtimes; all compared domain fields and RNG match. A two-turn cross-bank arrival fixture deposits $40 for actor 886 at `r3c3` and moves the household to `r4c4`, which uses a separate bank in the same currency. After moving native arrivals behind food/farm opening setup, the enabled `--migration` profile, gate-off profile and cross-bank arrival fixture all match every compared domain field and RNG. The focused credit fixture has only a Python labor-contract shift-ratchet residual (8.5h versus native 8.0h, plus its derived log); trace/schema parity and full gate parity remain open. |
-| Chain immigration | `chain_immigration` | Sponsor eligibility, schedule, household size, identity/trait inheritance, transfers, citizenship and same-turn registration | The isolated 10-turn fixture matches sponsor choices, immigrant state, transfers, inventory, career fields, roster order, all compared domain fields and final RNG state; 20 sponsor decisions and 120 regional shuffle signatures match. A matching gate-off fixture configures an active schedule but produces no arrivals, decisions, domain differences or RNG differences. C++ refills the shared random cache before raw sponsor draws, initializes primary livelihood and start turn as Python does, and appends immigrants before same-turn shuffle rather than inserting them beside sponsors. A 100-turn `population_immigration` run (seed 2) matches all 9,718 compared domain fields and final RNG; serialization-level canonical state still differs in 167,984 fields, largely because native does not preserve Python runtime globals. |
+| Chain immigration | `chain_immigration` | Sponsor eligibility, schedule, household size, identity/trait inheritance, transfers, citizenship and same-turn registration | The isolated 10-turn fixture matches sponsor choices, immigrant state, transfers, inventory, career fields, roster order, all compared domain fields and final RNG state; 20 sponsor decisions and 120 regional shuffle signatures match. A matching gate-off fixture configures an active schedule but produces no arrivals, decisions, domain differences or RNG differences. C++ refills the shared random cache before raw sponsor draws, initializes primary livelihood and start turn as Python does, and appends immigrants before same-turn shuffle rather than inserting them beside sponsors. A 100-turn `population_immigration` run (seed 2) matches all 9,718 compared domain fields and final RNG; serialization-level canonical state still differs in 167,984 fields, largely because native does not preserve Python runtime globals. The latest rerun took 12.80s native and 11.62s Python (causal recording off). |
 | Birth benefits | `birth_benefits` | Apply government-configured baby bonuses and parental leave in Python phase order; pause grants and balances when disabled | Enabled and gate-off seeded two-turn birth fixtures both match all compared domain fields and RNG. The enabled case exercises a $50 bonus and $3 leave payments; the disabled case forces the same birth with no policy effects. Native resolves the citizen's nation government for fertility, citizenship, bonus, and leave policy, matching Python's `find_government_for_agent`; newborns enter the next census sample, matching Python's roster publication phase. A 100-turn `population_benefits` run (seed 2) matches all 9,628 compared domain fields and RNG, with 1,565 final actors. Larger conservation and additional nation-mapping fixtures remain. |
 | Frontier claims | `frontier_claims` | Apply claims and settlement after migration according to existing rules | Enabled and disabled two-turn fixtures for successful adoption, repulsion and native displacement match every compared domain field and RNG. Repeated repulsion verifies ordered logs and casualty/promise memories. With six native residents, native claim code creates the same three dispossessed actors (matching IDs, traits, class and turn roster) and distributes the three refugees to the same adjacent wilderness tiles. Successful claims transfer the tile out of its wilderness schedule group, adopt active-region history bindings at the turn boundary, initialize identity factions and record reciprocal FX desk history through the regular closeout sampler without enabling FX trading. Claim-time non-trader wallet conversion uses the normal bank-backed FX helper; enabled and gate-off foreign-wallet fixtures match wallet, cash, every compared domain field and RNG. Claimants update the runtime citizen→government lookup as well as the serialized citizen set. Native fresh-province construction now creates the province, zero-capital bank, government and charity, seats their agents, updates nation/province schedule membership, and assigns the same province/city names as Python. Enabled and gate-off seed-2 foundation comparisons match all compared domain fields and RNG at two and ten turns. A same-nation, two-settler simultaneous-claim fixture matches all compared fields and RNG in enabled and gate-off runs at two and ten turns. A capacity-race fixture makes the first claim consume the last slot in a shared province and the second found a province; both gate states match through ten turns. Remaining: broader institution/bank/account checks, full identity/faction behavior, event/trace details and population conservation. Keep the gate disabled in combined profiles until all claim transitions pass. |
 
@@ -95,9 +95,9 @@ final totals; equal population counts alone are not parity.
    exhausting bank capacity makes both plan the move to `r0c4`. The
    negative-outlook control also moves actor 6 despite available capacity. RNG
    and journey records match. The credit fixture now matches food inventories,
-   farm records and work allocation; only the labor-contract shift ratchet and
-   derived shift history differ. The newly exercised C++ outlook path revealed
-   that recipe inputs are serialized as enum objects, not dictionaries; native
+   farm records, work allocation, cash, bank and charity fields; only the
+   labor-contract shift ratchet and derived shift history differ. The newly exercised C++ outlook path revealed that recipe inputs are
+   serialized as enum objects, not dictionaries; native
    migration now reads the enum's `name` field directly and retains support for
    dictionary-shaped inputs. A separate
    cooldown fixture gives the second
@@ -187,22 +187,18 @@ final totals; equal population counts alone are not parity.
    checking actor identity/order, region ownership, citizen membership, money,
    bank equity, population and RNG. Do not enable the combined profile until
    all claim transitions are covered.
-7. **Combined population profile.** A 100-turn `population_immigration` run
-   (seed 2) matches all compared domain fields and RNG: 9,718 comparisons, no
-   mismatches. It took 12.82 seconds native and 11.85 seconds Python with
-   causal recording off (128 ms and 119 ms per turn). A 100-turn
-   `population_health` run (same seed, recording off) now matches all 6,838
-   compared domain fields and RNG; native took 15.94 seconds (159 ms/turn),
-   Python 11.63 seconds (116 ms/turn). Both are under 0.5 seconds per turn in
-   this setup, but native is slower than Python. A 100-turn
-   `population_benefits` run matches 9,628 fields and RNG with 1,565 final
-   actors; native took 15.81 seconds and Python 13.26 seconds. Canonical full-state
-   comparison for `population_immigration` still reports 167,984 differences,
-   mostly Python runtime globals and serializer-only fields; this is not full
-   serialized-state parity. Remaining: checkpoint/resume, population and
-   financial conservation, causal-recording-on timings, and average/p95
-   measurements. Keep `<0.5s/turn where feasible` as a measured target, not a
-   parity substitute.
+7. **Combined population profile.** The latest seed-2 100-turn runs with
+   causal recording off match all compared domain fields and RNG: `population_immigration`
+   9,718 fields (12.80s native, 11.62s Python), `population_health` 6,838
+   fields (14.94s native, 11.61s Python), and `population_benefits` 9,628
+   fields with 1,565 final actors (15.47s native, 12.79s Python). Native is
+   slower than Python in these profiles, though each remains below 0.5s/turn.
+   Canonical full-state comparison for `population_immigration` still reports
+   167,984 differences, mostly Python runtime globals and serializer-only
+   fields; this is not full serialized-state parity. Remaining: checkpoint/
+   resume, population and financial conservation, causal-recording-on timings,
+   and average/p95 measurements. Keep `<0.5s/turn where feasible` as a measured
+   target, not a parity substitute.
 
 ## Implementation order
 
@@ -278,7 +274,7 @@ final totals; equal population counts alone are not parity.
 ## Current implementation checkpoint (2026-11-24)
 
 - The seed-2 100-turn `--migration` run now matches all 25,306 compared domain
-  fields and RNG. Native core phases took 6.62 seconds; Python took 13.64
+  fields and RNG. Native core phases took 7.15 seconds; Python took 14.05
   seconds. Migrated residents retain the last active-region `_start_cash` and
   `_start_deposits` values because native now writes them at region opening,
   matching Python. `ActorOrder::save` serializes the current actor roster and
@@ -325,17 +321,13 @@ final totals; equal population counts alone are not parity.
   nation province lists, government/charity agent IDs and new-bank capital.
   Bank-member and capacity-conflict checks remain before treating the broader
   frontier-claim gate as complete.
-- The one-turn seed-2 starvation fixture kills actor 6 in both Python and C++;
-  both remove the actor from the regional roster and append matching death and
-  starvation histories. The paired `--population-starvation-death-off` case
-  leaves that actor alive in both, with no death-history increment. After farm-opening alignment, the one-turn enabled death fixture has one
-  `work_allocations` mismatch; actor death, roster and histories match and RNG
-  is equal. The gate-off fixture matches all compared fields and RNG. No-heir
-  and heir estate fixtures match the focused deposit closeout, bank totals and
-  inheritance outcomes, but whole-domain checks still find cash-distribution
-  differences (94 actor cash values plus cash histories/log and one work
-  allocation in the no-heir case; one work-allocation field in the heir case).
-  The ten-turn bankless estate case matches all fields and RNG.
+- Seed-2 enabled starvation death, gate-off death, no-heir estate, one-heir
+  estate and ten-turn bankless-estate fixtures now match all compared domain
+  fields and RNG. Fixes: the estate's deposit probate share no longer gets
+  credited a second time as cash (which had triggered an extra $15 welfare
+  distribution), and work-allocation snapshots retain farm operators from the
+  work phase even if death succession changes the live farm operator later in
+  the turn.
 - At two turns, the enabled fixture keeps the actor absent and records the
   same cumulative death histories in both runtimes; the gate-off control keeps
   the actor present and records no deaths. Final RNG still matches in both

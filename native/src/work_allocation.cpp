@@ -60,6 +60,7 @@ void WorkAllocation::append_actor(const World& world, Row actor) {
     commons_assignment_present.push_back(0);
     assign_main.push_back(0);
     farm_assignments.emplace_back();
+    snapshot_farms.emplace_back();
     saved_main_work.push_back(0);
 }
 double WorkAllocation::forecast_main_hours(Row actor, uint64_t turn) const {
@@ -106,6 +107,8 @@ void WorkAllocation::prepare(World& world, Funds& funds, const Nutrition& nutrit
                               const ActorOrder& order, Row region, uint64_t turn) {
     rows[region].clear();
     prepared_turns[region] = turn;
+    for (Row actor = 0; actor < actor_regions.size(); ++actor)
+        if (actor_regions[actor] == region) snapshot_farms[actor].clear();
     std::vector<Row> eligible;
     for (auto i = world.regions.actor_offsets[region]; i < world.regions.actor_offsets[region + 1]; ++i) {
         Row actor = order.rows[i];
@@ -161,6 +164,19 @@ void WorkAllocation::prepare(World& world, Funds& funds, const Nutrition& nutrit
             needs.push_back({farm, key, operator_row, employer_row,
                              world.farms.crop_planted_area[farm] * work_per_area
                                 / crop_work_productivity(world, region, producer, phase)});
+        }
+    }
+    for (Row farm : world.farms.region_rows[region]) {
+        const Row operator_row = world.farms.operators[farm];
+        if (operator_row == missing || world.actors.regions[operator_row] != region) continue;
+        snapshot_farms[operator_row].push_back(farm);
+        const Row employer_row = world.farms.employers[farm];
+        if (employer_row == missing || !world.farms.employer_present[farm]
+                || world.farms.employer_is_null[farm]) continue;
+        for (Row employee = 0; employee < world.actors.ids.size(); ++employee) {
+            if (employee != operator_row && world.actors.regions[employee] == region
+                    && world.actors.employers[employee] == employer_row)
+                snapshot_farms[employee].push_back(farm);
         }
     }
     for (Row actor : eligible) {

@@ -495,16 +495,20 @@ double settle_estate(World& world, BankSettlement& banks, InstitutionFood& insti
             double probate = 0;
             Row rate = world.attribute(world.resolve(government), "probate_fee_rate");
             if (rate != missing && !source.is_null(rate)) probate = source.numeric(rate);
-            government_receipt += estate_cash * std::clamp(probate, 0.0, 1.0);
-            banks.change_cash(world, bank, gov_agent, government_receipt);
+            double government_cash_receipt = estate_cash * std::clamp(probate, 0.0, 1.0);
+            government_receipt += government_cash_receipt;
             Row charity = world.field(institution, "charity");
             if (source.is_null(charity)) {
-                double remainder = estate_cash * (1 - std::clamp(probate, 0.0, 1.0));
-                banks.change_cash(world, bank, gov_agent, remainder);
+                const double remainder = estate_cash * (1 - std::clamp(probate, 0.0, 1.0));
+                government_cash_receipt += remainder;
                 government_receipt += remainder;
+            } else {
+                banks.change_cash(world, bank, world.resolve(world.field(world.resolve(charity), "agent")),
+                                  estate_cash * (1 - std::clamp(probate, 0.0, 1.0)));
             }
-            else banks.change_cash(world, bank, world.resolve(world.field(world.resolve(charity), "agent")),
-                                   estate_cash * (1 - std::clamp(probate, 0.0, 1.0)));
+            // government_receipt also includes probate deposits already moved by
+            // settle_deposit_estate; only the hand-cash share belongs in cash.
+            banks.change_cash(world, bank, gov_agent, government_cash_receipt);
         }
         world.set_actor_cash(actor_row, 0);
         const uint32_t begin = world.actors.inventory_offsets[actor_row];
