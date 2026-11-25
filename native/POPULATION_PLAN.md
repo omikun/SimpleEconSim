@@ -14,7 +14,11 @@ existing gameplay gates; do not add a second flag layer.
    gate-off and 100-turn immigration comparisons pass all checked fields and
    RNG. Insolvent local-currency wage arrears now settle available cash, write
    off the remainder and update claim maps/details to match, including claims
-   paid through a foreign-bank wallet; event/trace parity remains open.
+   paid through a foreign-bank wallet. Claim-map and liability-detail helpers
+   now live in the shared `wage_claims` module, used by payroll closeout and
+   estate settlement; the focused foreign-wallet comparator still matches all
+   compared domain fields and RNG after extraction. Event/trace parity remains
+   open.
 2. **Food and farm opening parity is implemented.** Native prepares and saves
    seeded farm operations before `ensure_operations`, even when crop production
    is off, matching Python food preparation without overwriting opening grain
