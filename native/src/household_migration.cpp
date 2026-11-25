@@ -254,8 +254,10 @@ bool funded_food_job_offer(World& world, BankSettlement& banks, const MarketResu
         const Row input_ref = output_recipe == missing ? missing
             : world.dictionary(output_recipe, "input");
         if (input_need > 0 && input_ref != missing && !world.source.is_null(input_ref)) {
-            const Row name_row = world.source.nodes[input_ref].tag == 's'
-                ? input_ref : world.dictionary_find(input_ref, "name");
+            const Row name_row = world.source.nodes[input_ref].tag == 's' ? input_ref
+                : world.source.find(input_ref, "enum") != missing
+                    ? world.source.field(input_ref, "name")
+                    : world.dictionary_find(input_ref, "name");
             if (name_row != missing && !world.source.is_null(name_row)) {
                 const Row input_good = world.commodity_id(world.source.string(name_row));
                 const Row input_recipe = world.region_recipe(region, input_good);
