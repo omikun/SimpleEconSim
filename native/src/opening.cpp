@@ -88,6 +88,18 @@ void Opening::advance(World& world, uint64_t current_turn) {
                             world.source.add_number(dependent_needs[i].second));
     }
 }
+void Opening::begin_turn(World& world, const std::vector<uint8_t>* active_regions) const {
+    for (Row actor = 0; actor < world.actors.ids.size(); ++actor) {
+        if (!world.actors.alive[actor]) continue;
+        const Row region = world.actors.regions[actor];
+        if (active_regions && !active_regions->at(region)) continue;
+        Row object = world.actors.objects[actor];
+        integer(world, object, "food_foraged", 0);
+        integer(world, object, "food_purchased", 0);
+        number(world, object, "temporary_work_share", 0);
+    }
+}
+
 void Opening::publish_prices(World& world, Row row) const {
     const auto& price = prices[row];
     world.set_region_opening_value(row, RegionOpeningValue::CostOfLiving, costs[row]);
@@ -96,7 +108,7 @@ void Opening::publish_prices(World& world, Row row) const {
                                    price.food + price.wood + price.furniture);
 }
 
-void Opening::save(World& world, const std::vector<uint8_t>* active_regions, bool preserve_food_purchased) const {
+void Opening::save(World& world, const std::vector<uint8_t>* active_regions) const {
     for (Row row = 0; row < world.regions.objects.size(); ++row) {
         Row object = world.regions.objects[row];
         integer(world, object, "_last_turn", turn);
@@ -123,15 +135,6 @@ void Opening::save(World& world, const std::vector<uint8_t>* active_regions, boo
     }
     world.flush_region_opening_values_to_graph();
     world.flush_region_food_economy_version_to_graph();
-    for (Row row = 0; row < world.actors.ids.size(); ++row) {
-        if (!world.actors.alive[row]) continue;
-        Row object = world.actors.objects[row];
-        if (!active_regions || active_regions->at(world.actors.regions[row])) {
-            integer(world, object, "food_foraged", 0);
-            if (!preserve_food_purchased) world.set_attribute(object, "food_purchased", world.source.add_integer(0));
-            number(world, object, "temporary_work_share", 0);
-        }
-    }
     for (size_t i = 0; i < child_rows.size(); ++i) {
         if (!world.actors.alive[child_rows[i]]) continue;
         if (active_regions && !active_regions->at(world.actors.regions[child_rows[i]])) continue;

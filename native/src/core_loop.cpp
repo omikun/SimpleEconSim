@@ -167,6 +167,7 @@ void CoreLoop::step(RecordWriter& evidence) {
     if (world.turn == uint64_t(INT64_MAX)) throw std::runtime_error("Native turn clock exhausted");
     ++world.turn;
     const uint64_t turn = world.turn;
+    opening.begin_turn(world, &settled);
     for (Row region = 0; region < world.regions.objects.size(); ++region) {
         world.set_attribute(world.regions.objects[region], "labor_scheduler_last_turn",
                             world.source.add_integer(int64_t(turn)));
@@ -630,7 +631,7 @@ void CoreLoop::emit_flows(RecordWriter& evidence) {
     institutions.flows.clear();
 }
 void CoreLoop::save() {
-    opening.save(world, &settled, meal_market_preview);
+    opening.save(world, &settled);
     institutions.save(world);
     water.save(world);
     farms.save(world);

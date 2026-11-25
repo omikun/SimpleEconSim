@@ -6,10 +6,10 @@ class Opening {
 public:
     explicit Opening(World& world);
     void append_actor(const World& world, Row actor);
+    void begin_turn(World& world, const std::vector<uint8_t>* active_regions = nullptr) const;
     void advance(World& world, uint64_t turn);
     void publish_prices(World& world, Row region) const;
-    void save(World& world, const std::vector<uint8_t>* active_regions = nullptr,
-              bool preserve_food_purchased = false) const;
+    void save(World& world, const std::vector<uint8_t>* active_regions = nullptr) const;
     std::vector<double> costs;
     std::vector<std::pair<Row, double>> dependent_needs;
 private:

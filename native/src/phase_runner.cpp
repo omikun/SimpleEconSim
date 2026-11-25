@@ -116,6 +116,7 @@ PhaseResult run_phase(World& world, std::string_view name, uint32_t iterations,
         Opening opening(world);
         auto start = std::chrono::steady_clock::now();
         for (uint32_t turn = 1; turn <= iterations; ++turn) {
+            opening.begin_turn(world);
             opening.advance(world, turn);
             output << "{\"turn\":" << turn << ",\"costs\":[";
             for (size_t i = 0; i < opening.costs.size(); ++i) {
