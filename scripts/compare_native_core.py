@@ -177,8 +177,8 @@ def seed_wilderness_household(tiles):
     return adult.id, child.id
 
 
-def seed_frontier_claim(tiles):
-    """Seed one no-native-population claim beside a roomy host province."""
+def seed_frontier_claim(tiles, *, repelled=False):
+    """Seed a successful claim or force the customary-defense branch."""
     from agent import Agent
     from goods import Goods
 
@@ -199,11 +199,26 @@ def seed_frontier_claim(tiles):
             settler.last_forage_turn = 0
             settler.origin_nation = nation.name
             settler.home_currency = nation.currency
-            tile.wilderness_pop = 0
+            tile.wilderness_pop = 2 if repelled else 0
             tile.agents.append(settler)
+            if repelled:
+                settler.military_xp = 0.0
+                for _ in range(2):
+                    native = Agent(-22)
+                    native.region = tile.name
+                    native.output = Goods.none
+                    native.is_homesteader = True
+                    native.homestead_since = 0
+                    native.last_forage_turn = 0
+                    native.origin_nation = nation.name
+                    native.home_currency = nation.currency
+                    native.military_xp = 0.0
+                    tile.agents.append(native)
             return dict(tile=tile.name, settler_id=settler.id,
+                        homesteader_ids=[actor.id for actor in tile.agents if actor.is_homesteader],
                         nation=nation.name, province=province.name,
-                        expected_joined=True, initial_population=1)
+                        expected_claim=not repelled, initial_population=1 + 2 * repelled,
+                        native_population=tile.wilderness_pop)
     raise AssertionError('Frontier fixture needs wilderness beside a province with room')
 
 
@@ -440,6 +455,10 @@ def main():
                                 help='Isolate migration with a seeded subsistence failure and open destination commons.')
     native_profile.add_argument('--frontier-claim', action='store_true',
                                 help='Force a successful wilderness claim under frontier_claims.')
+    native_profile.add_argument('--frontier-claim-repelled', action='store_true',
+                                help='Force a claim attempt repelled by customary inhabitants.')
+    native_profile.add_argument('--frontier-claim-repelled-off', action='store_true',
+                                help='Seed the same defended claim while frontier_claims is disabled.')
     native_profile.add_argument('--frontier-claim-off', action='store_true',
                                 help='Seed the same claim candidate with frontier_claims disabled.')
     parser.add_argument('--migration-credit-outlook', action='store_true',
@@ -491,7 +510,7 @@ def main():
                'population_immigration' if args.population_immigration else
                'isolate:chain_immigration' if args.chain_immigration else
                'isolate:household_lifecycle' if args.chain_immigration_off else
-               'isolate:frontier_claims' if args.frontier_claim else
+               'isolate:frontier_claims' if args.frontier_claim or args.frontier_claim_repelled else
                'isolate:wilderness' if args.population_bankless_estate_death else
                'isolate:household_lifecycle' if args.population_starvation_death or args.population_estate_death or args.population_heir_estate_death else
                'isolate:household_lifecycle' if args.migration_off else
@@ -516,7 +535,10 @@ def main():
     server = SimServer(seed=args.seed, terrain_seed=args.seed, nation_seed=args.seed,
                        topology='hex', gameplay_profile=profile,
                        gameplay_flags=resolve_gameplay_flags(profile=profile), trace_enabled=False)
-    frontier_claim_fixture = seed_frontier_claim(server.tiles) if args.frontier_claim or args.frontier_claim_off else None
+    repelled_claim_fixture = args.frontier_claim_repelled or args.frontier_claim_repelled_off
+    frontier_claim_fixture = (seed_frontier_claim(server.tiles, repelled=repelled_claim_fixture)
+                              if args.frontier_claim or repelled_claim_fixture or args.frontier_claim_off
+                              else None)
     lifecycle_template = None
     if lifecycle_enabled or args.chain_immigration:
         from agent import Agent, _agentid_counter
@@ -978,7 +1000,8 @@ def main():
         native_tile = native_regions[tile.name]
         settler_id = frontier_claim_fixture['settler_id']
         native_settler = fields[settler_id]
-        enabled = args.frontier_claim
+        enabled = args.frontier_claim or args.frontier_claim_repelled
+        expected_claim = bool(frontier_claim_fixture['expected_claim']) if enabled else False
 
         def graph_name(value):
             if not isinstance(value, dict) or 'ref' not in value:
@@ -991,15 +1014,31 @@ def main():
                              if obj.get('type') == 'nation.Nation'
                              and obj.get('fields', {}).get('name') == frontier_claim_fixture['nation'])
         native_claim_log = decode(native_nation['fields'].get('claim_log', []))
+        python_claim_log = getattr(next(n for n in server.nations
+                                        if n.name == frontier_claim_fixture['nation']), 'claim_log', [])
+        compare('frontier_claim:ordered_claim_log', python_claim_log, native_claim_log)
         compare('frontier_claim:wilderness', tile.wilderness, decode(native_tile.get('wilderness')))
         compare('frontier_claim:owner', getattr(tile.owner_nation, 'name', None), native_owner)
         compare('frontier_claim:province', getattr(tile.province, 'name', None), native_province)
         compare('frontier_claim:settler_homesteader', tile.agents[
             next(i for i, actor in enumerate(tile.agents) if actor.id == settler_id)].is_homesteader,
             decode(native_settler.get('is_homesteader')))
-        compare('frontier_claim:expected_gate_effect', enabled, not tile.wilderness)
-        compare('frontier_claim:native_expected_gate_effect', enabled,
+        compare('frontier_claim:expected_gate_effect', expected_claim, not tile.wilderness)
+        compare('frontier_claim:native_expected_gate_effect', expected_claim,
                 not bool(decode(native_tile.get('wilderness'))))
+        compare('frontier_claim:wilderness_population', tile.wilderness_pop,
+                decode(native_tile.get('wilderness_pop')))
+        if repelled_claim_fixture:
+            for actor_id in frontier_claim_fixture['homesteader_ids']:
+                person = next(actor for actor in tile.agents if actor.id == actor_id)
+                native_person = fields[actor_id]
+                python_memories = {key: list(person.memory.get(key, ()))
+                                   for key in ('mem_casualties', 'mem_promises')}
+                native_memory = decode(native_person.get('memory', {}))
+                native_memories = {key: list(native_memory.get(key, ()))
+                                   for key in ('mem_casualties', 'mem_promises')}
+                compare(f'frontier_claim:{actor_id}:defense_memories',
+                        python_memories, native_memories)
         frontier_claim_outcome = dict(
             enabled=enabled, tile=tile.name, settler_id=settler_id,
             python_wilderness=tile.wilderness,
