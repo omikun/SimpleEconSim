@@ -70,6 +70,7 @@ void World::validate() {
             || profile == "production_population" || profile == "population_health"
             || profile == "population_health_trade"
             || profile == "population_benefits" || profile == "population_immigration"
+            || profile == "population_migration_immigration"
             || profile == "isolate:wilderness"
             || profile == "isolate:chain_immigration"
             || profile == "isolate:migration"
@@ -104,6 +105,8 @@ void World::validate() {
             expected = name == "household_lifecycle" || name == "birth_benefits";
         if (profile == "population_immigration")
             expected = name == "household_lifecycle" || name == "chain_immigration";
+        if (profile == "population_migration_immigration")
+            expected = name == "household_lifecycle" || name == "chain_immigration" || name == "migration";
         if (profile == "isolate:wilderness")
             expected = name == "wilderness" || name == "foraging" || name == "household_food"
                 || name == "household_lifecycle";
@@ -129,8 +132,9 @@ void World::validate() {
         || profile == "population_health_trade";
     trade_epidemic_spread_enabled = profile == "population_health_trade";
     birth_benefits_enabled = profile == "population_benefits";
-    chain_immigration_enabled = profile == "population_immigration" || profile == "isolate:chain_immigration";
-    migration_enabled = profile == "isolate:migration";
+    chain_immigration_enabled = profile == "population_immigration"
+        || profile == "population_migration_immigration" || profile == "isolate:chain_immigration";
+    migration_enabled = profile == "isolate:migration" || profile == "population_migration_immigration";
     frontier_claims_enabled = profile == "isolate:frontier_claims";
     household_food_enabled = profile == "isolate:wilderness";
     wilderness_enabled = profile == "isolate:wilderness";

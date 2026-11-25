@@ -544,6 +544,8 @@ def main():
                                 help='Move one resident through the age-14 livelihood-entry threshold.')
     native_profile.add_argument('--population-immigration', action='store_true',
                                 help='Run household lifecycle with chain immigration enabled.')
+    native_profile.add_argument('--population-migration-immigration', action='store_true',
+                                help='Run migration, chain immigration and lifecycle together.')
     native_profile.add_argument('--chain-immigration', action='store_true',
                                 help='Isolate chain immigration with a seeded government interval.')
     native_profile.add_argument('--chain-immigration-off', action='store_true',
@@ -662,6 +664,7 @@ def main():
                'isolate:household_lifecycle' if args.population_benefits_off else
                'isolate:household_lifecycle' if args.population_infant_loss else
                'isolate:household_lifecycle' if args.population_age_boundary else
+               'population_migration_immigration' if args.population_migration_immigration else
                'population_immigration' if args.population_immigration else
                'isolate:chain_immigration' if args.chain_immigration else
                'isolate:household_lifecycle' if args.chain_immigration_off else
@@ -686,12 +689,15 @@ def main():
                          or args.population_benefits or args.population_benefits_off
                          or args.population_infant_loss
                          or args.population_age_boundary
+                         or args.population_migration_immigration
                          or args.population_route_cargo_death
                          or args.population_starvation_death or args.population_estate_death
                          or args.population_heir_estate_death
                          or args.population_bankless_estate_death
                          or args.migration_off or args.native_preview)
-    lifecycle_enabled = lifecycle_enabled or args.population_immigration or args.chain_immigration_off or args.wilderness
+    lifecycle_enabled = (lifecycle_enabled or args.population_immigration
+                         or args.population_migration_immigration or args.chain_immigration_off
+                         or args.wilderness)
     market_enabled = profile in ('isolate:local_market', 'market_trade', 'native_preview')
     server = SimServer(seed=args.seed, terrain_seed=args.seed, nation_seed=args.seed,
                        topology='hex', gameplay_profile=profile,
@@ -966,7 +972,7 @@ def main():
                                     crossing_livelihood=getattr(crossing.output, 'name', None),
                                     below_id=below.id, below_age=13)
     chain_immigration_fixture = None
-    if args.chain_immigration or args.chain_immigration_off:
+    if args.chain_immigration or args.chain_immigration_off or args.population_migration_immigration:
         chain_immigration_fixture = seed_chain_immigration(
             server.tiles, server.turn,
             interval=args.chain_immigration_interval,
@@ -1043,8 +1049,11 @@ def main():
             migration_off_fixture = dict(region=source.name, destination=destination.name,
                                          actor_id=family['buyer_id'], journey=dict(journey))
     migration_credit_fixture = None
-    if args.migration_planning:
-        source = next(tile for tile in server.tiles if not tile.wilderness and tile.gov
+    if args.migration_planning or args.population_migration_immigration:
+        immigration_region = (chain_immigration_fixture['region']
+                              if args.population_migration_immigration else None)
+        source = next(tile for tile in server.tiles if tile.name != immigration_region
+                      and not tile.wilderness and tile.gov
                       and any(not neighbor.is_ocean for neighbor in tile.neighbors.values()))
         destination = next(neighbor for neighbor in source.neighbors.values()
                            if not neighbor.is_ocean and getattr(neighbor, 'elevation', 0) >= 0)
@@ -1684,7 +1693,7 @@ def main():
             and float(decode(extra_field(row, 'founding_age_offset')) or 0) > 0)
         compare('chain_immigration:actor_ids',
                 [actor.id for actor in python_immigrants], native_immigrants)
-        if args.chain_immigration:
+        if args.chain_immigration or args.population_migration_immigration:
             expected_immigrants = (args.turns // chain_immigration_fixture['interval']) * \
                 chain_immigration_fixture['per_interval']
             compare('chain_immigration:configured_arrival_count',
@@ -1716,8 +1725,9 @@ def main():
             python_journeys = getattr(tile, 'subsistence_journeys', [])
             native_journeys = decode(native_regions[tile.name].get('subsistence_journeys', []))
             initial_journeys = chain_immigration_fixture['journeys_before'][tile.name]
-            compare(f'chain_immigration:{tile.name}:journey_conservation',
-                    initial_journeys, python_journeys)
+            if not args.population_migration_immigration:
+                compare(f'chain_immigration:{tile.name}:journey_conservation',
+                        initial_journeys, python_journeys)
             compare(f'chain_immigration:{tile.name}:native_journey_conservation',
                     python_journeys, native_journeys)
         native_region = native_regions[region.name]
@@ -1740,7 +1750,10 @@ def main():
             native_population_after += sum(
                 1 for resident_id in decode(native_tile.get('agents', []))
                 if resident_id in fields and decode(fields[resident_id].get('alive')))
-        if args.chain_immigration:
+        if args.population_migration_immigration:
+            compare('chain_immigration:combined_population_parity',
+                    python_population_after, native_population_after)
+        elif args.chain_immigration:
             expected_population = (chain_immigration_fixture['population_total_before']
                                    + len(python_immigrants))
             compare('chain_immigration:python_population_conservation',
@@ -1759,6 +1772,7 @@ def main():
             population_total_before=chain_immigration_fixture['population_total_before'],
             python_population_after=python_population_after,
             native_population_after=native_population_after,
+            combined_population_parity=(python_population_after == native_population_after),
             citizen_ids_match=all((actor.id in python_citizens) ==
                                   (actor.id in native_citizens)
                                   for actor in python_immigrants),
@@ -2198,7 +2212,8 @@ def main():
             layoffs=[event['person_id'] for event in native_status],
             python_layoffs=[event['person_id'] for event in python_status])
     migration_outcomes = {'python': {}, 'native': {}}
-    if args.migration or args.migration_cross_bank_arrival or args.migration_planning:
+    if (args.migration or args.migration_cross_bank_arrival or args.migration_planning
+            or args.population_migration_immigration):
         for tile in server.tiles:
             python_moves = getattr(tile, 'subsistence_journeys', [])
             native_moves = decode(native_regions[tile.name].get('subsistence_journeys', []))
