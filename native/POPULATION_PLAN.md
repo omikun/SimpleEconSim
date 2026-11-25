@@ -4,20 +4,44 @@
 
 ### Remaining execution queue
 
-1. **Lifecycle estate conservation:** finish multi-bank deposit coverage and
-   combined cash, debt, wage-claim, cargo, inventory, and heir obligations. Use
-   the existing `household_lifecycle` gate and the existing estate fixtures;
-   do not introduce a second runtime flag.
-2. **Wilderness household transitions:** exercise household rebuilding,
-   dependent allocation, foraging/access, starvation, mortality, and census for
-   residents, arrivals, and newborns under `wilderness` and its existing
-   dependencies (`foraging`, `household_food`, `household_lifecycle`). Assert
-   resident-plus-journey conservation and order/identity parity.
-3. **Composed population gates:** extend continuation checks for
-   `chain_immigration`, `birth_benefits`, and `frontier_claims`, each with an
-   enabled/disabled fixture and cross-gate coverage.
-4. **Combined profile:** run 100-turn parity and save/resume checks, then report
-   domain fields, RNG, telemetry differences, and average/p95 timing separately.
+This is the execution contract for the remaining work. Keep it in sync with the
+fixture results below; do not add a new gameplay gate for test setup.
+
+1. **Estate asset conservation** (`household_lifecycle`). The two-heir fixture
+   now combines actor inventory with local and remote deposits, local and remote
+   loans, wage claims, and company succession. It asserts per-good source and
+   heir balances, bank assets and liabilities, heir order, claim details, and
+   one-time roster removal. A 5- and 10-turn enabled run and a 5-turn
+   lifecycle-off control match. Next, compose route and parked cargo with heir
+   settlement; the standalone route-cargo death fixture already covers those
+   goods with enabled and gate-off checks.
+2. **Wilderness household transitions** (`wilderness`, with existing
+   `foraging`, `household_food`, and `household_lifecycle` dependencies). Add
+   arrival and newborn cases to the existing resident fixture. Compare household
+   membership/order, dependent allocation, food access and consumption,
+   starvation/mortality histories, and resident-plus-journey counts. Exercise
+   both enabled and relevant gate-off controls.
+3. **Population gate composition.** Add cross-gate enabled/disabled continuation
+   cases for `chain_immigration`, `birth_benefits`, and `frontier_claims`, covering
+   identity/citizenship, money and institution changes, and population
+   conservation. Keep each test on the existing gate and phase order.
+4. **Combined verification.** Run the selected population gates together for
+   100 turns and through split-resume plus save-every-turn continuation. Report
+   domain fields, RNG, gameplay events, telemetry-only differences, and native
+   average/p95 phase timing separately. Record whether causal recording is on.
+
+For each item, first compare a short seeded enabled fixture and its gate-off
+control, fix the behavior where it is implemented, then run the longer profile.
+Commit a slice only after its checks pass and add the exact evidence here.
+
+The latest multi-heir regression exposed an ordering bug: C++ settled loans in
+the actor's loan-list order, while Python settles the source-region bank before
+other banks. A small cash balance could therefore reduce different lenders'
+liabilities. `BankSettlement::settle_estate_debt` now uses the same local-bank,
+then remote-bank order. Enabled seed-2 runs match 26,274 compared domain fields
+and RNG at both five and ten turns; the five-turn gate-off control also matches
+all fields and RNG. The fixture also checks that 7 wood and 3 furniture clear
+from the deceased and match across heirs after death.
 
 Each slice starts with a focused seeded comparison, fixes the behavior at its
 owning phase, then runs the enabled/disabled control before entering a longer
@@ -35,10 +59,12 @@ The `--population-estate-death` fixture now also seeds a remote deposit for a
 heirless death. Python applies the same probate and charity shares as native;
 the two-turn run matches all 25,322 compared fields and RNG. The multi-heir
 fixture also seeds a loan at the remote bank. Estate settlement pays that bank
-from its matching deposit before transferring residual principal to heirs,
-matching native bank liabilities and heir balances. With the remote loan, the
-two-turn run matches all 25,329 fields and RNG, and the ten-turn run matches
-all 26,300 fields and RNG. The route-cargo death fixture now also includes
+from its matching deposit before transferring residual principal to heirs.
+The valid regression is five or ten turns: the target dies on turn four, and
+both horizons now match after native settlement was changed to pay the local
+bank before remote banks. A two-turn run does not reach the seeded death and
+is not counted as estate-closeout coverage. The route-cargo death fixture now
+also includes
 actor-held wood and furniture. Enabled and gate-off two-turn controls match
 25,284 and 25,320 fields plus RNG: death transfers the seven wood and three
 furniture units to local government stock, while gate-off keeps the actor and
@@ -54,8 +80,8 @@ and gate-off two-turn comparisons each match 25,346 fields and RNG. The enabled
 case verifies one $50 bonus and two $3 leave payments from the citizen
 government; the disabled case has no policy transfers.
 
-This is the execution order for remaining population parity work. Keep the
-existing gameplay gates; do not add a second flag layer.
+The following historical implementation notes document completed groundwork
+and should not override the remaining execution queue above.
 
 1. **Migration and labor transitions.** Arrival, migration planning and the
    post-grace corporate outlook now match on the targeted enabled/disabled

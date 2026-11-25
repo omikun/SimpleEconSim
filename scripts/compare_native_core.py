@@ -528,6 +528,8 @@ def main():
                                 help='Seed a death whose remaining cash and deposits pass to one heir.')
     native_profile.add_argument('--population-multi-heir-estate-death', action='store_true',
                                 help='Split estate cash, deposits, debt and wage claims across two heirs.')
+    native_profile.add_argument('--population-multi-heir-estate-off', action='store_true',
+                                help='Seed the same two-heir estate while lifecycle settlement is disabled.')
     native_profile.add_argument('--population-bankless-estate-death', action='store_true',
                                 help='Force a wilderness death and verify its estate remains unclaimed.')
     native_profile.add_argument('--population-route-cargo-death', action='store_true',
@@ -800,7 +802,8 @@ def main():
         tile, person = candidates[0]
     elif (args.population_starvation_death or args.population_starvation_death_off
             or args.population_estate_death or args.population_heir_estate_death
-            or args.population_multi_heir_estate_death):
+            or args.population_multi_heir_estate_death
+            or args.population_multi_heir_estate_off):
         candidates = [(tile, person) for tile in server.tiles if not tile.wilderness
                       for person in tile.agents if person.alive and not person.is_government
                       and not person.is_corporation and not person.is_trader and not person.is_lord
@@ -828,7 +831,8 @@ def main():
             tile.charity.agent.inv_set(Goods.food, 0)
         tile.granary_stock = 0.0
         if (args.population_estate_death or args.population_heir_estate_death
-                or args.population_multi_heir_estate_death):
+                or args.population_multi_heir_estate_death
+                or args.population_multi_heir_estate_off):
             person.cash = 100.0
             if tile.bank is not None:
                 tile.bank.Deposit(person, 50.0, trace_region=tile, t=server.turn,
@@ -836,7 +840,8 @@ def main():
             population_estate_fixture = dict(region=tile.name, actor_id=person.id,
                                              cash_before_deposit=100.0, deposit=50.0)
             if (args.population_estate_death or
-                    args.population_multi_heir_estate_death):
+                    args.population_multi_heir_estate_death
+                    or args.population_multi_heir_estate_off):
                 remote_account = next((candidate for candidate in server.tiles
                                        if candidate.bank is not None
                                        and candidate.bank is not tile.bank), None)
@@ -847,7 +852,7 @@ def main():
                     reason='population_estate_remote_fixture')
                 population_estate_fixture['remote_bank_region'] = remote_account.name
                 population_estate_fixture['remote_deposit'] = 20.0
-                if args.population_multi_heir_estate_death:
+                if args.population_multi_heir_estate_death or args.population_multi_heir_estate_off:
                     from econsim_trade_money import Loan
                     remote_loan = Loan(remote_account.bank, person, 30.0,
                                        remote_account.bank.interest_rate)
@@ -856,12 +861,13 @@ def main():
                     remote_account.bank.total_liabilities += remote_loan.principle
                     population_estate_fixture['remote_loan_principal'] = \
                         remote_loan.principle
-            if args.population_heir_estate_death or args.population_multi_heir_estate_death:
+            if (args.population_heir_estate_death or args.population_multi_heir_estate_death
+                    or args.population_multi_heir_estate_off):
                 heir = next(actor for actor in tile.agents if actor is not person and actor.alive
                             and not actor.is_government and not actor.is_corporation
                             and not actor.is_trader)
                 heirs = [heir]
-                if args.population_multi_heir_estate_death:
+                if args.population_multi_heir_estate_death or args.population_multi_heir_estate_off:
                     second_heir = next(actor for actor in tile.agents
                                        if actor is not person and actor is not heir and actor.alive
                                        and not actor.is_government and not actor.is_corporation
@@ -870,6 +876,15 @@ def main():
                 person.descendants = heirs
                 for descendant in heirs:
                     descendant.descendants = []
+                # Include ordinary movable goods in the multi-heir estate.
+                # Unlike route cargo, these units must be split to heirs by
+                # the estate distribution rule and removed from the decedent.
+                if args.population_multi_heir_estate_death or args.population_multi_heir_estate_off:
+                    from goods import Goods
+                    person.inv_set(Goods.wood, 7)
+                    person.inv_set(Goods.furniture, 3)
+                    population_estate_fixture['inventory_goods'] = {
+                        'wood': 7, 'furniture': 3}
                 population_estate_fixture['heir_id'] = heir.id
                 population_estate_fixture['heir_ids'] = [descendant.id for descendant in heirs]
                 population_estate_fixture['heir_count'] = len(heirs)
@@ -920,7 +935,8 @@ def main():
         person.hungry_steps = 100.0
         population_death_person = person
         population_death_fixture = dict(region=tile.name, actor_id=person.id,
-                                        lifecycle_enabled=not args.population_starvation_death_off,
+                                        lifecycle_enabled=not (args.population_starvation_death_off
+                                                               or args.population_multi_heir_estate_off),
                                         population_total_before=sum(
                                             sum(1 for actor in region.agents if actor.alive)
                                             + region.wilderness_pop for region in server.tiles))
@@ -979,7 +995,8 @@ def main():
         route.deliver_pending()
         population_death_person = person
         population_death_fixture = dict(region=tile.name, actor_id=person.id,
-                                        lifecycle_enabled=not args.population_route_cargo_off,
+                                        lifecycle_enabled=not (args.population_route_cargo_off
+                                                               or args.population_multi_heir_estate_off),
                                         population_total_before=sum(
                                             sum(1 for actor in region.agents if actor.alive)
                                             + region.wilderness_pop for region in server.tiles))
@@ -1981,6 +1998,7 @@ def main():
                 actor_survived=True)
     population_estate_outcome = None
     if population_estate_fixture is not None:
+        from goods import Goods
         region = next(tile for tile in server.tiles if tile.name == population_estate_fixture['region'])
         institution_fields = objects[native_regions[region.name]['_institutions']['ref']]['fields']
         bank_fields = objects[institution_fields['bank']['ref']]['fields']
@@ -2058,6 +2076,34 @@ def main():
             compare('population_estate:heirs_cash_total', python_heir_cash, native_heir_cash)
             compare('population_estate:heirs_loan_principal_total', python_heir_principal,
                     native_heir_principal)
+            if population_estate_fixture.get('inventory_goods') and not population_death_person.alive:
+                deceased = population_death_person
+                native_deceased = fields.get(deceased_id)
+                deceased_inventory = (objects[native_deceased['inventory']['ref']]['items']
+                                      if native_deceased is not None else [0] * len(Goods))
+                for good_name in population_estate_fixture['inventory_goods']:
+                    good_id = getattr(Goods, good_name).value
+                    compare(f'population_estate:deceased_{good_name}',
+                            deceased.inventory[good_id], deceased_inventory[good_id])
+                    if population_death_fixture['lifecycle_enabled']:
+                        compare(f'population_estate:deceased_{good_name}_cleared', 0,
+                                deceased.inventory[good_id])
+                    for heir_id in heir_ids:
+                        heir = next(actor for tile in server.tiles for actor in tile.agents
+                                    if actor.id == heir_id)
+                        native_heir = fields[heir_id]
+                        compare(f'population_estate:heir:{heir_id}:{good_name}',
+                                heir.inventory[good_id],
+                                objects[native_heir['inventory']['ref']]['items'][good_id])
+                    heir_total = sum(
+                        next(actor for tile in server.tiles for actor in tile.agents
+                             if actor.id == heir_id).inventory[good_id]
+                        for heir_id in heir_ids)
+                    native_heir_total = sum(
+                        objects[fields[heir_id]['inventory']['ref']]['items'][good_id]
+                        for heir_id in heir_ids)
+                    compare(f'population_estate:{good_name}_heirs_total',
+                            heir_total, native_heir_total)
         population_estate_outcome = dict(
             actor_id=deceased_id,
             python_deceased_deposit=python_deceased_deposit,

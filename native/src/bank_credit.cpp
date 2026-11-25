@@ -200,33 +200,41 @@ double BankSettlement::settle_estate_debt(World& world, Row local_bank, Row borr
 
     std::vector<size_t> remaining_loans;
     std::vector<size_t> borrower_loans;
-    for (size_t loan_index : found->second) {
-        auto& loan = loans[loan_index];
-        if (!loan.borrower_active) continue;
-        const double principal_left = std::max(0.0, loan.principal - loan.principal_paid);
-        if (principal_left <= 0) {
-            loan.borrower_active = false;
-            continue;
-        }
-        if (loan.bank < banks.size()) {
-            const double interest_due = std::max(0.0, loan.rate * principal_left);
-            const double due = principal_left + interest_due;
-            if (cash < due) {
-                const double withdrawn = withdraw(world, loan.bank, borrower,
-                    std::min(deposit_balance(loan.bank, borrower), due - cash),
-                    {region, turn, loan.bank == local_bank ? "estate_bank_debt_service"
-                                                            : "estate_cross_bank_debt_service"});
-                cash += withdrawn;
+    // Match Python's estate order: settle the source region's bank first,
+    // then use any remaining cash against loans at other banks. Loan-list
+    // insertion order can put a remote loan first and send the same cash to a
+    // different lender, shifting both banks' liabilities.
+    for (int bank_stage = 0; bank_stage < 2; ++bank_stage) {
+        for (size_t loan_index : found->second) {
+            auto& loan = loans[loan_index];
+            if (!loan.borrower_active) continue;
+            const bool is_local_bank = loan.bank == local_bank;
+            if (is_local_bank != (bank_stage == 0)) continue;
+            const double principal_left = std::max(0.0, loan.principal - loan.principal_paid);
+            if (principal_left <= 0) {
+                loan.borrower_active = false;
+                continue;
             }
-            const double payment = std::min(cash, due);
-            if (payment > 0) {
-                apply_loan_payment(world, loan.bank, loan_index, payment);
-                cash -= payment;
-                total_paid += payment;
+            if (loan.bank < banks.size()) {
+                const double interest_due = std::max(0.0, loan.rate * principal_left);
+                const double due = principal_left + interest_due;
+                if (cash < due) {
+                    const double withdrawn = withdraw(world, loan.bank, borrower,
+                        std::min(deposit_balance(loan.bank, borrower), due - cash),
+                        {region, turn, is_local_bank ? "estate_bank_debt_service"
+                                                      : "estate_cross_bank_debt_service"});
+                    cash += withdrawn;
+                }
+                const double payment = std::min(cash, due);
+                if (payment > 0) {
+                    apply_loan_payment(world, loan.bank, loan_index, payment);
+                    cash -= payment;
+                    total_paid += payment;
+                }
             }
+            if (loan.principal_paid < loan.principal) remaining_loans.push_back(loan_index);
+            else loan.borrower_active = false;
         }
-        if (loan.principal_paid < loan.principal) remaining_loans.push_back(loan_index);
-        else loan.borrower_active = false;
     }
     if (total_paid > 0) {
         funds.change(account, -total_paid);
