@@ -1,4 +1,5 @@
 #include "frontier_claims.hpp"
+#include "forex_cycle.hpp"
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -427,6 +428,11 @@ std::vector<FrontierClaimEvent> FrontierClaims::apply(World& world, BankSettleme
             if (world.regions.wilderness[neighbor] || world.regions.nation_rows[neighbor] == missing) continue;
             connect_desks(world, region, neighbor, turn);
         }
+        // Claims run after the turn's normal FX phase. Python immediately
+        // converts non-trader foreign wallets after connecting these desks;
+        // use the same settlement helper without running an FX market cycle.
+        ForexCycle claim_fx(world, order);
+        claim_fx.convert_claim_resident_wallets(tile, turn);
         (void)government_agent;
         (void)charity_agent;
         events.push_back(std::move(result));

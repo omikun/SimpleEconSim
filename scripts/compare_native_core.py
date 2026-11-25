@@ -177,7 +177,8 @@ def seed_wilderness_household(tiles):
     return adult.id, child.id
 
 
-def seed_frontier_claim(tiles, *, repelled=False, displacement=False):
+def seed_frontier_claim(tiles, *, repelled=False, displacement=False,
+                        foreign_wallet=False, nations=()):
     """Seed a successful claim or force the customary-defense branch."""
     from agent import Agent
     from agent import _agentid_counter
@@ -200,6 +201,15 @@ def seed_frontier_claim(tiles, *, repelled=False, displacement=False):
             settler.last_forage_turn = 0
             settler.origin_nation = nation.name
             settler.home_currency = nation.currency
+            if foreign_wallet:
+                foreign_currency = next((n.currency for n in nations
+                                         if n.currency != nation.currency), None)
+                if foreign_currency is None:
+                    raise AssertionError('Frontier wallet fixture needs a second currency')
+                if settler.wallets is None:
+                    settler.wallets = {}
+                settler.wallets[foreign_currency] = 25.0
+                neighbor.bank.fx_pool = max(100.0, neighbor.bank.fx_pool)
             tile.wilderness_pop = 2 if repelled else 6 if displacement else 0
             tile.agents.append(settler)
             if repelled or displacement:
@@ -476,6 +486,10 @@ def main():
                                 help='Seed the same population while frontier_claims is disabled.')
     native_profile.add_argument('--frontier-claim-off', action='store_true',
                                 help='Seed the same claim candidate with frontier_claims disabled.')
+    native_profile.add_argument('--frontier-claim-wallets', action='store_true',
+                                help='Claim with a foreign-currency resident wallet to exercise immediate conversion.')
+    native_profile.add_argument('--frontier-claim-wallets-off', action='store_true',
+                                help='Seed a foreign-currency wallet while frontier claims are disabled.')
     parser.add_argument('--migration-credit-outlook', action='store_true',
                         help='Seed profitable-company credit after the 20-turn loss window.')
     parser.add_argument('--migration-credit-outlook-negative', action='store_true',
@@ -526,7 +540,7 @@ def main():
                'isolate:chain_immigration' if args.chain_immigration else
                'isolate:household_lifecycle' if args.chain_immigration_off else
                'isolate:frontier_claims' if args.frontier_claim or args.frontier_claim_repelled
-                   or args.frontier_claim_displacement else
+                   or args.frontier_claim_displacement or args.frontier_claim_wallets else
                'isolate:wilderness' if args.population_bankless_estate_death else
                'isolate:household_lifecycle' if args.population_starvation_death or args.population_estate_death or args.population_heir_estate_death else
                'isolate:household_lifecycle' if args.migration_off else
@@ -553,10 +567,13 @@ def main():
                        gameplay_flags=resolve_gameplay_flags(profile=profile), trace_enabled=False)
     repelled_claim_fixture = args.frontier_claim_repelled or args.frontier_claim_repelled_off
     displacement_claim_fixture = args.frontier_claim_displacement or args.frontier_claim_displacement_off
+    wallet_claim_fixture = args.frontier_claim_wallets or args.frontier_claim_wallets_off
     frontier_claim_fixture = (seed_frontier_claim(server.tiles, repelled=repelled_claim_fixture,
-                                                   displacement=displacement_claim_fixture)
+                                                   displacement=displacement_claim_fixture,
+                                                   foreign_wallet=wallet_claim_fixture,
+                                                   nations=server.nations)
                               if args.frontier_claim or repelled_claim_fixture or displacement_claim_fixture
-                              or args.frontier_claim_off
+                              or args.frontier_claim_off or wallet_claim_fixture
                               else None)
     lifecycle_template = None
     if lifecycle_enabled or args.chain_immigration or args.frontier_claim_displacement:
@@ -1019,7 +1036,8 @@ def main():
         native_tile = native_regions[tile.name]
         settler_id = frontier_claim_fixture['settler_id']
         native_settler = fields[settler_id]
-        enabled = args.frontier_claim or args.frontier_claim_repelled or args.frontier_claim_displacement
+        enabled = (args.frontier_claim or args.frontier_claim_repelled
+                   or args.frontier_claim_displacement or args.frontier_claim_wallets)
         expected_claim = bool(frontier_claim_fixture['expected_claim']) if enabled else False
 
         def graph_name(value):
@@ -1047,6 +1065,12 @@ def main():
                 not bool(decode(native_tile.get('wilderness'))))
         compare('frontier_claim:wilderness_population', tile.wilderness_pop,
                 decode(native_tile.get('wilderness_pop')))
+        if wallet_claim_fixture:
+            python_settler = next(actor for actor in tile.agents if actor.id == settler_id)
+            compare('frontier_claim:wallet_conversion', python_settler.wallets,
+                    decode(native_settler.get('wallets', {})))
+            compare('frontier_claim:wallet_cash', python_settler.cash,
+                    decode(native_settler.get('cash')))
         if repelled_claim_fixture:
             for actor_id in frontier_claim_fixture['homesteader_ids']:
                 person = next(actor for actor in tile.agents if actor.id == actor_id)

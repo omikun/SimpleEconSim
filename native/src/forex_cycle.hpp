@@ -12,6 +12,10 @@ public:
     void append_actor(Row actor);
     void settle(uint64_t turn);
     void update_quotes(const std::vector<double>& living_costs);
+    // Frontier claims can change a tile's home currency and connect new desks
+    // after the normal FX phase. Convert its non-trader wallets immediately,
+    // using the same bank-backed path as the regular settlement pass.
+    void convert_claim_resident_wallets(Row region, uint64_t turn);
 private:
     World& world;
     const ActorOrder& actor_order;
