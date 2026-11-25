@@ -1,4 +1,8 @@
 #include "occupation.hpp"
+#include "gameplay_schema.hpp"
+#include "market_credit.hpp"
+#include "market_outlook.hpp"
+#include "work_allocation.hpp"
 #include <algorithm>
 
 namespace coc {
@@ -41,6 +45,47 @@ Row agreement(World& world, Row worker, Row firm, uint64_t turn, double hours) {
     Row object = world.resolve(world.new_instance("micro.labor_institutions.LaborAgreement", fields));
     world.set_attribute(worker, "labor_agreement", world.reference(object));
     return object;
+}
+double contracted_pay(World& world, Row firm, Row worker) {
+    double wage = world.actor_wage(world.actor_row(firm), 0);
+    Row contract = world.attribute(worker, "labor_agreement");
+    if (contract != missing && !world.source.is_null(contract)) {
+        contract = world.resolve(contract);
+        if (world.flag(contract, "active") && number(world, contract, "firm_id", -1)
+                == double(world.source.integer(world.field(firm, "id"))))
+            wage = number(world, contract, "pay_rate", wage);
+    }
+    return std::max(0.0, wage);
+}
+double contractual_payroll(World& world, Row firm_row) {
+    Row firm = world.actors.objects[firm_row];
+    double total = 0;
+    for (size_t i = 0; i < world.employee_count(firm_row); ++i) {
+        Row worker_row = world.employee_at(firm_row, i);
+        if (world.actors.alive[worker_row] && world.actors.employers[worker_row] == firm_row)
+            total += contracted_pay(world, firm, world.actors.objects[worker_row]);
+    }
+    return total;
+}
+void append_labor_status(World& world, Row region, Row worker, Row firm, uint64_t turn) {
+    Row values = world.new_dictionary();
+    world.dictionary_put(values, "turn", integer(world, turn));
+    world.dictionary_put(values, "person_id", integer(world, world.actors.ids[worker]));
+    world.dictionary_put(values, "before", world.source.add_text("employed"));
+    world.dictionary_put(values, "after", world.source.add_text("independent"));
+    world.dictionary_put(values, "reason", world.source.add_text("payroll_layoff"));
+    world.dictionary_put(values, "employer_before", integer(world, world.actors.ids[firm]));
+    world.dictionary_put(values, "employer_after", world.source.add_null());
+    Row log = world.attribute(world.regions.objects[region], "labor_status_events");
+    std::vector<Row> rows;
+    if (log != missing && !world.source.is_null(log)) {
+        Row items = world.source.field(world.resolve(log), "items");
+        const uint32_t count = world.source.nodes[items].count;
+        const uint32_t start = count > 499 ? count - 499 : 0;
+        for (uint32_t i = start; i < count; ++i) rows.push_back(world.source.child(items, i));
+    }
+    rows.push_back(values);
+    world.set_attribute(world.regions.objects[region], "labor_status_events", world.new_list(rows));
 }
 }
 OccupationEntry::OccupationEntry(World& world) {
@@ -90,6 +135,55 @@ void OccupationEntry::evaluate_firm_contracts(World& world, Row region, uint64_t
             world.set_attribute(worker, "shift_hours", world.source.add_number(shift));
             world.actors.actor_state_dirty[worker_row] = 1;
             agreement(world, worker, firm, turn, shift);
+        }
+    }
+}
+void OccupationEntry::fund_opening_payroll(World& world, BankSettlement& banks, MarketResults& results,
+                                            const WorkAllocation& work, const MarketSales& sales,
+                                            Row region, uint64_t turn) {
+    const Row bank = world.regions.banks.at(region);
+    if (bank == missing) return;
+    const Row begin = world.regions.actor_offsets.at(region);
+    const Row end = world.regions.actor_offsets.at(region + 1);
+    for (Row position = begin; position < end; ++position) {
+        const Row firm_row = world.regions.actor_roster[position];
+        if (!world.actors.alive[firm_row] || !world.has_actor_role(firm_row, CorporationRole)
+                || world.actors.business_closed[firm_row]) continue;
+        const Row firm = world.actors.objects[firm_row];
+        double required = contractual_payroll(world, firm_row);
+        const double cash = world.actors.cash[firm_row];
+        if (cash < required) {
+            const double deposit = std::min(banks.accessible_deposits(bank, firm), required - cash);
+            if (deposit > 0) banks.withdraw(world, bank, firm, deposit, {region, turn, "opening_payroll_funding"});
+            double shortfall = std::max(0.0, required - world.actors.cash[firm_row]);
+            if (shortfall > 0 && banks.lending_capacity(bank) > 0) {
+                const auto recent = results.recent(firm_row);
+                const MarketOutlook expected = corporate_credit_outlook(world, banks, work, sales, firm_row, turn);
+                const double interest_cost = shortfall * banks.loan_rate(bank);
+                MarketCreditInputs policy{banks.lending_capacity(bank), recent.second,
+                    expected.value - interest_cost,
+                    banks.loan_rate(bank), int(results.loss_turns(firm_row)),
+                    int(max_unprofitable_borrow_turns), true, false, false, recent.first,
+                    expected.available, expected.known};
+                const MarketCreditLimit limit = market_credit_limit(policy);
+                const double allowed = limit.available ? limit.amount : 0;
+                if (allowed > 0)
+                    banks.issue_loan(world, bank, firm, shortfall, allowed, turn, region);
+            }
+        }
+        while (world.actors.cash[firm_row] + 1e-9 < required && world.employee_count(firm_row) > 0) {
+            const Row worker_row = world.employee_at(firm_row, world.employee_count(firm_row) - 1);
+            const Row worker = world.actors.objects[worker_row];
+            const double removed_pay = contracted_pay(world, firm, worker);
+            world.set_attribute(worker, "employer", world.source.add_null());
+            world.actors.employers[worker_row] = missing;
+            world.actors.employee_index_dirty = true;
+            Row contract = world.attribute(worker, "labor_agreement");
+            if (contract != missing && !world.source.is_null(contract))
+                world.set_attribute(world.resolve(contract), "active", world.source.add_boolean(false));
+            append_labor_status(world, region, worker_row, firm_row, turn);
+            world.rebuild_employee_index();
+            required = std::max(0.0, required - removed_pay);
         }
     }
 }

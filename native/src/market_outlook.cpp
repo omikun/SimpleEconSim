@@ -131,7 +131,7 @@ MarketOutlook corporate_credit_outlook(World& world, const BankSettlement& banks
         const double pace_factor = std::min(1.25, pace) + std::max(0.0, pace - 1.25) * .15;
         const double fatigue = std::clamp(world.actors.work_fatigue[worker], 0.0, 4.0);
         effort_total += shift(hours) * pace_factor * std::max(.4, 1 - fatigue * .20)
-                      * std::max(0.0, work.main_hours(worker));
+                      * std::max(0.0, work.forecast_main_hours(worker, turn));
     }
     const double slots = double(workers.size());
     const double coefficient = slots < 4 ? .15 : slots < 8 ? .20 : slots < 12 ? .25 : .30;
