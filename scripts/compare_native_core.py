@@ -374,6 +374,8 @@ def main():
                                 help='Seed the same high-risk household but keep lifecycle mortality disabled.')
     native_profile.add_argument('--population-estate-death', action='store_true',
                                 help='Seed a death with cash and bank deposits for estate-settlement parity.')
+    native_profile.add_argument('--population-heir-estate-death', action='store_true',
+                                help='Seed a death whose remaining cash and deposits pass to one heir.')
     native_profile.add_argument('--food-spoilage', action='store_true',
                                 help='Run the isolated food-spoilage profile for account parity.')
     native_profile.add_argument('--foraging', action='store_true',
@@ -453,7 +455,7 @@ def main():
                'population_immigration' if args.population_immigration else
                'isolate:chain_immigration' if args.chain_immigration else
                'isolate:household_lifecycle' if args.chain_immigration_off else
-               'isolate:household_lifecycle' if args.population_starvation_death or args.population_estate_death else
+               'isolate:household_lifecycle' if args.population_starvation_death or args.population_estate_death or args.population_heir_estate_death else
                'isolate:household_lifecycle' if args.migration_off else
                'isolate:migration' if args.migration or args.migration_cross_bank_arrival or args.migration_planning else
                'isolate:wilderness' if args.wilderness else
@@ -468,6 +470,7 @@ def main():
                          or args.population_health_trade
                          or args.population_benefits or args.population_benefits_off
                          or args.population_starvation_death or args.population_estate_death
+                         or args.population_heir_estate_death
                          or args.migration_off or args.native_preview)
     lifecycle_enabled = lifecycle_enabled or args.population_immigration or args.chain_immigration_off or args.wilderness
     market_enabled = profile in ('isolate:local_market', 'market_trade', 'native_preview')
@@ -495,7 +498,8 @@ def main():
     population_death_fixture = None
     population_death_person = None
     population_estate_fixture = None
-    if args.population_starvation_death or args.population_starvation_death_off or args.population_estate_death:
+    if (args.population_starvation_death or args.population_starvation_death_off
+            or args.population_estate_death or args.population_heir_estate_death):
         candidates = [(tile, person) for tile in server.tiles if not tile.wilderness
                       for person in tile.agents if person.alive and not person.is_government
                       and not person.is_corporation and not person.is_trader and not person.is_lord
@@ -522,13 +526,20 @@ def main():
             tile.charity.agent.cash = 0.0
             tile.charity.agent.inv_set(Goods.food, 0)
         tile.granary_stock = 0.0
-        if args.population_estate_death:
+        if args.population_estate_death or args.population_heir_estate_death:
             person.cash = 100.0
             if tile.bank is not None:
                 tile.bank.Deposit(person, 50.0, trace_region=tile, t=server.turn,
                                   reason='population_estate_fixture')
             population_estate_fixture = dict(region=tile.name, actor_id=person.id,
                                              cash_before_deposit=100.0, deposit=50.0)
+            if args.population_heir_estate_death:
+                heir = next(actor for actor in tile.agents if actor is not person and actor.alive
+                            and not actor.is_government and not actor.is_corporation
+                            and not actor.is_trader)
+                person.descendants = [heir]
+                heir.descendants = []
+                population_estate_fixture['heir_id'] = heir.id
         person.cash = 0
         person.energy_reserve_kcal = 0.0
         person.calorie_deficit_kcal = 1_000_000.0
@@ -952,6 +963,13 @@ def main():
         compare('population_estate:government_deposit', python_gov_deposit, native_gov_deposit)
         compare('population_estate:charity_deposit', python_charity_deposit, native_charity_deposit)
         compare('population_estate:government_income', python_income, native_income)
+        heir_id = population_estate_fixture.get('heir_id')
+        python_heir_cash = native_heir_cash = None
+        if heir_id is not None:
+            heir = next(actor for actor in region.agents if actor.id == heir_id)
+            python_heir_cash = heir.cash
+            native_heir_cash = fields[heir_id]['cash']
+            compare('population_estate:heir_cash', python_heir_cash, native_heir_cash)
         population_estate_outcome = dict(
             actor_id=deceased_id,
             python_deceased_deposit=python_deceased_deposit,
@@ -963,7 +981,9 @@ def main():
             python_bank_total=region.bank.total_deposits,
             native_bank_total=bank_fields['total_deposits'],
             python_government_income=python_income,
-            native_government_income=native_income)
+            native_government_income=native_income,
+            heir_id=heir_id, python_heir_cash=python_heir_cash,
+            native_heir_cash=native_heir_cash)
     for tile in server.tiles:
         native_tile = native_regions[tile.name]
         compare(f'{tile.name}:agent_roster', [actor.id for actor in tile.agents],
@@ -1061,7 +1081,8 @@ def main():
         native_roster = actor_id in decode(native_regions[fixture_region.name]['agents'])
         compare('population_death:alive', python_alive, native_alive)
         compare('population_death:roster', python_roster, native_roster)
-        expected_death = bool(args.population_starvation_death or args.population_estate_death)
+        expected_death = bool(args.population_starvation_death or args.population_estate_death
+                              or args.population_heir_estate_death)
         compare('population_death:fixture_expectation', expected_death, not python_alive)
         compare('population_death:native_fixture_expectation', expected_death, not native_alive)
         population_death_outcome = dict(
