@@ -216,8 +216,6 @@ void CoreHistories::sample(World& world, Nutrition& nutrition, BankSettlement& b
                            const ActorOrder& order, const Opening& opening, SocialStatus& social, Row row, uint64_t turn) {
     auto& region = regions.at(row);
     auto begin = world.regions.actor_offsets[row], end = world.regions.actor_offsets[row + 1];
-    const bool resident_history = region.active ||
-        (world.wilderness_enabled && world.regions.wilderness[row]);
     for (const auto& constant : region.constants) append(world, constant.items, constant.value, constant.floating);
     sample_goods(world, nutrition, order, region, row, turn);
     uint64_t population = 0;
@@ -232,10 +230,11 @@ void CoreHistories::sample(World& world, Nutrition& nutrition, BankSettlement& b
     region.surplus_this_turn = 0;
     region.variable_capital_this_turn = 0;
     append(world, region.shifts, region.average_shift);
-    append(world, region.dead_population, resident_history ? region.deaths_this_turn : 0, false);
-    region.cumulative_starved_deaths += region.starved_deaths_this_turn;
-    append(world, region.dead_starved_population,
-           resident_history ? region.cumulative_starved_deaths : 0, false);
+    if (region.active) {
+        append(world, region.dead_population, region.deaths_this_turn, false);
+        region.cumulative_starved_deaths += region.starved_deaths_this_turn;
+        append(world, region.dead_starved_population, region.cumulative_starved_deaths, false);
+    }
     region.deaths_this_turn = 0;
     region.starved_deaths_this_turn = 0;
     double equity = region.active ? banks.equity(region.bank) : 0;
