@@ -833,6 +833,41 @@ def handle_debt_inheritance(ctx, t, agent, living_descendants):
                          'cash_after': float(agent.cash),
                          'deposit_after': float(ctx.bank.deposits.get(agent, 0.0)),
                          'settlement': 'death_estate_cash_and_deposits'})
+
+    # Native settles each non-local loan against that bank's own deposit before
+    # transferring its remaining principal to heirs. Keep the same loan order
+    # so mixed-bank estates consume available cash and deposits deterministically.
+    for loan in agent.loans:
+        bank = getattr(loan, 'bank', None)
+        if bank is None or bank is ctx.bank:
+            continue
+        amount_to_clear = (loan.principle - loan.principle_paid) + loan.getInterest()
+        if amount_to_clear <= 0:
+            continue
+        if amount_to_clear > agent.cash:
+            bank.Withdraw(
+                agent, min(bank.deposits.get(agent, 0.0), amount_to_clear - agent.cash),
+                trace_region=region, t=t, reason='estate_cross_bank_debt_service')
+        payment = min(max(0.0, agent.cash), amount_to_clear)
+        if payment <= 0:
+            continue
+        principal_before = float(loan.principle_paid)
+        interest_before = float(loan.interest_paid)
+        loan.pay(payment)
+        principal_paid_cross = float(loan.principle_paid) - principal_before
+        interest_paid_cross = float(loan.interest_paid) - interest_before
+        _trace_cash_write = _trace_public_begin(None, agent)
+        agent.cash = max(0.0, agent.cash - payment)
+        _trace_public_finish(_trace_cash_write,
+                             'demographics_estate:cross_bank_debt_repayment')
+        _record_debt_event(
+            region, 'bank_loan_repayment', t, payer=agent, amount=payment,
+            currency=loan_bank_currency(loan), bank=bank,
+            detail={'settlement': 'death_estate_cross_bank_deposit',
+                    'principal_paid': principal_paid_cross,
+                    'interest_paid': interest_paid_cross,
+                    'cash_after': float(agent.cash),
+                    'deposit_after': float(bank.deposits.get(agent, 0.0))})
     agent.loans = [l for l in agent.loans if not l.isPaid()]
 
     loans_by_bank = {}
