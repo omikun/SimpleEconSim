@@ -338,6 +338,8 @@ void CoreLoop::step(RecordWriter& evidence) {
                         + " region " + std::to_string(region) + ": " + error.what());
                 }
             }
+            if (world.household_food_enabled || world.foraging_enabled)
+                households.rebuild(world, region, turn);
             work.prepare(world, funds, nutrition, occupation, order, region, turn);
             double food_foraged = 0;
             if (world.foraging_enabled)
@@ -439,6 +441,7 @@ void CoreLoop::step(RecordWriter& evidence) {
                     }
                 }
             }
+            if (world.household_food_enabled) households.allocate(world, nutrition, region);
             emit_flows(evidence);
             const uint64_t shuffle_words_before = random.words_used;
             const uint64_t shuffle_state_before = rng_audit ? random.state_signature() : 0;

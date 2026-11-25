@@ -12,7 +12,7 @@ larger profile.
 | --- | --- | --- | --- |
 | Birth, aging, mortality, death cleanup, succession | `household_lifecycle` | Eligibility, newborn state, citizenship/access, infant loss and death records; clean employment, tenure and ownership exactly once | Core birth/mortality and basic succession run natively. Newborns are registered into actor columns at the end of the lifecycle phase so later same-turn systems can see them. Wage claims and cross-bank estate closeout are implemented. Full Python event parity, fixed-seed death fixtures, and conservation checks remain. |
 | Estate closeout | `household_lifecycle` | Settle cash, deposits, loans, wages, cargo and heirs atomically on death; conserve assets and liabilities | Parked goods escheat to government, queued route cargo returns to export stock, foreign wallets repay matching loans then pass remaining balances to heirs/government, wage claims pass to descendants or probate beneficiaries, and inventory transfers mark graph cells for persistence. Estate debt settlement now uses deposits at each lender bank; remaining cross-bank deposits are collected or transferred to heirs/probate beneficiaries. Native build succeeds, and a focused cross-bank debt fixture repaid 44 from a 50 deposit and left 6. Full death integration/parity, detailed wage-liability history, no-institution wallet escheat and end-to-end asset/liability conservation remain. |
-| Household food and wilderness life | `wilderness` plus dependencies `foraging`, `household_food`, `household_lifecycle` | Rebuild households, share/consume food, forage, record population and mortality; use bankless estate rules | Two-turn `--wilderness` now matches all compared domain fields and RNG. Fixed zero-valued commons activity snapshots and ensured the constructor does not age child calorie needs before first-turn food endowment initialization. Full-world settlement parity, checkpoint continuation and long-run parity remain. |
+| Household food and wilderness life | `wilderness` plus dependencies `foraging`, `household_food`, `household_lifecycle` | Rebuild households, share/consume food, forage, record population and mortality; use bankless estate rules | Household membership now rebuilds before active-region work/foraging, and gated household food allocates before meals. Actor-state and RNG comparisons match through 32 wilderness turns. Wilderness class history now counts living residents under the existing `serf` key; 32-turn comparison verifies this correction. Two `hungry_log` history entries remain unexplained. Fixed zero-valued commons activity snapshots and first-turn dependent-need initialization order. Full-world settlement parity, checkpoint continuation and long-run parity remain. |
 | Disease exposure and mortality | `disease`; route spread also requires `trade_epidemic_spread` | Apply onset risks in the health phase, medical treatment, disease records and mortality modifiers | Disease runs after meals, births, deaths, welfare and roster synchronization. Onset, treatment and provider selection use Python's shuffled resident order. Fixed-seed `--disease` matches all compared domain fields, treatment spending and RNG across five turns; all 60 regional shuffle signatures match. `--population-health-trade` matches all compared domain fields and RNG for one turn with route transmission enabled. Neutral tax history now appends only when fiscal settlement did not record a sample, removing the duplicate zero entry. Pollution revolt IDs retain Python's set representation. |
 | Household migration | `migration` | Resolve scheduled arrivals before local work; plan moves after trade/forex, reserve destination capacity, carry household and financial state, enforce restrictions and cooldown | Native arrivals have been exercised on a serialized input: actor 4 moved from `r0c3` to `r0c4`, and the source journey cleared. A two-turn seeded planning fixture produces matching journey decisions after candidate iteration was aligned to Python's household insertion order. End-of-turn planning checks household food gaps, spendable food offers, cash/deposits, forage potential, cooldown, movement restrictions, route friction, commons capacity and reservations. Funded local vacancies use shared credit eligibility plus a native expected-profit outlook after the 20-turn loss window. The seeded fixture currently reports no journey/log mismatch, but still has unrelated domain mismatches; positive/negative outlook threshold behavior, account parity, trace/schema parity, and whole-domain parity remain open. |
 | Chain immigration | `chain_immigration` | Sponsor eligibility, schedule, household size, identity/trait inheritance, transfers, citizenship and same-turn registration | The isolated 10-turn fixture matches sponsor choices, immigrant state, transfers, inventory, career fields, roster order, all compared domain fields and final RNG state; 20 sponsor decisions and 120 regional shuffle signatures match. A matching gate-off fixture configures an active immigration schedule but produces no arrivals, decisions, domain differences or RNG differences. C++ refills the shared random cache before raw sponsor draws, initializes primary livelihood and start turn as Python does, and appends immigrants before same-turn shuffle rather than inserting them beside sponsors. Broader combined-profile checks remain. |
@@ -147,6 +147,31 @@ final totals; equal population counts alone are not parity.
    profile for 100 turns and checkpoint/resume it. Track average and p95 turn
    time, marking whether causal recording is enabled; retain the target of
    less than 0.5 seconds per turn where feasible.
+
+## Current implementation checkpoint (2026-11-24)
+
+- Birth benefits match enabled and disabled forced-birth fixtures; chain
+  immigration matches enabled and disabled ten-turn fixtures.
+- In the active-region path, rebuild household membership before work and
+  foraging whenever household food or foraging is enabled. This matches
+  Python's `food_economy.begin_turn` timing, so children who age into household
+  buyers are eligible for foraging on the same turn.
+- Allocate household food in active regions before meals when the existing
+  `household_food` gate is enabled, matching Python's pre-meal household food
+  phase. The two-turn wilderness fixture remains exact.
+- Wilderness `social_class_log` is intentionally still represented as a
+  `serf` count, matching Python's wilderness sampling path, but now counts
+  living residents rather than every actor-roster slot. Active regions retain
+  the full social-class update/distribution path.
+- The isolated wilderness run matches RNG and actor-state comparisons through
+  32 turns. The corrected 32-turn report matches all population history fields
+  except two `hungry_log` samples (one at turn 22 in `r0c4`, one at turn 32 in
+  `r4c5`); final actor-state checks and RNG still match. Continue tracing these
+  samples before calling the longer run a parity pass.
+- Latest 32-turn timings with full comparator instrumentation: Python 4.06 s
+  total and native core phases 2.75 s total. This is not the combined 100-turn
+  performance result, and comparator overhead is included in the Python
+  orchestration time.
 
 ## Phase ordering
 
