@@ -516,6 +516,8 @@ def main():
                                 help='Seed a death with cash and bank deposits for estate-settlement parity.')
     native_profile.add_argument('--population-heir-estate-death', action='store_true',
                                 help='Seed a death whose remaining cash and deposits pass to one heir.')
+    native_profile.add_argument('--population-multi-heir-estate-death', action='store_true',
+                                help='Split estate cash, deposits, debt and wage claims across two heirs.')
     native_profile.add_argument('--population-bankless-estate-death', action='store_true',
                                 help='Force a wilderness death and verify its estate remains unclaimed.')
     native_profile.add_argument('--population-route-cargo-death', action='store_true',
@@ -673,7 +675,7 @@ def main():
                    or args.frontier_claim_foundation or args.frontier_claim_multiple
                    or args.frontier_claim_capacity_race else
                'isolate:wilderness' if args.population_bankless_estate_death else
-               'isolate:household_lifecycle' if args.population_starvation_death or args.population_estate_death or args.population_heir_estate_death or args.population_route_cargo_death else
+               'isolate:household_lifecycle' if args.population_starvation_death or args.population_estate_death or args.population_heir_estate_death or args.population_multi_heir_estate_death or args.population_route_cargo_death else
                'isolate:household_lifecycle' if args.migration_off else
                'isolate:migration' if args.migration or args.migration_cross_bank_arrival or args.migration_planning else
                'isolate:wilderness' if args.wilderness else
@@ -693,6 +695,7 @@ def main():
                          or args.population_route_cargo_death
                          or args.population_starvation_death or args.population_estate_death
                          or args.population_heir_estate_death
+                         or args.population_multi_heir_estate_death
                          or args.population_bankless_estate_death
                          or args.migration_off or args.native_preview)
     lifecycle_enabled = (lifecycle_enabled or args.population_immigration
@@ -761,7 +764,8 @@ def main():
             raise AssertionError('Route-cargo death fixture needs a resident in a route region')
         tile, person = candidates[0]
     elif (args.population_starvation_death or args.population_starvation_death_off
-            or args.population_estate_death or args.population_heir_estate_death):
+            or args.population_estate_death or args.population_heir_estate_death
+            or args.population_multi_heir_estate_death):
         candidates = [(tile, person) for tile in server.tiles if not tile.wilderness
                       for person in tile.agents if person.alive and not person.is_government
                       and not person.is_corporation and not person.is_trader and not person.is_lord
@@ -788,20 +792,31 @@ def main():
             tile.charity.agent.cash = 0.0
             tile.charity.agent.inv_set(Goods.food, 0)
         tile.granary_stock = 0.0
-        if args.population_estate_death or args.population_heir_estate_death:
+        if (args.population_estate_death or args.population_heir_estate_death
+                or args.population_multi_heir_estate_death):
             person.cash = 100.0
             if tile.bank is not None:
                 tile.bank.Deposit(person, 50.0, trace_region=tile, t=server.turn,
                                   reason='population_estate_fixture')
             population_estate_fixture = dict(region=tile.name, actor_id=person.id,
                                              cash_before_deposit=100.0, deposit=50.0)
-            if args.population_heir_estate_death:
+            if args.population_heir_estate_death or args.population_multi_heir_estate_death:
                 heir = next(actor for actor in tile.agents if actor is not person and actor.alive
                             and not actor.is_government and not actor.is_corporation
                             and not actor.is_trader)
-                person.descendants = [heir]
-                heir.descendants = []
+                heirs = [heir]
+                if args.population_multi_heir_estate_death:
+                    second_heir = next(actor for actor in tile.agents
+                                       if actor is not person and actor is not heir and actor.alive
+                                       and not actor.is_government and not actor.is_corporation
+                                       and not actor.is_trader)
+                    heirs.append(second_heir)
+                person.descendants = heirs
+                for descendant in heirs:
+                    descendant.descendants = []
                 population_estate_fixture['heir_id'] = heir.id
+                population_estate_fixture['heir_ids'] = [descendant.id for descendant in heirs]
+                population_estate_fixture['heir_count'] = len(heirs)
                 from econsim_trade_money import Loan
                 estate_loan = Loan(tile.bank, person, 200.0, tile.bank.interest_rate)
                 person.loans.append(estate_loan)
@@ -811,7 +826,7 @@ def main():
             firm = next((actor for region in server.tiles for actor in region.agents
                          if actor.alive and actor.is_corporation), None)
             if firm is None:
-                excluded = {person.id, population_estate_fixture.get('heir_id')}
+                excluded = {person.id, *population_estate_fixture.get('heir_ids', ())}
                 firm = next(actor for region in server.tiles if not region.wilderness
                             for actor in region.agents if actor.alive and actor is not person
                             and actor.id not in excluded
@@ -1839,22 +1854,38 @@ def main():
         compare('population_estate:government_deposit', python_gov_deposit, native_gov_deposit)
         compare('population_estate:charity_deposit', python_charity_deposit, native_charity_deposit)
         compare('population_estate:government_income', python_income, native_income)
-        heir_id = population_estate_fixture.get('heir_id')
+        heir_ids = population_estate_fixture.get(
+            'heir_ids', [population_estate_fixture['heir_id']]
+            if population_estate_fixture.get('heir_id') is not None else [])
         python_heir_cash = native_heir_cash = None
-        if heir_id is not None:
-            heir = next(actor for actor in region.agents if actor.id == heir_id)
-            python_heir_cash = heir.cash
-            native_heir_cash = fields[heir_id]['cash']
-            compare('population_estate:heir_cash', python_heir_cash, native_heir_cash)
-            python_heir_principal = sum(
-                max(0.0, float(loan.principle) - float(loan.principle_paid))
-                for loan in heir.loans)
-            heir_loan_refs = objects[fields[heir_id]['loans']['ref']]['items']
-            native_heir_principal = sum(
-                max(0.0, float(objects[loan_ref['ref']]['fields']['principle'])
-                    - float(objects[loan_ref['ref']]['fields']['principle_paid']))
-                for loan_ref in heir_loan_refs)
-            compare('population_estate:heir_loan_principal', python_heir_principal,
+        python_heir_principal = native_heir_principal = None
+        if heir_ids:
+            python_heir_cash = 0.0
+            native_heir_cash = 0.0
+            python_heir_principal = 0.0
+            native_heir_principal = 0.0
+            for heir_id in heir_ids:
+                heir = next(actor for actor in region.agents if actor.id == heir_id)
+                heir_python_cash = heir.cash
+                heir_native_cash = fields[heir_id]['cash']
+                compare(f'population_estate:heir:{heir_id}:cash',
+                        heir_python_cash, heir_native_cash)
+                python_heir_cash += heir_python_cash
+                native_heir_cash += heir_native_cash
+                python_principal = sum(
+                    max(0.0, float(loan.principle) - float(loan.principle_paid))
+                    for loan in heir.loans)
+                heir_loan_refs = objects[fields[heir_id]['loans']['ref']]['items']
+                native_principal = sum(
+                    max(0.0, float(objects[loan_ref['ref']]['fields']['principle'])
+                        - float(objects[loan_ref['ref']]['fields']['principle_paid']))
+                    for loan_ref in heir_loan_refs)
+                compare(f'population_estate:heir:{heir_id}:loan_principal',
+                        python_principal, native_principal)
+                python_heir_principal += python_principal
+                native_heir_principal += native_principal
+            compare('population_estate:heirs_cash_total', python_heir_cash, native_heir_cash)
+            compare('population_estate:heirs_loan_principal_total', python_heir_principal,
                     native_heir_principal)
         population_estate_outcome = dict(
             actor_id=deceased_id,
@@ -1870,7 +1901,8 @@ def main():
             native_bank_liabilities=bank_fields['total_liabilities'],
             python_government_income=python_income,
             native_government_income=native_income,
-            heir_id=heir_id, python_heir_cash=python_heir_cash,
+            heir_id=population_estate_fixture.get('heir_id'), heir_ids=heir_ids,
+            python_heir_cash=python_heir_cash,
             native_heir_cash=native_heir_cash,
             python_heir_loan_principal=(python_heir_principal if heir_id is not None else None),
             native_heir_loan_principal=(native_heir_principal if heir_id is not None else None))
@@ -2058,6 +2090,7 @@ def main():
         compare('population_death:roster', python_roster, native_roster)
         expected_death = bool(args.population_starvation_death or args.population_estate_death
                               or args.population_heir_estate_death
+                              or args.population_multi_heir_estate_death
                               or args.population_bankless_estate_death
                               or args.population_route_cargo_death)
         compare('population_death:fixture_expectation', expected_death, not python_alive)
