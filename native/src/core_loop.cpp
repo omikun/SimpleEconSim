@@ -5,6 +5,7 @@
 #include "market_journal.hpp"
 #include "local_goods_market.hpp"
 #include "market_metrics.hpp"
+#include "economic_ledger.hpp"
 #include "production.hpp"
 #include "machinery_depreciation.hpp"
 #include "trader_lifecycle.hpp"
@@ -451,6 +452,13 @@ void CoreLoop::step(RecordWriter& evidence) {
                             if (paid > 0) {
                                 funds.change(government_account, -paid);
                                 funds.change(funds.bind(person), paid);
+                                Row detail = economic_event_detail(world, {
+                                    {"scheduled_per_turn", world.source.add_number(scheduled)},
+                                    {"government", world.field(government, "name")}});
+                                record_cash_transfer_event(world,
+                                    world.regions.objects[region], "parental_leave", turn,
+                                    uint64_t(world.source.integer(world.field(government_agent, "id"))),
+                                    world.actors.ids[actor], paid, detail);
                             }
                             world.set_attribute(person, "_parental_leave_turns_remaining",
                                 world.source.add_integer(int64_t(world.source.numeric(remaining_value) - 1)));

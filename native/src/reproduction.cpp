@@ -1,5 +1,6 @@
 #include "reproduction.hpp"
 #include "crop_production.hpp"
+#include "economic_ledger.hpp"
 #include <algorithm>
 #include <cmath>
 #include <cstdlib>
@@ -536,6 +537,14 @@ Row Reproduction::attempt(Row region, Row parent, Row parent_row, uint64_t turn,
                     if (bonus > 0 && funds.cash(government_account) >= bonus) {
                         funds.change(government_account, -bonus);
                         funds.change(funds.bind(parent), bonus);
+                        Row detail = economic_event_detail(world, {
+                            {"newborn_id", world.source.add_integer(
+                                world.source.integer(world.field(newborn, "id")))},
+                            {"government", world.field(government, "name")}});
+                        const uint64_t government_id = uint64_t(
+                            world.source.integer(world.field(government_agent, "id")));
+                        record_cash_transfer_event(world, region_object, "baby_bonus", turn,
+                            government_id, world.actors.ids[parent_row], bonus, detail);
                     }
                 }
                 if (truth(world, government, "parental_leave_enabled")) {

@@ -1,6 +1,7 @@
 #include "economic_ledger.hpp"
 #include <algorithm>
 #include <stdexcept>
+#include <string>
 
 namespace coc {
 namespace {
@@ -74,5 +75,22 @@ uint64_t record_economic_event(World& world, Row region, const EconomicEvent& ev
     world.set_attribute(region, "_next_economic_event_id", snapshot.add_integer(id + 1));
     prune(world, entries, active_turn);
     return id;
+}
+
+uint64_t record_cash_transfer_event(World& world, Row region, std::string_view kind,
+                                    uint64_t turn, uint64_t payer, uint64_t recipient,
+                                    double amount, Row detail) {
+    EconomicEvent event{};
+    event.kind = kind;
+    event.turn = turn;
+    event.payer = payer;
+    event.recipient = recipient;
+    event.amount = amount;
+    event.detail = detail;
+    const std::string source = "public-benefit:" + std::string(world.region_name_of(region))
+        + ":" + std::to_string(turn) + ":" + std::string(kind) + ":"
+        + std::to_string(payer) + ":" + std::to_string(recipient);
+    event.source = world.source.add_text(source);
+    return record_economic_event(world, region, event);
 }
 }
