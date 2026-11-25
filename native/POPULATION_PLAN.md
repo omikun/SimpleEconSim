@@ -97,13 +97,15 @@ and RNG through 100 turns after native career quota lookup began falling back
 from missing `output` to `primary_livelihood`. The comparator treats absent
 bank depositor keys and explicit zero balances as equivalent; nonzero balances
 remain compared. A separate seed-4243, 28-turn migration + immigration run
-now fails at turn 23: the migration plan identities and household member IDs
-match, but actor 1005 dies in Python and survives natively. Its mortality hazard
-inputs match; the random-cache draws do not. The first observed cache offset is
-in `r1c3` around actor 1120, after the prior actor's mortality call. Optional
-`--rng-audit` records now include per-attempt mortality draws and cache cursors
-to trace the missing/extra draw. Keep the combined profile open until this is
-resolved and the full seeded comparison passes.
+now matches every compared domain field and RNG. The prior turn-23 mortality
+mismatch was caused earlier, at turn 22: native admitted actor 955 as a trader
+without Python's prepared career-departure ledger, so trader-cap eligibility
+consumed a different draw in the next region. Native trader entry now checks
+the shared departure budget after the same random draw and records the same
+decision order. On seed 4243, the 100-turn combined run also preserves RNG and
+matches 12,199 compared fields, with one remaining farm-operator assignment
+difference in `r0c4`; investigate that transition before calling combined
+population parity complete.
 
 Each numbered slice is implemented and committed separately after its focused
 comparison passes. If a slice reveals a new mismatch, add it to this plan
