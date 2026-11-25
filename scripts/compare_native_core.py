@@ -1282,13 +1282,14 @@ def main():
         for loan_ref in native_loans:
             loan_fields = objects[loan_ref['ref']]['fields']
             native_principal += max(0.0, loan_fields['principle'] - loan_fields['principle_paid'])
-        if args.migration_credit_capacity_exhausted:
+        if args.migration_credit_capacity_exhausted or args.migration_frozen_bank:
             if python_principal > 1e-9:
                 raise AssertionError('Capacity-exhausted payroll fixture unexpectedly borrowed in Python')
         elif python_principal <= 0:
             raise AssertionError('Positive-outlook payroll shortfall did not borrow in Python')
         compare(f'{firm_id}:payroll_credit_principal', python_principal, native_principal)
-        if args.migration_payroll_shortfall and args.migration_credit_capacity_exhausted:
+        if args.migration_payroll_shortfall and (
+                args.migration_credit_capacity_exhausted or args.migration_frozen_bank):
             if python_firm.max_employees != 0 or python_firm.employees:
                 raise AssertionError('Capacity-exhausted payroll fixture did not close its insolvent firm')
             compare(f'{firm_id}:closed_max_employees', 0, native_firm['max_employees'])

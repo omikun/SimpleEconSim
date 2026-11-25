@@ -34,6 +34,7 @@ public:
     double equity(Row bank) const;
     void subscribe_capital(Row bank, double amount);
     double loan_rate(Row bank) const;
+    bool is_frozen(Row bank) const;
     double lending_capacity(Row bank, double withdrawal = 0) const;
     double issue_loan(World& world, Row bank, Row borrower, double requested,
                       double policy_limit, uint64_t turn, Row region = missing);
