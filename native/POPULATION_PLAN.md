@@ -239,10 +239,12 @@ final totals; equal population counts alone are not parity.
    split-resume, and save-every-turn runs when actor-turn summaries are treated
    as telemetry. The checker reports 1,392 differing actor summary events out
    of 39,478; these values do not feed simulation behavior. Remaining: make
-   those work-summary metrics stable across reload, cover cross-bank arrivals
-   alongside immigration, and gather causal-recording-on plus average/p95
-   timing evidence. Keep `<0.5s/turn where feasible` as a measured target, not
-   a parity substitute.
+   those work-summary metrics stable across reload and gather
+   causal-recording-on plus average/p95 timing evidence. The cross-bank arrival
+   + immigration fixture also passes through ten turns with 20 arrivals, six
+   additional household journeys, 3,634 residents, matching bank-reference and
+   cash state, all compared fields and RNG. Keep `<0.5s/turn where feasible` as
+   a measured target, not a parity substitute.
 ## Current implementation checkpoint (2026-11-25)
 
 - The latest seed-2 100-turn `--population-immigration` run, after payroll and

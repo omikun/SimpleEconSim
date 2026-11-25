@@ -99,6 +99,8 @@ the actor columns for that turn. Compare with Python using
 
 The `population_migration_immigration` profile composes the existing household
 lifecycle, migration, and chain-immigration gates for cross-gate parity checks.
+Use `--population-migration-immigration-cross-bank` in the comparison script to
+seed a cross-bank household arrival alongside chain immigration.
 
 The isolated `migration` profile resolves scheduled household arrivals at the
 turn boundary and plans new departures after FX settlement. Arrival and
