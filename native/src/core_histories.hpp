@@ -13,6 +13,7 @@ class CoreHistories {
 public:
     CoreHistories(World& world, const TurnSchedule& schedule);
     void append_actor(const World& world, Row actor);
+    void begin_population_sample(const World& world, const ActorOrder& order, Row region);
     void begin_region(World& world, const BankSettlement& banks, const ActorOrder& order, Row region);
     void capture_deltas(World& world, const BankSettlement& banks, Row region);
     double net_income(Row actor) const { return delta_cash.at(actor) + delta_deposits.at(actor); }
@@ -59,6 +60,7 @@ private:
         std::vector<Constant> constants;
         std::vector<std::pair<std::string, double>> supports, grievances;
         std::vector<Row> bought;
+        std::vector<Row> population_sample_rows;
     };
     std::vector<Region> regions;
     std::vector<double> start_cash, start_deposits, delta_cash, delta_deposits;

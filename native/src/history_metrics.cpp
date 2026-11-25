@@ -111,6 +111,11 @@ void CoreHistories::begin_region(World& world, const BankSettlement& banks, cons
     }
     region.average_shift = workers ? weighted / workers : 8;
 }
+void CoreHistories::begin_population_sample(const World& world, const ActorOrder& order, Row row) {
+    auto& rows = regions[row].population_sample_rows;
+    const Row begin = world.regions.actor_offsets[row], end = world.regions.actor_offsets[row + 1];
+    rows.assign(order.rows.begin() + begin, order.rows.begin() + end);
+}
 void CoreHistories::capture_deltas(World& world, const BankSettlement& banks, Row row) {
     for (auto position = world.regions.actor_offsets[row]; position < world.regions.actor_offsets[row + 1]; ++position) {
         auto actor = world.regions.actor_roster[position];
@@ -161,13 +166,11 @@ void CoreHistories::sample_goods(World& world, Nutrition& nutrition, const Actor
                 if (!world.has_actor_role(actor, TraderRole) || !world.actors.alive[actor]) continue;
                 ++population;
                 trader_cash.add(world.actors.cash[actor], world.actors.cash_floating[actor]);
-                if (nutrition.hunger(actor) > 0) ++hungry;
                 inventory += world.actors.inventory[offset + food] + world.actors.inventory[offset + wood] + world.actors.inventory[offset + furniture];
                 if (world.actor_output(actor) != food) per_capita.add(world.actors.inventory[offset + food]);
                 if (world.actor_output(actor) == food) scratch.push_back(actor);
                 continue;
             }
-            if (world.actor_output(actor) == good.id && nutrition.hunger(actor) > 0) ++hungry;
             if (!world.has_actor_role(actor, TraderRole) && world.actors.alive[actor] && !governing
                     && world.actor_output(actor) != good.id)
                 per_capita.add(world.actors.inventory[offset + good.id]);
@@ -176,6 +179,14 @@ void CoreHistories::sample_goods(World& world, Nutrition& nutrition, const Actor
             if (world.has_actor_role(actor, CorporationRole) || !governing) cash += world.actors.cash[actor];
             if (!governing) inventory += world.actors.inventory[offset + good.id];
             if (!world.has_actor_role(actor, CorporationRole) && !governing) { ++population; scratch.push_back(actor); }
+        }
+        for (Row actor : region.population_sample_rows) {
+            if (trading) {
+                if (world.has_actor_role(actor, TraderRole) && world.actors.alive[actor]
+                        && nutrition.hunger(actor) > 0) ++hungry;
+            } else if (world.actor_output(actor) == good.id && nutrition.hunger(actor) > 0) {
+                ++hungry;
+            }
         }
         if (!region.active && good.id == food) {
             population = 0;
