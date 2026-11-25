@@ -220,6 +220,7 @@ void CoreLoop::step(RecordWriter& evidence) {
                 const Row begin = world.regions.actor_offsets[region];
                 const Row end = world.regions.actor_offsets[region + 1];
                 if (world.wilderness_enabled) {
+                    histories.begin_population_sample(world, order, region);
                     if (world.household_food_enabled) households.allocate(world, nutrition, region);
                     for (Row position = begin; position < end; ++position) {
                         const Row actor = order.rows[position];
@@ -457,6 +458,7 @@ void CoreLoop::step(RecordWriter& evidence) {
             }
             auto begin = world.regions.actor_offsets[region];
             auto end = world.regions.actor_offsets[region + 1];
+            histories.begin_population_sample(world, order, region);
             size_t next_agents_count = 0;
             for (auto i = begin; i < end; ++i) {
                 Row actor = order.rows[i];
