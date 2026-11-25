@@ -273,6 +273,51 @@ double BankSettlement::settle_estate_debt(World& world, Row local_bank, Row borr
                 bank.liabilities += share;
             }
             bank.loans_changed = true;
+        } else if (outstanding_principal > 0) {
+            // Python forgives heirless principal through a seniority waterfall:
+            // bank capital, pro-rata depositor bail-in, treasury recapitalization,
+            // then any remaining loss as negative equity.
+            double remaining = outstanding_principal;
+            const double shareholder_loss = std::min(remaining, std::max(0.0, bank.capital));
+            bank.capital -= shareholder_loss;
+            remaining -= shareholder_loss;
+
+            if (remaining > 0) {
+                double deposit_pool = 0;
+                for (const auto& deposit : bank.deposits)
+                    if (deposit.active && deposit.balance > 0) deposit_pool += deposit.balance;
+                const double deposit_loss = std::min(remaining, deposit_pool);
+                if (deposit_loss > 0 && deposit_pool > 0) {
+                    const double ratio = deposit_loss / deposit_pool;
+                    for (auto& deposit : bank.deposits) {
+                        if (!deposit.active || deposit.balance <= 0) continue;
+                        deposit.balance = std::max(0.0, deposit.balance - deposit.balance * ratio);
+                        deposit.dirty = true;
+                    }
+                    bank.total_deposits = std::max(0.0, bank.total_deposits - deposit_loss);
+                    remaining -= deposit_loss;
+                }
+            }
+
+            if (remaining > 0) {
+                Row government = world.field(bank.object, "gov");
+                if (government == missing || world.source.is_null(government))
+                    government = world.attribute(bank.object, "gov");
+                if (government != missing && !world.source.is_null(government)) {
+                    Row government_agent = world.field(world.resolve(government), "agent");
+                    if (government_agent != missing && !world.source.is_null(government_agent)) {
+                        Row treasury = funds.bind(world.resolve(government_agent));
+                        const double recapitalization = std::min(remaining, std::max(0.0, funds.cash(treasury)));
+                        if (recapitalization > 0) {
+                            funds.change(treasury, -recapitalization);
+                            bank.capital += recapitalization;
+                            remaining -= recapitalization;
+                        }
+                    }
+                }
+            }
+
+            if (remaining > 1e-9) bank.capital -= remaining;
         }
     }
     found = loans_by_borrower.find(borrower);
