@@ -133,6 +133,7 @@ GAMEPLAY_FLAG_DEPENDENCIES = {
 GAMEPLAY_PROFILE_NAMES = ("full", "core", "market_trade", "production_population",
                           "population_health", "population_health_trade", "population_benefits",
                           "population_immigration", "population_migration_immigration",
+                          "population_wilderness_migration", "population_growth",
                           "native_preview")
 SCENARIO_GAMEPLAY_OVERRIDES = {
     "labor_frontier_rivalry": {
@@ -224,6 +225,15 @@ def resolve_gameplay_flags(*, disabled=(), base: GameplayFlags | None = None,
             flags = replace(FULL_GAMEPLAY_FLAGS,
                             **{name: name in {"household_lifecycle", "chain_immigration", "migration"}
                                for name in GAMEPLAY_FLAG_NAMES})
+        elif selected_profile == "population_wilderness_migration":
+            enabled = _dependency_closure(("wilderness", "migration"))
+            flags = replace(FULL_GAMEPLAY_FLAGS,
+                            **{name: name in enabled for name in GAMEPLAY_FLAG_NAMES})
+        elif selected_profile == "population_growth":
+            enabled = _dependency_closure(("household_lifecycle", "chain_immigration",
+                                           "birth_benefits", "frontier_claims"))
+            flags = replace(FULL_GAMEPLAY_FLAGS,
+                            **{name: name in enabled for name in GAMEPLAY_FLAG_NAMES})
         elif selected_profile == "native_preview":
             flags = replace(FULL_GAMEPLAY_FLAGS,
                             **{name: name in {"production", "household_lifecycle", "local_market",

@@ -560,6 +560,8 @@ def main():
                                 help='Run household lifecycle with chain immigration enabled.')
     native_profile.add_argument('--population-migration-immigration', action='store_true',
                                 help='Run migration, chain immigration and lifecycle together.')
+    native_profile.add_argument('--population-growth', action='store_true',
+                                help='Run lifecycle, chain immigration, birth benefits, and frontier claims together.')
     native_profile.add_argument('--population-migration-immigration-cross-bank', action='store_true',
                                 help='Combine immigration with a scheduled cross-bank household arrival.')
     native_profile.add_argument('--chain-immigration', action='store_true',
@@ -630,6 +632,10 @@ def main():
                         help='Make one resident the only eligible immigration sponsor.')
     native_profile.add_argument('--wilderness', action='store_true',
                                 help='Run unclaimed regions with foraging, household food, and lifecycle.')
+    native_profile.add_argument('--wilderness-arrival', action='store_true',
+                                help='Combine wilderness dependencies with migration and arrive a household on wilderness.')
+    native_profile.add_argument('--wilderness-arrival-off', action='store_true',
+                                help='Seed the same household journey while the migration gate is disabled.')
     native_profile.add_argument('--native-preview', action='store_true',
                                 help='Run all gameplay mechanisms currently integrated into the native turn loop.')
     parser.add_argument('--corporate-shift-hours', type=float, default=8.0,
@@ -681,6 +687,7 @@ def main():
                'population_health_trade' if args.population_health_trade else
                'population_health' if args.population_health else
                'population_benefits' if args.population_benefits else
+               'population_growth' if args.population_growth else
                'isolate:household_lifecycle' if args.population_benefits_off else
                'isolate:household_lifecycle' if args.population_infant_loss else
                'isolate:household_lifecycle' if args.population_age_boundary else
@@ -693,6 +700,8 @@ def main():
                    or args.frontier_claim_foundation or args.frontier_claim_multiple
                    or args.frontier_claim_capacity_race else
                'isolate:wilderness' if args.population_bankless_estate_death else
+               'population_wilderness_migration' if args.wilderness_arrival else
+               'isolate:wilderness' if args.wilderness_arrival_off else
                'isolate:household_lifecycle' if args.population_starvation_death or args.population_estate_death or args.population_heir_estate_death or args.population_multi_heir_estate_death or args.population_route_cargo_death else
                'isolate:household_lifecycle' if args.migration_off else
                'isolate:migration' if args.migration or args.migration_cross_bank_arrival or args.migration_planning else
@@ -707,6 +716,7 @@ def main():
     lifecycle_enabled = (args.household_lifecycle or args.production_population or args.population_health
                          or args.population_health_trade
                          or args.population_benefits or args.population_benefits_off
+                         or args.population_growth
                          or args.population_infant_loss
                          or args.population_age_boundary
                          or combined_population_migration_immigration
@@ -716,13 +726,15 @@ def main():
                          or args.population_multi_heir_estate_death
                          or args.population_bankless_estate_death
                          or args.migration_off or args.native_preview)
-    lifecycle_enabled = (lifecycle_enabled or args.population_immigration
+    lifecycle_enabled = (lifecycle_enabled or args.population_immigration or args.population_growth
                          or combined_population_migration_immigration or args.chain_immigration_off
-                         or args.wilderness)
+                         or args.wilderness or args.wilderness_arrival
+                         or args.wilderness_arrival_off)
     market_enabled = profile in ('isolate:local_market', 'market_trade', 'native_preview')
+    gameplay_flags = resolve_gameplay_flags(profile=profile)
     server = SimServer(seed=args.seed, terrain_seed=args.seed, nation_seed=args.seed,
                        topology='hex', gameplay_profile=profile,
-                       gameplay_flags=resolve_gameplay_flags(profile=profile), trace_enabled=False)
+                       gameplay_flags=gameplay_flags, trace_enabled=False)
     # Preserve the planner's ordered transition decisions even after journeys
     # arrive and disappear from the final region snapshots.
     import sim_engine
@@ -775,7 +787,7 @@ def main():
         lifecycle_template.id = 0
         if lifecycle_enabled:
             for tile in server.tiles:
-                if tile.wilderness and not args.wilderness:
+                if tile.wilderness and not (args.wilderness or args.wilderness_arrival):
                     continue
                 for person in tile.agents:
                     if person.is_government or person.is_corporation:
@@ -790,6 +802,7 @@ def main():
     population_wage_claim_fixture = None
     population_cargo_fixture = None
     population_bankless_estate_fixture = None
+    wilderness_arrival_fixture = None
     if args.population_route_cargo_death or args.population_route_cargo_off:
         candidates = [(region, actor) for region in server.tiles if not region.wilderness
                       and region.bank is not None
@@ -1210,7 +1223,8 @@ def main():
                         foreign_bank = next(tile.bank for tile in server.tiles
                                             if tile.bank is not None and tile.bank is not source.bank)
                         worker._bank_ref = foreign_bank
-    if args.wilderness or args.population_bankless_estate_death:
+    if (args.wilderness or args.population_bankless_estate_death or args.wilderness_arrival
+            or args.wilderness_arrival_off):
         adult_id, child_id = seed_wilderness_household(server.tiles)
         if args.population_bankless_estate_death:
             region = next(tile for tile in server.tiles
@@ -1240,6 +1254,63 @@ def main():
             population_bankless_estate_fixture = dict(
                 region=region.name, actor_id=adult_id, cash=23.0, wood=5.0,
                 child_id=child_id)
+    if args.wilderness_arrival or args.wilderness_arrival_off:
+        from households import rebuild
+        from career_transitions import working_adult
+        candidates = [(tile, neighbor) for tile in server.tiles if not tile.wilderness
+                      and tile.gov and any(neighbor.wilderness and not neighbor.is_ocean
+                                           for neighbor in tile.neighbors.values())
+                      for neighbor in tile.neighbors.values()
+                      if neighbor.wilderness and not neighbor.is_ocean]
+        if not candidates:
+            raise AssertionError('Wilderness arrival needs a resident region adjacent to wilderness')
+        source = destination = household = None
+        for candidate_source, candidate_destination in candidates:
+            rebuild(candidate_source, server.turn)
+            candidate_household = next((row for row in candidate_source.households.values()
+                                        if row['members'] and row['buyer_id']
+                                        and working_adult(next((actor for actor in candidate_source.agents
+                                                                if actor.id == row['buyer_id']), None),
+                                                          server.turn)
+                                        and next(actor for actor in candidate_source.agents
+                                                 if actor.id == row['buyer_id']).output != Goods.food), None)
+            if candidate_household is not None:
+                source, destination, household = (candidate_source, candidate_destination,
+                                                  candidate_household)
+                break
+        if household is None:
+            raise AssertionError('Wilderness arrival needs a working non-farming adult')
+        # Add a newborn dependent so household registration and food sharing
+        # are exercised as the household crosses into wilderness.
+        from agent import Agent
+        from goods import Goods
+        parent = next(actor for actor in source.agents if actor.id == household['buyer_id'])
+        newborn = Agent(server.turn)
+        newborn.is_native_child = True
+        newborn.calorie_need_kcal = 1000.0
+        newborn.parent = parent
+        newborn.region = source.name
+        newborn.inv_set(Goods.food, 2)
+        source.agents.append(newborn)
+        if source.gov is not None:
+            source.gov._add_citizen(newborn)
+        rebuild(source, server.turn)
+        household = source.households[str(parent.id)]
+        journey = {'departure_turn': server.turn - 1, 'arrival_turn': server.turn + 1,
+                   'destination': destination.name, 'member_ids': list(household['members']),
+                   'meal_need': 0, 'reason': 'local_subsistence_failed'}
+        source.subsistence_journeys = [journey]
+        for actor in source.agents:
+            if actor.id in journey['member_ids']:
+                actor.subsistence_journey = dict(journey)
+        wilderness_arrival_fixture = dict(source=source.name, destination=destination.name,
+                                          member_ids=list(journey['member_ids']),
+                                          newborn_id=newborn.id,
+                                          migration_enabled=args.wilderness_arrival,
+                                          journey=journey,
+                                          population_before=sum(
+                                              sum(1 for actor in tile.agents if actor.alive)
+                                              + tile.wilderness_pop for tile in server.tiles))
     if production_enabled:
         seed_corporate_workshop(server.tiles, args.corporate_shift_hours)
     if args.charters:
@@ -1318,6 +1389,7 @@ def main():
     snapshot['population_age_boundary_fixture'] = age_boundary_fixture
     snapshot['population_wage_claim_fixture'] = population_wage_claim_fixture
     snapshot['population_cargo_fixture'] = population_cargo_fixture
+    snapshot['wilderness_arrival_fixture'] = wilderness_arrival_fixture
     snapshot['chain_immigration_fixture'] = chain_immigration_fixture
     args.output.parent.mkdir(parents=True, exist_ok=True)
     source = args.output.with_suffix('.input.coc')
@@ -2520,6 +2592,52 @@ def main():
             actor_id=actor_id, expected_region=source.name,
             python_region=person.region, native_region=native_actor['region'],
             python_journeys=python_journeys, native_journeys=native_journeys)
+    wilderness_arrival_outcome = None
+    if wilderness_arrival_fixture is not None:
+        source = next(tile for tile in server.tiles
+                      if tile.name == wilderness_arrival_fixture['source'])
+        destination = next(tile for tile in server.tiles
+                           if tile.name == wilderness_arrival_fixture['destination'])
+        member_ids = wilderness_arrival_fixture['member_ids']
+        migration_enabled = wilderness_arrival_fixture['migration_enabled']
+        expected_arrived = sorted(member_ids) if migration_enabled else []
+        python_arrived = sorted(actor.id for actor in destination.agents
+                                if actor.id in member_ids)
+        native_arrived = sorted(actor_id for actor_id in member_ids
+                                if fields.get(actor_id, {}).get('region') == destination.name
+                                and actor_id in decode(native_regions[destination.name]['agents']))
+        compare('wilderness_arrival:member_ids', expected_arrived, python_arrived)
+        compare('wilderness_arrival:native_member_ids', python_arrived, native_arrived)
+        python_source_members = sorted(actor.id for actor in source.agents
+                                       if actor.id in member_ids)
+        native_source_members = sorted(actor_id for actor_id in member_ids
+                                       if actor_id in decode(native_regions[source.name]['agents']))
+        expected_source_members = [] if migration_enabled else sorted(member_ids)
+        compare('wilderness_arrival:source_members', expected_source_members, python_source_members)
+        compare('wilderness_arrival:native_source_cleared', python_source_members,
+                native_source_members)
+        python_journeys = decode(source.subsistence_journeys)
+        native_journeys = decode(native_regions[source.name].get('subsistence_journeys', []))
+        expected_journeys = [] if migration_enabled else [wilderness_arrival_fixture['journey']]
+        compare('wilderness_arrival:journeys', expected_journeys, python_journeys)
+        compare('wilderness_arrival:native_journeys', python_journeys, native_journeys)
+        python_population = sum(sum(1 for actor in tile.agents if actor.alive)
+                                + tile.wilderness_pop for tile in server.tiles)
+        native_population = sum(len([actor_id for actor_id in decode(native_regions[tile.name]['agents'])
+                                     if fields.get(actor_id, {}).get('alive')])
+                                + decode(native_regions[tile.name].get('wilderness_pop', 0))
+                                for tile in server.tiles)
+        compare('wilderness_arrival:resident_plus_wilderness_total',
+                python_population, native_population)
+        wilderness_arrival_outcome = dict(
+            source=source.name, destination=destination.name, member_ids=member_ids,
+            migration_enabled=migration_enabled,
+            python_arrived=python_arrived, native_arrived=native_arrived,
+            python_source_members=python_source_members,
+            expected_source_members=expected_source_members,
+            native_source_members=native_source_members,
+            python_journeys=python_journeys, native_journeys=native_journeys,
+            python_population=python_population, native_population=native_population)
     population_bankless_estate_outcome = None
     if population_bankless_estate_fixture is not None:
         region_name = population_bankless_estate_fixture['region']
@@ -2585,6 +2703,8 @@ def main():
                   population_cargo_outcome=population_cargo_outcome,
                   population_bankless_estate_fixture=population_bankless_estate_fixture,
                   population_bankless_estate_outcome=population_bankless_estate_outcome,
+                  wilderness_arrival_fixture=wilderness_arrival_fixture,
+                  wilderness_arrival_outcome=wilderness_arrival_outcome,
                   frontier_claim_fixture=frontier_claim_fixture,
                   frontier_claim_outcome=frontier_claim_outcome,
                   chain_immigration_fixture=chain_immigration_fixture,

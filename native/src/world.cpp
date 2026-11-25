@@ -71,6 +71,8 @@ void World::validate() {
             || profile == "population_health_trade"
             || profile == "population_benefits" || profile == "population_immigration"
             || profile == "population_migration_immigration"
+            || profile == "population_wilderness_migration"
+            || profile == "population_growth"
             || profile == "isolate:wilderness"
             || profile == "isolate:chain_immigration"
             || profile == "isolate:migration"
@@ -107,6 +109,12 @@ void World::validate() {
             expected = name == "household_lifecycle" || name == "chain_immigration";
         if (profile == "population_migration_immigration")
             expected = name == "household_lifecycle" || name == "chain_immigration" || name == "migration";
+        if (profile == "population_wilderness_migration")
+            expected = name == "household_lifecycle" || name == "migration" || name == "wilderness"
+                || name == "foraging" || name == "household_food";
+        if (profile == "population_growth")
+            expected = name == "household_lifecycle" || name == "chain_immigration"
+                || name == "birth_benefits" || name == "frontier_claims";
         if (profile == "isolate:wilderness")
             expected = name == "wilderness" || name == "foraging" || name == "household_food"
                 || name == "household_lifecycle";
@@ -131,16 +139,19 @@ void World::validate() {
     disease_enabled = profile == "isolate:disease" || profile == "population_health"
         || profile == "population_health_trade";
     trade_epidemic_spread_enabled = profile == "population_health_trade";
-    birth_benefits_enabled = profile == "population_benefits";
+    birth_benefits_enabled = profile == "population_benefits" || profile == "population_growth";
     chain_immigration_enabled = profile == "population_immigration"
-        || profile == "population_migration_immigration" || profile == "isolate:chain_immigration";
-    migration_enabled = profile == "isolate:migration" || profile == "population_migration_immigration";
-    frontier_claims_enabled = profile == "isolate:frontier_claims";
-    household_food_enabled = profile == "isolate:wilderness";
-    wilderness_enabled = profile == "isolate:wilderness";
+        || profile == "population_migration_immigration" || profile == "population_growth"
+        || profile == "isolate:chain_immigration";
+    migration_enabled = profile == "isolate:migration" || profile == "population_migration_immigration"
+        || profile == "population_wilderness_migration";
+    frontier_claims_enabled = profile == "isolate:frontier_claims" || profile == "population_growth";
+    household_food_enabled = profile == "isolate:wilderness" || profile == "population_wilderness_migration";
+    wilderness_enabled = profile == "isolate:wilderness" || profile == "population_wilderness_migration";
     taxation_enabled = profile == "isolate:taxation";
     food_spoilage_enabled = profile == "isolate:food_spoilage";
-    foraging_enabled = profile == "isolate:foraging" || profile == "isolate:wilderness";
+    foraging_enabled = profile == "isolate:foraging" || profile == "isolate:wilderness"
+        || profile == "population_wilderness_migration";
     Row graph = source.field(source.field(source.root, "state"), "graph");
     Row list = source.field(graph, "objects");
     require(source.nodes[list].tag == 'l', "Expected object table");
