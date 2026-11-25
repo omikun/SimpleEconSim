@@ -177,8 +177,8 @@ def seed_wilderness_household(tiles):
     return adult.id, child.id
 
 
-def seed_migration_credit_outlook(region, turn):
-    """Create a funded vacancy whose outlook is positive after the loss window."""
+def seed_migration_credit_outlook(region, turn, *, profitable=True):
+    """Create a funded vacancy with a controlled outlook after the loss window."""
     from agent import Agent
     from goods import Goods
     recipe = region.recipes.get(Goods.furniture)
@@ -198,6 +198,12 @@ def seed_migration_credit_outlook(region, turn):
                and actor.employer is None and actor.output not in (Goods.food, Goods.gov, Goods.none)]
     if len(workers) < 3:
         raise AssertionError('Migration outlook fixture needs three unassigned employees')
+    selected_workers = workers[:3]
+    selected_ids = {worker.id for worker in selected_workers}
+    for plot in getattr(getattr(region, 'tenure', None), 'plots', ()):
+        plot.tenant_ids = [ident for ident in plot.tenant_ids if ident not in selected_ids]
+    for worker in selected_workers:
+        worker.assigned_plot_id = None
     firm = Agent(turn)
     firm.region = firm.home_region = region.name
     firm.home_currency = region.home_currency
@@ -205,16 +211,19 @@ def seed_migration_credit_outlook(region, turn):
     firm.is_corporation = True
     firm.company_name = 'Migration Credit Outlook Works'
     firm.output = Goods.furniture
-    firm.employees = workers[:3]
+    firm.employees = selected_workers
     firm.max_employees = 4
     # Make the single vacancy cover a household meal as well as meet payroll;
     # otherwise the fixture forecasts profit but never reaches the funded-job
     # suppression branch in the migration planner.
-    firm.wage = max(8.0, region.recipes[Goods.food]['price'] * 8.0)
+    wage_multiple = 8.0 if profitable else 24.0
+    firm.wage = max(8.0, region.recipes[Goods.food]['price'] * wage_multiple)
     firm.shift_hours = 8.0
     firm.machinery_level = 1.0
     firm.broken_machinery = 0.0
-    firm.cash = 0.0
+    # Keep the firm operating through this turn's existing payroll and input
+    # bill. The added vacancy still requires bank financing after production.
+    firm.cash = 30.0
     firm.business_closed = False
     firm.credit_loss_turns = 20
     firm.credit_unprofitable_borrow_turns = 20
@@ -222,6 +231,9 @@ def seed_migration_credit_outlook(region, turn):
     firm.native_credit_history = []
     firm.inv_set(Goods.wood, 1000)
     firm.inv_set(Goods.furniture, 0)
+    for existing_firm in region.agents:
+        if existing_firm.is_corporation:
+            existing_firm.business_closed = True
     for worker in firm.employees:
         worker.employer = firm
         worker.work_fatigue = 0.0
@@ -235,13 +247,28 @@ def seed_migration_credit_outlook(region, turn):
     buyer.output = Goods.none
     buyer.primary_livelihood = None
     buyer.inv_set(Goods.food, 0)
+    buyer_row = next(row for row in region.households.values()
+                     if row.get('buyer_id') == buyer.id)
+    target_members = set(buyer_row['members'])
+    # Keep one subsistence-failing household in the decision fixture. Other
+    # residents remain fed so the planner cannot consume its three-move cap
+    # before it evaluates the buyer whose job offer we are testing.
+    for resident in region.agents:
+        if (resident.id in target_members or resident.is_government
+                or resident.is_corporation or resident.is_trader):
+            continue
+        resident.inv_set(Goods.food, 400)
+        resident.inv_set(Goods.prepared_food, 400)
+        resident.energy_reserve_kcal = 160000.0
+        resident.calorie_deficit_kcal = 0.0
+        resident.hungry_steps = 0.0
     buyer.inv_set(Goods.wood, 0)
     sale_buyer = next((actor for actor in region.agents if actor.is_trader), None)
     if sale_buyer is None:
         sale_buyer = next(actor for actor in region.agents if actor.is_government)
     sale_buyer.cash = 1000.0
     farmer = next(actor for actor in region.agents if actor.output == Goods.food)
-    farmer.inv_set(Goods.food, 100)
+    farmer.inv_set(Goods.food, 10000)
     sale_turn = max(0, turn - 1)
     region.native_market_sales = [{'turn': sale_turn, 'buyer': sale_buyer.id,
                                   'good': Goods.furniture.name, 'quantity': 100}]
@@ -250,6 +277,9 @@ def seed_migration_credit_outlook(region, turn):
         'good': Goods.furniture.name, 'quantity': 100,
     }]
     return {'region': region.name, 'firm_id': firm.id, 'buyer_id': buyer.id,
+            'expected_outlook': 'positive' if profitable else 'negative',
+            'firm_opening_cash': 30.0,
+            'target_member_ids': sorted(target_members),
             'employee_ids': [worker.id for worker in firm.employees],
             'sale_buyer_id': sale_buyer.id}
 
@@ -370,6 +400,8 @@ def main():
                                 help='Isolate migration with a seeded subsistence failure and open destination commons.')
     parser.add_argument('--migration-credit-outlook', action='store_true',
                         help='Seed profitable-company credit after the 20-turn loss window.')
+    parser.add_argument('--migration-credit-outlook-negative', action='store_true',
+                        help='Seed a vacancy whose operating outlook remains negative after the loss window.')
     parser.add_argument('--migration-frozen-bank', action='store_true',
                         help='Check migration choices with the source bank frozen.')
     parser.add_argument('--migration-credit-capacity-exhausted', action='store_true',
@@ -389,14 +421,16 @@ def main():
     args = parser.parse_args()
     if args.corporate_shift_hours <= 0:
         parser.error('--corporate-shift-hours must be positive')
-    if args.migration_credit_outlook and not args.migration_planning:
-        parser.error('--migration-credit-outlook requires --migration-planning')
+    if (args.migration_credit_outlook or args.migration_credit_outlook_negative) and not args.migration_planning:
+        parser.error('migration credit outlook fixtures require --migration-planning')
+    if args.migration_credit_outlook and args.migration_credit_outlook_negative:
+        parser.error('choose only one migration credit outlook fixture')
     migration_guard_fixture = (args.migration_frozen_bank or args.migration_credit_capacity_exhausted
                                or args.migration_cooldown or args.migration_destination_full)
     if migration_guard_fixture and not args.migration_planning:
         parser.error('migration guard fixtures require --migration-planning')
-    if args.migration_credit_capacity_exhausted and not args.migration_credit_outlook:
-        parser.error('--migration-credit-capacity-exhausted requires --migration-credit-outlook')
+    if args.migration_credit_capacity_exhausted and not (args.migration_credit_outlook or args.migration_credit_outlook_negative):
+        parser.error('--migration-credit-capacity-exhausted requires a migration credit outlook fixture')
     if args.corporate_shift_hours != 8.0 and not (args.production or args.production_population or args.native_preview):
         parser.error('--corporate-shift-hours requires --production or --production-population')
     from sim_server.sim_server import SimServer
@@ -515,13 +549,11 @@ def main():
                 person.subsistence_journey = dict(journey)
     migration_credit_fixture = None
     if args.migration_planning:
-        from land_tenure import TenureStatus
         source = next(tile for tile in server.tiles if not tile.wilderness and tile.gov
                       and any(not neighbor.is_ocean for neighbor in tile.neighbors.values()))
         destination = next(neighbor for neighbor in source.neighbors.values()
                            if not neighbor.is_ocean and getattr(neighbor, 'elevation', 0) >= 0)
-        for plot in getattr(getattr(source, 'tenure', None), 'plots', ()):
-            plot.tenure = TenureStatus.ENCLOSED
+        source.commons_capacity = 0
         for actor in source.agents:
             if actor.is_government or actor.is_corporation or actor.is_trader:
                 continue
@@ -530,8 +562,8 @@ def main():
             actor.cash = 0
             if source.bank is not None:
                 source.bank.deposits[actor] = 0
-        for plot in getattr(getattr(destination, 'tenure', None), 'plots', ()):
-            plot.tenure = TenureStatus.COMMONS
+        source.food_economy_version = 2
+        source.food_initialization = {'mode': 'authored', 'turn': server.turn}
         destination.commons_capacity = max(10000, getattr(destination, 'commons_capacity', 0))
         if args.migration_frozen_bank and source.bank is not None:
             source.bank.is_frozen = True
@@ -552,8 +584,9 @@ def main():
             person.last_migration_turn = server.turn + 2
         if args.migration_destination_full:
             destination.commons_capacity = 0
-        if args.migration_credit_outlook:
-            migration_credit_fixture = seed_migration_credit_outlook(source, server.turn)
+        if args.migration_credit_outlook or args.migration_credit_outlook_negative:
+            migration_credit_fixture = seed_migration_credit_outlook(
+                source, server.turn, profitable=args.migration_credit_outlook)
     if args.wilderness:
         seed_wilderness_household(server.tiles)
     if production_enabled:
