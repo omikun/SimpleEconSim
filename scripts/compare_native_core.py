@@ -376,6 +376,8 @@ def main():
                                 help='Seed a death with cash and bank deposits for estate-settlement parity.')
     native_profile.add_argument('--population-heir-estate-death', action='store_true',
                                 help='Seed a death whose remaining cash and deposits pass to one heir.')
+    native_profile.add_argument('--population-bankless-estate-death', action='store_true',
+                                help='Force a wilderness death and verify its estate remains unclaimed.')
     native_profile.add_argument('--food-spoilage', action='store_true',
                                 help='Run the isolated food-spoilage profile for account parity.')
     native_profile.add_argument('--foraging', action='store_true',
@@ -455,6 +457,7 @@ def main():
                'population_immigration' if args.population_immigration else
                'isolate:chain_immigration' if args.chain_immigration else
                'isolate:household_lifecycle' if args.chain_immigration_off else
+               'isolate:wilderness' if args.population_bankless_estate_death else
                'isolate:household_lifecycle' if args.population_starvation_death or args.population_estate_death or args.population_heir_estate_death else
                'isolate:household_lifecycle' if args.migration_off else
                'isolate:migration' if args.migration or args.migration_cross_bank_arrival or args.migration_planning else
@@ -471,6 +474,7 @@ def main():
                          or args.population_benefits or args.population_benefits_off
                          or args.population_starvation_death or args.population_estate_death
                          or args.population_heir_estate_death
+                         or args.population_bankless_estate_death
                          or args.migration_off or args.native_preview)
     lifecycle_enabled = lifecycle_enabled or args.population_immigration or args.chain_immigration_off or args.wilderness
     market_enabled = profile in ('isolate:local_market', 'market_trade', 'native_preview')
@@ -498,6 +502,7 @@ def main():
     population_death_fixture = None
     population_death_person = None
     population_estate_fixture = None
+    population_bankless_estate_fixture = None
     if (args.population_starvation_death or args.population_starvation_death_off
             or args.population_estate_death or args.population_heir_estate_death):
         candidates = [(tile, person) for tile in server.tiles if not tile.wilderness
@@ -658,8 +663,33 @@ def main():
         if args.migration_credit_outlook or args.migration_credit_outlook_negative:
             migration_credit_fixture = seed_migration_credit_outlook(
                 source, server.turn, profitable=args.migration_credit_outlook)
-    if args.wilderness:
-        seed_wilderness_household(server.tiles)
+    if args.wilderness or args.population_bankless_estate_death:
+        adult_id, child_id = seed_wilderness_household(server.tiles)
+        if args.population_bankless_estate_death:
+            region = next(tile for tile in server.tiles
+                          if getattr(tile, '_native_wilderness_fixture_ids', None) == (adult_id, child_id))
+            adult = next(actor for actor in region.agents if actor.id == adult_id)
+            child = next(actor for actor in region.agents if actor.id == child_id)
+            region.commons_capacity = 0
+            region.commons_food_stock = 0
+            region.food_economy_version = 2
+            region.food_initialization = {'mode': 'authored', 'turn': server.turn}
+            for member in (adult, child):
+                member.inv_set(Goods.food, 0)
+                member.inv_set(Goods.prepared_food, 0)
+            adult.cash = 23.0
+            adult.inv_set(Goods.wood, 5)
+            adult.energy_reserve_kcal = 0
+            adult.calorie_deficit_kcal = 1_000_000.0
+            adult.hungry_steps = 100.0
+            child.energy_reserve_kcal = 160000.0
+            child.calorie_deficit_kcal = 0.0
+            population_death_person = adult
+            population_death_fixture = dict(region=region.name, actor_id=adult_id,
+                                            lifecycle_enabled=True)
+            population_bankless_estate_fixture = dict(
+                region=region.name, actor_id=adult_id, cash=23.0, wood=5.0,
+                child_id=child_id)
     if production_enabled:
         seed_corporate_workshop(server.tiles, args.corporate_shift_hours)
     if args.charters:
@@ -1082,9 +1112,14 @@ def main():
         compare('population_death:alive', python_alive, native_alive)
         compare('population_death:roster', python_roster, native_roster)
         expected_death = bool(args.population_starvation_death or args.population_estate_death
-                              or args.population_heir_estate_death)
+                              or args.population_heir_estate_death
+                              or args.population_bankless_estate_death)
         compare('population_death:fixture_expectation', expected_death, not python_alive)
         compare('population_death:native_fixture_expectation', expected_death, not native_alive)
+        compare('population_death:death_history', list(fixture_region.dead_pop),
+                decode(native_regions[fixture_region.name]['dead_pop']))
+        compare('population_death:starvation_history', list(fixture_region.dead_starved_population),
+                decode(native_regions[fixture_region.name]['dead_starved_population']))
         population_death_outcome = dict(
             actor_id=actor_id,
             region=fixture_region.name,
@@ -1125,6 +1160,32 @@ def main():
             actor_id=actor_id, expected_region=source.name,
             python_region=person.region, native_region=native_actor['region'],
             python_journeys=python_journeys, native_journeys=native_journeys)
+    population_bankless_estate_outcome = None
+    if population_bankless_estate_fixture is not None:
+        region_name = population_bankless_estate_fixture['region']
+        region = next(tile for tile in server.tiles if tile.name == region_name)
+        python_estates = [agent.id for agent in getattr(region, 'unclaimed_estates', [])]
+        native_estates = decode(native_regions[region_name].get('unclaimed_estates', []))
+        actor_id = population_bankless_estate_fixture['actor_id']
+        person = population_death_person
+        native_actor = fields[actor_id]
+        python_roster = any(actor.id == actor_id for actor in region.agents)
+        native_roster = actor_id in decode(native_regions[region_name]['agents'])
+        compare('population_bankless_estate:retained', [actor_id], python_estates)
+        compare('population_bankless_estate:native_retained', python_estates, native_estates)
+        compare('population_bankless_estate:actor_absent_roster', False, python_roster)
+        compare('population_bankless_estate:native_actor_absent_roster', python_roster, native_roster)
+        compare('population_bankless_estate:cash_retained', person.cash, native_actor['cash'])
+        compare('population_bankless_estate:wood_retained',
+                person.inventory[Goods.wood.value],
+                objects[native_actor['inventory']['ref']]['items'][Goods.wood.value])
+        population_bankless_estate_outcome = dict(
+            actor_id=actor_id, python_estates=python_estates,
+            native_estates=native_estates, python_in_roster=python_roster,
+            native_in_roster=native_roster, python_cash=person.cash,
+            native_cash=native_actor['cash'],
+            python_wood=person.inventory[Goods.wood.value],
+            native_wood=objects[native_actor['inventory']['ref']]['items'][Goods.wood.value])
     rng_audit = None
     if args.rng_audit:
         records_path = Path(str(target) + '.records.jsonl')
@@ -1158,6 +1219,8 @@ def main():
                   population_death_outcome=population_death_outcome,
                   population_estate_fixture=population_estate_fixture,
                   population_estate_outcome=population_estate_outcome,
+                  population_bankless_estate_fixture=population_bankless_estate_fixture,
+                  population_bankless_estate_outcome=population_bankless_estate_outcome,
                   chain_immigration_fixture=chain_immigration_fixture,
                   birth_benefits_fixture=birth_benefits_fixture,
                   python_immigration_audit=python_immigration_audit,
