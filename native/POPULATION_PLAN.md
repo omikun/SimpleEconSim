@@ -199,6 +199,10 @@ final totals; equal population counts alone are not parity.
    route-cargo death fixture forces each stage and enabled/gate-off comparisons
    match all compared fields and RNG. Add per-death conservation for debt,
    inventory and liabilities, plus non-retained no-institution estate cases.
+   The one-heir fixture now seeds $200 of debt against $150 available in estate
+   cash and deposits; both runtimes use the estate funds for repayment and pass
+   the remaining principal to the heir. Bank liabilities and heir loan
+   principal match ($150.20 after interest), as do all compared fields and RNG.
 3. **Household food and wilderness** (`wilderness`, with `foraging`,
    `household_food`, and `household_lifecycle`). Compare household rebuilding,
    dependent food allocation, consumption, forage/access rights, starvation,
@@ -398,6 +402,12 @@ final totals; equal population counts alone are not parity.
   three sources to force residual loss. Enabled and lifecycle-off seed-2 runs
   match all compared domain fields and RNG; the latter confirms the fixture's
   loan and bank state remain untouched when death cleanup is gated off.
+- The one-heir estate fixture now also seeds a $200 loan while the estate has
+  $150 available across cash and deposits. Python and C++ repay the same amount
+  from the estate and transfer the remaining $150.20 principal (including the
+  turn's interest accrual) to the heir. The comparator explicitly checks bank
+  total liabilities and heir loan principal, in addition to heir cash, deposit
+  closeout, the full domain projection and RNG.
 - The isolated wilderness run matches all compared actor fields, domain fields
   and RNG through 32 turns. Latest timing with full comparator instrumentation:
   Python 4.23 s total and native core phases 3.06 s total. This is not the

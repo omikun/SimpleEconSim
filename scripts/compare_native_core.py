@@ -748,6 +748,12 @@ def main():
                 person.descendants = [heir]
                 heir.descendants = []
                 population_estate_fixture['heir_id'] = heir.id
+                from econsim_trade_money import Loan
+                estate_loan = Loan(tile.bank, person, 200.0, tile.bank.interest_rate)
+                person.loans.append(estate_loan)
+                tile.bank.loans.append(estate_loan)
+                tile.bank.total_liabilities += estate_loan.principle
+                population_estate_fixture['loan_principal'] = estate_loan.principle
             firm = next((actor for region in server.tiles for actor in region.agents
                          if actor.alive and actor.is_corporation), None)
             if firm is None:
@@ -1487,6 +1493,8 @@ def main():
         native_income = decode(native_gov['income_log'])[-1]['inheritance']
         compare('population_estate:bank_total_deposits', region.bank.total_deposits,
                 bank_fields['total_deposits'])
+        compare('population_estate:bank_total_liabilities', region.bank.total_liabilities,
+                bank_fields['total_liabilities'])
         compare('population_estate:deceased_deposit_closed', python_deceased_deposit,
                 native_deceased_deposit)
         compare('population_estate:government_deposit', python_gov_deposit, native_gov_deposit)
@@ -1499,6 +1507,16 @@ def main():
             python_heir_cash = heir.cash
             native_heir_cash = fields[heir_id]['cash']
             compare('population_estate:heir_cash', python_heir_cash, native_heir_cash)
+            python_heir_principal = sum(
+                max(0.0, float(loan.principle) - float(loan.principle_paid))
+                for loan in heir.loans)
+            heir_loan_refs = objects[fields[heir_id]['loans']['ref']]['items']
+            native_heir_principal = sum(
+                max(0.0, float(objects[loan_ref['ref']]['fields']['principle'])
+                    - float(objects[loan_ref['ref']]['fields']['principle_paid']))
+                for loan_ref in heir_loan_refs)
+            compare('population_estate:heir_loan_principal', python_heir_principal,
+                    native_heir_principal)
         population_estate_outcome = dict(
             actor_id=deceased_id,
             python_deceased_deposit=python_deceased_deposit,
@@ -1509,10 +1527,14 @@ def main():
             native_charity_deposit=native_charity_deposit,
             python_bank_total=region.bank.total_deposits,
             native_bank_total=bank_fields['total_deposits'],
+            python_bank_liabilities=region.bank.total_liabilities,
+            native_bank_liabilities=bank_fields['total_liabilities'],
             python_government_income=python_income,
             native_government_income=native_income,
             heir_id=heir_id, python_heir_cash=python_heir_cash,
-            native_heir_cash=native_heir_cash)
+            native_heir_cash=native_heir_cash,
+            python_heir_loan_principal=(python_heir_principal if heir_id is not None else None),
+            native_heir_loan_principal=(native_heir_principal if heir_id is not None else None))
     population_wage_claim_outcome = None
     if population_wage_claim_fixture is not None:
         region = next(tile for tile in server.tiles if tile.name == population_wage_claim_fixture['region'])
