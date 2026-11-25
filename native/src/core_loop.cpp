@@ -167,7 +167,6 @@ void CoreLoop::step(RecordWriter& evidence) {
     if (world.turn == uint64_t(INT64_MAX)) throw std::runtime_error("Native turn clock exhausted");
     ++world.turn;
     const uint64_t turn = world.turn;
-    migration.arrive(turn);
     for (Row region = 0; region < world.regions.objects.size(); ++region) {
         world.set_attribute(world.regions.objects[region], "labor_scheduler_last_turn",
                             world.source.add_integer(int64_t(turn)));
@@ -182,6 +181,10 @@ void CoreLoop::step(RecordWriter& evidence) {
     farms.initialize(world, turn, water);
     farms.save(world);
     if (world.production_enabled) farms.ensure_operations(world, turn);
+    // Python prepares food endowments and opens farm operations before
+    // scheduled arrivals, then rebuilds households before regional work.
+    // Arriving first here changed the source tile's opening farm roster.
+    migration.arrive(turn);
     std::unique_ptr<FarmMarketView> market_farms;
     if (meal_market_preview || institutions.any_emergency_policy()) {
         market_farms = std::make_unique<FarmMarketView>(world, farms, turn);
