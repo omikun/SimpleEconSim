@@ -173,10 +173,12 @@ MarketOutlook corporate_credit_outlook(World& world, const BankSettlement& banks
          position < world.regions.actor_offsets[region + 1]; ++position) {
         const Row supplier = world.regions.actor_roster[position];
         if (supplier == actor || !world.actors.alive[supplier]
+                || world.actors.employers[supplier] != missing
                 || world.actor_output_name(supplier) != input_name
                 || world.has_actor_role(supplier, TraderRole)) continue;
         const uint32_t begin = world.actors.inventory_offsets[supplier];
         const double stock = world.actors.inventory[begin + input_good];
+        if (stock <= 0) continue;
         const AskTerms ask = market_ask_terms(input_reference, stock,
             production_detail::recipe_number(world, input_recipe, "maxinv"),
             world.actors.hungry_steps[supplier], lower,

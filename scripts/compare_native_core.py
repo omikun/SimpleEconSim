@@ -234,8 +234,13 @@ def seed_migration_credit_outlook(region, turn):
     sale_buyer.cash = 1000.0
     farmer = next(actor for actor in region.agents if actor.output == Goods.food)
     farmer.inv_set(Goods.food, 1)
-    region.native_market_sales = [{'turn': max(0, turn - 1), 'buyer': sale_buyer.id,
+    sale_turn = max(0, turn - 1)
+    region.native_market_sales = [{'turn': sale_turn, 'buyer': sale_buyer.id,
                                   'good': Goods.furniture.name, 'quantity': 100}]
+    region.economic_events = [*region.economic_events, {
+        'kind': 'spot_sale', 'turn': sale_turn, 'payer_id': sale_buyer.id,
+        'good': Goods.furniture.name, 'quantity': 100,
+    }]
     return {'region': region.name, 'firm_id': firm.id, 'buyer_id': buyer.id,
             'employee_ids': [worker.id for worker in firm.employees],
             'sale_buyer_id': sale_buyer.id}
