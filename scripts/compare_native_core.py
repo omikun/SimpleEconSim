@@ -688,6 +688,7 @@ def main():
     population_death_fixture = None
     population_death_person = None
     population_estate_fixture = None
+    population_wage_claim_fixture = None
     population_bankless_estate_fixture = None
     if (args.population_starvation_death or args.population_starvation_death_off
             or args.population_estate_death or args.population_heir_estate_death):
@@ -731,6 +732,25 @@ def main():
                 person.descendants = [heir]
                 heir.descendants = []
                 population_estate_fixture['heir_id'] = heir.id
+            firm = next((actor for actor in tile.agents if actor.alive
+                         and actor.is_corporation), None)
+            if firm is None:
+                excluded = {person.id, population_estate_fixture.get('heir_id')}
+                firm = next(actor for actor in tile.agents if actor.alive and actor is not person
+                            and actor.id not in excluded
+                            and not actor.is_government and not actor.is_trader)
+                firm.is_corporation = True
+                firm.company_name = 'Population Estate Fixture Firm'
+                firm.employees = []
+                firm.business_closed = True
+            from economy.actor_accounts import accrue_wage_arrear
+            claim = 8.0
+            accrue_wage_arrear(firm, person.id, claim, worker=person)
+            firm.wage_liabilities = list(getattr(firm, 'wage_liabilities', ()) or ()) + [
+                {'worker_id': person.id, 'turn': server.turn, 'amount': claim, 'status': 'unpaid'}]
+            population_wage_claim_fixture = dict(region=tile.name, firm_id=firm.id,
+                                                 worker_id=person.id, amount=claim,
+                                                 heir_id=population_estate_fixture.get('heir_id'))
         person.cash = 0
         person.energy_reserve_kcal = 0.0
         person.calorie_deficit_kcal = 1_000_000.0
@@ -1001,6 +1021,7 @@ def main():
     snapshot['population_death_fixture'] = population_death_fixture
     snapshot['population_infant_loss_fixture'] = infant_loss_fixture
     snapshot['population_age_boundary_fixture'] = age_boundary_fixture
+    snapshot['population_wage_claim_fixture'] = population_wage_claim_fixture
     snapshot['chain_immigration_fixture'] = chain_immigration_fixture
     args.output.parent.mkdir(parents=True, exist_ok=True)
     source = args.output.with_suffix('.input.coc')
@@ -1397,6 +1418,31 @@ def main():
             native_government_income=native_income,
             heir_id=heir_id, python_heir_cash=python_heir_cash,
             native_heir_cash=native_heir_cash)
+    population_wage_claim_outcome = None
+    if population_wage_claim_fixture is not None:
+        region = next(tile for tile in server.tiles if tile.name == population_wage_claim_fixture['region'])
+        firm_id = population_wage_claim_fixture['firm_id']
+        firm = next(actor for actor in region.agents if actor.id == firm_id)
+        native_firm = fields[firm_id]
+        native_extra = decode(native_firm.get('_extra_attrs', {}))
+        def native_firm_value(name, fallback=None):
+            return native_extra.get(name, native_firm.get(name, fallback))
+        python_claims = {int(key): float(value)
+                         for key, value in (getattr(firm, 'wage_arrears_by_worker', {}) or {}).items()}
+        native_claims = {int(key): float(value)
+                         for key, value in (native_firm_value('wage_arrears_by_worker', {}) or {}).items()}
+        python_liabilities = list(getattr(firm, 'wage_liabilities', ()) or ())
+        native_liabilities = native_firm_value('wage_liabilities', [])
+        compare('population_wage_claim:firm_balance', firm.wage_arrears_balance,
+                native_firm_value('wage_arrears_balance'))
+        compare('population_wage_claim:claims_by_worker', python_claims, native_claims)
+        compare('population_wage_claim:liability_details', python_liabilities, native_liabilities)
+        population_wage_claim_outcome = dict(
+            firm_id=firm_id, worker_id=population_wage_claim_fixture['worker_id'],
+            python_balance=firm.wage_arrears_balance,
+            native_balance=native_firm_value('wage_arrears_balance'),
+            python_claims=python_claims, native_claims=native_claims,
+            python_liabilities=python_liabilities, native_liabilities=native_liabilities)
     for tile in server.tiles:
         native_tile = native_regions[tile.name]
         compare(f'{tile.name}:agent_roster', [actor.id for actor in tile.agents],
@@ -1685,6 +1731,8 @@ def main():
                   population_death_outcome=population_death_outcome,
                   population_estate_fixture=population_estate_fixture,
                   population_estate_outcome=population_estate_outcome,
+                  population_wage_claim_fixture=population_wage_claim_fixture,
+                  population_wage_claim_outcome=population_wage_claim_outcome,
                   population_bankless_estate_fixture=population_bankless_estate_fixture,
                   population_bankless_estate_outcome=population_bankless_estate_outcome,
                   frontier_claim_fixture=frontier_claim_fixture,
