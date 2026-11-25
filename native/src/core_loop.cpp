@@ -476,11 +476,28 @@ void CoreLoop::step(RecordWriter& evidence) {
             // Python refills rand immediately after its raw resident shuffle.
             cache.reset();
             if (rng_audit) {
+                uint64_t actor_hash = 14695981039346656037ULL;
+                std::vector<uint64_t> shuffled_actor_ids;
+                for (auto position = world.regions.actor_offsets[region];
+                     position < world.regions.actor_offsets[region + 1]; ++position) {
+                    const uint64_t id = world.actors.ids[order.rows[position]];
+                    shuffled_actor_ids.push_back(id);
+                    for (unsigned shift = 0; shift < 64; shift += 8) {
+                        actor_hash ^= (id >> shift) & 0xff;
+                        actor_hash *= 1099511628211ULL;
+                    }
+                }
                 evidence << "{\"turn\":" << turn << ",\"kind\":\"rng_shuffle_audit\",\"region\":\""
                          << world.regions.names[region] << "\",\"words_before\":" << shuffle_words_before
                          << ",\"state_before\":\"" << std::to_string(shuffle_state_before)
                          << "\",\"words_after\":" << random.words_used << ",\"state_after\":\""
-                         << std::to_string(random.state_signature()) << "\"}\n";
+                         << std::to_string(random.state_signature()) << "\",\"actor_hash\":\""
+                         << std::to_string(actor_hash) << "\",\"actor_ids\":[";
+                for (size_t i = 0; i < shuffled_actor_ids.size(); ++i) {
+                    if (i) evidence << ',';
+                    evidence << shuffled_actor_ids[i];
+                }
+                evidence << "]}\n";
             }
             auto begin = world.regions.actor_offsets[region];
             auto end = world.regions.actor_offsets[region + 1];
