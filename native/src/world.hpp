@@ -37,6 +37,9 @@ struct Actors {
     std::vector<Row> work_fatigue_cells;
     std::vector<uint8_t> work_fatigue_dirty;
     std::vector<double> birth_round, founding_age_offset;
+    std::vector<Row> origin_nation_rows;
+    std::vector<uint8_t> homesteader;
+    std::vector<double> military_xp;
     std::vector<double> wage, shift_hours;
     std::vector<uint8_t> wage_present;
     std::vector<uint8_t> company_store_enabled, pay_mode;
@@ -152,6 +155,8 @@ struct Regions {
     std::vector<Row> home_currency_rows;
     std::vector<Row> banks;
     std::vector<uint8_t> wilderness;
+    std::vector<uint8_t> ocean;
+    std::vector<double> elevation, wilderness_population;
     std::vector<double> workday_cap, soil_fertility, pollution_water;
     std::vector<double> food_terrain, crop_yield_per_area, scenario_food_yield_modifier;
     std::vector<uint64_t> scenario_food_yield_modifier_until, crop_input_turn;
@@ -169,6 +174,8 @@ struct Regions {
     // Roster positions index this list; values are stable actor slots.
     std::vector<Row> actor_roster;
     std::vector<uint32_t> actor_offsets{0};
+    std::vector<uint32_t> neighbor_offsets{0};
+    std::vector<Row> neighbor_regions;
     // Import-time turn grouping, flattened in nation/province/tile order.
     std::vector<uint32_t> turn_group_offsets{0};
     std::vector<Row> turn_group_regions;

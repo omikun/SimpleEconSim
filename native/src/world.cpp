@@ -239,6 +239,18 @@ Row World::append_actor_columns(Row region, Row person) {
     const Row founding_age = attribute(person, "founding_age_offset");
     actors.founding_age_offset.push_back(founding_age == missing || source.is_null(founding_age)
         ? 0 : source.numeric(founding_age));
+    const Row origin_nation = attribute(person, "origin_nation");
+    Row origin_nation_row = missing;
+    if (origin_nation != missing && !source.is_null(origin_nation)) {
+        const auto origin_name = source.string(origin_nation);
+        for (Row nation = 0; nation < nations.names.size(); ++nation)
+            if (nations.names[nation] == origin_name) { origin_nation_row = nation; break; }
+    }
+    actors.origin_nation_rows.push_back(origin_nation_row);
+    actors.homesteader.push_back(flag(person, "is_homesteader"));
+    const Row military_xp = attribute(person, "military_xp");
+    actors.military_xp.push_back(military_xp == missing || source.is_null(military_xp)
+        ? .2 : source.numeric(military_xp));
     const Row wage = attribute(person, "wage");
     const bool has_wage = wage != missing && !source.is_null(wage);
     actors.wage.push_back(has_wage ? source.numeric(wage) : 0);
@@ -481,6 +493,13 @@ void World::index() {
         region_rows_by_object[tile] = region;
         region_rows_by_name.emplace(regions.names.back(), region);
         regions.wilderness.push_back(flag(tile, "wilderness"));
+        regions.ocean.push_back(flag(tile, "is_ocean"));
+        Row elevation = attribute(tile, "elevation");
+        regions.elevation.push_back(elevation == missing || source.is_null(elevation)
+            ? 0 : source.numeric(elevation));
+        Row wilderness_population = attribute(tile, "wilderness_pop");
+        regions.wilderness_population.push_back(wilderness_population == missing || source.is_null(wilderness_population)
+            ? 0 : source.numeric(wilderness_population));
         Row workday = attribute(tile, "workday_cap");
         regions.workday_cap.push_back(workday == missing || source.is_null(workday) ? 8 : source.numeric(workday));
         Row soil = attribute(tile, "soil_fertility"), pollution = attribute(tile, "pollution_water");
@@ -560,6 +579,21 @@ void World::index() {
             else ++shared_bank_regions;
             regions.banks.push_back(inserted.first->second);
         }
+    }
+    // Flatten tile adjacency once for population features that inspect frontier
+    // neighborhoods; this avoids dictionary traversals in the turn loop.
+    for (Row region = 0; region < regions.objects.size(); ++region) {
+        Row neighbors = attribute(regions.objects[region], "neighbors");
+        if (neighbors != missing && !source.is_null(neighbors)) {
+            Row entries = source.field(resolve(neighbors), "items");
+            for (uint32_t i = 0; i < source.nodes[entries].count; ++i) {
+                Row neighbor = resolve(source.child(source.child(entries, i), 1));
+                auto found = region_rows_by_object.at(neighbor);
+                require(found != missing, "Neighbor tile is outside imported regions");
+                regions.neighbor_regions.push_back(found);
+            }
+        }
+        regions.neighbor_offsets.push_back(regions.neighbor_regions.size());
     }
     // Materialize turn traversal order at import. Runtime scheduling should
     // not need to walk the serialized nation/province/tile graph each turn.
