@@ -396,6 +396,8 @@ def main():
                                 help='Configure immigration but keep the chain-immigration gate disabled.')
     native_profile.add_argument('--migration', action='store_true',
                                 help='Isolate migration with a seeded scheduled household arrival.')
+    native_profile.add_argument('--migration-off', action='store_true',
+                                help='Seed a scheduled arrival while keeping the migration gate disabled.')
     native_profile.add_argument('--migration-cross-bank-arrival', action='store_true',
                                 help='Seed a scheduled move between adjacent regions with separate banks.')
     native_profile.add_argument('--migration-planning', action='store_true',
@@ -450,6 +452,7 @@ def main():
                'isolate:chain_immigration' if args.chain_immigration else
                'isolate:household_lifecycle' if args.chain_immigration_off else
                'isolate:household_lifecycle' if args.population_starvation_death else
+               'isolate:household_lifecycle' if args.migration_off else
                'isolate:migration' if args.migration or args.migration_cross_bank_arrival or args.migration_planning else
                'isolate:wilderness' if args.wilderness else
                'market_trade' if args.market_trade else 'isolate:local_market' if args.local_market
@@ -462,7 +465,7 @@ def main():
     lifecycle_enabled = (args.household_lifecycle or args.production_population or args.population_health
                          or args.population_health_trade
                          or args.population_benefits or args.population_benefits_off
-                         or args.population_starvation_death or args.native_preview)
+                         or args.population_starvation_death or args.migration_off or args.native_preview)
     lifecycle_enabled = lifecycle_enabled or args.population_immigration or args.chain_immigration_off or args.wilderness
     market_enabled = profile in ('isolate:local_market', 'market_trade', 'native_preview')
     server = SimServer(seed=args.seed, terrain_seed=args.seed, nation_seed=args.seed,
@@ -563,7 +566,8 @@ def main():
             actor_id=person.id, amount=40.0, source_bank_total_at_start=source.bank.total_deposits,
             destination_bank_total_at_start=destination.bank.total_deposits,
             same_currency=source.home_currency == destination.home_currency)
-    if args.migration:
+    migration_off_fixture = None
+    if args.migration or args.migration_off:
         from households import rebuild
         from career_transitions import working_adult
         source = next(tile for tile in server.tiles if not tile.wilderness and tile.gov
@@ -583,6 +587,9 @@ def main():
         for person in source.agents:
             if person.id in journey['member_ids']:
                 person.subsistence_journey = dict(journey)
+        if args.migration_off:
+            migration_off_fixture = dict(region=source.name, destination=destination.name,
+                                         actor_id=family['buyer_id'], journey=dict(journey))
     migration_credit_fixture = None
     if args.migration_planning:
         source = next(tile for tile in server.tiles if not tile.wilderness and tile.gov
@@ -1026,6 +1033,22 @@ def main():
             if python_moves or native_moves:
                 migration_outcomes['python'][tile.name] = python_moves
                 migration_outcomes['native'][tile.name] = native_moves
+    migration_off_outcome = None
+    if migration_off_fixture is not None:
+        actor_id = migration_off_fixture['actor_id']
+        source = next(tile for tile in server.tiles if tile.name == migration_off_fixture['region'])
+        person = next(actor for actor in source.agents if actor.id == actor_id)
+        native_actor = fields[actor_id]
+        python_journeys = source.subsistence_journeys
+        native_journeys = decode(native_regions[source.name].get('subsistence_journeys', []))
+        compare('migration_off:actor_region', source.name, native_actor['region'])
+        compare('migration_off:actor_roster', True, actor_id in decode(native_regions[source.name]['agents']))
+        compare('migration_off:journey_retained', [migration_off_fixture['journey']], python_journeys)
+        compare('migration_off:native_journey_retained', python_journeys, native_journeys)
+        migration_off_outcome = dict(
+            actor_id=actor_id, expected_region=source.name,
+            python_region=person.region, native_region=native_actor['region'],
+            python_journeys=python_journeys, native_journeys=native_journeys)
     rng_audit = None
     if args.rng_audit:
         records_path = Path(str(target) + '.records.jsonl')
@@ -1052,6 +1075,8 @@ def main():
                   migration_credit_fixture=migration_credit_fixture,
                   migration_cross_bank_fixture=migration_cross_bank_fixture,
                   migration_cross_bank_outcome=migration_cross_bank_outcome,
+                  migration_off_fixture=migration_off_fixture,
+                  migration_off_outcome=migration_off_outcome,
                   migration_outcomes=migration_outcomes,
                   population_death_fixture=population_death_fixture,
                   population_death_outcome=population_death_outcome,
