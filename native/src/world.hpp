@@ -307,6 +307,7 @@ public:
     void flush_actor_inventory_to_graph();
     void set_actor_cost_basis_graph_number(Row actor, uint32_t good, double value);
     void flush_actor_cost_basis_to_graph();
+    void flush_actor_graph_columns();
     Row region_row(Row object) const;
     Row region_recipe(Row region, Row good) const;
     Row region_recipe_key(Row region, Row good) const;

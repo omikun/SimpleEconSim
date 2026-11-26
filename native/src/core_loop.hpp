@@ -27,6 +27,7 @@
 #include "foraging.hpp"
 #include "disease_progression.hpp"
 #include "household_migration.hpp"
+#include <functional>
 #include <memory>
 
 namespace coc {
@@ -80,6 +81,7 @@ private:
     Row food_name = missing;
     std::vector<uint8_t> settled, update_multiplier;
     std::vector<Row> group_members;
+    std::vector<std::function<void(Row)>> actor_append_hooks;
     double buy_public_food(Row region, double price, const FarmMarketView& market_farms,
                            const std::vector<int64_t>& seller_asks, RecordWriter& evidence);
     void emit_flows(RecordWriter& evidence);

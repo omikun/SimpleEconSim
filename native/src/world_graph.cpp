@@ -1378,37 +1378,43 @@ void World::flush_actor_flags_to_graph() {
         source.replace_children(items, references);
     }
 }
-void World::flush_actor_calorie_needs_to_graph() {
-    for (Row actor = 0; actor < actors.calorie_need_dirty.size(); ++actor) {
-        if (!actors.calorie_need_dirty[actor]) continue;
-        source.set_number(actors.calorie_need_cells[actor], actors.calorie_need_kcal[actor]);
-        actors.calorie_need_dirty[actor] = 0;
+namespace {
+void flush_cached_number(World& world, std::string_view name, std::vector<double>& values,
+                         std::vector<Row>& cells, std::vector<uint8_t>& dirty) {
+    for (Row actor = 0; actor < dirty.size(); ++actor) {
+        if (!dirty[actor]) continue;
+        Row& cell = cells[actor];
+        if (cell == missing) {
+            const Row node = world.source.add_number(values[actor]);
+            write_attribute(world, world.actors.objects[actor], name, node);
+            cell = node;
+        } else {
+            world.source.set_number(cell, values[actor]);
+        }
+        dirty[actor] = 0;
     }
 }
+}
+void World::flush_actor_calorie_needs_to_graph() {
+    flush_cached_number(*this, "calorie_need_kcal", actors.calorie_need_kcal,
+                        actors.calorie_need_cells, actors.calorie_need_dirty);
+}
 void World::flush_actor_work_fatigue_to_graph() {
-    for (Row actor = 0; actor < actors.work_fatigue_dirty.size(); ++actor) {
-        if (!actors.work_fatigue_dirty[actor]) continue;
-        const Row cell = actors.work_fatigue_cells[actor];
-        if (cell == missing) {
-            const Row value = source.add_number(actors.work_fatigue[actor]);
-            write_attribute(*this, actors.objects[actor], "work_fatigue", value);
-            actors.work_fatigue_cells[actor] = attribute(actors.objects[actor], "work_fatigue");
-        } else source.set_number(cell, actors.work_fatigue[actor]);
-        actors.work_fatigue_dirty[actor] = 0;
-    }
+    flush_cached_number(*this, "work_fatigue", actors.work_fatigue,
+                        actors.work_fatigue_cells, actors.work_fatigue_dirty);
 }
 void World::flush_actor_remaining_cash_to_graph() {
     for (Row actor = 0; actor < actors.remaining_cash_dirty.size(); ++actor) {
         if (!actors.remaining_cash_dirty[actor]) continue;
-        const Row cell = actors.remaining_cash_cells[actor];
+        Row& cell = actors.remaining_cash_cells[actor];
         if (!actors.remaining_cash_present[actor]) {
             const Row value = source.add_null();
             write_attribute(*this, actors.objects[actor], "remainingCash", value);
-            actors.remaining_cash_cells[actor] = attribute(actors.objects[actor], "remainingCash");
+            cell = value;
         } else if (cell == missing) {
             const Row value = source.add_number(actors.remaining_cash[actor]);
             write_attribute(*this, actors.objects[actor], "remainingCash", value);
-            actors.remaining_cash_cells[actor] = attribute(actors.objects[actor], "remainingCash");
+            cell = value;
         } else source.set_number(cell, actors.remaining_cash[actor]);
         actors.remaining_cash_dirty[actor] = 0;
     }
@@ -1455,11 +1461,8 @@ void World::flush_actor_trade_goods_to_graph() {
     }
 }
 void World::flush_actor_hunger_to_graph() {
-    for (Row actor = 0; actor < actors.hungry_steps_dirty.size(); ++actor) {
-        if (!actors.hungry_steps_dirty[actor]) continue;
-        source.set_number(actors.hungry_steps_cells[actor], actors.hungry_steps[actor]);
-        actors.hungry_steps_dirty[actor] = 0;
-    }
+    flush_cached_number(*this, "hungry_steps", actors.hungry_steps,
+                        actors.hungry_steps_cells, actors.hungry_steps_dirty);
 }
 void World::reset_actor_food_levies() {
     for (Row actor = 0; actor < actors.food_turn_state_dirty.size(); ++actor) {
@@ -1524,5 +1527,15 @@ void World::flush_actor_food_purchased_to_graph() {
         else source.set_integer(cell, int64_t(actors.food_purchased[actor]));
         actors.food_purchased_dirty[actor] = 0;
     }
+}
+void World::flush_actor_graph_columns() {
+    flush_actor_flags_to_graph();
+    flush_actor_calorie_needs_to_graph();
+    flush_actor_work_fatigue_to_graph();
+    flush_actor_remaining_cash_to_graph();
+    flush_wallets_to_graph();
+    flush_actor_trade_inventory_to_graph();
+    flush_actor_inventory_to_graph();
+    flush_actor_cost_basis_to_graph();
 }
 }
