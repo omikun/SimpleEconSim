@@ -18,10 +18,10 @@
 
 namespace coc {
 namespace {
-void assess_fixed_cash_tax(World& world, CashObligations& obligations, Row region,
+void assess_fixed_cash_tax(World& world, CashObligations& obligations, RegionRow region,
                            uint64_t turn, RecordWriter& evidence) {
     if (!world.taxation_enabled) return;
-    Row tile = world.regions.objects[region];
+    const Row tile = world.region_node(region).raw();
     Row amount_cell = world.attribute(tile, "cash_tax_per_person");
     const double amount = amount_cell == missing || world.source.is_null(amount_cell)
         ? 0 : std::max(0.0, world.source.numeric(amount_cell));
@@ -30,23 +30,25 @@ void assess_fixed_cash_tax(World& world, CashObligations& obligations, Row regio
     if (government == missing || world.source.is_null(government)) return;
     Row agent = world.field(world.resolve(government), "agent");
     if (agent == missing || world.source.is_null(agent)) return;
-    const Row creditor = world.actor_row(world.resolve(agent));
-    if (creditor == missing) return;
-    std::vector<Row> actors;
-    for (Row position = world.regions.actor_offsets[region];
-         position < world.regions.actor_offsets[region + 1]; ++position)
-        actors.push_back(world.regions.actor_roster[position]);
-    std::sort(actors.begin(), actors.end(), [&](Row left, Row right) {
-        return world.actors.ids[left] < world.actors.ids[right];
+    const ActorRow creditor(world.actor_row(world.resolve(agent)));
+    if (!creditor) return;
+    const RowRange range = world.region_actor_range(region);
+    std::vector<ActorRow> actors;
+    actors.reserve(range.size());
+    for (uint32_t position = range.begin; position < range.end; ++position)
+        actors.emplace_back(world.regions.actor_roster[position]);
+    std::sort(actors.begin(), actors.end(), [&](ActorRow left, ActorRow right) {
+        return world.actors.ids[left.raw()] < world.actors.ids[right.raw()];
     });
-    for (Row actor : actors) {
-        Row object = world.actors.objects[actor];
-        if (!world.actors.alive[actor] || world.flag(object, "is_trader") ||
+    for (ActorRow actor : actors) {
+        const Row slot = actor.raw();
+        const Row object = world.actor_node(actor).raw();
+        if (!world.actors.alive[slot] || world.flag(object, "is_trader") ||
                 world.flag(object, "is_government") || world.flag(object, "is_corporation") ||
                 world.flag(object, "is_lord") || world.flag(object, "military_unit_id")) continue;
-        if (world.has_actor_role(actor, NativeChildRole) &&
-                double(turn) - world.actors.birth_round[actor] < 14.0) continue;
-        obligations.assess(world, region, world.actors.ids[actor], world.actors.ids[creditor],
+        if (world.has_actor_role(slot, NativeChildRole) &&
+                double(turn) - world.actors.birth_round[slot] < 14.0) continue;
+        obligations.assess(world, region.raw(), world.actors.ids[slot], world.actors.ids[creditor.raw()],
                            "cash_tax", amount, turn, 0, std::nullopt, &evidence);
     }
 }
@@ -294,7 +296,7 @@ void CoreLoop::step(RecordWriter& evidence) {
                 histories.set_food_foraged(world, region, food_foraged);
                 continue;
             }
-            assess_fixed_cash_tax(world, obligations, region, turn, evidence);
+            assess_fixed_cash_tax(world, obligations, RegionRow(region), turn, evidence);
             opening.publish_prices(world, region);
             decide_market_concessions(world, funds, region, turn);
             if (world.regional_trade_enabled && trade_routes) trade_routes->repoint_traders(region);
