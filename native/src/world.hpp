@@ -1,4 +1,5 @@
 #pragma once
+#include "gameplay_schema.hpp"
 #include "index_types.hpp"
 #include "snapshot.hpp"
 #include <unordered_map>
@@ -221,6 +222,8 @@ class World {
 public:
     explicit World(Snapshot snapshot);
     Snapshot source;
+    GameplayFlags gameplay_flags;
+    bool has_flag(GameplayFlag flag) const { return gameplay_flags.has(flag); }
     bool local_market_enabled = false;
     bool regional_trade_enabled = false;
     bool forex_enabled = false;
