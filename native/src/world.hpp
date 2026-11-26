@@ -1,4 +1,5 @@
 #pragma once
+#include "index_types.hpp"
 #include "snapshot.hpp"
 #include <unordered_map>
 #include <unordered_set>
@@ -255,6 +256,13 @@ public:
     void register_citizen(Row government, uint64_t actor_id);
     Row actor_object(uint64_t id) const;
     Row actor_row(Row object) const;
+    NodeRow actor_node(ActorRow actor) const { return NodeRow(actors.objects.at(actor.raw())); }
+    RegionRow actor_region(ActorRow actor) const { return RegionRow(actors.regions.at(actor.raw())); }
+    NodeRow region_node(RegionRow region) const { return NodeRow(regions.objects.at(region.raw())); }
+    BankRow region_bank(RegionRow region) const { return BankRow(regions.banks.at(region.raw())); }
+    RowRange region_actor_range(RegionRow region) const {
+        return {regions.actor_offsets.at(region.raw()), regions.actor_offsets.at(region.raw() + 1)};
+    }
     Row farm_row(Row object) const;
     Row crop_farm_row(Row object) const;
     void index_region_farms(Row region);
