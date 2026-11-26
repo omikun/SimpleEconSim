@@ -152,7 +152,7 @@ def build_world_hex(seed=None, terrain_seed=None, nation_seed=None, scenario_id=
             t.wilderness_pop = 0
             t.agents = []
         else:
-            t.wilderness_pop = int(_starting_population_for_tile(t) * 0.8)
+            t.wilderness_pop = int(_starting_population_for_tile(t) * 0.35)
 
     # ---- Nations claim contiguous hex clusters (disjoint, strictly on land) ----
     # 3 Starting Global Powers from the 10-country database (sizes 3, 4, 5)

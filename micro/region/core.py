@@ -53,7 +53,7 @@ class Region:
         self.food_opening_mode = 'authored' if wilderness else 'balanced'
         self.seasonal_phase_offset = 7  # turn 1 starts just after harvest
         self.agricultural_area = max(0, number_of_agents * .6)
-        self.commons_capacity = 240.0 if wilderness else max(0, number_of_agents * .8)
+        self.commons_capacity = 400.0 if wilderness else max(0, number_of_agents * .8)
         self.wilderness = wilderness
         self.abundance_enabled = True
         if wilderness:
