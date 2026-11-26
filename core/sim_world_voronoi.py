@@ -197,8 +197,9 @@ def build_world_voronoi(
             tile.wilderness_pop = 0
             tile.agents = []
         else:
-            tile.wilderness_pop = int(_starting_population_for_voronoi_center(c) * 0.8)
+            tile.wilderness_pop = int(_starting_population_for_voronoi_center(c) * 0.35)
 
+        tile.voronoi_y = float(c.y)
         tile.adjacent_tiles = {}
         c.region = tile
         tiles.append(tile)
