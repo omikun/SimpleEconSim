@@ -107,8 +107,7 @@ double BankSettlement::repay_loans(World& world, Row row, Row borrower, double* 
     for (size_t loan_index : borrower_loans) {
         auto& state = loans[loan_index];
         if (!state.borrower_active) continue;
-        if (state.bank != row)
-            throw std::runtime_error("Cross-bank loan repayment requires separate settlement");
+        const Row loan_bank = state.bank < banks.size() ? state.bank : row;
         double principle = state.principal;
         double paid = state.principal_paid;
         double accrued = state.interest_paid;
@@ -119,7 +118,7 @@ double BankSettlement::repay_loans(World& world, Row row, Row borrower, double* 
             double interest = state.rate * remaining;
             double payment = std::min(remaining_cash, interest + std::min(remaining, principle /
                                       state.payments));
-            apply_loan_payment(world, row, loan_index, payment);
+            apply_loan_payment(world, loan_bank, loan_index, payment);
             total += payment;
             remaining_cash -= payment;
             paid = state.principal_paid;
@@ -163,9 +162,7 @@ double BankSettlement::settle_estate_debt(World& world, Row local_bank, Row borr
     for (size_t loan_index : found->second) {
         auto& loan = loans[loan_index];
         if (!loan.borrower_active || loan.bank >= world.bank_objects.size()) continue;
-        Row bank_government = world.field(world.bank_objects[loan.bank], "gov");
-        if (bank_government == missing || world.source.is_null(bank_government))
-            bank_government = world.attribute(world.bank_objects[loan.bank], "gov");
+        Row bank_government = world.attribute(world.bank_objects[loan.bank], "gov");
         if (bank_government == missing || world.source.is_null(bank_government)) continue;
         Row government_agent = world.field(world.resolve(bank_government), "agent");
         if (government_agent == missing || world.source.is_null(government_agent)) continue;
@@ -310,9 +307,7 @@ double BankSettlement::settle_estate_debt(World& world, Row local_bank, Row borr
             }
 
             if (remaining > 0) {
-                Row government = world.field(bank.object, "gov");
-                if (government == missing || world.source.is_null(government))
-                    government = world.attribute(bank.object, "gov");
+                Row government = world.attribute(bank.object, "gov");
                 if (government != missing && !world.source.is_null(government)) {
                     Row government_agent = world.field(world.resolve(government), "agent");
                     if (government_agent != missing && !world.source.is_null(government_agent)) {

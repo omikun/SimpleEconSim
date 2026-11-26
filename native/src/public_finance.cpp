@@ -114,7 +114,7 @@ double InstitutionFood::settle_fiscal_reserve(World& world, BankSettlement& bank
                 }
                 if (province_ref != missing && !world.source.is_null(province_ref)) {
                     Row province = world.resolve(province_ref);
-                    provincial_government = world.field(province, "gov");
+                    provincial_government = world.attribute(province, "gov");
                     if (provincial_government != missing && !world.source.is_null(provincial_government))
                         provincial_government = world.resolve(provincial_government);
                     else provincial_government = missing;

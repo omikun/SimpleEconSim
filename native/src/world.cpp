@@ -100,6 +100,12 @@ inline constexpr std::array native_profiles{
     NativeProfileSpec{"native_preview",
                       make_gameplay_flags(GF::production, GF::household_lifecycle, GF::local_market,
                                           GF::regional_trade, GF::forex)},
+    NativeProfileSpec{"native_all",
+                      make_gameplay_flags(GF::local_market, GF::regional_trade, GF::forex, GF::production,
+                                          GF::household_lifecycle, GF::disease, GF::trade_epidemic_spread,
+                                          GF::birth_benefits, GF::chain_immigration, GF::migration,
+                                          GF::frontier_claims, GF::household_food, GF::wilderness,
+                                          GF::taxation, GF::food_spoilage, GF::foraging)},
 };
 
 const NativeProfileSpec* find_native_profile(std::string_view name) {
