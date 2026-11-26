@@ -168,16 +168,22 @@ void FarmOpening::settle_succession(World& world, const ActorOrder& order,
             double oldest_birth_turn = std::numeric_limits<double>::infinity();
             Row successor = missing;
             auto consider = [&](Row object) {
-                Row alive = world.field(object, "alive");
-                if (alive == missing || source.nodes[alive].tag != 't'
-                        || world.flag(object, "is_corporation")) return;
+                Row actor_slot = world.actor_row(object);
+                const bool is_alive = actor_slot != missing
+                    ? world.actors.alive[actor_slot] != 0
+                    : [&]() {
+                        Row alive = world.field(object, "alive");
+                        return alive != missing && source.nodes[alive].tag == 't';
+                    }();
+                if (!is_alive || world.flag(object, "is_corporation")) return;
                 Row parent = world.attribute(object, "parent");
                 if (parent == missing || source.is_null(parent) || world.resolve(parent) != former) return;
-                Row actor_slot = world.actor_row(object);
                 double birth_turn = actor_slot == missing
                     ? source.numeric(world.field(object, "birth_round"))
                     : world.actors.birth_round[actor_slot];
-                uint64_t candidate_id = source.integer(world.field(object, "id"));
+                uint64_t candidate_id = actor_slot == missing
+                    ? source.integer(world.field(object, "id"))
+                    : world.actors.ids[actor_slot];
                 if (successor == missing || birth_turn < oldest_birth_turn
                         || (birth_turn == oldest_birth_turn && candidate_id < successor_id)) {
                     successor = object;
@@ -185,9 +191,9 @@ void FarmOpening::settle_succession(World& world, const ActorOrder& order,
                     oldest_birth_turn = birth_turn;
                 }
             };
-            Row members = source.field(world.resolve(world.field(tile, "agents")), "items");
-            for (uint32_t i = 0; i < source.nodes[members].count; ++i)
-                consider(world.resolve(source.child(members, i)));
+            for (Row pos = world.regions.actor_offsets[region];
+                 pos < world.regions.actor_offsets[region + 1]; ++pos)
+                consider(world.actors.objects[world.regions.actor_roster[pos]]);
             for (Row child : order.pending_births(world, region)) consider(world.resolve(child));
             if (successor == missing) {
                 const std::string& plot_id = world.farms.plot_ids[farm_row];

@@ -32,7 +32,9 @@ double BankSettlement::issue_loan(World& world, Row row, Row borrower, double re
     bank.liabilities += amount;
     bank.loans_changed = true;
     funds.change(funds.bind(borrower), amount);
-    world.set_attribute(borrower, "credit_last_unprofitable_borrow_turn", world.source.add_integer(turn));
+    auto [it, inserted] = last_unprofitable_borrow_turn.emplace(borrower, turn);
+    if (inserted) dirty_borrow_turn_order.push_back(borrower);
+    else it->second = turn;
     if (region != missing) {
         Row detail = economic_event_detail(world, {{"loan_principal", world.source.add_number(amount)}});
         record_account_event(world, {region, turn, {}}, world.source.integer(world.field(borrower, "id")),

@@ -15,6 +15,7 @@ Households::Households(const World& world) {
     group_by_person.resize(count, missing);
     leader_to_group.resize(count, missing);
     created_by_leader.resize(count, UINT64_MAX);
+    last_household_id.resize(count, UINT64_MAX);
     std::unordered_map<uint64_t, Row> by_id;
     for (Row actor = 0; actor < count; ++actor) {
         by_id.emplace(world.actors.ids[actor], actor);
@@ -56,6 +57,7 @@ void Households::append_actor(const World& world, Row actor) {
     group_by_person.push_back(missing);
     leader_to_group.push_back(missing);
     created_by_leader.push_back(UINT64_MAX);
+    last_household_id.push_back(UINT64_MAX);
     if (!human.back()) return;
 
     auto& people = sorted_people.at(region);
@@ -77,7 +79,9 @@ void Households::append_actor(const World& world, Row actor) {
     if (family == families[region].end()) {
         families[region].push_back({actor, uint64_t(std::max(0.0, world.actors.birth_round[actor])), {actor}});
         group_by_person[actor] = families[region].size() - 1;
+        last_household_id[actor] = world.actors.ids[actor];
     } else {
+        last_household_id[actor] = world.actors.ids[family->leader];
         family->members.push_back(actor);
         group_by_person[actor] = size_t(family - families[region].begin());
     }
@@ -261,7 +265,11 @@ void Households::rebuild(const World& world, Row region, uint64_t turn) {
     }
     for (Row person : people) group_by_person[person] = missing;
     for (Row index = 0; index < next.size(); ++index) {
-        for (Row person : next[index].members) group_by_person[person] = index;
+        const uint64_t leader_id = world.actors.ids[next[index].leader];
+        for (Row person : next[index].members) {
+            group_by_person[person] = index;
+            last_household_id[person] = leader_id;
+        }
     }
     // Python's household rebuild assigns a newborn with a deceased parent to
     // the lowest-ID living adult sibling, then to the parent's parent. Births
@@ -351,6 +359,11 @@ void Households::save(World& world, const ActorOrder& order) const {
             people.emplace_back(world.source.add_integer(id), world.reference(child));
         }
         world.set_attribute(world.regions.objects[region], "household_people", world.new_dictionary(people));
+    }
+    for (Row actor = 0; actor < last_household_id.size(); ++actor) {
+        if (last_household_id[actor] == UINT64_MAX || world.actors.alive[actor]) continue;
+        world.set_attribute(world.actors.objects[actor], "household_id",
+                            world.source.add_text(std::to_string(last_household_id[actor])));
     }
 }
 }

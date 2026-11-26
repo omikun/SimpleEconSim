@@ -79,12 +79,16 @@ void TraceWriter::close() {
     if (!file) throw std::runtime_error("Native trace close failed");
 }
 RecordWriter::RecordWriter(const std::string& path, std::string_view name)
-    : json(path), trace(path + ".ctr"), phase(name) {
+    : enabled(!path.empty()), phase(name) {
+    if (!enabled) return;
+    json.open(path);
     if (!json) throw std::runtime_error("Cannot create native phase evidence");
-    trace.append("{\"record_class\":\"metadata\",\"schema_version\":1,\"phase\":\"" + phase + "\"}");
+    trace = std::make_unique<TraceWriter>(path + ".ctr");
+    trace->append("{\"record_class\":\"metadata\",\"schema_version\":1,\"phase\":\"" + phase + "\"}");
     line.reserve(4096);
 }
 RecordWriter& RecordWriter::operator<<(std::string_view text) {
+    if (!enabled) return *this;
     for (char value : text) {
         if (value == '\n') finish_line();
         else line += value;
@@ -92,6 +96,7 @@ RecordWriter& RecordWriter::operator<<(std::string_view text) {
     return *this;
 }
 RecordWriter& RecordWriter::operator<<(double value) {
+    if (!enabled) return *this;
     if (!std::isfinite(value)) throw std::runtime_error("Nonfinite native trace value");
     char text[64];
     auto end = std::to_chars(text, text + sizeof(text), value, std::chars_format::general, 17);
@@ -105,24 +110,25 @@ void RecordWriter::finish_line() {
         auto parsed = std::from_chars(line.data() + prefix.size(), line.data() + line.size(), current);
         if (parsed.ec != std::errc()) throw std::runtime_error("Invalid native trace turn");
     }
-    if (started && current != turn) trace.checkpoint(turn);
+    if (started && current != turn) trace->checkpoint(turn);
     turn = current;
     started = true;
     ++sequence;
     json << line << '\n';
     if (!json) throw std::runtime_error("Native evidence write failed");
-    trace.append("{\"event_id\":\"native:" + phase + ":" + std::to_string(sequence)
-                 + "\",\"inputs\":" + line + ",\"kind\":\"native_phase_record\",\"phase\":\"" + phase
-                 + "\",\"record_class\":\"calculation\",\"sequence\":" + std::to_string(sequence)
-                 + ",\"turn\":" + std::to_string(turn) + "}");
+    trace->append("{\"event_id\":\"native:" + phase + ":" + std::to_string(sequence)
+                  + "\",\"inputs\":" + line + ",\"kind\":\"native_phase_record\",\"phase\":\"" + phase
+                  + "\",\"record_class\":\"calculation\",\"sequence\":" + std::to_string(sequence)
+                  + ",\"turn\":" + std::to_string(turn) + "}");
     line.clear();
 }
 void RecordWriter::close() {
+    if (!enabled) return;
     if (!line.empty()) throw std::runtime_error("Unterminated native evidence record");
-    if (started) trace.checkpoint(turn);
-    trace.close();
+    if (started) trace->checkpoint(turn);
+    trace->close();
     json.close();
     if (!json) throw std::runtime_error("Native evidence close failed");
 }
-RecordWriter::operator bool() const { return bool(json); }
+RecordWriter::operator bool() const { return !enabled || bool(json); }
 }

@@ -655,17 +655,15 @@ bool Mortality::attempt(Row region, Row actor_row, uint64_t turn,
     }
 
     write_rng_audit();
+    last_death_disease = false;
     if (!died) return false;
+    last_death_disease = disease_attributed;
     world.actors.alive[actor_row] = false;
     world.set_attribute(object, "alive", world.source.add_boolean(false));
     const std::string_view cause = starved ? "starvation"
         : disease_attributed ? "disease" : "age_or_health";
-    world.set_attribute(object, "death_cause", world.source.add_text(cause));
-    world.set_attribute(object, "death_recorded_turn", world.source.add_integer(int64_t(turn)));
     Row region_object = world.regions.objects[region];
-    Row region_name = world.attribute(region_object, "name");
-    if (region_name != missing && !world.source.is_null(region_name))
-        world.set_attribute(object, "death_region", world.source.add_text(world.source.string(region_name)));
+    pending_deaths.push_back({object, std::string(cause), turn, world.regions.names[region]});
     Row cause_counts = world.attribute(region_object, "deaths_by_cause_this_turn");
     if (cause_counts == missing || world.source.is_null(cause_counts)) {
         cause_counts = world.new_dictionary();
@@ -688,5 +686,14 @@ bool Mortality::attempt(Row region, Row actor_row, uint64_t turn,
     if (world.regions.banks[region] != missing) banks.forget_depositor(world, object);
     if (government_inheritance) *government_inheritance = receipt;
     return true;
+}
+void Mortality::save(World& state) {
+    for (const auto& record : pending_deaths) {
+        state.set_attribute(record.object, "death_cause", state.source.add_text(record.cause));
+        state.set_attribute(record.object, "death_recorded_turn", state.source.add_integer(int64_t(record.turn)));
+        if (!record.region_name.empty())
+            state.set_attribute(record.object, "death_region", state.source.add_text(record.region_name));
+    }
+    pending_deaths.clear();
 }
 }

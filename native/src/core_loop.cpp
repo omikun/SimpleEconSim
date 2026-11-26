@@ -263,10 +263,7 @@ void CoreLoop::step(RecordWriter& evidence) {
                             if (mortality.attempt(region, actor, turn, opening.costs[region], end - begin,
                                                   capacity, &starved, &inheritance_income,
                                                   trade_routes.get(), rng_audit, &evidence)) {
-                                Row cause = world.attribute(object, "death_cause");
-                                const bool disease_attributed = cause != missing && !world.source.is_null(cause)
-                                    && world.source.string(cause) == "disease";
-                                histories.record_death(region, starved, disease_attributed);
+                                histories.record_death(region, starved, mortality.last_death_was_disease());
                                 closeout.record_inheritance(region, inheritance_income);
                                 evidence << "{\"turn\":" << turn << ",\"kind\":\"death\",\"actor_id\":"
                                          << world.actors.ids[actor] << "}\n";
@@ -548,10 +545,7 @@ void CoreLoop::step(RecordWriter& evidence) {
                     if (mortality.attempt(region, actor, turn, opening.costs[region], end - begin,
                                           capacity, &starved, &inheritance_income,
                                           trade_routes.get(), rng_audit, &evidence)) {
-                        Row cause = world.attribute(object, "death_cause");
-                        const bool disease_attributed = cause != missing && !world.source.is_null(cause)
-                            && world.source.string(cause) == "disease";
-                        histories.record_death(region, starved, disease_attributed);
+                        histories.record_death(region, starved, mortality.last_death_was_disease());
                         closeout.record_inheritance(region, inheritance_income);
                         evidence << "{\"turn\":" << turn << ",\"kind\":\"death\",\"actor_id\":"
                                  << world.actors.ids[actor] << "}\n";
@@ -651,10 +645,6 @@ void CoreLoop::step(RecordWriter& evidence) {
     // keeping the engine alive.
     opening.advance(world, turn);
     evidence << "{\"turn\":" << turn << ",\"kind\":\"native_turn_completed\"}\n";
-    // Financing can add per-actor attributes at any turn. Materialize each
-    // completed turn so a fresh-process continuation sees the same attribute
-    // creation order and persisted loan state as an uninterrupted run.
-    if (meal_market_preview) save();
 }
 void CoreLoop::emit_flows(RecordWriter& evidence) {
     for (const auto& flow : institutions.flows) {
@@ -686,6 +676,7 @@ void CoreLoop::save() {
     world.flush_actor_hunger_to_graph();
     world.flush_actor_food_turn_state_to_graph();
     world.flush_actor_food_purchased_to_graph();
+    mortality.save(world);
     consumption.save(world);
     banks.save(world);
     order.save(world);
@@ -734,9 +725,9 @@ void CoreLoop::save() {
 void CoreLoop::sync_actor_changes() {
     if (!world.actor_roster_dirty) return;
 
-    // Save parent-ordered births, then append their runtime columns and rebuild
-    // region membership from the order cache instead of rescanning graph lists.
-    save();
+    // Append runtime columns for newborn/appended actors and rebuild region
+    // membership directly from in-memory order caches without flushing the
+    // cold graph on every demographic turn.
     const auto appended = order.rebuild_roster_from_births(world);
     for (Row actor : appended) {
         const Row region = world.actors.regions[actor];

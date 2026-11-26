@@ -7,45 +7,54 @@
 #include <iomanip>
 #include <stdexcept>
 
+#include <vector>
+
 int main(int argc, char** argv) {
     try {
-        if (argc < 4) throw std::runtime_error("Usage: coc-native MODE INPUT OUTPUT [ITERATIONS [SAVE_INTERVAL]]; modes: roundtrip, core-preview, meal-market-preview, opening, rng, meals, nonfood, civilian-consumption, bank-interest");
-        std::string mode = argv[1];
+        bool no_evidence = false;
+        std::vector<std::string> args;
+        args.reserve(argc);
+        for (int i = 1; i < argc; ++i) {
+            if (std::string_view(argv[i]) == "--no-evidence") no_evidence = true;
+            else args.emplace_back(argv[i]);
+        }
+        if (args.size() < 3) throw std::runtime_error("Usage: coc-native [--no-evidence] MODE INPUT OUTPUT [ITERATIONS [SAVE_INTERVAL]]; modes: roundtrip, core-preview, meal-market-preview, opening, rng, meals, nonfood, civilian-consumption, bank-interest");
+        std::string mode = args[0];
         uint32_t iterations = 0, save_interval = 0;
         if (mode == "roundtrip") {
-            if (argc != 4) throw std::runtime_error("Roundtrip takes exactly two paths");
+            if (args.size() != 3) throw std::runtime_error("Roundtrip takes exactly two paths");
         } else {
-            if (argc != 5 && !((mode == "core-preview" || mode == "meal-market-preview") && argc == 6)) throw std::runtime_error("Phase requires an iteration count; integrated previews optionally take a save interval");
-            std::string count = argv[4];
+            if (args.size() != 4 && !((mode == "core-preview" || mode == "meal-market-preview") && args.size() == 5)) throw std::runtime_error("Phase requires an iteration count; integrated previews optionally take a save interval");
+            std::string count = args[3];
             auto parsed = std::from_chars(count.data(), count.data() + count.size(), iterations);
             if (parsed.ec != std::errc() || parsed.ptr != count.data() + count.size()
                     || !iterations || iterations == UINT32_MAX)
                 throw std::runtime_error("Invalid iteration count");
-            if (argc == 6) {
-                std::string interval = argv[5];
+            if (args.size() == 5) {
+                std::string interval = args[4];
                 auto parsed_interval = std::from_chars(interval.data(), interval.data() + interval.size(), save_interval);
                 if (parsed_interval.ec != std::errc() || parsed_interval.ptr != interval.data() + interval.size() || !save_interval)
                     throw std::runtime_error("Invalid save interval");
             }
         }
-        if (std::string(argv[2]) == argv[3])
+        if (args[1] == args[2])
             throw std::runtime_error("Input and output paths must differ");
         auto start = std::chrono::steady_clock::now();
-        std::ifstream input(argv[2], std::ios::binary);
+        std::ifstream input(args[1], std::ios::binary);
         if (!input) throw std::runtime_error("Cannot open input");
         coc::World world(coc::Snapshot::load(input));
         double seconds = std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count();
         coc::PhaseResult phase;
-        if (mode != "roundtrip") phase = coc::run_phase(world, mode, iterations, std::string(argv[3]) + ".records.jsonl", save_interval);
+        if (mode != "roundtrip") phase = coc::run_phase(world, mode, iterations, no_evidence ? std::string{} : args[2] + ".records.jsonl", save_interval);
         size_t compacted_objects = 0;
         if (mode == "core-preview" || mode == "meal-market-preview")
             compacted_objects = world.source.compact_graph_objects();
-        std::ofstream output(argv[3], std::ios::binary);
+        std::ofstream output(args[2], std::ios::binary);
         if (!output) throw std::runtime_error("Cannot open output");
         world.source.save(output);
         output.close();
         if (!output) throw std::runtime_error("Cannot close output");
-        std::ofstream index(std::string(argv[3]) + ".index.json");
+        std::ofstream index(args[2] + ".index.json");
         if (!index) throw std::runtime_error("Cannot open column index output");
         index << std::setprecision(17) << "{\"regions\":[";
         for (size_t region = 0; region < world.regions.objects.size(); ++region) {

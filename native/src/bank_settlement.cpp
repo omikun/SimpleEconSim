@@ -412,6 +412,12 @@ void BankSettlement::save(World& world) {
     }
     dirty_borrowers.clear();
     dirty_borrower_set.clear();
+    for (Row borrower : dirty_borrow_turn_order) {
+        world.set_attribute(borrower, "credit_last_unprofitable_borrow_turn",
+                            world.source.add_integer(last_unprofitable_borrow_turn[borrower]));
+    }
+    dirty_borrow_turn_order.clear();
+    last_unprofitable_borrow_turn.clear();
 }
 double BankSettlement::equity(Row row) const {
     if (row == missing) return 0;

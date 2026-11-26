@@ -17,12 +17,22 @@ public:
                  double* government_inheritance = nullptr,
                  TradeRoutes* trade_routes = nullptr,
                  bool rng_audit = false, RecordWriter* evidence = nullptr);
+    bool last_death_was_disease() const { return last_death_disease; }
+    void save(World& world);
 private:
+    struct DeathRecord {
+        Row object;
+        std::string cause;
+        uint64_t turn;
+        std::string region_name;
+    };
     World& world;
     RandomCache& random;
     Nutrition& nutrition;
     BankSettlement& banks;
     Wealth& wealth;
     InstitutionFood& institutions;
+    bool last_death_disease = false;
+    std::vector<DeathRecord> pending_deaths;
 };
 }
