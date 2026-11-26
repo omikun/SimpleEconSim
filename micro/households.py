@@ -86,6 +86,11 @@ def demand(person, region, *, reserve_turns=None):
                        for f in operations_for(region, person.id))
         reserve_turns = getattr(region, 'household_food_reserve_turns',
                                 turns_until_harvest(region) if owns_crop else 1)
+        if (owns_crop and not hasattr(region, 'household_food_reserve_turns')
+                and getattr(region, 'price_elastic_food_reserve', False)):
+            food_price = float(getattr(region, 'food_price', 1.0) or 1.0)
+            if food_price >= 1.5:
+                reserve_turns = max(1.0, float(reserve_turns) / (food_price ** 0.5))
     reserve_turns = max(0, float(reserve_turns))
     target = meal + ordinary * reserve_turns
     is_buyer = buyer(person, region)

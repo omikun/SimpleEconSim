@@ -403,5 +403,33 @@ def main():
     print("Done.")
 
 
+def apply_food_supply_levers(tiles, *, price_elastic_reserve=False,
+                             stagger_harvests=False, crop_yield_per_area=None):
+    """Apply optional, independently gated food-supply realism levers to tiles.
+
+    Each lever writes standard tile attributes consumed identically by both
+    the Python simulation and the native C++ engine:
+      - price_elastic_reserve: sets `tile.price_elastic_food_reserve = True`
+      - stagger_harvests: offsets `tile.seasonal_phase_offset` across latitude
+        bands (5, 7, 9) so harvests are staggered across the 10-turn cycle
+      - crop_yield_per_area: overrides `tile.crop_yield_per_area` (default 120)
+    """
+    bands = (5, 7, 9)
+    for idx, tile in enumerate(tiles):
+        if price_elastic_reserve:
+            tile.price_elastic_food_reserve = True
+        if stagger_harvests:
+            name = getattr(tile, 'name', '')
+            row = idx
+            if name.startswith('r') and 'c' in name:
+                try:
+                    row = int(name[1:name.index('c')])
+                except ValueError:
+                    row = idx
+            tile.seasonal_phase_offset = bands[row % len(bands)]
+        if crop_yield_per_area is not None:
+            tile.crop_yield_per_area = float(crop_yield_per_area)
+
+
 if __name__ == "__main__":
     main()

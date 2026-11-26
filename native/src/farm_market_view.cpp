@@ -1,5 +1,6 @@
 #include "farm_market_view.hpp"
 #include <algorithm>
+#include <cmath>
 
 namespace coc {
 FarmMarketView::FarmMarketView(const World& world, const FarmOpening& farms, uint64_t turn) {
@@ -26,6 +27,12 @@ void FarmMarketView::refresh_region(const World& world, const FarmOpening& farms
         seed_gaps[actor] = 0.0;
         reserves[actor] = base_reserve;
     }
+    double farmer_reserve = until;
+    if (world.flag(tile, "price_elastic_food_reserve")) {
+        const double food_price = world.regions.food_price[region];
+        if (food_price >= 1.5)
+            farmer_reserve = std::max(1.0, until / std::sqrt(food_price));
+    }
     for (Row farm_row : world.farms.region_rows[region]) {
         Row actor = world.farms.operators[farm_row];
         if (actor == missing) continue;
@@ -37,7 +44,7 @@ void FarmMarketView::refresh_region(const World& world, const FarmOpening& farms
         bool independent = !world.farms.employer_present[farm_row]
             || world.farms.employer_is_null[farm_row];
         if (fixed_reserve == missing && area > 0 && independent && (open_crop || operable))
-            reserves[actor] = until;
+            reserves[actor] = farmer_reserve;
         if (!operable || open_crop || !(phase == 8 || phase == 9 || phase == 0 || phase == 1)) continue;
         Row funder = actor;
         const Row company = world.actors.company_owner_slots[actor];
