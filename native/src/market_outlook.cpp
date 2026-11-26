@@ -1,5 +1,6 @@
 #include "market_outlook.hpp"
 #include "cash_obligations.hpp"
+#include "graph_helpers.hpp"
 #include "ordered_arithmetic.hpp"
 #include "production_helpers.hpp"
 #include "market_quotes.hpp"
@@ -11,12 +12,10 @@
 namespace coc {
 namespace {
 double number(const World& world, Row object, std::string_view name, double fallback = 0) {
-    Row value = world.attribute(object, name);
-    return value == missing || world.source.is_null(value) ? fallback : world.source.numeric(value);
+    return graph_attr_number(world, object, name, fallback);
 }
 std::string_view text(const World& world, Row object, std::string_view name) {
-    Row value = world.attribute(object, name);
-    return value == missing || world.source.is_null(value) ? std::string_view{} : world.source.string(value);
+    return graph_attr_text(world, object, name);
 }
 Row keyed_good(const World& world, Row dictionary, std::string_view name) {
     if (dictionary == missing || world.source.is_null(dictionary)) return missing;
@@ -30,12 +29,10 @@ Row keyed_good(const World& world, Row dictionary, std::string_view name) {
     return missing;
 }
 double recipe_number(const World& world, Row recipe, std::string_view key, double fallback = 0) {
-    if (recipe == missing) return fallback;
-    Row value = world.dictionary_find(recipe, key);
-    return value == missing || world.source.is_null(value) ? fallback : world.source.numeric(value);
+    return graph_dict_number(world, recipe, key, fallback);
 }
 std::string enum_name(const World& world, Row value) {
-    return value == missing || world.source.is_null(value) ? "" : std::string(world.source.string(world.source.field(value, "name")));
+    return std::string(graph_enum_name(world, value));
 }
 double access(const World& world, Row region, Row actor, std::string_view resource) {
     Row tile = world.regions.objects[region], rights = world.attribute(tile, "access_rights");

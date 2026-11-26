@@ -1,4 +1,5 @@
 #include "local_goods_market.hpp"
+#include "graph_helpers.hpp"
 #include "market_clearing.hpp"
 #include "market_goods_orders.hpp"
 #include "market_metrics.hpp"
@@ -17,21 +18,10 @@
 namespace coc {
 namespace {
 std::string_view name_of(const World& world, Row value) {
-    if (value == missing || world.source.is_null(value)) return {};
-    if (world.source.nodes[value].tag == 's') return world.source.string(value);
-    if (world.source.nodes[value].tag != 'o') return {};
-    Row name = world.source.find(value, "name");
-    return name == missing ? std::string_view{} : world.source.string(name);
+    return graph_enum_name(world, value);
 }
 double number(const World& world, Row object, std::string_view key, double fallback = 0) {
-    const Row region = world.region_row(object);
-    if (region != missing) {
-        if (key == "cost_of_living") return world.region_opening_value(region, RegionOpeningValue::CostOfLiving);
-        if (key == "food_price") return world.region_opening_value(region, RegionOpeningValue::FoodPrice);
-        if (key == "all_goods_price") return world.region_opening_value(region, RegionOpeningValue::AllGoodsPrice);
-    }
-    Row value = world.attribute(object, key);
-    return value == missing || world.source.is_null(value) ? fallback : world.source.numeric(value);
+    return graph_region_or_attr_number(world, object, key, fallback);
 }
 uint32_t commodity_id(const World& world, std::string_view name) {
     Row id = world.commodity_id(name);

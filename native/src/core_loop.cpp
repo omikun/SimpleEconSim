@@ -188,11 +188,7 @@ CoreLoop::CoreLoop(World& state, bool market_preview) : world(state), random(wor
         [this](Row actor) { if (forex_cycle) forex_cycle->append_actor(actor); },
     };
 }
-void CoreLoop::step(RecordWriter& evidence) {
-    const bool rng_audit = std::getenv("COC_RNG_AUDIT") != nullptr;
-    if (world.turn == uint64_t(INT64_MAX)) throw std::runtime_error("Native turn clock exhausted");
-    ++world.turn;
-    const uint64_t turn = world.turn;
+void CoreLoop::step_opening(uint64_t turn, std::unique_ptr<FarmMarketView>& market_farms) {
     opening.begin_turn(world, &settled);
     for (Row region = 0; region < world.regions.objects.size(); ++region) {
         world.set_attribute(world.regions.objects[region], "labor_scheduler_last_turn",
@@ -214,7 +210,6 @@ void CoreLoop::step(RecordWriter& evidence) {
     // scheduled arrivals, then rebuilds households before regional work.
     // Arriving first here changed the source tile's opening farm roster.
     migration.arrive(turn);
-    std::unique_ptr<FarmMarketView> market_farms;
     if (meal_market_preview || institutions.any_emergency_policy()) {
         market_farms = std::make_unique<FarmMarketView>(world, farms, turn);
     }
@@ -225,381 +220,375 @@ void CoreLoop::step(RecordWriter& evidence) {
     actor_trace.begin(world, banks, nutrition, turn);
     nutrition.begin_records();
     institutions.flows.clear();
-    auto pay_deposit_interest = [&](Row region) {
-        for (const auto& payment : banks.pay_interest(world, world.regions.banks[region], group_members,
-                                                      {region, turn, {}}))
-            evidence << "{\"turn\":" << turn << ",\"kind\":\"deposit_interest\",\"actor_id\":" << payment.actor_id
-                     << ",\"amount\":" << payment.amount << "}\n";
-    };
-    for (size_t group_index = 0; group_index < schedule.groups.size(); ++group_index) {
-        const auto& group = schedule.groups[group_index];
-        group_members.clear();
-        for (Row region : group.regions)
-            for (auto i = world.regions.actor_offsets[region]; i < world.regions.actor_offsets[region + 1]; ++i)
-                group_members.push_back(order.rows[i]);
-        charity.collect(world, banks, wealth, nutrition, order, institutions, group_index, turn);
-        for (Row region : group.regions) {
-            // Python's opening phase resets its cached random stream before
-            // work and demographics use it (including immigration sponsors).
-            cache.reset();
-            occupation.fund_opening_payroll(world, banks, market_results, work, market_sales,
-                                            funds, region, turn, evidence);
-            occupation.evaluate_firm_contracts(world, region, turn);
-            if (world.food_spoilage_enabled) crops.spoil_region(world, region, turn);
-            if (!settled[region]) {
-                if (world.wilderness_enabled) households.rebuild(world, region, turn);
-                double food_foraged = 0;
-                if (world.foraging_enabled) {
-                    work.prepare(world, funds, nutrition, occupation, order, region, turn);
-                    food_foraged = foraging.gather_region(world, nutrition, households, work, crops,
-                                                          region, turn, evidence);
-                }
-                const Row begin = world.regions.actor_offsets[region];
-                const Row end = world.regions.actor_offsets[region + 1];
-                if (world.wilderness_enabled) {
-                    histories.begin_population_sample(world, order, region);
-                    if (world.household_food_enabled) households.allocate(world, nutrition, region);
-                    for (Row position = begin; position < end; ++position) {
-                        const Row actor = order.rows[position];
-                        const Row object = world.actors.objects[actor];
-                        if (!world.actors.alive[actor] || world.has_actor_role(actor, CorporationRole)
-                                || world.has_actor_role(actor, GovernmentRole)
-                                || world.flag(object, "military_unit_id")) continue;
-                        if (const Meal* meal = nutrition.consume_person(world, actor, turn))
-                            evidence << "{\"turn\":" << turn << ",\"kind\":\"meal\",\"actor_id\":"
-                                     << meal->actor_id << ",\"eaten\":" << meal->eaten
-                                     << ",\"deficit_after\":" << meal->deficit_after << "}\n";
-                    }
-                    if (household_lifecycle_enabled) {
-                        const double capacity = world.regions.max_agents_present[region]
-                            ? world.regions.max_agents[region] : 400;
-                        for (Row position = begin; position < end; ++position) {
-                            const Row actor = order.rows[position];
-                            const Row object = world.actors.objects[actor];
-                            if (!world.actors.alive[actor] || world.has_actor_role(actor, CorporationRole)
-                                    || world.has_actor_role(actor, GovernmentRole)
-                                    || world.flag(object, "military_unit_id")) continue;
-                            bool starved = false;
-                            double inheritance_income = 0;
-                            if (mortality.attempt(region, actor, turn, opening.costs[region], end - begin,
-                                                  capacity, &starved, &inheritance_income,
-                                                  trade_routes.get(), rng_audit, &evidence)) {
-                                histories.record_death(region, starved, mortality.last_death_was_disease());
-                                closeout.record_inheritance(region, inheritance_income);
-                                evidence << "{\"turn\":" << turn << ",\"kind\":\"death\",\"actor_id\":"
-                                         << world.actors.ids[actor] << "}\n";
-                            }
-                        }
-                    }
-                }
-                histories.sample(world, nutrition, banks, order, opening, social, region, turn);
-                histories.set_food_foraged(world, region, food_foraged);
-                continue;
-            }
-            assess_fixed_cash_tax(world, obligations, RegionRow(region), turn, evidence);
-            opening.publish_prices(world, region);
-            decide_market_concessions(world, funds, region, turn);
-            if (world.regional_trade_enabled && trade_routes) trade_routes->repoint_traders(region);
-            std::unique_ptr<WorldMarketPrice> market_price;
-            std::vector<int64_t> food_bids;
-            std::vector<double> food_before_first_auction;
-            int64_t local_food_bought = 0;
-            int64_t food_market_bids = 0, food_market_asks = 0;
-            double public_food_bought = 0;
-            double food_market_paid = 0, food_market_reference = 0;
-            bool early_food_sample = false;
-            wealth.clear_region(world, region);
-            histories.begin_region(world, banks, order, region);
-            if (meal_market_preview) {
-                if (!group.provincial) pay_deposit_interest(region);
-                prepare_market_finance(world, banks, order, obligations, households, nutrition, consumption, work, region, turn,
-                                       opening.costs[region], &evidence, &market_results, &market_sales);
-                wealth.refresh_loan_principles(world, region);
-                market_price = std::make_unique<WorldMarketPrice>(world, region, "food");
-                food_market_reference = market_price->displayed();
-                auto orders = generate_meal_orders(world, order, households, nutrition, *market_farms,
-                    banks, region, food_market_reference, food_good, FoodAuction::BeforePayroll, turn);
-                auto goods_orders = prepare_local_goods(world, banks, consumption, nutrition, order, region, turn);
-                filter_market_bids(world, region, food_good, food_market_reference, turn, orders.buyers);
-                for (auto& market : goods_orders)
-                    market.bids -= filter_market_bids(world, region, market.commodity, market.reference, turn, market.buyers);
-                quote_meal_bids(world, nutrition, orders, food_market_reference, FoodAuction::BeforePayroll);
-                Row first_actor = world.regions.actor_offsets[region];
-                food_bids.resize(world.regions.actor_offsets[region + 1] - first_actor);
-                food_before_first_auction.resize(food_bids.size());
-                for (const auto& bid : orders.buyers) {
-                    const Row position = order.position(bid.actor) - first_actor;
-                    food_bids[position] = bid.quantity;
-                    food_before_first_auction[position] = nutrition.food_units(world, bid.actor);
-                }
-                std::vector<int64_t> public_seller_order(food_bids.size());
-                const auto& last_asks = goods_orders.empty() ? orders.sellers : goods_orders.back().sellers;
-                for (const auto& ask : last_asks) if (!ask.imported)
-                    public_seller_order[order.position(ask.actor) - first_actor] = ask.quantity;
-                int64_t local_asks = 0;
-                for (const auto& row : orders.sellers) {
-                    food_market_asks += row.quantity;
-                    if (!row.imported) local_asks += row.quantity;
-                }
-                bool emergency_food_surplus = false;
-                if (institutions.emergency_policy(region))
-                    for (Row position = first_actor; position < world.regions.actor_offsets[region + 1]; ++position) {
-                        Row actor = world.regions.actor_roster[position];
-                        if (public_food_surplus(world, households, nutrition, *market_farms, actor, true) > 0) {
-                            emergency_food_surplus = true;
-                            break;
-                        }
-                    }
-                early_food_sample = local_asks > 0 || (food_market_asks > 0 && !orders.buyers.empty()) ||
-                                    emergency_food_surplus;
-                WorldMarketSettlement settlement(world, food_good, true, false, region, &trade_market_sales, &banks);
-                auto sale = clear_meal_orders(world, std::move(orders), settlement, &evidence, turn, &market_results);
-                for (Row i = 0; i < food_bids.size(); ++i) if (food_bids[i] > 0) {
-                    Row actor = order.rows[first_actor + i];
-                    food_before_first_auction[i] = std::max(0.0,
-                        nutrition.food_units(world, actor) - food_before_first_auction[i]);
-                }
-                local_food_bought = sale.units;
-                food_market_paid = sale.paid;
-                if (early_food_sample)
-                    public_food_bought = buy_public_food(region, market_price->reference(), *market_farms,
-                                                         public_seller_order, evidence);
-                market_price->record(turn, sale.units, sale.paid);
-                settlement.save();
-                clear_local_goods(world, banks, order, market_results,
-                                  region, turn, std::move(goods_orders), &evidence, &trade_market_sales);
-            }
-            if (world.production_enabled) {
-                try { crops.begin_region(world, farms, water, region, turn); }
-                catch (const std::exception& error) {
-                    throw std::runtime_error("Crop setup failed at turn " + std::to_string(turn)
-                        + " region " + std::to_string(region) + ": " + error.what());
-                }
-            }
-            if (world.household_food_enabled || world.foraging_enabled)
-                households.rebuild(world, region, turn);
-            work.prepare(world, funds, nutrition, occupation, order, region, turn);
-            double food_foraged = 0;
-            if (world.foraging_enabled)
-                food_foraged = foraging.gather_region(world, nutrition, households, work, crops,
-                                                       region, turn, evidence);
-            if (world.production_enabled) {
-                apply_machinery_depreciation(world, region, turn);
-                try { crops.produce_region(world, water, work, histories, region, turn, evidence); }
-                catch (const std::exception& error) {
-                    throw std::runtime_error("Crop production failed at turn " + std::to_string(turn)
-                        + " region " + std::to_string(region) + ": " + error.what());
-                }
-                produce_independent_goods(world, cache, order, work, histories, region, turn, evidence);
-            }
-            institutions.release_granary(world, nutrition, region, turn);
-            if (world.regional_trade_enabled && trade_routes)
-                trade_routes->post_exports(region, turn, &market_results);
-            obligations.settle_region(world, region, turn, &evidence);
-            if (meal_market_preview) {
-                // The meal auction happens after income and dispatch, before residents eat.
-                auto orders = generate_meal_orders(world, order, households, nutrition, *market_farms,
-                    banks, region, food_market_reference, food_good, FoodAuction::AfterPayroll, turn);
-                Row first_actor = world.regions.actor_offsets[region];
-                for (const auto& bid : orders.buyers) {
-                    Row i = order.position(bid.actor) - first_actor;
-                    food_bids[i] = std::max(food_bids[i], bid.quantity + int64_t(food_before_first_auction[i]));
-                }
-                for (int64_t bid : food_bids) food_market_bids += bid;
-                int64_t late_asks = 0;
-                for (const auto& row : orders.sellers) if (!row.imported) late_asks += row.quantity;
-                food_market_asks = std::max(food_market_asks, late_asks);
-                WorldMarketSettlement settlement(world, food_good, true, true, region, &trade_market_sales, &banks);
-                auto sale = clear_meal_orders(world, std::move(orders), settlement, &evidence, turn, &market_results);
-                local_food_bought += sale.units;
-                food_market_paid += sale.paid;
-                market_price->record(turn, sale.units, sale.paid);
-                double ratio = food_market_asks > 0 ? double(food_market_bids) / food_market_asks
-                                                    : food_market_bids > 0 ? 5.0 : 1.0;
-                if (food_market_asks == 0 && food_market_bids == 0) market_price->decay();
-                else market_price->update(turn, ratio);
-                market_price->save();
-                settlement.save();
-                auto samples = early_food_sample || local_food_bought
-                    ? MarketSamples::VolumeAndPrice : MarketSamples::Volume;
-                record_market_metrics(world, region, "food", turn, food_market_bids,
-                                      food_market_asks, local_food_bought + public_food_bought,
-                                      local_food_bought ? food_market_paid : food_market_reference,
-                                      samples, local_food_bought);
-                world.set_attribute(world.regions.objects[region], "_food_after_payroll_turn", world.source.add_integer(turn));
-                world.set_attribute(world.regions.objects[region], "food_after_payroll_units", world.source.add_integer(sale.units));
-            }
-            institutions.release_emergency_food(world, nutrition, region, turn);
-            histories.capture_deltas(world, banks, region);
-            institutions.settle_fiscal_reserve(
-                world, banks, region, turn, histories, wealth, closeout, evidence);
-            if (turn % 10 == 0) {
-                wealth.refresh_loan_principles(world, region);
-                for (auto i = world.regions.actor_offsets[region]; i < world.regions.actor_offsets[region + 1]; ++i) {
-                    Row actor = order.rows[i];
-                    if (!update_multiplier[actor]) continue;
-                    double funds = wealth.value(world, banks, actor);
-                    double cost = opening.costs[region];
-                    consumption.set_multiplier(actor, funds > cost ? std::clamp(std::sqrt(funds / cost), 1.0, 10.0) : 1.0);
-                }
-            }
-            if (world.chain_immigration_enabled
-                    && reproduction.spawn_immigrants(region, turn, order, evidence) > 0)
-                sync_actor_changes();
-            institutions.provide_aid(world, nutrition, order, random, households, market_farms.get(), region, turn);
-            if (world.birth_benefits_enabled) {
-                Row institutions_row = world.field(world.regions.objects[region], "_institutions");
-                Row local_government = world.field(institutions_row, "gov");
-                if (local_government != missing && !world.source.is_null(local_government))
-                    local_government = world.resolve(local_government);
-                for (auto i = world.regions.actor_offsets[region];
-                     i < world.regions.actor_offsets[region + 1]; ++i) {
-                    Row actor = order.rows[i];
-                    if (!world.actors.alive[actor] || world.has_actor_role(actor, CorporationRole)) continue;
-                    Row person = world.actors.objects[actor];
-                    Row remaining_value = world.attribute(person, "_parental_leave_turns_remaining");
-                    if (remaining_value == missing || world.source.is_null(remaining_value)
-                            || world.source.numeric(remaining_value) <= 0) continue;
-                    Row government = world.government_for_actor(person);
-                    if (government == missing || world.source.is_null(government))
-                        government = local_government;
-                    else government = world.resolve(government);
-                    if (government == missing || world.source.is_null(government)
-                            || !world.flag(government, "parental_leave_enabled")) continue;
-                    Row government_agent = world.resolve(world.field(government, "agent"));
-                    Row government_account = funds.bind(government_agent);
-                    Row scheduled_value = world.attribute(government, "parental_leave_amount_per_turn");
-                    const double scheduled = scheduled_value == missing || world.source.is_null(scheduled_value)
-                        ? 0.0 : std::max(0.0, world.source.numeric(scheduled_value));
-                    const double paid = std::min(scheduled, std::max(0.0, funds.cash(government_account)));
-                    if (paid > 0) {
-                        funds.change(government_account, -paid);
-                        funds.change(funds.bind(person), paid);
-                        Row detail = economic_event_detail(world, {
-                            {"scheduled_per_turn", world.source.add_number(scheduled)},
-                            {"government", world.field(government, "name")}});
-                        record_cash_transfer_event(world,
-                            world.regions.objects[region], "parental_leave", turn,
-                            uint64_t(world.source.integer(world.field(government_agent, "id"))),
-                            world.actors.ids[actor], paid, detail);
-                    }
-                    world.set_attribute(person, "_parental_leave_turns_remaining",
-                        world.source.add_integer(int64_t(world.source.numeric(remaining_value) - 1)));
-                    evidence << "{\"turn\":" << turn << ",\"kind\":\"parental_leave\",\"actor_id\":"
-                             << world.actors.ids[actor] << ",\"amount\":" << paid << "}\n";
-                }
-            }
-            if (world.household_food_enabled) households.allocate(world, nutrition, region);
-            emit_flows(evidence);
-            const uint64_t shuffle_words_before = random.words_used;
-            const uint64_t shuffle_state_before = rng_audit ? random.state_signature() : 0;
-            order.shuffle_region(world, region, random);
-            // Python refills rand immediately after its raw resident shuffle.
-            cache.reset();
-            if (rng_audit) {
-                uint64_t actor_hash = 14695981039346656037ULL;
-                std::vector<uint64_t> shuffled_actor_ids;
-                for (auto position = world.regions.actor_offsets[region];
-                     position < world.regions.actor_offsets[region + 1]; ++position) {
-                    const uint64_t id = world.actors.ids[order.rows[position]];
-                    shuffled_actor_ids.push_back(id);
-                    for (unsigned shift = 0; shift < 64; shift += 8) {
-                        actor_hash ^= (id >> shift) & 0xff;
-                        actor_hash *= 1099511628211ULL;
-                    }
-                }
-                evidence << "{\"turn\":" << turn << ",\"kind\":\"rng_shuffle_audit\",\"region\":\""
-                         << world.regions.names[region] << "\",\"words_before\":" << shuffle_words_before
-                         << ",\"state_before\":\"" << std::to_string(shuffle_state_before)
-                         << "\",\"words_after\":" << random.words_used << ",\"state_after\":\""
-                         << std::to_string(random.state_signature()) << "\",\"actor_hash\":\""
-                         << std::to_string(actor_hash) << "\",\"actor_ids\":[";
-                for (size_t i = 0; i < shuffled_actor_ids.size(); ++i) {
-                    if (i) evidence << ',';
-                    evidence << shuffled_actor_ids[i];
-                }
-                evidence << "]}\n";
-            }
-            auto begin = world.regions.actor_offsets[region];
-            auto end = world.regions.actor_offsets[region + 1];
-            histories.begin_population_sample(world, order, region);
-            size_t next_agents_count = 0;
-            for (auto i = begin; i < end; ++i) {
-                Row actor = order.rows[i];
-                if (!world.actors.alive[actor]) continue;
-                Row object = world.actors.objects[actor];
-                if (world.flag(object, "is_corporation") || world.flag(object, "is_government")
-                        || world.flag(object, "military_unit_id")) {
-                    ++next_agents_count;
-                    continue;
-                }
-                for (const auto& use : consumption.consume_nonfood(world, actor, cache)) {
-                    evidence << "{\"turn\":" << turn << ",\"kind\":\"nonfood\",\"actor_id\":" << use.actor
-                             << ",\"good\":" << use.good << ",\"before\":" << use.before << ",\"after\":" << use.after << "}\n";
-                }
-                if (const Meal* meal = nutrition.consume_person(world, actor, turn))
-                    evidence << "{\"turn\":" << turn << ",\"kind\":\"meal\",\"actor_id\":" << meal->actor_id
-                             << ",\"eaten\":" << meal->eaten << ",\"deficit_after\":" << meal->deficit_after << "}\n";
-                occupation.enter(world, actor, turn, evidence);
-                if (household_lifecycle_enabled) {
-                    Row newborn = missing;
-                    try {
-                        newborn = reproduction.attempt(region, object, actor, turn,
-                                                       opening.costs[region], next_agents_count, histories);
-                    } catch (const std::exception& error) {
-                        throw std::runtime_error("Birth path failed at turn " + std::to_string(turn)
-                            + " region " + std::to_string(region) + " actor "
-                            + std::to_string(world.actors.ids[actor]) + ": " + error.what());
-                    }
-                    if (newborn != missing) {
-                        order.record_birth(world, actor, newborn);
-                        households.record_birth(world, region, actor, newborn);
-                        ++next_agents_count;
-                        evidence << "{\"turn\":" << turn << ",\"kind\":\"birth\",\"parent_id\":"
-                                 << world.actors.ids[actor] << ",\"agent_id\":"
-                                 << world.source.integer(world.field(world.resolve(newborn), "id")) << "}\n";
-                    }
-                    double capacity = world.regions.max_agents_present[region]
-                        ? world.regions.max_agents[region] : 400;
-                    bool starved = false;
-                    double inheritance_income = 0;
-                    if (mortality.attempt(region, actor, turn, opening.costs[region], end - begin,
-                                          capacity, &starved, &inheritance_income,
-                                          trade_routes.get(), rng_audit, &evidence)) {
-                        histories.record_death(region, starved, mortality.last_death_was_disease());
-                        closeout.record_inheritance(region, inheritance_income);
-                        evidence << "{\"turn\":" << turn << ",\"kind\":\"death\",\"actor_id\":"
-                                 << world.actors.ids[actor] << "}\n";
-                    }
-                }
-                if (world.actors.alive[actor]) ++next_agents_count;
-            }
-            if (world.actor_roster_dirty) sync_actor_changes();
-            if (household_lifecycle_enabled) farms.settle_succession(world, order, turn, region);
-            institutions.distribute_welfare(world, nutrition, order, region, turn);
-            emit_flows(evidence);
-            for (Row actor : process_trader_exits(world, region, turn)) {
-                nutrition.refresh_trade_inventory(world, actor);
-            }
-            for (Row actor : process_trader_conversions(world, order.rows, region, turn, next_agents_count, cache)) {
-                nutrition.refresh_trade_inventory(world, actor);
-            }
-            households.rebuild(world, region, turn);
-            // Python runs health after society.Live has consumed food, applied
-            // births/deaths and distributed welfare. Use that finalized
-            // resident ordering so hunger-driven onset and treatment see the
-            // same actor sequence as Python's health phase.
-            disease.step_region(world, random, funds, histories, order, region, turn);
-            institutions.enforce_storage(world, households, nutrition, region, turn);
-            histories.sample(world, nutrition, banks, order, opening, social, region, turn);
-            histories.set_food_foraged(world, region, food_foraged);
-            if (meal_market_preview) histories.set_food_purchased(world, region, local_food_bought);
-        }
-        // Province captures its membership before tiles shuffle and settles
-        // interest before advancing the next province. Independent tiles only
-        // settle through their market path, which the core profile disables.
-        if (group.provincial && !group.regions.empty()) pay_deposit_interest(group.regions.front());
+}
+
+void CoreLoop::pay_deposit_interest(Row region, uint64_t turn, RecordWriter& evidence) {
+    for (const auto& payment : banks.pay_interest(world, world.regions.banks[region], group_members,
+                                                  {region, turn, {}}))
+        evidence << "{\"turn\":" << turn << ",\"kind\":\"deposit_interest\",\"actor_id\":" << payment.actor_id
+                 << ",\"amount\":" << payment.amount << "}\n";
+}
+
+void CoreLoop::step_wilderness_region(Row region, uint64_t turn, bool rng_audit, RecordWriter& evidence) {
+    if (world.wilderness_enabled) households.rebuild(world, region, turn);
+    double food_foraged = 0;
+    if (world.foraging_enabled) {
+        work.prepare(world, funds, nutrition, occupation, order, region, turn);
+        food_foraged = foraging.gather_region(world, nutrition, households, work, crops,
+                                              region, turn, evidence);
     }
+    const Row begin = world.regions.actor_offsets[region];
+    const Row end = world.regions.actor_offsets[region + 1];
+    if (world.wilderness_enabled) {
+        histories.begin_population_sample(world, order, region);
+        if (world.household_food_enabled) households.allocate(world, nutrition, region);
+        for (Row position = begin; position < end; ++position) {
+            const Row actor = order.rows[position];
+            const Row object = world.actors.objects[actor];
+            if (!world.actors.alive[actor] || world.has_actor_role(actor, CorporationRole)
+                    || world.has_actor_role(actor, GovernmentRole)
+                    || world.flag(object, "military_unit_id")) continue;
+            if (const Meal* meal = nutrition.consume_person(world, actor, turn))
+                evidence << "{\"turn\":" << turn << ",\"kind\":\"meal\",\"actor_id\":"
+                         << meal->actor_id << ",\"eaten\":" << meal->eaten
+                         << ",\"deficit_after\":" << meal->deficit_after << "}\n";
+        }
+        if (household_lifecycle_enabled) {
+            const double capacity = world.regions.max_agents_present[region]
+                ? world.regions.max_agents[region] : 400;
+            for (Row position = begin; position < end; ++position) {
+                const Row actor = order.rows[position];
+                const Row object = world.actors.objects[actor];
+                if (!world.actors.alive[actor] || world.has_actor_role(actor, CorporationRole)
+                        || world.has_actor_role(actor, GovernmentRole)
+                        || world.flag(object, "military_unit_id")) continue;
+                bool starved = false;
+                double inheritance_income = 0;
+                if (mortality.attempt(region, actor, turn, opening.costs[region], end - begin,
+                                      capacity, &starved, &inheritance_income,
+                                      trade_routes.get(), rng_audit, &evidence)) {
+                    histories.record_death(region, starved, mortality.last_death_was_disease());
+                    closeout.record_inheritance(region, inheritance_income);
+                    evidence << "{\"turn\":" << turn << ",\"kind\":\"death\",\"actor_id\":"
+                             << world.actors.ids[actor] << "}\n";
+                }
+            }
+        }
+    }
+    histories.sample(world, nutrition, banks, order, opening, social, region, turn);
+    histories.set_food_foraged(world, region, food_foraged);
+}
+
+void CoreLoop::pay_parental_leave(Row region, uint64_t turn, RecordWriter& evidence) {
+    Row institutions_row = world.field(world.regions.objects[region], "_institutions");
+    Row local_government = world.field(institutions_row, "gov");
+    if (local_government != missing && !world.source.is_null(local_government))
+        local_government = world.resolve(local_government);
+    for (auto i = world.regions.actor_offsets[region];
+         i < world.regions.actor_offsets[region + 1]; ++i) {
+        Row actor = order.rows[i];
+        if (!world.actors.alive[actor] || world.has_actor_role(actor, CorporationRole)) continue;
+        Row person = world.actors.objects[actor];
+        Row remaining_value = world.attribute(person, "_parental_leave_turns_remaining");
+        if (remaining_value == missing || world.source.is_null(remaining_value)
+                || world.source.numeric(remaining_value) <= 0) continue;
+        Row government = world.government_for_actor(person);
+        if (government == missing || world.source.is_null(government))
+            government = local_government;
+        else government = world.resolve(government);
+        if (government == missing || world.source.is_null(government)
+                || !world.flag(government, "parental_leave_enabled")) continue;
+        Row government_agent = world.resolve(world.field(government, "agent"));
+        Row government_account = funds.bind(government_agent);
+        Row scheduled_value = world.attribute(government, "parental_leave_amount_per_turn");
+        const double scheduled = scheduled_value == missing || world.source.is_null(scheduled_value)
+            ? 0.0 : std::max(0.0, world.source.numeric(scheduled_value));
+        const double paid = std::min(scheduled, std::max(0.0, funds.cash(government_account)));
+        if (paid > 0) {
+            funds.change(government_account, -paid);
+            funds.change(funds.bind(person), paid);
+            Row detail = economic_event_detail(world, {
+                {"scheduled_per_turn", world.source.add_number(scheduled)},
+                {"government", world.field(government, "name")}});
+            record_cash_transfer_event(world,
+                world.regions.objects[region], "parental_leave", turn,
+                uint64_t(world.source.integer(world.field(government_agent, "id"))),
+                world.actors.ids[actor], paid, detail);
+        }
+        world.set_attribute(person, "_parental_leave_turns_remaining",
+            world.source.add_integer(int64_t(world.source.numeric(remaining_value) - 1)));
+        evidence << "{\"turn\":" << turn << ",\"kind\":\"parental_leave\",\"actor_id\":"
+                 << world.actors.ids[actor] << ",\"amount\":" << paid << "}\n";
+    }
+}
+
+size_t CoreLoop::step_region_demographics(Row region, uint64_t turn, bool rng_audit, RecordWriter& evidence) {
+    const uint64_t shuffle_words_before = random.words_used;
+    const uint64_t shuffle_state_before = rng_audit ? random.state_signature() : 0;
+    order.shuffle_region(world, region, random);
+    // Python refills rand immediately after its raw resident shuffle.
+    cache.reset();
+    if (rng_audit) {
+        uint64_t actor_hash = 14695981039346656037ULL;
+        std::vector<uint64_t> shuffled_actor_ids;
+        for (auto position = world.regions.actor_offsets[region];
+             position < world.regions.actor_offsets[region + 1]; ++position) {
+            const uint64_t id = world.actors.ids[order.rows[position]];
+            shuffled_actor_ids.push_back(id);
+            for (unsigned shift = 0; shift < 64; shift += 8) {
+                actor_hash ^= (id >> shift) & 0xff;
+                actor_hash *= 1099511628211ULL;
+            }
+        }
+        evidence << "{\"turn\":" << turn << ",\"kind\":\"rng_shuffle_audit\",\"region\":\""
+                 << world.regions.names[region] << "\",\"words_before\":" << shuffle_words_before
+                 << ",\"state_before\":\"" << std::to_string(shuffle_state_before)
+                 << "\",\"words_after\":" << random.words_used << ",\"state_after\":\""
+                 << std::to_string(random.state_signature()) << "\",\"actor_hash\":\""
+                 << std::to_string(actor_hash) << "\",\"actor_ids\":[";
+        for (size_t i = 0; i < shuffled_actor_ids.size(); ++i) {
+            if (i) evidence << ',';
+            evidence << shuffled_actor_ids[i];
+        }
+        evidence << "]}\n";
+    }
+    auto begin = world.regions.actor_offsets[region];
+    auto end = world.regions.actor_offsets[region + 1];
+    histories.begin_population_sample(world, order, region);
+    size_t next_agents_count = 0;
+    for (auto i = begin; i < end; ++i) {
+        Row actor = order.rows[i];
+        if (!world.actors.alive[actor]) continue;
+        Row object = world.actors.objects[actor];
+        if (world.flag(object, "is_corporation") || world.flag(object, "is_government")
+                || world.flag(object, "military_unit_id")) {
+            ++next_agents_count;
+            continue;
+        }
+        for (const auto& use : consumption.consume_nonfood(world, actor, cache)) {
+            evidence << "{\"turn\":" << turn << ",\"kind\":\"nonfood\",\"actor_id\":" << use.actor
+                     << ",\"good\":" << use.good << ",\"before\":" << use.before << ",\"after\":" << use.after << "}\n";
+        }
+        if (const Meal* meal = nutrition.consume_person(world, actor, turn))
+            evidence << "{\"turn\":" << turn << ",\"kind\":\"meal\",\"actor_id\":" << meal->actor_id
+                     << ",\"eaten\":" << meal->eaten << ",\"deficit_after\":" << meal->deficit_after << "}\n";
+        occupation.enter(world, actor, turn, evidence);
+        if (household_lifecycle_enabled) {
+            Row newborn = missing;
+            try {
+                newborn = reproduction.attempt(region, object, actor, turn,
+                                               opening.costs[region], next_agents_count, histories);
+            } catch (const std::exception& error) {
+                throw std::runtime_error("Birth path failed at turn " + std::to_string(turn)
+                    + " region " + std::to_string(region) + " actor "
+                    + std::to_string(world.actors.ids[actor]) + ": " + error.what());
+            }
+            if (newborn != missing) {
+                order.record_birth(world, actor, newborn);
+                households.record_birth(world, region, actor, newborn);
+                ++next_agents_count;
+                evidence << "{\"turn\":" << turn << ",\"kind\":\"birth\",\"parent_id\":"
+                         << world.actors.ids[actor] << ",\"agent_id\":"
+                         << world.source.integer(world.field(world.resolve(newborn), "id")) << "}\n";
+            }
+            double capacity = world.regions.max_agents_present[region]
+                ? world.regions.max_agents[region] : 400;
+            bool starved = false;
+            double inheritance_income = 0;
+            if (mortality.attempt(region, actor, turn, opening.costs[region], end - begin,
+                                  capacity, &starved, &inheritance_income,
+                                  trade_routes.get(), rng_audit, &evidence)) {
+                histories.record_death(region, starved, mortality.last_death_was_disease());
+                closeout.record_inheritance(region, inheritance_income);
+                evidence << "{\"turn\":" << turn << ",\"kind\":\"death\",\"actor_id\":"
+                         << world.actors.ids[actor] << "}\n";
+            }
+        }
+        if (world.actors.alive[actor]) ++next_agents_count;
+    }
+    return next_agents_count;
+}
+
+void CoreLoop::step_settled_region(Row region, bool provincial, uint64_t turn, bool rng_audit,
+                                   FarmMarketView* market_farms, RecordWriter& evidence) {
+    assess_fixed_cash_tax(world, obligations, RegionRow(region), turn, evidence);
+    opening.publish_prices(world, region);
+    decide_market_concessions(world, funds, region, turn);
+    if (world.regional_trade_enabled && trade_routes) trade_routes->repoint_traders(region);
+    std::unique_ptr<WorldMarketPrice> market_price;
+    std::vector<int64_t> food_bids;
+    std::vector<double> food_before_first_auction;
+    int64_t local_food_bought = 0;
+    int64_t food_market_bids = 0, food_market_asks = 0;
+    double public_food_bought = 0;
+    double food_market_paid = 0, food_market_reference = 0;
+    bool early_food_sample = false;
+    wealth.clear_region(world, region);
+    histories.begin_region(world, banks, order, region);
+    if (meal_market_preview) {
+        if (!provincial) pay_deposit_interest(region, turn, evidence);
+        prepare_market_finance(world, banks, order, obligations, households, nutrition, consumption, work, region, turn,
+                               opening.costs[region], &evidence, &market_results, &market_sales);
+        wealth.refresh_loan_principles(world, region);
+        market_price = std::make_unique<WorldMarketPrice>(world, region, "food");
+        food_market_reference = market_price->displayed();
+        auto orders = generate_meal_orders(world, order, households, nutrition, *market_farms,
+            banks, region, food_market_reference, food_good, FoodAuction::BeforePayroll, turn);
+        auto goods_orders = prepare_local_goods(world, banks, consumption, nutrition, order, region, turn);
+        filter_market_bids(world, region, food_good, food_market_reference, turn, orders.buyers);
+        for (auto& market : goods_orders)
+            market.bids -= filter_market_bids(world, region, market.commodity, market.reference, turn, market.buyers);
+        quote_meal_bids(world, nutrition, orders, food_market_reference, FoodAuction::BeforePayroll);
+        Row first_actor = world.regions.actor_offsets[region];
+        food_bids.resize(world.regions.actor_offsets[region + 1] - first_actor);
+        food_before_first_auction.resize(food_bids.size());
+        for (const auto& bid : orders.buyers) {
+            const Row position = order.position(bid.actor) - first_actor;
+            food_bids[position] = bid.quantity;
+            food_before_first_auction[position] = nutrition.food_units(world, bid.actor);
+        }
+        std::vector<int64_t> public_seller_order(food_bids.size());
+        const auto& last_asks = goods_orders.empty() ? orders.sellers : goods_orders.back().sellers;
+        for (const auto& ask : last_asks) if (!ask.imported)
+            public_seller_order[order.position(ask.actor) - first_actor] = ask.quantity;
+        int64_t local_asks = 0;
+        for (const auto& row : orders.sellers) {
+            food_market_asks += row.quantity;
+            if (!row.imported) local_asks += row.quantity;
+        }
+        bool emergency_food_surplus = false;
+        if (institutions.emergency_policy(region))
+            for (Row position = first_actor; position < world.regions.actor_offsets[region + 1]; ++position) {
+                Row actor = world.regions.actor_roster[position];
+                if (public_food_surplus(world, households, nutrition, *market_farms, actor, true) > 0) {
+                    emergency_food_surplus = true;
+                    break;
+                }
+            }
+        early_food_sample = local_asks > 0 || (food_market_asks > 0 && !orders.buyers.empty()) ||
+                            emergency_food_surplus;
+        WorldMarketSettlement settlement(world, food_good, true, false, region, &trade_market_sales, &banks);
+        auto sale = clear_meal_orders(world, std::move(orders), settlement, &evidence, turn, &market_results);
+        for (Row i = 0; i < food_bids.size(); ++i) if (food_bids[i] > 0) {
+            Row actor = order.rows[first_actor + i];
+            food_before_first_auction[i] = std::max(0.0,
+                nutrition.food_units(world, actor) - food_before_first_auction[i]);
+        }
+        local_food_bought = sale.units;
+        food_market_paid = sale.paid;
+        if (early_food_sample)
+            public_food_bought = buy_public_food(region, market_price->reference(), *market_farms,
+                                                 public_seller_order, evidence);
+        market_price->record(turn, sale.units, sale.paid);
+        settlement.save();
+        clear_local_goods(world, banks, order, market_results,
+                          region, turn, std::move(goods_orders), &evidence, &trade_market_sales);
+    }
+    if (world.production_enabled) {
+        try { crops.begin_region(world, farms, water, region, turn); }
+        catch (const std::exception& error) {
+            throw std::runtime_error("Crop setup failed at turn " + std::to_string(turn)
+                + " region " + std::to_string(region) + ": " + error.what());
+        }
+    }
+    if (world.household_food_enabled || world.foraging_enabled)
+        households.rebuild(world, region, turn);
+    work.prepare(world, funds, nutrition, occupation, order, region, turn);
+    double food_foraged = 0;
+    if (world.foraging_enabled)
+        food_foraged = foraging.gather_region(world, nutrition, households, work, crops,
+                                               region, turn, evidence);
+    if (world.production_enabled) {
+        apply_machinery_depreciation(world, region, turn);
+        try { crops.produce_region(world, water, work, histories, region, turn, evidence); }
+        catch (const std::exception& error) {
+            throw std::runtime_error("Crop production failed at turn " + std::to_string(turn)
+                + " region " + std::to_string(region) + ": " + error.what());
+        }
+        produce_independent_goods(world, cache, order, work, histories, region, turn, evidence);
+    }
+    institutions.release_granary(world, nutrition, region, turn);
+    if (world.regional_trade_enabled && trade_routes)
+        trade_routes->post_exports(region, turn, &market_results);
+    obligations.settle_region(world, region, turn, &evidence);
+    if (meal_market_preview) {
+        // The meal auction happens after income and dispatch, before residents eat.
+        auto orders = generate_meal_orders(world, order, households, nutrition, *market_farms,
+            banks, region, food_market_reference, food_good, FoodAuction::AfterPayroll, turn);
+        Row first_actor = world.regions.actor_offsets[region];
+        for (const auto& bid : orders.buyers) {
+            Row i = order.position(bid.actor) - first_actor;
+            food_bids[i] = std::max(food_bids[i], bid.quantity + int64_t(food_before_first_auction[i]));
+        }
+        for (int64_t bid : food_bids) food_market_bids += bid;
+        int64_t late_asks = 0;
+        for (const auto& row : orders.sellers) if (!row.imported) late_asks += row.quantity;
+        food_market_asks = std::max(food_market_asks, late_asks);
+        WorldMarketSettlement settlement(world, food_good, true, true, region, &trade_market_sales, &banks);
+        auto sale = clear_meal_orders(world, std::move(orders), settlement, &evidence, turn, &market_results);
+        local_food_bought += sale.units;
+        food_market_paid += sale.paid;
+        market_price->record(turn, sale.units, sale.paid);
+        double ratio = food_market_asks > 0 ? double(food_market_bids) / food_market_asks
+                                            : food_market_bids > 0 ? 5.0 : 1.0;
+        if (food_market_asks == 0 && food_market_bids == 0) market_price->decay();
+        else market_price->update(turn, ratio);
+        market_price->save();
+        settlement.save();
+        auto samples = early_food_sample || local_food_bought
+            ? MarketSamples::VolumeAndPrice : MarketSamples::Volume;
+        record_market_metrics(world, region, "food", turn, food_market_bids,
+                              food_market_asks, local_food_bought + public_food_bought,
+                              local_food_bought ? food_market_paid : food_market_reference,
+                              samples, local_food_bought);
+        world.set_attribute(world.regions.objects[region], "_food_after_payroll_turn", world.source.add_integer(turn));
+        world.set_attribute(world.regions.objects[region], "food_after_payroll_units", world.source.add_integer(sale.units));
+    }
+    institutions.release_emergency_food(world, nutrition, region, turn);
+    histories.capture_deltas(world, banks, region);
+    institutions.settle_fiscal_reserve(
+        world, banks, region, turn, histories, wealth, closeout, evidence);
+    if (turn % 10 == 0) {
+        wealth.refresh_loan_principles(world, region);
+        for (auto i = world.regions.actor_offsets[region]; i < world.regions.actor_offsets[region + 1]; ++i) {
+            Row actor = order.rows[i];
+            if (!update_multiplier[actor]) continue;
+            double funds_val = wealth.value(world, banks, actor);
+            double cost = opening.costs[region];
+            consumption.set_multiplier(actor, funds_val > cost ? std::clamp(std::sqrt(funds_val / cost), 1.0, 10.0) : 1.0);
+        }
+    }
+    if (world.chain_immigration_enabled
+            && reproduction.spawn_immigrants(region, turn, order, evidence) > 0)
+        sync_actor_changes();
+    institutions.provide_aid(world, nutrition, order, random, households, market_farms, region, turn);
+    if (world.birth_benefits_enabled) pay_parental_leave(region, turn, evidence);
+    if (world.household_food_enabled) households.allocate(world, nutrition, region);
+    emit_flows(evidence);
+    const size_t next_agents_count = step_region_demographics(region, turn, rng_audit, evidence);
+    if (world.actor_roster_dirty) sync_actor_changes();
+    if (household_lifecycle_enabled) farms.settle_succession(world, order, turn, region);
+    institutions.distribute_welfare(world, nutrition, order, region, turn);
+    emit_flows(evidence);
+    for (Row actor : process_trader_exits(world, region, turn)) {
+        nutrition.refresh_trade_inventory(world, actor);
+    }
+    for (Row actor : process_trader_conversions(world, order.rows, region, turn, next_agents_count, cache)) {
+        nutrition.refresh_trade_inventory(world, actor);
+    }
+    households.rebuild(world, region, turn);
+    // Python runs health after society.Live has consumed food, applied
+    // births/deaths and distributed welfare. Use that finalized
+    // resident ordering so hunger-driven onset and treatment see the
+    // same actor sequence as Python's health phase.
+    disease.step_region(world, random, funds, histories, order, region, turn);
+    institutions.enforce_storage(world, households, nutrition, region, turn);
+    histories.sample(world, nutrition, banks, order, opening, social, region, turn);
+    histories.set_food_foraged(world, region, food_foraged);
+    if (meal_market_preview) histories.set_food_purchased(world, region, local_food_bought);
+}
+
+void CoreLoop::step_world_trade_and_fx(uint64_t turn, RecordWriter& evidence) {
     if (trade_routes) trade_routes->transmit_disease(random);
     closeout.seal_unassigned(world, turn);
     if (world.regional_trade_enabled && trade_routes) {
@@ -626,6 +615,9 @@ void CoreLoop::step(RecordWriter& evidence) {
     if (meal_market_preview) market_results.save(world);
     if (world.regional_trade_enabled) trade_market_sales.seal(world, histories);
     if (forex_cycle) forex_cycle->update_quotes(opening.costs);
+}
+
+void CoreLoop::step_world_closeout(uint64_t turn, RecordWriter& evidence) {
     migration.plan(turn, nutrition, foraging, farms, market_results, work, market_sales, evidence);
     bool topology_changed = false;
     if (world.frontier_claims_enabled) {
@@ -666,6 +658,42 @@ void CoreLoop::step(RecordWriter& evidence) {
     // keeping the engine alive.
     opening.advance(world, turn);
     evidence << "{\"turn\":" << turn << ",\"kind\":\"native_turn_completed\"}\n";
+}
+
+void CoreLoop::step(RecordWriter& evidence) {
+    const bool rng_audit = std::getenv("COC_RNG_AUDIT") != nullptr;
+    if (world.turn == uint64_t(INT64_MAX)) throw std::runtime_error("Native turn clock exhausted");
+    ++world.turn;
+    const uint64_t turn = world.turn;
+    std::unique_ptr<FarmMarketView> market_farms;
+    step_opening(turn, market_farms);
+    for (size_t group_index = 0; group_index < schedule.groups.size(); ++group_index) {
+        const auto& group = schedule.groups[group_index];
+        group_members.clear();
+        for (Row region : group.regions)
+            for (auto i = world.regions.actor_offsets[region]; i < world.regions.actor_offsets[region + 1]; ++i)
+                group_members.push_back(order.rows[i]);
+        charity.collect(world, banks, wealth, nutrition, order, institutions, group_index, turn);
+        for (Row region : group.regions) {
+            // Python's opening phase resets its cached random stream before
+            // work and demographics use it (including immigration sponsors).
+            cache.reset();
+            occupation.fund_opening_payroll(world, banks, market_results, work, market_sales,
+                                            funds, region, turn, evidence);
+            occupation.evaluate_firm_contracts(world, region, turn);
+            if (world.food_spoilage_enabled) crops.spoil_region(world, region, turn);
+            if (!settled[region])
+                step_wilderness_region(region, turn, rng_audit, evidence);
+            else
+                step_settled_region(region, group.provincial, turn, rng_audit, market_farms.get(), evidence);
+        }
+        // Province captures its membership before tiles shuffle and settles
+        // interest before advancing the next province. Independent tiles only
+        // settle through their market path, which the core profile disables.
+        if (group.provincial && !group.regions.empty()) pay_deposit_interest(group.regions.front(), turn, evidence);
+    }
+    step_world_trade_and_fx(turn, evidence);
+    step_world_closeout(turn, evidence);
 }
 void CoreLoop::emit_flows(RecordWriter& evidence) {
     for (const auto& flow : institutions.flows) {

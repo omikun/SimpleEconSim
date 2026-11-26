@@ -1,5 +1,6 @@
 #include "cash_obligations.hpp"
 #include "economic_ledger.hpp"
+#include "graph_helpers.hpp"
 #include <algorithm>
 #include <cmath>
 #include <stdexcept>
@@ -10,8 +11,7 @@ Row field(const World& world, Row object, std::string_view key) {
     return world.dictionary_find(object, key);
 }
 double number(const World& world, Row object, std::string_view key, double fallback = 0) {
-    Row value = field(world, object, key);
-    return value == missing || world.source.is_null(value) ? fallback : world.source.numeric(value);
+    return graph_dict_number(world, object, key, fallback);
 }
 std::string text(const World& world, Row object, std::string_view key, std::string fallback = {}) {
     Row value = field(world, object, key);

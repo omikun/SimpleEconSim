@@ -1,5 +1,6 @@
 #include "frontier_claims.hpp"
 #include "forex_cycle.hpp"
+#include "graph_helpers.hpp"
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -8,13 +9,11 @@
 
 namespace coc {
 namespace {
-double number(World& world, Row object, std::string_view name, double fallback = 0) {
-    Row value = world.attribute(object, name);
-    return value == missing || world.source.is_null(value) ? fallback : world.source.numeric(value);
+double number(const World& world, Row object, std::string_view name, double fallback = 0) {
+    return graph_attr_number(world, object, name, fallback);
 }
-std::string string_value(World& world, Row object, std::string_view name) {
-    Row value = world.attribute(object, name);
-    return value == missing || world.source.is_null(value) ? std::string{} : std::string(world.source.string(value));
+std::string string_value(const World& world, Row object, std::string_view name) {
+    return std::string(graph_attr_text(world, object, name));
 }
 std::string text_value(World& world, Row value) {
     return value == missing || world.source.is_null(value) ? std::string{} : std::string(world.source.string(value));

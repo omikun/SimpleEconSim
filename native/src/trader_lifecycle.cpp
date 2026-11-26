@@ -1,4 +1,5 @@
 #include "trader_lifecycle.hpp"
+#include "graph_helpers.hpp"
 #include <algorithm>
 #include <string_view>
 #include <stdexcept>
@@ -6,14 +7,7 @@
 namespace coc {
 namespace {
 double number(const World& world, Row object, std::string_view name, double fallback = 0) {
-    const Row region = world.region_row(object);
-    if (region != missing) {
-        if (name == "cost_of_living") return world.region_opening_value(region, RegionOpeningValue::CostOfLiving);
-        if (name == "food_price") return world.region_opening_value(region, RegionOpeningValue::FoodPrice);
-        if (name == "all_goods_price") return world.region_opening_value(region, RegionOpeningValue::AllGoodsPrice);
-    }
-    Row value = world.attribute(object, name);
-    return value == missing || world.source.is_null(value) ? fallback : world.source.numeric(value);
+    return graph_region_or_attr_number(world, object, name, fallback);
 }
 
 void write_number(World& world, Row object, std::string_view name, double value) {
@@ -49,11 +43,7 @@ double committed_goods(const World& world, Row actor) {
 }
 
 std::string_view enum_name(const World& world, Row value) {
-    value = world.resolve(value);
-    if (world.source.nodes[value].tag == 's') return world.source.string(value);
-    if (world.source.nodes[value].tag != 'o') return {};
-    Row name = world.source.find(value, "name");
-    return name == missing ? std::string_view{} : world.source.string(name);
+    return graph_enum_name(world, value);
 }
 
 double recipe_price(const World& world, Row region, std::string_view good) {

@@ -1,4 +1,5 @@
 #include "mortality.hpp"
+#include "graph_helpers.hpp"
 #include "trade_routes.hpp"
 #include "wage_claims.hpp"
 #include <algorithm>
@@ -9,9 +10,8 @@
 namespace coc {
 namespace {
 struct Heir { Row actor; Row person; };
-double number(World& world, Row object, std::string_view name, double fallback = 0) {
-    Row value = world.attribute(object, name);
-    return value == missing || world.source.is_null(value) ? fallback : world.source.numeric(value);
+double number(const World& world, Row object, std::string_view name, double fallback = 0) {
+    return graph_attr_number(world, object, name, fallback);
 }
 void append_inherited_wage_liability(World& world, Row firm, uint64_t worker_id,
                                      uint64_t heir_id, uint64_t turn, double amount) {
