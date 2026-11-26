@@ -506,6 +506,7 @@ void CoreLoop::step_settled_region(Row region, bool provincial, uint64_t turn, b
                 + " region " + std::to_string(region) + ": " + error.what());
         }
         produce_independent_goods(world, cache, order, work, histories, region, turn, evidence);
+        if (market_farms) market_farms->refresh_region(world, farms, region, turn);
     }
     institutions.release_granary(world, nutrition, region, turn);
     if (world.regional_trade_enabled && trade_routes)

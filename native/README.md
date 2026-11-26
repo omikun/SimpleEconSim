@@ -1,5 +1,11 @@
 # Standalone C++ simulation migration
 
+> **Contributor entry point:** Read [ONBOARDING.md](ONBOARDING.md) first for
+> the current native scope, architecture, supported profiles, and a clean
+> comparison workflow. This README retains implementation notes accumulated
+> during migration; some status notes below predate recent population and
+> estate work.
+
 The migration loads a `core` world into a C++17 library and executable.
 `roundtrip` verifies importing; `core-preview` exercises the integrated turn
 loop while the remaining bookkeeping and game-event schemas are ported.
