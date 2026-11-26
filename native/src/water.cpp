@@ -122,7 +122,7 @@ void Water::save(World& world) {
         }
         world.set_attribute(region.object, "water_rights", world.new_list(rights));
         world.set_attribute(region.object, "water_source_capacity", world.source.add_number(region.capacity));
-        Row yes = world.source.nodes.size(); world.source.nodes.push_back({'t', 0, 0, 0});
+        Row yes = world.source.add_boolean(true);
         world.set_attribute(region.object, "water_rights_initialized", yes);
         if (!region.seeded) world.set_attribute(region.object, "_next_water_right_id", integer(world, region.rights.size() + 1));
         Row allocations = world.new_dictionary();
