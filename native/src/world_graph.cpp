@@ -549,6 +549,9 @@ void World::set_farm_number(Row farm, std::string_view key, double value) {
     } else if (key == "harvest_total") {
         farms.harvest_total[row] = value;
         farms.harvest_total_dirty[row] = 1;
+    } else if (key == "loss_remainder") {
+        farms.loss_remainder[row] = value;
+        farms.loss_remainder_dirty[row] = 1;
     } else throw std::invalid_argument("Unknown mutable farm numeric field");
 }
 void World::set_farm_food(Row farm, double value) {
@@ -646,6 +649,7 @@ void World::flush_farm_records() {
         if (farms.food_dirty[row]) dictionary_put(farm, "food_milli", source.add_integer(int64_t(farms.food_milli[row])));
         if (farms.storage_dirty[row]) dictionary_put(farm, "storage_capacity", source.add_number(farms.storage_capacity[row]));
         if (farms.harvest_total_dirty[row]) dictionary_put(farm, "harvest_total", source.add_number(farms.harvest_total[row]));
+        if (farms.loss_remainder_dirty[row]) dictionary_put(farm, "loss_remainder", source.add_number(farms.loss_remainder[row]));
         if (farms.planting_plan_dirty[row]) {
             Row plan = new_dictionary();
             dictionary_put(plan, "turn", source.add_integer(farms.planting_plan_turns[row]));
@@ -670,7 +674,8 @@ void World::flush_farm_records() {
             farms.work_history_dirty[row] = 0;
         }
         farms.operator_dirty[row] = farms.employer_dirty[row] = 0;
-        farms.area_dirty[row] = farms.food_dirty[row] = farms.storage_dirty[row] = farms.harvest_total_dirty[row] = 0;
+        farms.area_dirty[row] = farms.food_dirty[row] = farms.storage_dirty[row] = farms.harvest_total_dirty[row]
+            = farms.loss_remainder_dirty[row] = 0;
         farms.planting_plan_dirty[row] = 0;
     }
 }
@@ -703,6 +708,7 @@ Row World::append_farm_record(Row region, Row key, std::string key_name, Row obj
     farms.food_dirty.push_back(0);
     farms.storage_dirty.push_back(0);
     farms.harvest_total_dirty.push_back(0);
+    farms.loss_remainder_dirty.push_back(0);
     farms.crop_epochs.push_back(0);
     farms.crop_last_turns.push_back(UINT64_MAX);
     farms.crop_growth_counts.push_back(0);

@@ -134,7 +134,7 @@ GAMEPLAY_PROFILE_NAMES = ("full", "core", "market_trade", "production_population
                           "population_health", "population_health_trade", "population_benefits",
                           "population_immigration", "population_migration_immigration",
                           "population_wilderness_migration", "population_growth",
-                          "native_preview")
+                          "native_preview", "native_all")
 SCENARIO_GAMEPLAY_OVERRIDES = {
     "labor_frontier_rivalry": {
         "elite_planning": False,
@@ -238,6 +238,14 @@ def resolve_gameplay_flags(*, disabled=(), base: GameplayFlags | None = None,
             flags = replace(FULL_GAMEPLAY_FLAGS,
                             **{name: name in {"production", "household_lifecycle", "local_market",
                                               "regional_trade", "forex"}
+                               for name in GAMEPLAY_FLAG_NAMES})
+        elif selected_profile == "native_all":
+            flags = replace(FULL_GAMEPLAY_FLAGS,
+                            **{name: name in {"local_market", "regional_trade", "forex", "production",
+                                              "household_lifecycle", "disease", "trade_epidemic_spread",
+                                              "birth_benefits", "chain_immigration", "migration",
+                                              "frontier_claims", "household_food", "wilderness",
+                                              "taxation", "food_spoilage", "foraging"}
                                for name in GAMEPLAY_FLAG_NAMES})
         else:
             mechanism = selected_profile[len("isolate:"):]

@@ -213,7 +213,7 @@ struct FarmRecords {
     std::vector<double> planting_plan_area, planting_plan_need, planting_plan_stock;
     std::vector<uint8_t> employer_present, employer_is_null;
     std::vector<uint8_t> operator_dirty, employer_dirty, area_dirty, food_dirty;
-    std::vector<uint8_t> storage_dirty, harvest_total_dirty;
+    std::vector<uint8_t> storage_dirty, harvest_total_dirty, loss_remainder_dirty;
     std::vector<std::vector<Row>> region_rows;
     std::vector<Row> rows_by_object, rows_by_crop_object;
 };
