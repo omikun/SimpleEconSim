@@ -159,7 +159,13 @@ Row World::new_instance(std::string_view type, Row fields) {
 Row World::clone_mutable(Row value, size_t depth) {
     if (depth > 64) throw std::runtime_error("Object graph too deep to clone");
     switch (source.nodes.at(value).tag) {
-    case 'i': return source.add_integer(std::stoll(std::string(source.string(value))));
+    case 'i': {
+        const Node node = source.nodes.at(value);
+        if (node.has_int) return source.add_integer(node.int_value);
+        Row copy = source.nodes.size();
+        source.nodes.push_back(node);
+        return copy;
+    }
     case 'd': return source.add_number(source.numeric(value));
     case 't': return source.add_boolean(true);
     case 'f': return source.add_boolean(false);

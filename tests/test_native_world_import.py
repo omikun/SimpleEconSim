@@ -15,23 +15,31 @@ ROOT = Path(__file__).resolve().parents[1]
 def fixture():
     objects = [
         dict(id=0, type='builtins.dict', items=[['tiles', {'ref': 1}],
+             ['nations', {'ref': 11}],
              ['python_rng', {'tuple': [3, {'tuple': [0, 1, 2]}, None]}],
              ['numpy_rng', {'tuple': ['MT19937', {'ref': 8}, 0, 0, 0.0]}]]),
         dict(id=1, type='builtins.list', items=[{'ref': 2}, {'ref': 3}]),
-        dict(id=2, type='Region', fields={'_institutions': {'ref': 4}, 'agents': {'ref': 6}}),
-        dict(id=3, type='Region', fields={'_institutions': {'ref': 4}, 'agents': {'ref': 7}}),
+        dict(id=2, type='Region', fields={'name': 'Region A', '_institutions': {'ref': 4}, 'agents': {'ref': 6}}),
+        dict(id=3, type='Region', fields={'name': 'Region B', '_institutions': {'ref': 4}, 'agents': {'ref': 7}}),
         dict(id=4, type='InstitutionBundle', fields={'bank': {'ref': 5}}),
         dict(id=5, type='Bank', fields={'capital': 123.5, 'unicode_name': '银行',
              'large_integer': 1 << 100, 'self': {'ref': 5}, 'empty': []}),
         dict(id=6, type='builtins.list', items=[{'ref': 9}]),
         dict(id=7, type='builtins.list', items=[]),
         dict(id=8, type='numpy.ndarray', dtype='uint32', shape=[3], values=[0, 1, 2]),
-        dict(id=9, type='Agent', fields={'id': 4001, 'cash': 22, 'alive': True,
-             'employer': None, 'inventory': {'ref': 10}}),
+        dict(id=9, type='Agent', fields={
+             'id': 4001, 'cash': 22, 'alive': True, 'parent': None, 'output': None,
+             'consumption_multiplier': 1.0, 'calorie_need_kcal': 2000.0, 'birth_round': 0,
+             'hungry_steps': 0, 'primary_livelihood': None, 'employer': None,
+             'inventory': {'ref': 10}, 'cost_basis': {'ref': 12},
+             'inventory_export': {'ref': 12}, 'inventory_foreign': {'ref': 12}}),
         dict(id=10, type='FoodInventory', items=[0, 1.125, -0.0]),
+        dict(id=11, type='builtins.list', items=[]),
+        dict(id=12, type='builtins.list', items=[0, 0, 0]),
     ]
     return dict(schema_version=1, gameplay_flags_version=GAMEPLAY_FLAGS_VERSION,
                 seed=1, turn=0, profile='core', flags=resolve_gameplay_flags(profile='core').as_dict(),
+                goods=[dict(name='none', value=0), dict(name='food', value=1), dict(name='cloth', value=2)],
                 state=dict(graph=dict(root={'ref': 0}, objects=objects), normalization={}))
 
 
@@ -72,11 +80,16 @@ class NativeWorldImportTests(unittest.TestCase):
     def test_forward_employer_reference_materializes_dense_row(self):
         value = fixture()
         objects = value['state']['graph']['objects']
-        objects[9]['fields']['employer'] = {'ref': 11}
-        objects.append(dict(id=11, type='Agent', fields={
-            'id': 7000, 'cash': 100.5, 'alive': True, 'employer': None,
-            'inventory': {'ref': 10}, 'employees': {'ref': 6}}))
-        objects[7]['items'] = [{'ref': 11}]
+        employer_id = len(objects)
+        objects[9]['fields']['employer'] = {'ref': employer_id}
+        objects.append(dict(id=employer_id, type='Agent', fields={
+            'id': 7000, 'cash': 100.5, 'alive': True, 'parent': None, 'output': None,
+            'consumption_multiplier': 1.0, 'calorie_need_kcal': 2000.0, 'birth_round': 0,
+            'hungry_steps': 0, 'primary_livelihood': None, 'employer': None,
+            'inventory': {'ref': 10}, 'cost_basis': {'ref': 12},
+            'inventory_export': {'ref': 12}, 'inventory_foreign': {'ref': 12},
+            'employees': {'ref': 6}}))
+        objects[7]['items'] = [{'ref': employer_id}]
         result, _, target = self.run_import(value)
         self.assertEqual(result.returncode, 0, result.stderr)
         index = json.loads(Path(str(target) + '.index.json').read_text())
@@ -128,7 +141,7 @@ class NativeWorldImportTests(unittest.TestCase):
         value['state']['graph']['objects'][7]['items'] = [{'ref': 9}]
         result, _, _ = self.run_import(value)
         self.assertNotEqual(result.returncode, 0)
-        self.assertIn('multiple regions', result.stderr)
+        self.assertIn('belongs to regions', result.stderr)
 
     def test_hot_column_rejects_lossy_integer(self):
         value = fixture()
