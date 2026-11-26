@@ -166,6 +166,25 @@ CoreLoop::CoreLoop(World& state, bool market_preview) : world(state), random(wor
             if (!world.regions.wilderness[region]) settled[region] = true;
     for (Row actor : world.actors.objects) update_multiplier.push_back(world.flag(actor, "alive") && !world.flag(actor, "is_corporation"));
     group_members.reserve(world.actors.ids.size());
+    actor_append_hooks = {
+        [this](Row actor) {
+            const Row bank = world.regions.banks[world.actors.regions[actor]];
+            if (bank != missing) banks.relocate_member(actor, missing, bank);
+        },
+        [this](Row actor) { funds.append_actor(actor); },
+        [this](Row actor) { consumption.append_actor(world, actor); },
+        [this](Row actor) { households.append_actor(world, actor); },
+        [this](Row actor) { nutrition.append_actor(world, actor); },
+        [this](Row actor) { occupation.append_actor(world, actor); },
+        [this](Row actor) { opening.append_actor(world, actor); },
+        [this](Row actor) { histories.append_actor(world, actor); },
+        [this](Row actor) { wealth.append_actor(world, actor); },
+        [this](Row actor) { work.append_actor(world, actor); },
+        [this](Row actor) { market_results.append_actor(world, actor); },
+        [this](Row actor) { actor_trace.append_actor(actor); },
+        [this](Row actor) { crops.append_actor(world, actor); },
+        [this](Row actor) { if (forex_cycle) forex_cycle->append_actor(actor); },
+    };
 }
 void CoreLoop::step(RecordWriter& evidence) {
     const bool rng_audit = std::getenv("COC_RNG_AUDIT") != nullptr;
@@ -683,14 +702,7 @@ void CoreLoop::save() {
     cache.save(world);
     random.save(world);
     funds.save();
-    world.flush_actor_flags_to_graph();
-    world.flush_actor_calorie_needs_to_graph();
-    world.flush_actor_work_fatigue_to_graph();
-    world.flush_actor_remaining_cash_to_graph();
-    world.flush_wallets_to_graph();
-    world.flush_actor_trade_inventory_to_graph();
-    world.flush_actor_inventory_to_graph();
-    world.flush_actor_cost_basis_to_graph();
+    world.flush_actor_graph_columns();
     Row state = world.source.add_collection('o', {});
     Row progress = world.source.add_number(0);
     world.source.set_integer(progress, world.turn);
@@ -729,24 +741,8 @@ void CoreLoop::sync_actor_changes() {
     // membership directly from in-memory order caches without flushing the
     // cold graph on every demographic turn.
     const auto appended = order.rebuild_roster_from_births(world);
-    for (Row actor : appended) {
-        const Row region = world.actors.regions[actor];
-        const Row bank = world.regions.banks[region];
-        if (bank != missing) banks.relocate_member(actor, missing, bank);
-        funds.append_actor(actor);
-        consumption.append_actor(world, actor);
-        households.append_actor(world, actor);
-        nutrition.append_actor(world, actor);
-        occupation.append_actor(world, actor);
-        opening.append_actor(world, actor);
-        histories.append_actor(world, actor);
-        wealth.append_actor(world, actor);
-        work.append_actor(world, actor);
-        market_results.append_actor(world, actor);
-        actor_trace.append_actor(actor);
-        crops.append_actor(world, actor);
-        if (forex_cycle) forex_cycle->append_actor(actor);
-    }
+    for (Row actor : appended)
+        for (const auto& hook : actor_append_hooks) hook(actor);
     farms.append_actor_state(world);
     order.refresh_roster(world);
     update_multiplier.resize(world.actors.ids.size());
