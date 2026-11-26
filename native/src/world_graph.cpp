@@ -2,6 +2,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <cstring>
 #include <iterator>
 #include <stdexcept>
 
@@ -49,24 +50,22 @@ void write_attribute(World& world, Row object, std::string_view name, Row value)
         source.put(fields, "_extra_attrs", extras);
     }
     if (extras != missing && !source.is_null(extras)) {
-        Row entries = source.field(world.resolve(extras), "items");
-        std::vector<Row> rows;
-        for (uint32_t i = 0; i < source.nodes[entries].count; ++i) {
-            Row entry = source.child(entries, i);
-            if (source.string(source.child(entry, 0)) == name) {
+        Row resolved_extras = world.resolve(extras);
+        Row entries = source.field(resolved_extras, "items");
+        const auto& list = source.nodes[entries];
+        for (uint32_t i = 0; i < list.count; ++i) {
+            Row entry = source.edges[list.start + i];
+            Row k = source.edges[source.nodes[entry].start];
+            if (source.nodes[k].tag == 's' && source.string(k) == name) {
                 source.edges[source.nodes[entry].start + 1] = value;
                 return;
             }
-            rows.push_back(entry);
         }
         Row key = source.add_text(name);
-        rows.push_back(source.add_collection('l', {key, value}));
-        source.replace_children(entries, rows);
-        Row keys = source.field(world.resolve(extras), "insertion_keys");
-        std::vector<Row> ordered;
-        for (uint32_t i = 0; i < source.nodes[keys].count; ++i) ordered.push_back(source.child(keys, i));
-        ordered.push_back(key);
-        source.replace_children(keys, ordered);
+        Row pair = source.add_collection('l', {key, value});
+        source.append_child(entries, pair);
+        Row keys = source.field(resolved_extras, "insertion_keys");
+        source.append_child(keys, key);
         return;
     }
     source.put(fields, name, value);
@@ -75,35 +74,39 @@ void write_attribute(World& world, Row object, std::string_view name, Row value)
 
 Row World::dictionary_find(Row object, std::string_view key) const {
     Row entries = source.field(resolve(object), "items");
-    for (uint32_t i = 0; i < source.nodes[entries].count; ++i) {
-        Row entry = source.child(entries, i);
-        Row name = source.child(entry, 0);
-        if (source.nodes[name].tag == 's' && source.string(name) == key) return source.child(entry, 1);
+    const auto& list = source.nodes[entries];
+    const Row* list_edges = source.edges.data() + list.start;
+    const Node* all_nodes = source.nodes.data();
+    const char* txt = source.text.data();
+    const size_t key_len = key.size();
+    for (uint32_t i = 0; i < list.count; ++i) {
+        const auto& pair_node = all_nodes[list_edges[i]];
+        const Row k_row = source.edges[pair_node.start];
+        const auto& k = all_nodes[k_row];
+        if (k.tag == 's' && k.count == key_len && std::memcmp(txt + k.start, key.data(), key_len) == 0)
+            return source.edges[pair_node.start + 1];
     }
     return missing;
 }
 void World::dictionary_put(Row object, std::string_view key, Row value) {
     object = resolve(object);
-    Row entries = source.field(resolve(object), "items");
-    std::vector<Row> rows;
-    for (uint32_t i = 0; i < source.nodes[entries].count; ++i) {
-        Row entry = source.child(entries, i);
-        if (source.string(source.child(entry, 0)) == key) {
+    Row entries = source.field(object, "items");
+    const auto& list = source.nodes[entries];
+    for (uint32_t i = 0; i < list.count; ++i) {
+        Row entry = source.edges[list.start + i];
+        Row k = source.edges[source.nodes[entry].start];
+        if (source.nodes[k].tag == 's' && source.string(k) == key) {
             source.edges[source.nodes[entry].start + 1] = value;
             sync_farm_field(object, key, value);
             sync_crop_field(object, key, value);
             return;
         }
-        rows.push_back(entry);
     }
     Row name = source.add_text(key);
-    rows.push_back(source.add_collection('l', {name, value}));
-    source.replace_children(entries, rows);
-    Row keys = source.field(resolve(object), "insertion_keys");
-    std::vector<Row> ordered;
-    for (uint32_t i = 0; i < source.nodes[keys].count; ++i) ordered.push_back(source.child(keys, i));
-    ordered.push_back(name);
-    source.replace_children(keys, ordered);
+    Row pair = source.add_collection('l', {name, value});
+    source.append_child(entries, pair);
+    Row keys = source.field(object, "insertion_keys");
+    source.append_child(keys, name);
     sync_farm_field(object, key, value);
     sync_crop_field(object, key, value);
 }

@@ -12,8 +12,7 @@ void num(World& world, Row dict, std::string_view key, double value) {
     world.dictionary_put(dict, key, world.source.add_number(value));
 }
 void boolean(World& world, Row dict, std::string_view key, bool value) {
-    Row row = world.source.nodes.size(); world.source.nodes.push_back({value ? 't' : 'f', 0, 0, 0});
-    world.dictionary_put(dict, key, row);
+    world.dictionary_put(dict, key, world.source.add_boolean(value));
 }
 }
 void FarmOpening::save(World& world) {

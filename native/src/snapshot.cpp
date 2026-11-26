@@ -45,7 +45,9 @@ Row Snapshot::read(std::istream& input, unsigned depth) {
     int tag = input.get();
     require(tag != EOF, "Truncated snapshot");
     Row row = nodes.size();
-    nodes.push_back({char(tag), 0, 0, 0});
+    Node fresh{};
+    fresh.tag = char(tag);
+    nodes.push_back(fresh);
     if (tag == 'd') {
         auto bits = read_bits(input, 8);
         double value;
@@ -62,11 +64,17 @@ Row Snapshot::read(std::istream& input, unsigned depth) {
         nodes[row].start = start;
         nodes[row].count = size;
         if (tag == 'i') {
-            auto value = string(row);
+            auto value = std::string_view(text).substr(start, size);
             size_t first = !value.empty() && value[0] == '-' ? 1 : 0;
             require(first < value.size(), "Invalid integer");
             for (size_t i = first; i < value.size(); ++i)
                 require(value[i] >= '0' && value[i] <= '9', "Invalid integer");
+            int64_t parsed = 0;
+            auto conv = std::from_chars(value.data(), value.data() + value.size(), parsed);
+            if (conv.ec == std::errc() && conv.ptr == value.data() + value.size()) {
+                nodes[row].int_value = parsed;
+                nodes[row].has_int = 1;
+            }
         }
     } else if (tag == 'l' || tag == 'o') {
         auto count = read_bits(input, 4);
@@ -104,27 +112,46 @@ std::string_view Snapshot::string(Row row) const {
     return std::string_view(text).substr(node.start, node.count);
 }
 uint64_t Snapshot::integer(Row row) const {
-    require(nodes.at(row).tag == 'i', "Expected integer");
+    const auto& node = nodes.at(row);
+    require(node.tag == 'i', "Expected integer");
+    if (node.has_int) {
+        require(node.int_value >= 0, "Integer out of range");
+        return static_cast<uint64_t>(node.int_value);
+    }
     uint64_t result;
-    auto value = string(row);
+    auto value = std::string_view(text).substr(node.start, node.count);
     auto parsed = std::from_chars(value.data(), value.data() + value.size(), result);
     require(parsed.ec == std::errc() && parsed.ptr == value.data() + value.size(), "Integer out of range");
     return result;
 }
 double Snapshot::numeric(Row row) const {
-    if (nodes.at(row).tag == 'd') return nodes[row].number;
-    require(nodes[row].tag == 'i', "Expected number");
-    auto value = std::stod(std::string(string(row)));
+    const auto& node = nodes.at(row);
+    if (node.tag == 'd') return node.number;
+    require(node.tag == 'i', "Expected number");
+    double value;
+    if (node.has_int) {
+        value = static_cast<double>(node.int_value);
+    } else {
+        value = std::stod(std::string(std::string_view(text).substr(node.start, node.count)));
+    }
     require(std::abs(value) <= 9007199254740991.0, "Integer exceeds exact double column range");
     require(std::isfinite(value), "Number out of range");
     return value;
 }
 bool Snapshot::is_null(Row row) const { return nodes.at(row).tag == 'n'; }
 Row Snapshot::field(Row row, std::string_view key) const {
-    if (nodes.at(row).tag != 'o')
+    const auto& obj = nodes.at(row);
+    if (obj.tag != 'o')
         throw std::runtime_error("Expected object for field " + std::string(key) + " at node " + std::to_string(row));
-    for (uint32_t i = 0; i < nodes[row].count; i += 2)
-        if (string(child(row, i)) == key) return child(row, i + 1);
+    const Row* entries = edges.data() + obj.start;
+    const Node* all_nodes = nodes.data();
+    const char* txt = text.data();
+    const size_t key_len = key.size();
+    for (uint32_t i = 0; i < obj.count; i += 2) {
+        const auto& k = all_nodes[entries[i]];
+        if (k.count == key_len && std::memcmp(txt + k.start, key.data(), key_len) == 0)
+            return entries[i + 1];
+    }
     throw std::runtime_error("Missing snapshot field: " + std::string(key));
 }
 void Snapshot::save(std::ostream& output) const {
@@ -136,7 +163,13 @@ void Snapshot::save(std::ostream& output) const {
 void Snapshot::write(std::ostream& output, Row row) const {
     const auto& node = nodes.at(row);
     output.put(node.tag);
-    if (node.tag == 's' || node.tag == 'i') {
+    if (node.tag == 'i' && node.has_int && node.count == 0) {
+        char digits[32];
+        auto conv = std::to_chars(digits, digits + sizeof(digits), node.int_value);
+        const auto len = static_cast<uint32_t>(conv.ptr - digits);
+        write_bits(output, len, 4);
+        output.write(digits, len);
+    } else if (node.tag == 's' || node.tag == 'i') {
         write_bits(output, node.count, 4);
         output.write(text.data() + node.start, node.count);
     } else if (node.tag == 'd') {

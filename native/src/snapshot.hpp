@@ -12,10 +12,14 @@ constexpr Row missing = UINT32_MAX;
 // Cold import graph. Hot simulation columns are materialized once in World.
 struct Node {
     char tag = 'n';
+    uint8_t has_int = 0;
     uint32_t start = 0;
     uint32_t count = 0;
-    double number = 0;
     uint32_t capacity = 0;
+    union {
+        double number = 0;
+        int64_t int_value;
+    };
 };
 
 class Snapshot {

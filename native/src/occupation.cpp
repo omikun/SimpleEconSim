@@ -306,7 +306,7 @@ void OccupationEntry::save(World& world) {
         world.dictionary_put(values, "old", world.source.add_text(event.old_name));
         world.dictionary_put(values, "new", world.source.add_text(event.new_name));
         world.dictionary_put(values, "reason", world.source.add_text("adult_entry"));
-        Row no = world.source.nodes.size(); world.source.nodes.push_back({'t', 0, 0, 0});
+        Row no = world.source.add_boolean(true);
         world.dictionary_put(values, "voluntary", no);
         by_region[event.region].push_back(values);
         if (event.old_name != "none" && event.old_name != "gov") {
