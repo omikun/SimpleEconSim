@@ -58,100 +58,96 @@ Row World::dictionary(Row object, std::string_view key) const {
     }
     throw std::runtime_error("Missing graph dictionary key: " + std::string(key));
 }
+namespace {
+struct NativeProfileSpec {
+    std::string_view name;
+    GameplayFlags flags;
+};
+
+using GF = GameplayFlag;
+inline constexpr std::array native_profiles{
+    NativeProfileSpec{"core", make_gameplay_flags()},
+    NativeProfileSpec{"isolate:local_market", make_gameplay_flags(GF::local_market)},
+    NativeProfileSpec{"market_trade", make_gameplay_flags(GF::local_market, GF::regional_trade, GF::forex)},
+    NativeProfileSpec{"isolate:production", make_gameplay_flags(GF::production)},
+    NativeProfileSpec{"isolate:household_lifecycle", make_gameplay_flags(GF::household_lifecycle)},
+    NativeProfileSpec{"isolate:taxation", make_gameplay_flags(GF::taxation)},
+    NativeProfileSpec{"isolate:food_spoilage", make_gameplay_flags(GF::food_spoilage)},
+    NativeProfileSpec{"isolate:foraging", make_gameplay_flags(GF::foraging)},
+    NativeProfileSpec{"isolate:disease", make_gameplay_flags(GF::disease)},
+    NativeProfileSpec{"production_population", make_gameplay_flags(GF::production, GF::household_lifecycle)},
+    NativeProfileSpec{"population_health", make_gameplay_flags(GF::household_lifecycle, GF::disease)},
+    NativeProfileSpec{"population_health_trade",
+                      make_gameplay_flags(GF::household_lifecycle, GF::disease, GF::regional_trade,
+                                          GF::trade_epidemic_spread)},
+    NativeProfileSpec{"population_benefits", make_gameplay_flags(GF::household_lifecycle, GF::birth_benefits)},
+    NativeProfileSpec{"population_immigration",
+                      make_gameplay_flags(GF::household_lifecycle, GF::chain_immigration)},
+    NativeProfileSpec{"population_migration_immigration",
+                      make_gameplay_flags(GF::household_lifecycle, GF::chain_immigration, GF::migration)},
+    NativeProfileSpec{"population_wilderness_migration",
+                      make_gameplay_flags(GF::household_lifecycle, GF::migration, GF::wilderness,
+                                          GF::foraging, GF::household_food)},
+    NativeProfileSpec{"population_growth",
+                      make_gameplay_flags(GF::household_lifecycle, GF::chain_immigration, GF::birth_benefits,
+                                          GF::frontier_claims)},
+    NativeProfileSpec{"isolate:wilderness",
+                      make_gameplay_flags(GF::wilderness, GF::foraging, GF::household_food,
+                                          GF::household_lifecycle)},
+    NativeProfileSpec{"isolate:chain_immigration", make_gameplay_flags(GF::chain_immigration)},
+    NativeProfileSpec{"isolate:migration", make_gameplay_flags(GF::migration)},
+    NativeProfileSpec{"isolate:frontier_claims", make_gameplay_flags(GF::frontier_claims)},
+    NativeProfileSpec{"native_preview",
+                      make_gameplay_flags(GF::production, GF::household_lifecycle, GF::local_market,
+                                          GF::regional_trade, GF::forex)},
+};
+
+const NativeProfileSpec* find_native_profile(std::string_view name) {
+    for (const auto& spec : native_profiles)
+        if (spec.name == name) return &spec;
+    return nullptr;
+}
+} // namespace
+
 void World::validate() {
     require(source.integer(source.field(source.root, "schema_version")) == 1, "Unsupported world schema");
     require(source.integer(source.field(source.root, "gameplay_flags_version")) == gameplay_version,
             "Unsupported gameplay flags version");
     auto profile = source.string(source.field(source.root, "profile"));
-    require(profile == "core" || profile == "isolate:local_market" || profile == "market_trade"
-            || profile == "isolate:production" || profile == "isolate:household_lifecycle"
-            || profile == "isolate:taxation" || profile == "isolate:food_spoilage"
-            || profile == "isolate:foraging" || profile == "isolate:disease"
-            || profile == "production_population" || profile == "population_health"
-            || profile == "population_health_trade"
-            || profile == "population_benefits" || profile == "population_immigration"
-            || profile == "population_migration_immigration"
-            || profile == "population_wilderness_migration"
-            || profile == "population_growth"
-            || profile == "isolate:wilderness"
-            || profile == "isolate:chain_immigration"
-            || profile == "isolate:migration"
-            || profile == "isolate:frontier_claims"
-            || profile == "native_preview",
-            "Unsupported native gameplay profile");
+    const NativeProfileSpec* spec = find_native_profile(profile);
+    require(spec != nullptr, "Unsupported native gameplay profile");
     turn = source.integer(source.field(source.root, "turn"));
     Row flags = source.field(source.root, "flags");
     require(source.nodes[flags].count == gameplay_names.size() * 2, "Gameplay flag count mismatch");
     std::unordered_set<std::string_view> names;
     for (uint32_t i = 0; i < source.nodes[flags].count; i += 2)
         require(names.insert(source.string(source.child(flags, i))).second, "Duplicate gameplay flag");
-    for (auto name : gameplay_names) {
-        char tag = source.nodes[source.field(flags, name)].tag;
+    GameplayFlags actual;
+    for (size_t i = 0; i < gameplay_names.size(); ++i) {
+        char tag = source.nodes[source.field(flags, gameplay_names[i])].tag;
         require(tag == 't' || tag == 'f', "Invalid gameplay flag value");
-        bool active = tag == 't';
-        bool expected = profile == "isolate:local_market" && name == "local_market";
-        if (profile == "isolate:production") expected = name == "production";
-        if (profile == "isolate:household_lifecycle") expected = name == "household_lifecycle";
-        if (profile == "isolate:taxation") expected = name == "taxation";
-        if (profile == "isolate:food_spoilage") expected = name == "food_spoilage";
-        if (profile == "isolate:foraging") expected = name == "foraging";
-        if (profile == "isolate:disease") expected = name == "disease";
-        if (profile == "production_population")
-            expected = name == "production" || name == "household_lifecycle";
-        if (profile == "population_health")
-            expected = name == "household_lifecycle" || name == "disease";
-        if (profile == "population_health_trade")
-            expected = name == "household_lifecycle" || name == "disease"
-                || name == "regional_trade" || name == "trade_epidemic_spread";
-        if (profile == "population_benefits")
-            expected = name == "household_lifecycle" || name == "birth_benefits";
-        if (profile == "population_immigration")
-            expected = name == "household_lifecycle" || name == "chain_immigration";
-        if (profile == "population_migration_immigration")
-            expected = name == "household_lifecycle" || name == "chain_immigration" || name == "migration";
-        if (profile == "population_wilderness_migration")
-            expected = name == "household_lifecycle" || name == "migration" || name == "wilderness"
-                || name == "foraging" || name == "household_food";
-        if (profile == "population_growth")
-            expected = name == "household_lifecycle" || name == "chain_immigration"
-                || name == "birth_benefits" || name == "frontier_claims";
-        if (profile == "isolate:wilderness")
-            expected = name == "wilderness" || name == "foraging" || name == "household_food"
-                || name == "household_lifecycle";
-        if (profile == "isolate:chain_immigration") expected = name == "chain_immigration";
-        if (profile == "isolate:migration") expected = name == "migration";
-        if (profile == "isolate:frontier_claims") expected = name == "frontier_claims";
-        if (profile == "market_trade")
-            expected = name == "local_market" || name == "regional_trade" || name == "forex";
-        if (profile == "native_preview")
-            expected = name == "production" || name == "household_lifecycle" || name == "local_market"
-                || name == "regional_trade" || name == "forex";
-        if (migrated_birth_benefit_flag && name == "birth_benefits") expected = true;
-        require(active == expected,
-                "Gameplay flags do not match native profile");
+        if (tag == 't') actual.set(static_cast<GameplayFlag>(i));
     }
-    local_market_enabled = profile == "isolate:local_market" || profile == "market_trade" || profile == "native_preview";
-    regional_trade_enabled = profile == "market_trade" || profile == "native_preview"
-        || profile == "population_health_trade";
-    forex_enabled = profile == "market_trade" || profile == "native_preview";
-    production_enabled = profile == "isolate:production" || profile == "production_population" || profile == "native_preview";
-    household_lifecycle_enabled = source.nodes[source.field(flags, "household_lifecycle")].tag == 't';
-    disease_enabled = profile == "isolate:disease" || profile == "population_health"
-        || profile == "population_health_trade";
-    trade_epidemic_spread_enabled = profile == "population_health_trade";
-    birth_benefits_enabled = profile == "population_benefits" || profile == "population_growth";
-    chain_immigration_enabled = profile == "population_immigration"
-        || profile == "population_migration_immigration" || profile == "population_growth"
-        || profile == "isolate:chain_immigration";
-    migration_enabled = profile == "isolate:migration" || profile == "population_migration_immigration"
-        || profile == "population_wilderness_migration";
-    frontier_claims_enabled = profile == "isolate:frontier_claims" || profile == "population_growth";
-    household_food_enabled = profile == "isolate:wilderness" || profile == "population_wilderness_migration";
-    wilderness_enabled = profile == "isolate:wilderness" || profile == "population_wilderness_migration";
-    taxation_enabled = profile == "isolate:taxation";
-    food_spoilage_enabled = profile == "isolate:food_spoilage";
-    foraging_enabled = profile == "isolate:foraging" || profile == "isolate:wilderness"
-        || profile == "population_wilderness_migration";
+    GameplayFlags expected = spec->flags;
+    if (migrated_birth_benefit_flag) expected.set(GameplayFlag::birth_benefits);
+    require(actual == expected, "Gameplay flags do not match native profile");
+    gameplay_flags = spec->flags;
+    local_market_enabled = has_flag(GameplayFlag::local_market);
+    regional_trade_enabled = has_flag(GameplayFlag::regional_trade);
+    forex_enabled = has_flag(GameplayFlag::forex);
+    production_enabled = has_flag(GameplayFlag::production);
+    household_lifecycle_enabled = has_flag(GameplayFlag::household_lifecycle);
+    disease_enabled = has_flag(GameplayFlag::disease);
+    trade_epidemic_spread_enabled = has_flag(GameplayFlag::trade_epidemic_spread);
+    birth_benefits_enabled = has_flag(GameplayFlag::birth_benefits);
+    chain_immigration_enabled = has_flag(GameplayFlag::chain_immigration);
+    migration_enabled = has_flag(GameplayFlag::migration);
+    frontier_claims_enabled = has_flag(GameplayFlag::frontier_claims);
+    household_food_enabled = has_flag(GameplayFlag::household_food);
+    wilderness_enabled = has_flag(GameplayFlag::wilderness);
+    taxation_enabled = has_flag(GameplayFlag::taxation);
+    food_spoilage_enabled = has_flag(GameplayFlag::food_spoilage);
+    foraging_enabled = has_flag(GameplayFlag::foraging);
     Row graph = source.field(source.field(source.root, "state"), "graph");
     Row list = source.field(graph, "objects");
     require(source.nodes[list].tag == 'l', "Expected object table");
