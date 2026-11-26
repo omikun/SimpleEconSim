@@ -85,5 +85,14 @@ private:
     double buy_public_food(Row region, double price, const FarmMarketView& market_farms,
                            const std::vector<int64_t>& seller_asks, RecordWriter& evidence);
     void emit_flows(RecordWriter& evidence);
+    void step_opening(uint64_t turn, std::unique_ptr<FarmMarketView>& market_farms);
+    void pay_deposit_interest(Row region, uint64_t turn, RecordWriter& evidence);
+    void step_wilderness_region(Row region, uint64_t turn, bool rng_audit, RecordWriter& evidence);
+    void step_settled_region(Row region, bool provincial, uint64_t turn, bool rng_audit,
+                             FarmMarketView* market_farms, RecordWriter& evidence);
+    void pay_parental_leave(Row region, uint64_t turn, RecordWriter& evidence);
+    size_t step_region_demographics(Row region, uint64_t turn, bool rng_audit, RecordWriter& evidence);
+    void step_world_trade_and_fx(uint64_t turn, RecordWriter& evidence);
+    void step_world_closeout(uint64_t turn, RecordWriter& evidence);
 };
 }

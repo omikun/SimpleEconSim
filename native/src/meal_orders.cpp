@@ -1,4 +1,5 @@
 #include "meal_orders.hpp"
+#include "graph_helpers.hpp"
 #include "local_goods_market.hpp"
 #include "market_food.hpp"
 #include "market_quotes.hpp"
@@ -11,16 +12,13 @@
 namespace coc {
 namespace {
 std::string_view good_name(const World& world, Row value) {
-    return value == missing || world.source.is_null(value) ? std::string_view{} :
-           world.source.string(world.source.field(value, "name"));
+    return graph_enum_name(world, value);
 }
 double number(const World& world, Row object, std::string_view name, double fallback = 0) {
-    Row value = world.attribute(object, name);
-    return value == missing || world.source.is_null(value) ? fallback : world.source.numeric(value);
+    return graph_attr_number(world, object, name, fallback);
 }
 double recipe_number(const World& world, Row recipe, std::string_view key, double fallback = 0) {
-    Row value = world.dictionary_find(recipe, key);
-    return value == missing || world.source.is_null(value) ? fallback : world.source.numeric(value);
+    return graph_dict_number(world, recipe, key, fallback);
 }
 }
 MealOrders generate_meal_orders(World& world, const ActorOrder& order,

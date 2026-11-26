@@ -1,14 +1,12 @@
 #include "farm_rules.hpp"
+#include "graph_helpers.hpp"
 #include <algorithm>
 #include <cmath>
 
 namespace coc {
 namespace {
 std::string_view enum_name(const World& world, Row value) {
-    if (value == missing || world.source.is_null(value)) return {};
-    if (world.source.nodes[value].tag == 's') return world.source.string(value);
-    Row name = world.attribute(world.resolve(value), "name");
-    return name == missing ? std::string_view{} : world.source.string(name);
+    return graph_enum_name(world, value);
 }
 
 double food_bonus(const World& world, Row building) {
