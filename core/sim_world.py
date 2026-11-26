@@ -404,29 +404,47 @@ def main():
 
 
 def apply_food_supply_levers(tiles, *, price_elastic_reserve=False,
-                             stagger_harvests=False, crop_yield_per_area=None):
+                             stagger_harvests=False, crop_yield_per_area=None,
+                             layout=None):
     """Apply optional, independently gated food-supply realism levers to tiles.
 
     Each lever writes standard tile attributes consumed identically by both
     the Python simulation and the native C++ engine:
       - price_elastic_reserve: sets `tile.price_elastic_food_reserve = True`
-      - stagger_harvests: offsets `tile.seasonal_phase_offset` across latitude
-        bands (5, 7, 9) so harvests are staggered across the 10-turn cycle
+      - stagger_harvests: offsets `tile.seasonal_phase_offset` across 3
+        latitude bands (5, 7, 9) using Voronoi Y coordinates (from `layout` or
+        `tile.voronoi_y`) or hex row index (`r{row}c{col}`)
       - crop_yield_per_area: overrides `tile.crop_yield_per_area` (default 120)
     """
     bands = (5, 7, 9)
+    y_coords = {}
+    if stagger_harvests:
+        for tile in tiles:
+            name = getattr(tile, 'name', '')
+            if layout and name in layout:
+                y_coords[name] = float(layout[name][1])
+            elif hasattr(tile, 'voronoi_y'):
+                y_coords[name] = float(tile.voronoi_y)
+    y_min = min(y_coords.values()) if y_coords else 0.0
+    y_span = (max(y_coords.values()) - y_min) if y_coords else 0.0
+
     for idx, tile in enumerate(tiles):
         if price_elastic_reserve:
             tile.price_elastic_food_reserve = True
         if stagger_harvests:
             name = getattr(tile, 'name', '')
-            row = idx
-            if name.startswith('r') and 'c' in name:
-                try:
-                    row = int(name[1:name.index('c')])
-                except ValueError:
-                    row = idx
-            tile.seasonal_phase_offset = bands[row % len(bands)]
+            if name in y_coords and y_span > 0:
+                norm = (y_coords[name] - y_min) / y_span
+                band = min(len(bands) - 1, int(norm * len(bands)))
+                tile.seasonal_phase_offset = bands[band]
+            else:
+                row = idx
+                if name.startswith('r') and 'c' in name:
+                    try:
+                        row = int(name[1:name.index('c')])
+                    except ValueError:
+                        row = idx
+                tile.seasonal_phase_offset = bands[row % len(bands)]
         if crop_yield_per_area is not None:
             tile.crop_yield_per_area = float(crop_yield_per_area)
 

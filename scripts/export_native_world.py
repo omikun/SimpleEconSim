@@ -7,6 +7,7 @@ from pathlib import Path
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--seed', type=int, default=4243)
+    parser.add_argument('--topology', choices=('voronoi', 'hex'), default='voronoi')
     parser.add_argument('--profile', choices=('core', 'isolate:local_market', 'market_trade',
                                               'isolate:production', 'isolate:household_lifecycle',
                                               'isolate:taxation', 'isolate:food_spoilage',
@@ -15,7 +16,8 @@ def main():
                                               'isolate:chain_immigration',
                                               'population_benefits', 'population_immigration',
                                               'population_migration_immigration',
-                                              'isolate:wilderness', 'isolate:migration'), default='core')
+                                              'isolate:wilderness', 'isolate:migration',
+                                              'native_preview', 'native_all'), default='core')
     parser.add_argument('--output', type=Path, required=True)
     args = parser.parse_args()
     from sim_server.sim_server import SimServer
@@ -24,7 +26,7 @@ def main():
     from native_snapshot import execution_state, write_snapshot
     from goods import Goods
     server = SimServer(seed=args.seed, terrain_seed=args.seed, nation_seed=args.seed,
-                       topology='hex', gameplay_profile=args.profile,
+                       topology=args.topology, gameplay_profile=args.profile,
                        gameplay_flags=resolve_gameplay_flags(profile=args.profile),
                        trace_enabled=False)
     extra = {
@@ -33,7 +35,7 @@ def main():
         'nation_history': server._nation_history}
     if args.profile in ('isolate:household_lifecycle', 'population_health', 'population_health_trade', 'isolate:chain_immigration', 'population_benefits',
                         'population_immigration', 'population_migration_immigration',
-                        'isolate:wilderness'):
+                        'isolate:wilderness', 'native_preview', 'native_all'):
         from agent import Agent, _agentid_counter
         counter = _agentid_counter[0]
         template = Agent(0)
