@@ -510,7 +510,7 @@ std::vector<FrontierClaimEvent> FrontierClaims::apply(World& world, BankSettleme
             const Row actor = world.regions.actor_roster[i];
             if (world.actors.alive[actor] && world.actors.homesteader[actor]
                     && world.actors.origin_nation_rows[actor] == target_nation)
-                force += world.actors.military_xp[actor] * 2.5;
+                force += std::max(0.2, world.actors.military_xp[actor]) * 2.5;
         }
         double defense = native_population * .75;
         for (uint32_t i = world.regions.neighbor_offsets[region];

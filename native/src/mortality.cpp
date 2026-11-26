@@ -213,7 +213,7 @@ void settle_wallet_estate(World& world, Row region, Row deceased_row,
                         wallets = world.new_dictionary();
                         world.set_attribute(heir, "wallets", wallets);
                     }
-                    Row prior = world.dictionary(wallets, name);
+                    Row prior = world.dictionary_find(wallets, name);
                     const double old = prior == missing || world.source.is_null(prior)
                         ? 0 : world.source.numeric(prior);
                     world.dictionary_put(wallets, name, world.source.add_number(old + amount));
@@ -230,7 +230,7 @@ void settle_wallet_estate(World& world, Row region, Row deceased_row,
                     wallets = world.new_dictionary();
                     world.set_attribute(government_agent, "wallets", wallets);
                 }
-                Row prior = world.dictionary(wallets, name);
+                Row prior = world.dictionary_find(wallets, name);
                 const double old = prior == missing || world.source.is_null(prior)
                     ? 0 : world.source.numeric(prior);
                 world.dictionary_put(wallets, name, world.source.add_number(old + balance));

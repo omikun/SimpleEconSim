@@ -131,7 +131,7 @@ def check_and_apply_claims(t, tiles, nations):
                     garrison_strength += 0.3 * sum(u.strength for u in getattr(neighbor, 'military_units', [])
                                                   if getattr(u, 'nation_name', '') == target_nation.name)
 
-            homesteader_force = sum(getattr(a, 'military_xp', 0.2) * 2.5 for a in homesteaders
+            homesteader_force = sum(max(0.2, getattr(a, 'military_xp', 0.2)) * 2.5 for a in homesteaders
                                     if getattr(a, 'origin_nation', '') == target_nation.name)
             settler_force = garrison_strength + homesteader_force
             native_defense = wilderness_pop * 0.75

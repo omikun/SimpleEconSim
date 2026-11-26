@@ -11,7 +11,7 @@ from read_observations import read_only
 
 
 MIGRATION_COOLDOWN = 20
-MIGRATION_MAX_PER_TILE = 3
+MIGRATION_MAX_PER_TILE = 6
 
 
 def _pick_destination(source, agent):
@@ -172,8 +172,10 @@ def run_migrations(t, regions, rng=None):
                              if pid in people and human(people[pid])),
                             key=lambda a: positions[a.id])
             meal_need = sum(basic_food_units(a) for a in family)
-            # Use the actual closing gap and inability to buy the next meal.
-            missing = max(0, meal_need - sum(food(a) for a in family))
+            # Use the actual closing gap and inability to buy the next meal,
+            # plus proactive crowding pressure when local food prices rise.
+            family_food = sum(food(a) for a in family)
+            missing = max(0, meal_need - family_food)
             bank = getattr(source, 'bank', None)
             funds = person.cash + (bank.deposits.get(person, 0) if bank and not getattr(bank, 'is_frozen', False) else 0)
             price = max(.01, source.recipes[Goods.food]['price'])
@@ -184,7 +186,12 @@ def run_migrations(t, regions, rng=None):
             family_ids = {a.id for a in family}
             offered = sum(value for ident, value in offers if ident not in family_ids)
             purchased = min(offered, max(0, funds) / price)
-            if not missing or purchased + local_food >= missing:
+            subsistence_failed = bool(missing and purchased + local_food < missing)
+            crowded_push = (not getattr(source, 'wilderness', False)
+                            and price >= 1.35
+                            and family_food < meal_need * 2.0
+                            and funds < meal_need * price * 4.0)
+            if not subsistence_failed and not crowded_push:
                 continue
             if t - person.last_migration_turn < MIGRATION_COOLDOWN and person.last_migration_turn > 0:
                 continue
@@ -194,17 +201,21 @@ def run_migrations(t, regions, rng=None):
             old = profession(person)
             budget = state.get('budgets', {}).get(old.name if old else '', {})
             departure_possible = old is None or budget.get('used', 0) < budget.get('quota', 0)
-            if purchased > 0 and departure_possible and any(
+            if subsistence_failed and purchased > 0 and departure_possible and any(
                    f.is_corporation and not getattr(f, 'business_closed', False)
                    and evaluate_offer(person, f, source, t, career_phase=True).accepted
                    and f.wage / price + local_food >= missing
                    for f in source.agents):
                 continue
             from terrain_edges import get_edge_manager
+            from world_config import gameplay_flags_for
+            allow_wilderness = gameplay_flags_for(source).wilderness
             edges = get_edge_manager()
             choices = []
             for dest in sorted(source.neighbors.values(), key=lambda r: r.name):
                 if dest is source or getattr(dest, 'is_ocean', False) or commons_access(dest) <= 0:
+                    continue
+                if getattr(dest, 'wilderness', False) and not allow_wilderness:
                     continue
                 if edges is not None and edges.get_friction(source.name, dest.name) == float('inf'):
                     continue
@@ -225,7 +236,9 @@ def run_migrations(t, regions, rng=None):
             _, _, destination = max(choices, key=lambda item: (item[0], item[1]))
             move = {'departure_turn': t, 'arrival_turn': t + 1, 'destination': destination.name,
                     'member_ids': list(row['members']), 'meal_need': meal_need,
-                    'reason': 'commons_closed' if commons_access(source) <= 0 else 'local_subsistence_failed'}
+                    'reason': ('commons_closed' if commons_access(source) <= 0
+                               else 'local_subsistence_failed' if subsistence_failed
+                               else 'crowding_pressure')}
             source.subsistence_journeys = [*getattr(source, 'subsistence_journeys', []), move]
             for member in family:
                 member.subsistence_journey = dict(move)

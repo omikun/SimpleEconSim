@@ -454,7 +454,7 @@ def expected_harvest(region, farm, turn):
         factor = growth / max(1, count)
         potential = (crop['potential'] if crop['potential'] is not None else
                      area * getattr(region, 'crop_yield_per_area', YIELD_PER_AREA) * factor
-                     * min(1, sow / max(.001, area)) * (.4 + .6 * min(1, tend / max(.001, area * 2))))
+                     * min(1, sow / max(.001, area)) * (.65 + .35 * min(1, tend / max(.001, area * 2))))
         return max(0, potential * min(1, harvest_work / max(.001, area * 1.5)) - crop['harvested'])
     if not can_operate(region, farm, operator):
         return 0.0
@@ -466,7 +466,7 @@ def expected_harvest(region, farm, turn):
     return (area * getattr(region, 'crop_yield_per_area', YIELD_PER_AREA)
             * yield_factor(region, operator, turn, farm=farm) * seasonal
             * min(1, capacity * 2 * work_productivity(region, operator, 'sow') / max(.001, area))
-            * (.4 + .6 * min(1, capacity * 4 * work_productivity(region, operator, 'tend') / max(.001, area * 2)))
+            * (.65 + .35 * min(1, capacity * 4 * work_productivity(region, operator, 'tend') / max(.001, area * 2)))
             * min(1, capacity * 2 * work_productivity(region, operator, 'harvest') / max(.001, area * 1.5)))
 
 
@@ -525,7 +525,7 @@ def produce(region, turn, totals, receipts):
                 factor = crop['growth_sum'] / max(1, crop['growth_count'])
                 establishment = min(1, crop['sow_work'] / max(.001, area))
                 tending = min(1, crop['tend_work'] / max(.001, area * 2))
-                crop['potential'] = area * getattr(region, 'crop_yield_per_area', YIELD_PER_AREA) * factor * establishment * (.4 + .6 * tending)
+                crop['potential'] = area * getattr(region, 'crop_yield_per_area', YIELD_PER_AREA) * factor * establishment * (.65 + .35 * tending)
             fraction = min(1, crop['harvest_work'] / max(.001, area * 1.5))
             units = max(0, crop['potential'] * fraction - crop['harvested'])
             if units > 0:

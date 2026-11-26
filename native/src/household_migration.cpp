@@ -117,12 +117,19 @@ bool move_person(World& world, BankSettlement& banks, ActorOrder& order, Househo
         if (world.actors.cash[actor] > 0 && origin_currency != missing)
             walletize(world, actor, world.actors.wallet_currencies[origin_currency]);
         world.set_attribute(person, "is_homesteader", world.source.add_boolean(true));
+        world.actors.homesteader[actor] = 1;
+        if (world.actors.origin_nation_rows[actor] == missing && world.regions.nation_rows[source] != missing) {
+            const Row nation_row = world.regions.nation_rows[source];
+            world.actors.origin_nation_rows[actor] = nation_row;
+            world.set_attribute(person, "origin_nation", world.source.add_text(world.nations.names[nation_row]));
+        }
         world.set_attribute(person, "homestead_since", world.source.add_integer(int64_t(turn)));
         world.set_attribute(person, "last_forage_turn", world.source.add_integer(int64_t(turn)));
         world.set_attribute(person, "home_currency", world.source.add_null());
         world.set_attribute(person, "_bank_ref", world.source.add_null());
     } else {
         world.set_attribute(person, "is_homesteader", world.source.add_boolean(false));
+        world.actors.homesteader[actor] = 0;
         world.set_attribute(person, "homestead_since", world.source.add_null());
         if (world.actors.cash[actor] > 0 && origin_currency != missing)
             walletize(world, actor, world.actors.wallet_currencies[origin_currency]);
@@ -392,7 +399,7 @@ void HouseholdMigration::plan(uint64_t turn, const Nutrition& nutrition, const F
                               const WorkAllocation& work, const MarketSales& sales,
                               RecordWriter& evidence) {
     if (!world.migration_enabled) return;
-    constexpr size_t max_moves_per_region = 3;
+    constexpr size_t max_moves_per_region = 6;
     constexpr uint64_t cooldown = 20;
     std::unordered_map<std::string, double> reserved;
     for (Row source = 0; source < world.regions.objects.size(); ++source) {
@@ -452,7 +459,6 @@ void HouseholdMigration::plan(uint64_t turn, const Nutrition& nutrition, const F
                 family_set.insert(member);
             }
             const double missing_food = std::max(0.0, meal_need - available);
-            if (missing_food <= 0) continue;
 
             const Row bank = world.regions.banks[source];
             const double funds = std::max(0.0, world.actors.cash[person])
@@ -468,8 +474,13 @@ void HouseholdMigration::plan(uint64_t turn, const Nutrition& nutrition, const F
                 if (!family_set.count(seller)) offered_quantity += offered[seller];
             }
             const double purchased = std::min(offered_quantity, funds / price);
-            if (purchased + local_food >= missing_food) continue;
-            if (purchased > 0 && funded_food_job_offer(world, banks, market_results,
+            const bool subsistence_failed = missing_food > 0 && purchased + local_food < missing_food;
+            const bool crowded_push = !world.regions.wilderness[source]
+                && price >= 1.35
+                && available < meal_need * 2.0
+                && funds < meal_need * price * 4.0;
+            if (!subsistence_failed && !crowded_push) continue;
+            if (subsistence_failed && purchased > 0 && funded_food_job_offer(world, banks, market_results,
                     source, person, missing_food, local_food, price, work, sales, turn)) continue;
 
             const Row last_migration = world.attribute(person_object, "last_migration_turn");
@@ -488,6 +499,7 @@ void HouseholdMigration::plan(uint64_t turn, const Nutrition& nutrition, const F
                 const Row entry = world.source.child(neighbor_items, index);
                 const Row destination = world.region_row(world.resolve(world.source.child(entry, 1)));
                 if (destination == missing || destination == source
+                        || (world.regions.wilderness[destination] && !world.wilderness_enabled)
                         || world.flag(world.regions.objects[destination], "is_ocean")
                         || optional_number(world, world.regions.objects[destination], "elevation") < 0
                         || foraging.commons_access(world, destination) <= 0) continue;
@@ -536,7 +548,8 @@ void HouseholdMigration::plan(uint64_t turn, const Nutrition& nutrition, const F
             world.dictionary_put(move, "member_ids", world.new_list(member_ids));
             world.dictionary_put(move, "meal_need", world.source.add_number(meal_need));
             world.dictionary_put(move, "reason", world.source.add_text(
-                foraging.commons_access(world, source) <= 0 ? "commons_closed" : "local_subsistence_failed"));
+                foraging.commons_access(world, source) <= 0 ? "commons_closed"
+                : subsistence_failed ? "local_subsistence_failed" : "crowding_pressure"));
             Row journeys = world.attribute(tile, "subsistence_journeys");
             if (journeys == missing || world.source.is_null(journeys)) journeys = world.new_list({});
             world.source.append_child(list_items(world, journeys), move);
