@@ -73,6 +73,8 @@ private:
     std::unordered_map<Row, std::vector<size_t>> loans_by_borrower;
     std::vector<Row> dirty_borrowers;
     std::unordered_set<Row> dirty_borrower_set;
+    std::unordered_map<Row, uint64_t> last_unprofitable_borrow_turn;
+    std::vector<Row> dirty_borrow_turn_order;
     Deposit& account(World& world, Row bank, Row object);
     double move_deposit(World& world, Row bank, Row object, double requested, bool withdrawal, BankPosting posting);
     void record_account_event(World& world, BankPosting posting, uint64_t actor, std::string_view kind,

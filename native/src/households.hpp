@@ -41,6 +41,7 @@ private:
     std::vector<uint8_t> human;
     std::vector<Row> group_by_person, leader_to_group;
     std::vector<uint64_t> created_by_leader;
+    std::vector<uint64_t> last_household_id;
     std::vector<uint8_t> needs_initialization;
     bool child(const World& world, Row person, uint64_t turn) const;
 };
