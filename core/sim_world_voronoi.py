@@ -352,6 +352,22 @@ def build_world_voronoi(
                 n.add_tile(claimed)
             n.provinces.append(prov)
 
+        # Give every nation 1-2 fertile breadbasket tiles (lowest elevation /
+        # river corridors first) and set remaining tiles to lower fertility so
+        # breadbasket <-> craft-town trade is structurally incentivized.
+        if n.tiles:
+            ranked_tiles = sorted(
+                n.tiles,
+                key=lambda tile: (
+                    0 if getattr(tile, "is_river_corridor", False) else 1,
+                    float(getattr(tile, "elevation", 0.5)),
+                    tile.name,
+                ),
+            )
+            n_fertile = 2 if len(ranked_tiles) >= 4 else 1
+            for idx_f, ftile in enumerate(ranked_tiles):
+                ftile.soil_fertility = 1.25 if idx_f < n_fertile else 0.55
+
         if nname == "Egypt" and egypt_geography is not None:
             n.tiles.sort(key=lambda tile: (getattr(tile, "scenario_location", "") != "Cairo",
                                            tile.name))

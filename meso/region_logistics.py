@@ -236,11 +236,13 @@ def repoint_traders(region):
                 # gives firms' missing materials a visible supply response.
                 demand_bonus = min(local_price * 0.20,
                                    local_price * 0.05 * requested)
-                score = (unit_margin - required_margin + demand_bonus) / local_price
+                net_edge = unit_margin - required_margin + demand_bonus
+                score = net_edge / local_price
                 best_score_before = best_score
                 selected_as_best = score > best_score
                 if score > 0:
-                    profitable_candidates.append((score, len(profitable_candidates), other, good))
+                    base_maxinv = float(region.recipes[good].get('maxinv', 10.0))
+                    profitable_candidates.append((score, len(profitable_candidates), other, good, local_price, net_edge, base_maxinv))
                 if score > best_score:
                     best_score = score
                     best = (other, good)
@@ -278,8 +280,33 @@ def repoint_traders(region):
         selected = best is not None and best_score > 0
         if selected:
             profitable_candidates.sort(key=lambda item: (-item[0], item[1]))
-            top_k = [item for item in profitable_candidates if item[0] >= best_score * 0.5][:3]
-            chosen = top_k[alive_trader_idx % len(top_k)]
+            # Build top_k (up to 4): best route per distinct good first, then fill by ROI
+            top_k = []
+            seen_goods = set()
+            for item in profitable_candidates:
+                if item[3] not in seen_goods and len(top_k) < 4:
+                    top_k.append(item)
+                    seen_goods.add(item[3])
+            for item in profitable_candidates:
+                if len(top_k) >= 4:
+                    break
+                if item not in top_k:
+                    top_k.append(item)
+            col = float(getattr(region, 'cost_of_living', 11.25))
+            tcash = max(0.0, float(getattr(trader, 'cash', 0.0)))
+            spendable = max(0.0, tcash - col * 2.0)
+            cap_mult = max(1, min(5, 1 + int(tcash // max(1.0, col * 10.0))))
+            affordable = [item for item in top_k if spendable >= item[4]]
+            pool = affordable if affordable else top_k
+            scored_pool = []
+            for item in pool:
+                units = min(item[6] * cap_mult, max(1.0, spendable // max(0.01, item[4])))
+                trip_profit = units * item[5]
+                scored_pool.append((trip_profit, item[1], item))
+            scored_pool.sort(key=lambda x: (-x[0], x[1]))
+            best_tp = scored_pool[0][0]
+            near_best = [x[2] for x in scored_pool if x[0] >= best_tp * 0.60]
+            chosen = near_best[alive_trader_idx % len(near_best)]
             best = (chosen[2], chosen[3])
             trader.destination_region, trader.trade_good = best
         alive_trader_idx += 1

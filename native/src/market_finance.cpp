@@ -113,10 +113,34 @@ void prepare_market_finance(World& world, BankSettlement& banks, const ActorOrde
                     if (world.flag(gov, "import_tariff_enabled"))
                         fee *= 1 - attr(world, gov, "import_tariff_rate") * (1 - attr(world, gov, "import_drawback_rate"));
                 }
-                for (auto good : {"food", "wood", "furniture"}) {
+                double fx_rate = 1.0;
+                Row desks = world.attribute(world.regions.objects[region], "forex_desks");
+                if (desks != missing && !world.source.is_null(desks)) {
+                    Row desk = world.dictionary_find(desks, world.region_name(destination));
+                    if (desk != missing && !world.source.is_null(desk)) {
+                        desk = world.resolve(desk);
+                        fx_rate = attr(world, desk, "mid", 1.0) * (1.0 - attr(world, desk, "spread", .02) / 2.0);
+                    }
+                }
+                double cur_liquid = world.actors.cash[actor] + banks.deposit_balance(bank, object);
+                int cap_mult = std::clamp(1 + int(std::floor(std::max(0.0, cur_liquid) / std::max(1.0, cost_of_living * 10.0))), 1, 5);
+                std::vector<std::string_view> check_goods;
+                if (world.actors.trade_good_present[actor]) {
+                    auto tg_name = world.commodity_name(world.actors.trade_good_ids[actor]);
+                    if (tg_name == "food" || tg_name == "wood" || tg_name == "furniture")
+                        check_goods.push_back(tg_name);
+                }
+                for (auto g : {"food", "wood", "furniture"}) {
+                    if (std::find(check_goods.begin(), check_goods.end(), g) == check_goods.end())
+                        check_goods.push_back(g);
+                }
+                for (auto good : check_goods) {
                     double local = price(world, region, good);
-                    if (local > 0 && price(world, destination, good) * fee > local * 1.01) {
-                        double target = local * 15 + reserve;
+                    if (local > 0 && price(world, destination, good) * fx_rate * fee > local * 1.05) {
+                        Row rec = world.region_recipe(region, world.commodity_id(good));
+                        Row mi = rec == missing ? missing : world.dictionary_find(rec, "maxinv");
+                        double base_maxinv = (mi == missing || world.source.is_null(mi)) ? 10.0 : world.source.numeric(mi);
+                        double target = local * (base_maxinv * cap_mult) + reserve;
                         double available = world.actors.cash[actor] + banks.deposit_balance(bank, object);
                         if (available < target) borrow(actor, target - available);
                         break;
