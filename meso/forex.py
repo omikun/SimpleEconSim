@@ -386,6 +386,7 @@ class ForexDesk:
     # ------------------------------------------------------------------
 
     def update(self, t, bank=None, fx_regime='managed', ppp_target=None,
+               partner_reserves=None, partner_target_reserves=None,
                trace_region=None):
         """Adjust mid from reserve pressure and record history.
 
@@ -418,18 +419,22 @@ class ForexDesk:
         if fx_regime == 'fixed':
             self.mid = 1.0
         else:
-            # Drain (ratio < 1) -> foreign scarce -> mid up (home weakens),
-            # discouraging imports and encouraging exports / repatriation.
-            # Log-space BOUNDED step: can't overshoot the band in one turn.
-            pressure = self.adj_speed * (1.0 / max(0.05, ratio) - 1.0)
+            # Net bilateral reserve pressure: prevents both sides of a border
+            # with low reserves from simultaneously drifting to the upper band.
+            if partner_reserves is not None and partner_target_reserves is not None:
+                p_ratio = (partner_reserves / partner_target_reserves
+                           if partner_target_reserves > 0 else 1.0)
+                pressure = self.adj_speed * (p_ratio - ratio) / max(0.25, ratio + p_ratio)
+            else:
+                pressure = self.adj_speed * (1.0 / max(0.05, ratio) - 1.0)
             pressure = max(-0.02, min(0.02, pressure))
             new_mid = self.mid * math.exp(pressure)
-            # PPP anchor: slow pull toward partner/home basket-cost ratio.
+            # PPP anchor: pull toward home/partner basket-cost ratio (~8-turn half-life).
             if ppp_target is not None and ppp_target > 0:
                 self.ppp_target = ppp_target
             if self.ppp_target > 0:
                 ppp_gap = math.log(self.ppp_target / max(0.01, self.mid))
-                new_mid *= math.exp(0.005 * ppp_gap)
+                new_mid *= math.exp(0.08 * ppp_gap)
             pre_band = new_mid
             self.mid = max(self.band[0], min(self.band[1], new_mid))
 

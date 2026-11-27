@@ -292,8 +292,13 @@ def step_turn(t: int, tiles: list, nations: list = None,
         desk = r.forex_desks.get(other.name)
         if desk is not None:
             if flags.forex:
-                ppp = max(0.1, other.cost_of_living) / max(0.1, r.cost_of_living)
+                ppp = max(0.1, r.cost_of_living) / max(0.1, other.cost_of_living)
+                partner_desk = getattr(other, 'forex_desks', {}).get(r.name)
+                partner_res = (other.bank.foreign_reserves.get(partner_desk.other, 0.0)
+                               if partner_desk is not None and getattr(other, 'bank', None) is not None else None)
+                partner_target = partner_desk.target_reserves if partner_desk is not None else None
                 desk.update(t, bank=r.bank, fx_regime='managed', ppp_target=ppp,
+                            partner_reserves=partner_res, partner_target_reserves=partner_target,
                             trace_region=r)
                 if getattr(r, 'destination_region', None) is other:
                     desk.save_rate(r)

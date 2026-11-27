@@ -124,7 +124,7 @@ void clear_transport(World& world, MarketResults& results, const ActorOrder& ord
             }
             double needed = cargo > 0 ? std::max(1.0, std::ceil(cargo / capacity)) : 0;
             double remaining = world.actor_remaining_cash(actor, world.actors.cash[actor]);
-            double spendable = std::max(0.0, remaining - number(world, tile, "cost_of_living") * 5);
+            double spendable = std::max(0.0, remaining - number(world, tile, "cost_of_living") * 2);
             int64_t bid = int64_t(std::max(0.0, std::min({needed, max_inventory,
                 std::floor(spendable / std::max(.001, price))})));
             if (bid > 0) {
@@ -286,7 +286,7 @@ std::vector<LocalGoodsOrders> prepare_local_goods(World& world, BankSettlement& 
                                  world.actors.inventory_foreign[stock_cell];
                 if (!transit_stock.empty()) holding += transit_stock[stock_cell];
                 double space = std::max(0.0, max_inventory - holding);
-                double spendable = std::max(0.0, cash_left - number(world, tile, "cost_of_living") * 5);
+                double spendable = std::max(0.0, cash_left - number(world, tile, "cost_of_living") * 2);
                 double margin = number(world, tile, "IMPORT_MARGIN_MIN", .05);
                 if (space > 0 && spendable >= reference &&
                     (destination == missing || foreign_net > (reference + freight) * (1 + margin))) {

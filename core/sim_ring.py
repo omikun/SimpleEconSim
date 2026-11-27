@@ -39,7 +39,7 @@ def update_exchange_rate_pair(region, partner):
         return
     home_col = max(0.1, region.cost_of_living)
     partner_col = max(0.1, partner.cost_of_living)
-    ppp = partner_col / home_col
+    ppp = home_col / partner_col
     desk.update(0, bank=region.bank,
                 fx_regime=getattr(region.gov, 'fx_regime', 'managed'),
                 ppp_target=ppp)
