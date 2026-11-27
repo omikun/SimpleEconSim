@@ -181,6 +181,19 @@ bool permit_voluntary_departure(World& world, Row actor, Row region, uint64_t tu
     return true;
 }
 
+bool region_has_good_inventory(const World& world, Row region, uint32_t good_id) {
+    const Row reg = world.region_row(region);
+    if (reg == missing) return true;
+    for (Row pos = world.regions.actor_offsets[reg]; pos < world.regions.actor_offsets[reg + 1]; ++pos) {
+        Row peer = world.regions.actor_roster[pos];
+        if (!world.actors.alive[peer] || world.has_actor_role(peer, TraderRole)) continue;
+        Row begin = world.actors.inventory_offsets[peer];
+        Row size = world.actors.inventory_offsets[peer + 1] - begin;
+        if (good_id < size && world.actors.inventory[begin + good_id] > 0.0) return true;
+    }
+    return false;
+}
+
 void make_trader(World& world, Row region, Row actor) {
     Row best_good = missing;
     double best_gap = -1;
@@ -189,10 +202,20 @@ void make_trader(World& world, Row region, Row actor) {
     if (goods != missing && destination != missing && !world.source.is_null(destination)) {
         destination = world.resolve(destination);
         Row items = world.source.field(world.resolve(goods), "items");
+        bool any_avail = false;
         for (uint32_t i = 0; i < world.source.nodes[items].count; ++i) {
             Row good = world.source.child(items, i);
             const auto name = enum_name(world, good);
             if (name == "none" || name == "gov" || name == "transport") continue;
+            const uint32_t gid = world.commodity_id(name);
+            if (gid != missing && region_has_good_inventory(world, region, gid)) { any_avail = true; break; }
+        }
+        for (uint32_t i = 0; i < world.source.nodes[items].count; ++i) {
+            Row good = world.source.child(items, i);
+            const auto name = enum_name(world, good);
+            if (name == "none" || name == "gov" || name == "transport") continue;
+            const uint32_t gid = world.commodity_id(name);
+            if (any_avail && (gid == missing || !region_has_good_inventory(world, region, gid))) continue;
             double gap = recipe_price(world, destination, name) - recipe_price(world, region, name);
             if (gap > best_gap) { best_gap = gap; best_good = good; }
         }
