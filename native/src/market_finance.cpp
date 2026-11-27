@@ -95,13 +95,13 @@ void prepare_market_finance(World& world, BankSettlement& banks, const ActorOrde
         double multiplier = consumption.multiplier(actor), cash = world.actors.cash[actor];
         double deposits = banks.deposit_balance(bank, object);
         double fraction = trader ? .10 : std::clamp(.70 / std::max(1.0, multiplier), .30, .70);
-        double floor = trader ? std::trunc(cost_of_living * 5) + std::trunc(goods * 15)
+        double floor = trader ? std::trunc(cost_of_living * 2) + std::trunc(goods * 15)
                               : std::trunc(goods * (100 / std::max(1.0, multiplier)));
         double excess = std::max(0.0, std::max(0.0, cash + deposits - floor) * fraction - deposits);
         if (cash > floor && excess > 0)
             banks.deposit(world, bank, object, std::min(cash - floor, excess), {region, turn, "excess_cash_sweep"});
         if (trader) {
-            double reserve = cost_of_living * 5;
+            double reserve = cost_of_living * 2;
             double liquid = world.actors.cash[actor] + banks.deposit_balance(bank, object);
             if (liquid < reserve) borrow(actor, reserve - liquid);
             const Row destination = world.actors.destination_regions[actor];
@@ -113,7 +113,7 @@ void prepare_market_finance(World& world, BankSettlement& banks, const ActorOrde
                     if (world.flag(gov, "import_tariff_enabled"))
                         fee *= 1 - attr(world, gov, "import_tariff_rate") * (1 - attr(world, gov, "import_drawback_rate"));
                 }
-                for (auto good : {"wood", "furniture"}) {
+                for (auto good : {"food", "wood", "furniture"}) {
                     double local = price(world, region, good);
                     if (local > 0 && price(world, destination, good) * fee > local * 1.01) {
                         double target = local * 15 + reserve;

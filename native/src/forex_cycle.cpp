@@ -165,12 +165,29 @@ void ForexCycle::update_quotes(const std::vector<double>& living_costs) {
                               world.source.numeric(reserve_row);
             double ratio = target_reserves > 0 ? reserves / target_reserves : 1;
             double next_mid = mid;
-            double ppp = std::max(.1, living_costs[partner_index]) / std::max(.1, living_costs[region_index]);
+            double ppp = std::max(.1, living_costs[region_index]) / std::max(.1, living_costs[partner_index]);
             write_number(desk, "ppp_target", ppp);
             double speed = number(desk, "adj_speed", .05);
-            double pressure = std::clamp(speed * (1 / std::max(.05, ratio) - 1), -.02, .02);
+            double pressure = 0;
+            Row partner_desks = get(partner, "forex_desks");
+            Row partner_desk = partner_desks == missing || world.source.is_null(partner_desks)
+                ? missing : world.dictionary_find(partner_desks, world.region_name(region_index));
+            const Row partner_bank_index = world.regions.banks[partner_index];
+            Row partner_bank = partner_bank_index == missing ? missing : world.bank_objects[partner_bank_index];
+            if (partner_desk != missing && !world.source.is_null(partner_desk) && partner_bank != missing) {
+                partner_desk = world.resolve(partner_desk);
+                double p_target = number(partner_desk, "target_reserves", 2500);
+                Row p_res_map = get(partner_bank, "foreign_reserves");
+                std::string_view p_curr = text(world, get(partner_desk, "other"));
+                Row p_res_row = p_res_map == missing ? missing : world.dictionary_find(p_res_map, p_curr);
+                double p_res = p_res_row == missing || world.source.is_null(p_res_row) ? 0 : world.source.numeric(p_res_row);
+                double p_ratio = p_target > 0 ? p_res / p_target : 1;
+                pressure = std::clamp(speed * (p_ratio - ratio) / std::max(.25, ratio + p_ratio), -.02, .02);
+            } else {
+                pressure = std::clamp(speed * (1 / std::max(.05, ratio) - 1), -.02, .02);
+            }
             double ppp_gap = std::log(ppp / std::max(.01, mid));
-            next_mid = mid * std::exp(pressure) * std::exp(.005 * ppp_gap);
+            next_mid = mid * std::exp(pressure) * std::exp(.08 * ppp_gap);
             Row band = items(world, get(desk, "band"));
             double lower = .4, upper = 2.5;
             if (band != missing && world.source.nodes[band].count >= 2) {

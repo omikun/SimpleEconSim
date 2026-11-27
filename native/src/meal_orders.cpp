@@ -78,10 +78,44 @@ MealOrders generate_meal_orders(World& world, const ActorOrder& order,
             if (early) {
                 auto meal = households.demand(world, nutrition, actor, 0);
                 quantity = production_food_bid(meal, stock, independent_inputs, reference, budget);
-                if (trader && quantity > 0) {
-                    ceiling = market_resale_limit(world, region, object, "food");
-                    if (!result.trader_food_targets.empty())
-                        result.trader_food_targets[actor] = demand.target;
+                if (trader) {
+                    if (world.actors.trade_good_present[actor] && world.actors.trade_good_ids[actor] == food_good) {
+                        bool profitable = true;
+                        const Row dest_row = world.actors.destination_regions[actor];
+                        if (dest_row != missing) {
+                            Row remote_recipe = world.region_recipe(dest_row, food_good);
+                            double dest_price = remote_recipe == missing ? 0.0 : recipe_number(remote_recipe, "price", 0.0);
+                            double fx = 1.0;
+                            Row desks = world.attribute(tile, "forex_desks");
+                            if (desks != missing && !source.is_null(desks)) {
+                                Row desk = world.dictionary_find(desks, world.region_name(dest_row));
+                                if (desk != missing && !source.is_null(desk)) {
+                                    desk = world.resolve(desk);
+                                    fx = number(world, desk, "mid", 1.0) * (1.0 - number(world, desk, "spread", .02) / 2.0);
+                                }
+                            }
+                            Row transport = world.region_recipe(region, world.commodity_id("transport"));
+                            double freight = transport == missing ? 0.0
+                                : recipe_number(transport, "price", 0.0) / std::max(1.0, recipe_number(transport, "capacity", 10.0));
+                            double margin = number(world, tile, "IMPORT_MARGIN_MIN", .05);
+                            profitable = (dest_price * fx) > (reference + freight) * (1.0 + margin);
+                        }
+                        if (profitable) {
+                            Row cell = world.actors.inventory_offsets[actor] + food_good;
+                            double holding = world.actors.inventory_export[cell]
+                                + world.actors.inventory_foreign[cell]
+                                + world.actors.inventory_transit[cell];
+                            double space = std::max(0.0, max_inventory - holding);
+                            double spendable = std::max(0.0, budget - quantity * reference - number(world, tile, "cost_of_living") * 2);
+                            if (space > 0 && spendable >= reference && reference > 0)
+                                quantity += std::floor(std::min(space, python_floor_divide(spendable, reference)));
+                        }
+                    }
+                    if (quantity > 0) {
+                        ceiling = market_resale_limit(world, region, object, "food");
+                        if (!result.trader_food_targets.empty())
+                            result.trader_food_targets[actor] = demand.target;
+                    }
                 }
             } else {
                 world.set_attribute(object, "remainingCash", source.add_number(budget));
