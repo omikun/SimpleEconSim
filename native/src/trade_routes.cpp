@@ -254,7 +254,13 @@ void TradeRoutes::repoint_traders(Row source_index) {
     double freight_base = numeric_or(world, transport, "price", 0) /
         std::max(1.0, numeric_or(world, transport, "capacity", 10));
     double required_margin = numeric_or(world, source, "IMPORT_MARGIN_MIN", .05);
-    Row best_destination = missing, best_good = missing;
+    struct RouteCandidate {
+        double score;
+        size_t order;
+        Row destination;
+        Row good;
+    };
+    std::vector<RouteCandidate> candidates;
     double best_score = 0;
     bool any_local_supply = false;
     const auto local_avail = available_region_goods(world, source_index, goods, any_local_supply);
@@ -317,21 +323,30 @@ void TradeRoutes::repoint_traders(Row source_index) {
             if (unit_margin <= threshold) continue;
             int64_t requested = funded_input_demand(dest_index->second, name, commodity, destination_price);
             const double demand_bonus = std::min(local_price * .20, local_price * .05 * requested);
-            const double score = unit_margin - threshold + demand_bonus;
-            if (score > best_score) {
-                best_score = score;
-                best_destination = destination;
-                best_good = good_object(destination, name);
+            const double score = (unit_margin - threshold + demand_bonus) / local_price;
+            if (score > 0) {
+                candidates.push_back({score, candidates.size(), destination, good_object(destination, name)});
+                if (score > best_score) best_score = score;
             }
         }
     }
-    if (best_destination == missing || best_good == missing) return;
-    Row destination = world.reference(best_destination);
+    if (candidates.empty() || best_score <= 0) return;
+    std::sort(candidates.begin(), candidates.end(), [](const RouteCandidate& a, const RouteCandidate& b) {
+        return a.score != b.score ? a.score > b.score : a.order < b.order;
+    });
+    std::vector<RouteCandidate> top_k;
+    for (const auto& c : candidates) {
+        if (c.score >= best_score * .5 && top_k.size() < 3) top_k.push_back(c);
+    }
+    if (top_k.empty()) return;
+    size_t alive_idx = 0;
     for (Row actor : traders) {
         if (!world.actors.alive[actor]) continue;
+        const auto& chosen = top_k[alive_idx % top_k.size()];
         Row trader = world.actors.objects[actor];
-        world.set_attribute(trader, "destination_region", destination);
-        world.set_attribute(trader, "trade_good", best_good);
+        world.set_attribute(trader, "destination_region", world.reference(chosen.destination));
+        world.set_attribute(trader, "trade_good", chosen.good);
+        ++alive_idx;
     }
 }
 
