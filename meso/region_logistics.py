@@ -114,6 +114,7 @@ def repoint_traders(region):
     # Route assignment changes no destination wallet, workforce or inventory.
     # Every trader therefore sees the same funded input demand for a quote.
     input_demand = {}
+    alive_trader_idx = 0
     for trader in region.trader_agents:
         if not getattr(trader, 'is_trader', False) or not getattr(trader, 'alive', True):
             continue
@@ -123,6 +124,7 @@ def repoint_traders(region):
                                 getattr(trader, 'trade_good', None))
         best = None
         best_score = -1e18
+        profitable_candidates = []
         evaluated = [] if trace_enabled else None
         skipped_neighbors = [] if trace_enabled else None
         rejection_counts = {} if trace_enabled else None
@@ -234,9 +236,11 @@ def repoint_traders(region):
                 # gives firms' missing materials a visible supply response.
                 demand_bonus = min(local_price * 0.20,
                                    local_price * 0.05 * requested)
-                score = unit_margin - required_margin + demand_bonus
+                score = (unit_margin - required_margin + demand_bonus) / local_price
                 best_score_before = best_score
                 selected_as_best = score > best_score
+                if score > 0:
+                    profitable_candidates.append((score, len(profitable_candidates), other, good))
                 if score > best_score:
                     best_score = score
                     best = (other, good)
@@ -273,7 +277,12 @@ def repoint_traders(region):
                                       **row})
         selected = best is not None and best_score > 0
         if selected:
+            profitable_candidates.sort(key=lambda item: (-item[0], item[1]))
+            top_k = [item for item in profitable_candidates if item[0] >= best_score * 0.5][:3]
+            chosen = top_k[alive_trader_idx % len(top_k)]
+            best = (chosen[2], chosen[3])
             trader.destination_region, trader.trade_good = best
+        alive_trader_idx += 1
         if trace_enabled:
             selected_destination = best[0].name if selected else previous_destination
             selected_good = (getattr(best[1], 'name', str(best[1]))
@@ -635,7 +644,10 @@ def make_trader_internal(region, agent):
                 continue
             if avail_goods and g not in avail_goods:
                 continue
-            gap = dest.recipes[g]['price'] - region.recipes[g]['price']
+            lp = region.recipes[g]['price']
+            if lp <= 0:
+                continue
+            gap = (dest.recipes[g]['price'] - lp) / lp
             if gap > best_gap:
                 best_gap = gap
                 best_good = g

@@ -216,7 +216,9 @@ void make_trader(World& world, Row region, Row actor) {
             if (name == "none" || name == "gov" || name == "transport") continue;
             const uint32_t gid = world.commodity_id(name);
             if (any_avail && (gid == missing || !region_has_good_inventory(world, region, gid))) continue;
-            double gap = recipe_price(world, destination, name) - recipe_price(world, region, name);
+            const double lp = recipe_price(world, region, name);
+            if (lp <= 0) continue;
+            double gap = (recipe_price(world, destination, name) - lp) / lp;
             if (gap > best_gap) { best_gap = gap; best_good = good; }
         }
     }
@@ -330,8 +332,8 @@ std::vector<Row> process_trader_conversions(World& world, const std::vector<Row>
                 ++trader_count;
             }
         } else if (!is_trader && !child && arbitrage
-                && (world.actors.cash[actor] < 20 || world.actors.hungry_steps[actor] > 0)
-                && trader_count < max_traders && random.uniform() < .003) {
+                && world.actors.cash[actor] >= 20 && world.actors.hungry_steps[actor] == 0
+                && trader_count < max_traders && random.uniform() < .005) {
             if (permit_voluntary_departure(world, actor, region, turn)) {
                 make_trader(world, region_object, object);
                 converted.push_back(actor);

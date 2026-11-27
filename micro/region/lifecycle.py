@@ -66,8 +66,8 @@ def _convert_traders(region, turn, agents):
                 trader_count += 1
                 loginfo(turn, f"{agent.name()} inherited trader from parent {parent.name()}")
         elif (not agent.is_trader and not child and has_arbitrage
-              and (agent.cash < 20 or agent.hungry_steps > 0)
-              and trader_count < max_traders and rand.random() < 0.003):
+              and agent.cash >= 20 and agent.hungry_steps == 0
+              and trader_count < max_traders and rand.random() < 0.005):
             if _logistics.make_trader_internal(region, agent):
                 trader_count += 1
                 loginfo(turn, f"{agent.name()} switched to trader (cash=${agent.cash:.0f})")
