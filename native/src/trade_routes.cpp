@@ -58,6 +58,34 @@ Row good_property(const World& world, Row good, std::string_view key) {
     Row fields = world.source.find(object, "fields");
     return fields == missing ? missing : world.source.find(fields, key);
 }
+std::vector<uint8_t> available_region_goods(const World& world, Row region_index,
+                                            const std::vector<Row>& goods, bool& any_available) {
+    any_available = false;
+    uint32_t max_id = 0;
+    for (Row g : goods) {
+        Row val = good_property(world, g, "value");
+        if (val != missing && !world.source.is_null(val))
+            max_id = std::max(max_id, uint32_t(world.source.integer(val)) + 1);
+    }
+    std::vector<uint8_t> avail(max_id, 0);
+    for (Row pos = world.regions.actor_offsets[region_index];
+         pos < world.regions.actor_offsets[region_index + 1]; ++pos) {
+        Row actor = world.regions.actor_roster[pos];
+        if (!world.actors.alive[actor] || world.has_actor_role(actor, TraderRole)) continue;
+        Row begin = world.actors.inventory_offsets[actor];
+        Row size = world.actors.inventory_offsets[actor + 1] - begin;
+        for (Row g : goods) {
+            auto name = text_or_empty(world, good_property(world, g, "name"));
+            if (name.empty() || name == "none" || name == "gov" || name == "transport") continue;
+            uint32_t id = uint32_t(world.source.integer(good_property(world, g, "value")));
+            if (id < size && id < max_id && !avail[id] && world.actors.inventory[begin + id] > 0.0) {
+                avail[id] = 1;
+                any_available = true;
+            }
+        }
+    }
+    return avail;
+}
 }
 
 double route_edge_friction(const World& world, Row source, Row destination, Row route) {
@@ -228,6 +256,8 @@ void TradeRoutes::repoint_traders(Row source_index) {
     double required_margin = numeric_or(world, source, "IMPORT_MARGIN_MIN", .05);
     Row best_destination = missing, best_good = missing;
     double best_score = 0;
+    bool any_local_supply = false;
+    const auto local_avail = available_region_goods(world, source_index, goods, any_local_supply);
     for (uint32_t i = 0; i < world.source.nodes[neighbor_names].count; ++i) {
         const auto destination_name = text_or_empty(world, world.source.child(neighbor_names, i));
         Row destination_ref = world.dictionary_find(neighbors, destination_name);
@@ -276,6 +306,8 @@ void TradeRoutes::repoint_traders(Row source_index) {
             Row source_recipe = recipe_named(source, name);
             Row destination_recipe = recipe_named(destination, name);
             if (source_recipe == missing || destination_recipe == missing) continue;
+            auto commodity = world.source.integer(good_property(world, good, "value"));
+            if (any_local_supply && (commodity >= local_avail.size() || !local_avail[commodity])) continue;
             const double local_price = numeric_or(world, source_recipe, "price", 0);
             const double destination_price = numeric_or(world, destination_recipe, "price", 0);
             if (local_price <= 0 || destination_price <= 0) continue;
@@ -283,7 +315,6 @@ void TradeRoutes::repoint_traders(Row source_index) {
             const double unit_margin = net_receipt - local_price - freight;
             const double threshold = local_price * required_margin;
             if (unit_margin <= threshold) continue;
-            auto commodity = world.source.integer(good_property(world, good, "value"));
             int64_t requested = funded_input_demand(dest_index->second, name, commodity, destination_price);
             const double demand_bonus = std::min(local_price * .20, local_price * .05 * requested);
             const double score = unit_margin - threshold + demand_bonus;

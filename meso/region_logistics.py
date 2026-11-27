@@ -171,9 +171,19 @@ def repoint_traders(region):
             from economy.trade_costs import import_tariff_terms
             tariff, drawback, effective_tariff = import_tariff_terms(
                 other, getattr(region, 'home_currency', None))
+            avail_goods = set()
+            for a in getattr(region, 'agents', ()):
+                if not getattr(a, 'alive', False) or getattr(a, 'is_trader', False):
+                    continue
+                for g_chk in TRADE_GOODS:
+                    if a.inv_get(g_chk, 0) > 0:
+                        avail_goods.add(g_chk)
             for good in TRADE_GOODS:
                 if good not in region.recipes or good not in other.recipes:
                     reject('good_not_quoted_in_both_markets')
+                    continue
+                if avail_goods and good not in avail_goods:
+                    reject('no_local_supply')
                     continue
                 local_price = float(region.recipes[good].get('price', 0.0))
                 dest_price = float(other.recipes[good].get('price', 0.0))
@@ -613,8 +623,17 @@ def make_trader_internal(region, agent):
     dest = region.destination_region
     if dest is not None:
         from world_trade import TRADE_GOODS
+        avail_goods = set()
+        for a in getattr(region, 'agents', ()):
+            if not getattr(a, 'alive', False) or getattr(a, 'is_trader', False):
+                continue
+            for g_chk in TRADE_GOODS:
+                if a.inv_get(g_chk, 0) > 0:
+                    avail_goods.add(g_chk)
         for g in TRADE_GOODS:
             if g not in dest.recipes or g not in region.recipes:
+                continue
+            if avail_goods and g not in avail_goods:
                 continue
             gap = dest.recipes[g]['price'] - region.recipes[g]['price']
             if gap > best_gap:
