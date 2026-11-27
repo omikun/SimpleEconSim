@@ -105,8 +105,10 @@ MealOrders generate_meal_orders(World& world, const ActorOrder& order,
                             double holding = world.actors.inventory_export[cell]
                                 + world.actors.inventory_foreign[cell]
                                 + world.actors.inventory_transit[cell];
-                            double space = std::max(0.0, max_inventory - holding);
-                            double spendable = std::max(0.0, budget - quantity * reference - number(world, tile, "cost_of_living") * 2);
+                            double col = number(world, tile, "cost_of_living", 11.25);
+                            int cap_mult = std::clamp(1 + int(std::floor(std::max(0.0, budget) / std::max(1.0, col * 10.0))), 1, 5);
+                            double space = std::max(0.0, max_inventory * cap_mult - holding);
+                            double spendable = std::max(0.0, budget - quantity * reference - col * 2);
                             if (space > 0 && spendable >= reference && reference > 0)
                                 quantity += std::floor(std::min(space, python_floor_divide(spendable, reference)));
                         }

@@ -47,7 +47,7 @@ class Loan:
         self.interest_paid = 0
         self.principle_paid = 0
         from world_config import BANK_LOAN_PAYMENTS
-        self.num_payments = BANK_LOAN_PAYMENTS
+        self.num_payments = 15 if getattr(agent, 'is_trader', False) else BANK_LOAN_PAYMENTS
 
     def isPaid(self):
         return self.principle_paid >= self.principle

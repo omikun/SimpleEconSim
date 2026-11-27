@@ -24,7 +24,8 @@ double BankSettlement::issue_loan(World& world, Row row, Row borrower, double re
     double amount = std::min({std::max(0.0, requested), std::max(0.0, policy_limit), lending_capacity(row)});
     if (amount <= 0) return 0;
     size_t loan_index = loans.size();
-    loans.push_back({missing, borrower, row, amount, bank.loan_rate, 0, 0, bank_loan_payments,
+    const uint64_t term_payments = world.flag(borrower, "is_trader") ? uint64_t{15} : uint64_t{bank_loan_payments};
+    loans.push_back({missing, borrower, row, amount, bank.loan_rate, 0, 0, term_payments,
                      true, true, false});
     bank.loans.push_back(loan_index);
     loans_by_borrower[borrower].push_back(loan_index);

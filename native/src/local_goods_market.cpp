@@ -279,7 +279,9 @@ std::vector<LocalGoodsOrders> prepare_local_goods(World& world, BankSettlement& 
                     freight = transport == missing ? 0 : dict_number(world, transport, "price") /
                         std::max(1.0, dict_number(world, transport, "capacity", 10));
                 }
-                double max_inventory = dict_number(world, current_recipe, "maxinv", 10);
+                double col = number(world, tile, "cost_of_living", 11.25);
+                int cap_mult = std::clamp(1 + int(std::floor(std::max(0.0, cash_left) / std::max(1.0, col * 10.0))), 1, 5);
+                double max_inventory = dict_number(world, current_recipe, "maxinv", 10) * cap_mult;
                 auto stock_cell = world.actors.inventory_offsets[actor] + commodity;
                 double holding = world.actors.inventory[stock_cell] +
                                  world.actors.inventory_export[stock_cell] +

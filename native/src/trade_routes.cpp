@@ -259,6 +259,10 @@ void TradeRoutes::repoint_traders(Row source_index) {
         size_t order;
         Row destination;
         Row good;
+        uint32_t good_id;
+        double local_price;
+        double net_edge;
+        double base_maxinv;
     };
     std::vector<RouteCandidate> candidates;
     double best_score = 0;
@@ -323,9 +327,12 @@ void TradeRoutes::repoint_traders(Row source_index) {
             if (unit_margin <= threshold) continue;
             int64_t requested = funded_input_demand(dest_index->second, name, commodity, destination_price);
             const double demand_bonus = std::min(local_price * .20, local_price * .05 * requested);
-            const double score = (unit_margin - threshold + demand_bonus) / local_price;
+            const double net_edge = unit_margin - threshold + demand_bonus;
+            const double score = net_edge / local_price;
             if (score > 0) {
-                candidates.push_back({score, candidates.size(), destination, good_object(destination, name)});
+                const double base_maxinv = numeric_or(world, source_recipe, "maxinv", 10.0);
+                candidates.push_back({score, candidates.size(), destination, good_object(destination, name),
+                                      uint32_t(commodity), local_price, net_edge, base_maxinv});
                 if (score > best_score) best_score = score;
             }
         }
@@ -335,17 +342,42 @@ void TradeRoutes::repoint_traders(Row source_index) {
         return a.score != b.score ? a.score > b.score : a.order < b.order;
     });
     std::vector<RouteCandidate> top_k;
+    std::unordered_set<uint32_t> seen_goods;
     for (const auto& c : candidates) {
-        if (c.score >= best_score * .5 && top_k.size() < 3) top_k.push_back(c);
+        if (seen_goods.insert(c.good_id).second && top_k.size() < 4) top_k.push_back(c);
+    }
+    for (const auto& c : candidates) {
+        if (top_k.size() >= 4) break;
+        bool already = false;
+        for (const auto& k : top_k) if (k.order == c.order) { already = true; break; }
+        if (!already) top_k.push_back(c);
     }
     if (top_k.empty()) return;
+    const double col = numeric_or(world, source, "cost_of_living", 11.25);
     size_t alive_idx = 0;
     for (Row actor : traders) {
         if (!world.actors.alive[actor]) continue;
-        const auto& chosen = top_k[alive_idx % top_k.size()];
+        const double tcash = std::max(0.0, world.actors.cash[actor]);
+        const double spendable = std::max(0.0, tcash - col * 2.0);
+        const int cap_mult = std::clamp(1 + int(std::floor(tcash / std::max(1.0, col * 10.0))), 1, 5);
+        std::vector<const RouteCandidate*> pool;
+        for (const auto& c : top_k) if (spendable >= c.local_price) pool.push_back(&c);
+        if (pool.empty()) for (const auto& c : top_k) pool.push_back(&c);
+        std::vector<std::pair<double, const RouteCandidate*>> scored_pool;
+        for (const auto* c : pool) {
+            double units = std::min(c->base_maxinv * cap_mult, std::max(1.0, std::floor(spendable / std::max(0.01, c->local_price))));
+            scored_pool.push_back({units * c->net_edge, c});
+        }
+        std::sort(scored_pool.begin(), scored_pool.end(), [](const auto& a, const auto& b) {
+            return a.first != b.first ? a.first > b.first : a.second->order < b.second->order;
+        });
+        const double best_tp = scored_pool[0].first;
+        std::vector<const RouteCandidate*> near_best;
+        for (const auto& sp : scored_pool) if (sp.first >= best_tp * 0.60) near_best.push_back(sp.second);
+        const RouteCandidate* chosen = near_best[alive_idx % near_best.size()];
         Row trader = world.actors.objects[actor];
-        world.set_attribute(trader, "destination_region", world.reference(chosen.destination));
-        world.set_attribute(trader, "trade_good", chosen.good);
+        world.set_attribute(trader, "destination_region", world.reference(chosen->destination));
+        world.set_attribute(trader, "trade_good", chosen->good);
         ++alive_idx;
     }
 }

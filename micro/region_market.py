@@ -82,14 +82,26 @@ def decide_borrow_deposit(region, agents, all_goods_price, food_price, t):
             if dest is not None:
                 fee = (dest.gov.get_trade_fee_multiplier()
                        if dest.gov is not None else getattr(region, '_trade_fee_mult', 0.95))
-                for g in [Goods.food, Goods.wood, Goods.furniture]:
+                desk = region.forex_desks.get(dest.name) or getattr(region, 'forex', None)
+                fx_rate = desk.buy_rate() if desk is not None else 1.0
+                total_liquid = a.cash + region.bank.deposits.get(a, 0)
+                cap_mult = max(1, min(5, 1 + int(max(0.0, total_liquid) // max(1.0, region.cost_of_living * 10.0))))
+                tg = getattr(a, 'trade_good', None)
+                check_goods = [g for g in ([tg] if tg in (Goods.food, Goods.wood, Goods.furniture) else [])
+                               + [Goods.food, Goods.wood, Goods.furniture]]
+                seen_g = set()
+                for g in check_goods:
+                    if g in seen_g:
+                        continue
+                    seen_g.add(g)
                     local = region.recipes.get(g, {}).get('price', 0)
                     if local <= 0:
                         continue
                     remote = dest.recipes.get(g, {}).get('price', 0)
-                    effective = remote * fee
-                    if effective > local * 1.01:
-                        target = local * 15 + trader_reserve
+                    effective = remote * fx_rate * fee
+                    if effective > local * 1.05:
+                        base_maxinv = region.recipes.get(g, {}).get('maxinv', 10)
+                        target = local * (base_maxinv * cap_mult) + trader_reserve
                         total_liquid = a.cash + region.bank.deposits.get(a, 0)
                         if total_liquid < target:
                             region.bank.Borrow(t, a, target - total_liquid, trace_region=region)
@@ -179,7 +191,8 @@ def calculate_bid(region, agent, good, good_price, current_desired, agent_recipe
                     t_cost = transport_cost_per_unit(region)
                     profitable = net_foreign > (good_price + t_cost) * (1.0 + min_margin)
                 if profitable:
-                    max_trader_inventory = region.recipes.get(good, {}).get('maxinv', 10)
+                    cap_mult = max(1, min(5, 1 + int(max(0.0, agent.remainingCash) // max(1.0, region.cost_of_living * 10.0))))
+                    max_trader_inventory = region.recipes.get(good, {}).get('maxinv', 10) * cap_mult
                     total_holding = (agent.inventory_export[good.value]
                                      + agent.inventory_foreign[good.value])
                     for rt in all_routes(region):
@@ -203,8 +216,9 @@ def calculate_bid(region, agent, good, good_price, current_desired, agent_recipe
             t_cost = transport_cost_per_unit(region)
             if net_foreign <= (good_price + t_cost) * (1.0 + min_margin):
                 return _order_quantity(return_reason, 0, 'destination_margin_not_profitable')
+        cap_mult = max(1, min(5, 1 + int(max(0.0, agent.remainingCash) // max(1.0, region.cost_of_living * 10.0))))
         max_trader_inventory = region.recipes.get(good, {}).get(
-            'maxinv', agent_recipe.get('maxinv', 10))
+            'maxinv', agent_recipe.get('maxinv', 10)) * cap_mult
         total_holding = agent.inv_get(good, 0) + agent.inventory_export[good.value] + agent.inventory_foreign[good.value]
         for rt in all_routes(region):
             total_holding += rt.holdings_of(agent).get(good, 0)
