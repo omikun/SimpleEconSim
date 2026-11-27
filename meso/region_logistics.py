@@ -596,10 +596,18 @@ def make_trader_internal(region, agent):
     turn = int(getattr(region, '_last_turn', 0) or 0)
     # Trading retains the remembered livelihood, but removes this adult from
     # productive work. It must not bypass the shared departure ceiling.
-    if getattr(region, 'career_transition_state', None) is not None:
+    cts = getattr(region, 'career_transition_state', None)
+    if cts is not None and cts.get('prepared'):
         from career_transitions import permit_change
         if not permit_change(region, agent, Goods.none, turn, 'entered_trading'):
             return False
+    else:
+        from career_transitions import profession, populations
+        old_prof = profession(agent)
+        if old_prof is not None:
+            floor = max(0, int(getattr(region, 'career_minimum_workers', 4)))
+            if populations(region, turn).get(old_prof.name, 0) <= floor:
+                return False
     best_good = Goods.food
     best_gap = -1.0
     dest = region.destination_region

@@ -571,12 +571,16 @@ void CoreLoop::step_settled_region(Row region, bool provincial, uint64_t turn, b
     if (household_lifecycle_enabled) farms.settle_succession(world, order, turn, region);
     institutions.distribute_welfare(world, nutrition, order, region, turn);
     emit_flows(evidence);
-    for (Row actor : process_trader_exits(world, region, turn)) {
+    const auto exited_traders = process_trader_exits(world, region, turn);
+    for (Row actor : exited_traders) {
         nutrition.refresh_trade_inventory(world, actor);
     }
-    for (Row actor : process_trader_conversions(world, order.rows, region, turn, next_agents_count, cache)) {
+    const auto converted_traders = process_trader_conversions(world, order.rows, region, turn, next_agents_count, cache);
+    for (Row actor : converted_traders) {
         nutrition.refresh_trade_inventory(world, actor);
     }
+    if (!exited_traders.empty() || !converted_traders.empty())
+        order.refresh_traders(world, region);
     households.rebuild(world, region, turn);
     // Python runs health after society.Live has consumed food, applied
     // births/deaths and distributed welfare. Use that finalized

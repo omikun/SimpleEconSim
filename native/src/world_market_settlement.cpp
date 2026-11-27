@@ -148,6 +148,14 @@ double WorldMarketSettlement::settle(const MarketFill& fill, std::optional<uint6
         double cash_before = seller_cash;
         world.change_actor_cash(fill.seller, amount);
         payment.cash = world.actors.cash[fill.seller] - cash_before;
+        if (foreign_import && seller_trader) {
+            Row cell = world.attribute(seller_object, "_trader_revenue");
+            const double prev = (cell == missing || world.source.is_null(cell)) ? 0.0 : world.source.numeric(cell);
+            if (cell == missing)
+                world.set_attribute(seller_object, "_trader_revenue", world.source.add_number(prev + amount));
+            else
+                world.source.set_number(cell, prev + amount);
+        }
     }
     if (fill.imported && trade_sales != nullptr && market_region != missing) {
         Row source_name = world.attribute(seller_object, "home_region");
