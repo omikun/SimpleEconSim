@@ -50,7 +50,7 @@ def _convert_traders(region, turn, agents):
         return
     has_arbitrage = any(
         region.recipes[good]['price'] < other.recipes[good]['price'] * 0.95
-        for good in (Goods.wood, Goods.furniture)
+        for good in (Goods.food, Goods.wood, Goods.furniture)
         for other in (list(region.neighbors.values()) or [region.destination_region])
     )
     trader_count = sum(1 for agent in agents if agent.is_trader)

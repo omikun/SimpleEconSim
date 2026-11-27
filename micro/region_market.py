@@ -867,6 +867,8 @@ def clear_discriminatory(region, good, ref, total_asks, total_bids,
                 elif getattr(seller, 'home_currency', None) == region.home_currency:
                     _public_write = begin_public_change(None, seller)
                     seller.cash += cost
+                    if getattr(seller, 'is_trader', False):
+                        seller._trader_revenue = float(getattr(seller, '_trader_revenue', 0.0)) + cost
                     finish_public_change(_public_write, 'region_market:clear_discriminatory',
                                          inputs={'source_writer': 'region_market.py:clear_discriminatory:0b380e307d584026:1', 'semantic_operation_id': locals().get('operation_id')})
                     if is_parked:

@@ -44,6 +44,15 @@ void ActorOrder::refresh_roster(World& world) {
         if (references[actor] == missing) references[actor] = world.reference(world.actors.objects[actor]);
     }
 }
+void ActorOrder::refresh_traders(const World& world, Row region) {
+    auto& traders = traders_by_region[region];
+    traders.clear();
+    for (Row position = world.regions.actor_offsets[region];
+         position < world.regions.actor_offsets[region + 1]; ++position) {
+        const Row actor = rows[position];
+        if (is_trader(actor)) traders.push_back(actor);
+    }
+}
 std::vector<Row> ActorOrder::rebuild_roster_from_births(World& world) {
     std::vector<Row> roster, appended;
     std::vector<uint32_t> offsets{0};

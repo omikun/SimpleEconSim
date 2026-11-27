@@ -66,7 +66,7 @@ bool has_arbitrage_neighbor(const World& world, Row region) {
             destinations.push_back(world.resolve(destination));
     }
     for (Row other : destinations) {
-        for (auto good : {"wood", "furniture"}) {
+        for (auto good : {"food", "wood", "furniture"}) {
             if (recipe_price(world, region, good) < recipe_price(world, other, good) * .95)
                 return true;
         }
@@ -78,14 +78,32 @@ void remove_from_employer(World& world, Row worker) {
     const Row worker_slot = world.actor_row(worker);
     const Row employer_slot = worker_slot == missing ? missing : world.actors.employers[worker_slot];
     if (employer_slot == missing) return;
+    Row employer_obj = world.actors.objects[employer_slot];
+    Row employees_field = world.attribute(employer_obj, "employees");
+    if (employees_field != missing && !world.source.is_null(employees_field)) {
+        Row employees = world.source.field(world.resolve(employees_field), "items");
+        if (employees != missing) {
+            std::vector<Row> retained;
+            for (uint32_t i = 0; i < world.source.nodes[employees].count; ++i) {
+                Row item = world.source.child(employees, i);
+                if (world.resolve(item) != worker) retained.push_back(item);
+            }
+            world.source.replace_children(employees, retained);
+        }
+    }
     Row agreement = world.attribute(worker, "labor_agreement");
     if (agreement != missing && !world.source.is_null(agreement))
         world.set_attribute(world.resolve(agreement), "active", world.source.add_boolean(false));
     world.set_attribute(worker, "employer", world.source.add_null());
+    world.actors.employers[worker_slot] = missing;
+    world.actors.employee_index_dirty = true;
 }
 
-bool permit_voluntary_departure(World& world, Row actor, Row region) {
+std::string_view actor_profession(const World& world, Row actor) {
     const Row employer = world.actors.employers[actor];
+    if (employer == missing && world.flag(world.actors.objects[actor], "is_native_child")
+            && !world.actors.has_primary_livelihood[actor])
+        return {};
     std::string_view profession = employer == missing
         ? world.actor_output_name(actor) : world.actor_output_name(employer);
     if ((profession.empty() || profession == "none") && employer == missing
@@ -98,15 +116,46 @@ bool permit_voluntary_departure(World& world, Row actor, Row region) {
             if (name != missing && !world.source.is_null(name)) profession = world.source.string(name);
         }
     }
-    if (profession.empty() || profession == "none" || profession == "gov") return true;
+    return (profession.empty() || profession == "none" || profession == "gov") ? std::string_view{} : profession;
+}
 
-    Row state = world.attribute(world.regions.objects[region], "career_transition_state");
-    // Python's opening phase creates a career ledger every turn even when the
-    // career-mobility gate is off. An absent ledger therefore cannot grant a
-    // voluntary departure in native execution.
-    if (state == missing || world.source.is_null(state)) return false;
+bool is_working_adult(const World& world, Row actor, uint64_t turn) {
+    if (!world.actors.alive[actor]) return false;
+    Row obj = world.actors.objects[actor];
+    if (world.flag(obj, "is_corporation") || world.flag(obj, "is_government")
+            || world.flag(obj, "is_trader") || world.flag(obj, "is_lord")
+            || world.flag(obj, "in_workhouse"))
+        return false;
+    Row mil = world.attribute(obj, "military_unit_id");
+    if (mil != missing && !world.source.is_null(mil)) return false;
+    Row sc = world.attribute(obj, "social_class");
+    if (sc != missing && !world.source.is_null(sc) && world.source.nodes[sc].tag == 's'
+            && world.source.string(sc) == "constable")
+        return false;
+    if (world.flag(obj, "is_native_child") && double(turn) - world.actors.birth_round[actor] < 14)
+        return false;
+    return true;
+}
+
+bool permit_voluntary_departure(World& world, Row actor, Row region, uint64_t turn) {
+    std::string_view profession = actor_profession(world, actor);
+    if (profession.empty()) return true;
+
+    Row region_object = world.regions.objects[region];
+    Row state = world.attribute(region_object, "career_transition_state");
+    const bool has_prepared_state = state != missing && !world.source.is_null(state)
+        && world.flag(world.resolve(state), "prepared");
+    if (!has_prepared_state) {
+        const size_t floor = size_t(std::max(0.0, number(world, region_object, "career_minimum_workers", 4.0)));
+        size_t count = 0;
+        for (Row pos = world.regions.actor_offsets[region]; pos < world.regions.actor_offsets[region + 1]; ++pos) {
+            Row peer = world.regions.actor_roster[pos];
+            if (is_working_adult(world, peer, turn) && actor_profession(world, peer) == profession)
+                ++count;
+        }
+        return count > floor;
+    }
     state = world.resolve(state);
-    if (!world.flag(state, "prepared")) return false;
     Row budgets = world.dictionary(state, "budgets");
     Row budget = budgets == missing ? missing : world.dictionary_find(budgets, profession);
     if (budget == missing || world.source.is_null(budget)) return false;
@@ -252,7 +301,7 @@ std::vector<Row> process_trader_conversions(World& world, const std::vector<Row>
             && double(turn) - world.actors.birth_round[actor] < 14;
         if (parent_trader && !is_trader && !child && trader_count < max_traders
                 && random.uniform() < .5) {
-            if (permit_voluntary_departure(world, actor, region)) {
+            if (permit_voluntary_departure(world, actor, region, turn)) {
                 make_trader(world, region_object, object);
                 converted.push_back(actor);
                 ++trader_count;
@@ -260,7 +309,7 @@ std::vector<Row> process_trader_conversions(World& world, const std::vector<Row>
         } else if (!is_trader && !child && arbitrage
                 && (world.actors.cash[actor] < 20 || world.actors.hungry_steps[actor] > 0)
                 && trader_count < max_traders && random.uniform() < .003) {
-            if (permit_voluntary_departure(world, actor, region)) {
+            if (permit_voluntary_departure(world, actor, region, turn)) {
                 make_trader(world, region_object, object);
                 converted.push_back(actor);
                 ++trader_count;
