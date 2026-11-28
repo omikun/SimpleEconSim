@@ -276,15 +276,116 @@ void OccupationEntry::fund_opening_payroll(World& world, BankSettlement& banks, 
                  << (world.actors.business_closed[firm_row] ? "false" : "true") << "}\n";
     }
 }
-void OccupationEntry::enter(const World& world, Row actor, uint64_t turn, RecordWriter& evidence) {
+void OccupationEntry::enter(World& world, Row actor, uint64_t turn, RecordWriter& evidence) {
     while (eligible.size() <= actor) append_actor(world, eligible.size());
-    if (!eligible[actor] || entered[actor]) return;
     const double born = world.actors.birth_round[actor];
-    const double elapsed = std::max(0.0, turn - born);
+    const double elapsed = std::max(0.0, double(turn) - born);
     double age = world.has_actor_role(actor, NativeChildRole) ? elapsed
-        : born < 0 ? turn - born : (world.actors.founding_age_offset[actor] > 0
+        : born < 0 ? double(turn) - born : (world.actors.founding_age_offset[actor] > 0
             ? world.actors.founding_age_offset[actor] : 22) + elapsed;
     if (age < 14) return;
+    // 1A: Redirect landless food-livelihood adults (who own no farm and are not
+    // working as unpaid family labor on a living parent's farm) to wood or furniture.
+    const Row region = world.actors.regions[actor];
+    const Row food_good = world.commodity_id("food");
+    Row actor_obj = world.actors.objects[actor];
+    if (world.actors.alive[actor]
+            && !world.has_actor_role(actor, CorporationRole)
+            && !world.has_actor_role(actor, GovernmentRole)
+            && !world.has_actor_role(actor, TraderRole)
+            && !world.has_actor_role(actor, LordRole)
+            && world.actors.employers[actor] == missing
+            && !world.flag(actor_obj, "military_unit_id")
+            && world.actors.outputs[actor] == food_good
+            && !world.farms.region_rows[region].empty()
+            && !world.flag(world.regions.objects[region], "wilderness")) {
+        const uint64_t aid = world.actors.ids[actor];
+        bool owns_farm = false;
+        Row parent = world.actors.parent_slots[actor];
+        bool parent_has_farm = false;
+        const bool parent_living_here = parent != missing && world.actors.alive[parent]
+            && world.actors.regions[parent] == region
+            && !world.has_actor_role(parent, CorporationRole)
+            && !world.has_actor_role(parent, GovernmentRole);
+        const uint64_t pid = parent_living_here ? world.actors.ids[parent] : UINT64_MAX;
+        for (Row f : world.farms.region_rows[region]) {
+            if (world.farms.area[f] <= 0.0) continue;
+            if (world.farms.operator_ids[f] == aid) { owns_farm = true; break; }
+            if (parent_living_here && world.farms.operator_ids[f] == pid) parent_has_farm = true;
+        }
+        if (!owns_farm && !parent_has_farm) {
+            bool has_commons_or_vacant = false;
+            Row tile = world.regions.objects[region];
+            Row ap_node = world.attribute(actor_obj, "assigned_plot_id");
+            std::string assigned_plot = (ap_node != missing && !world.source.is_null(ap_node))
+                ? std::string(world.source.string(ap_node)) : std::string();
+            Row tenure = world.field(tile, "tenure");
+            if (tenure != missing && !world.source.is_null(tenure)) {
+                Row plots_node = world.field(world.resolve(tenure), "plots");
+                if (plots_node != missing && !world.source.is_null(plots_node)) {
+                    Row items = world.source.field(world.resolve(plots_node), "items");
+                    const double total_area = world.regions.agricultural_area[region];
+                    for (uint32_t j = 0; j < world.source.nodes[items].count; ++j) {
+                        Row plot = world.resolve(world.source.child(items, j));
+                        Row pid_node = world.field(plot, "plot_id");
+                        if (pid_node == missing || world.source.is_null(pid_node)) continue;
+                        std::string plot_id(world.source.string(pid_node));
+                        if (plot_id != assigned_plot) continue;
+                        Row tstatus = world.field(plot, "tenure");
+                        if (tstatus != missing && !world.source.is_null(tstatus)) {
+                            Row ts = world.resolve(tstatus);
+                            Row tname = world.source.field(ts, "name");
+                            if (tname != missing && !world.source.is_null(tname)) {
+                                auto sv = world.source.string(tname);
+                                if (sv == "COMMONS" || sv == "commons") {
+                                    has_commons_or_vacant = true;
+                                    break;
+                                }
+                            }
+                        }
+                        Row frac_node = world.field(plot, "fraction");
+                        double frac = (frac_node != missing && !world.source.is_null(frac_node))
+                            ? world.source.numeric(frac_node) : 0.0;
+                        double allocated = 0.0;
+                        for (Row f : world.farms.region_rows[region])
+                            if (world.farms.plot_ids[f] == plot_id) allocated += world.farms.area[f];
+                        if (total_area * frac - allocated > 0.001) has_commons_or_vacant = true;
+                        break;
+                    }
+                }
+            }
+            if (!has_commons_or_vacant) {
+                double wood_price = 1.0, furn_price = 3.0;
+                Row wrec = world.region_recipe(region, world.commodity_id("wood"));
+                if (wrec != missing) {
+                    Row pnode = world.dictionary_find(wrec, "price");
+                    if (pnode != missing && !world.source.is_null(pnode))
+                        wood_price = world.source.numeric(pnode);
+                }
+                Row frec = world.region_recipe(region, world.commodity_id("furniture"));
+                if (frec != missing) {
+                    Row pnode = world.dictionary_find(frec, "price");
+                    if (pnode != missing && !world.source.is_null(pnode))
+                        furn_price = world.source.numeric(pnode);
+                }
+                const bool pick_furn = wood_price > 0.0 && (furn_price / 3.0) > wood_price * 1.15;
+                const Row target_good = world.commodity_id(pick_furn ? "furniture" : "wood");
+                const std::string target_name = pick_furn ? "furniture" : "wood";
+                world.actors.outputs[actor] = target_good;
+                world.set_attribute(actor_obj, "output", world.commodity_value(target_good));
+                world.set_attribute(actor_obj, "primary_livelihood", world.commodity_value(target_good));
+                world.actors.has_primary_livelihood[actor] = 1;
+                world.actors.primary_livelihood_dirty[actor] = 1;
+                entered[actor] = true;
+                events.push_back({actor, region, turn, "food", target_name});
+                evidence << "{\"turn\":" << turn << ",\"kind\":\"landless_craft_redirect\",\"actor_id\":"
+                         << aid << ",\"old\":\"food\",\"new\":\"" << target_name
+                         << "\",\"reason\":\"landless_craft_redirect\"}\n";
+                return;
+            }
+        }
+    }
+    if (!eligible[actor] || entered[actor]) return;
     entered[actor] = true;
     const std::string output(world.actor_output_name(actor));
     if (prior[actor] == output) return;

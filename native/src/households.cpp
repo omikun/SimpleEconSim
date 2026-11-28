@@ -4,6 +4,7 @@
 #include <cmath>
 #include <stdexcept>
 #include <unordered_map>
+#include <unordered_set>
 
 namespace coc {
 Households::Households(const World& world) {
@@ -237,10 +238,34 @@ void Households::rebuild(const World& world, Row region, uint64_t turn) {
         return actor != missing && human[actor] && world.actors.alive[actor]
             && world.actors.regions[actor] == region && !child(world, actor, turn);
     };
+    std::unordered_set<uint64_t> farm_operators;
+    for (Row farm : world.farms.region_rows[region]) {
+        if (world.farms.area[farm] > 0.0)
+            farm_operators.insert(world.farms.operator_ids[farm]);
+    }
+    const Row food_good = world.commodity_id("food");
+    auto is_family_farm_helper = [&](Row person) {
+        if (world.has_actor_role(person, TraderRole) || world.actors.employers[person] != missing)
+            return false;
+        const double born = world.actors.birth_round[person];
+        const double elapsed = std::max(0.0, double(turn) - born);
+        const double age = world.has_actor_role(person, NativeChildRole) ? elapsed
+            : born < 0 ? double(turn) - born : (world.actors.founding_age_offset[person] > 0
+                ? world.actors.founding_age_offset[person] : 22.0) + elapsed;
+        if (age < 8.0) return false;
+        Row parent = world.actors.parent_slots[person];
+        if (parent == missing || !human[parent] || !world.actors.alive[parent]
+                || world.actors.regions[parent] != region)
+            return false;
+        if (world.actors.outputs[person] != food_good) return false;
+        if (farm_operators.count(world.actors.ids[person])) return false;
+        return farm_operators.count(world.actors.ids[parent]) > 0;
+    };
     for (Row person : people) {
         if (!human[person] || !world.actors.alive[person]) continue;
         Row guardian = missing;
-        if (child(world, person, turn)) {
+        const bool is_child = child(world, person, turn);
+        if (is_child) {
             Row parent = world.actors.parent_slots[person];
             // The direct parent check permits a young living parent too.
             if (parent != missing && human[parent] && world.actors.alive[parent]
@@ -253,6 +278,8 @@ void Households::rebuild(const World& world, Row region, uint64_t turn) {
                     if (kin != person && valid_guardian(kin) && (world.actors.parent_objects[kin] == world.actors.parent_objects[person]
                             || world.actors.objects[kin] == world.actors.grandparent_objects[person])) { guardian = kin; break; }
                 }
+        } else if (is_family_farm_helper(person)) {
+            guardian = world.actors.parent_slots[person];
         }
         Row leader = guardian == missing ? person : guardian;
         Row& index = leader_to_group[leader];

@@ -69,8 +69,10 @@ def run(region, t, flags):
     if flags.crop_share_tenancy:
         settle_crop_shares(region, t)
 
-    # Dispatch goods actually acquired in the input/business market.
+    # Pre-arranged harvest offtake: let food traders buy up over-capacity harvest
+    # on the same turn so post_exports_to_route ships it immediately.
     if flags.regional_trade:
+        _logistics.prearrange_harvest_offtake(region, t)
         _logistics.post_exports_to_route(region)
     audit_cash(region, t, "trade_done")
 

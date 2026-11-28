@@ -4,6 +4,7 @@
 #include "production_helpers.hpp"
 #include <algorithm>
 #include <string_view>
+#include <unordered_set>
 
 namespace coc {
 WorkAllocation::WorkAllocation(const World& world) {
@@ -109,24 +110,52 @@ void WorkAllocation::prepare(World& world, Funds& funds, const Nutrition& nutrit
     prepared_turns[region] = turn;
     for (Row actor = 0; actor < actor_regions.size(); ++actor)
         if (actor_regions[actor] == region) snapshot_farms[actor].clear();
+    std::unordered_set<uint64_t> farm_operators;
+    for (Row farm : world.farms.region_rows[region]) {
+        if (world.farms.area[farm] > 0.0)
+            farm_operators.insert(world.farms.operator_ids[farm]);
+    }
+    const Row food_good = world.commodity_id("food");
+    auto family_helper_parent = [&](Row actor, double age) -> Row {
+        if (age < 8.0 || world.has_actor_role(actor, TraderRole) || world.actors.employers[actor] != missing)
+            return missing;
+        if (world.actors.outputs[actor] != food_good) return missing;
+        if (farm_operators.count(world.actors.ids[actor])) return missing;
+        Row parent = world.actors.parent_slots[actor];
+        if (parent == missing || !human[parent] || !world.actors.alive[parent]
+                || world.actors.regions[parent] != region)
+            return missing;
+        return farm_operators.count(world.actors.ids[parent]) ? parent : missing;
+    };
     std::vector<Row> eligible;
+    std::unordered_map<Row, Row> helper_parent_map;
+    std::unordered_set<Row> child_helpers;
     for (auto i = world.regions.actor_offsets[region]; i < world.regions.actor_offsets[region + 1]; ++i) {
         Row actor = order.rows[i];
         commons_work[actor] = 0;
         commons_assignment_present[actor] = 0;
         const double born = world.actors.birth_round[actor];
-        double elapsed = std::max(0.0, turn - born);
+        double elapsed = std::max(0.0, double(turn) - born);
         double age = world.has_actor_role(actor, NativeChildRole) ? elapsed
-            : born < 0 ? turn - born : (world.actors.founding_age_offset[actor] > 0
+            : born < 0 ? double(turn) - born : (world.actors.founding_age_offset[actor] > 0
                 ? world.actors.founding_age_offset[actor] : 22) + elapsed;
-        if (!human[actor] || excluded[actor] || age < 14) continue;
+        if (!human[actor] || excluded[actor]) continue;
+        Row helper_parent = family_helper_parent(actor, age);
+        if (helper_parent != missing) helper_parent_map[actor] = helper_parent;
+        bool is_child_helper = false;
+        if (age < 14) {
+            if (helper_parent == missing) continue;
+            is_child_helper = true;
+            child_helpers.insert(actor);
+        }
         double capacity = std::clamp(world.regions.workday_cap[region] / 8, 0.0, 1.0);
         capacity *= std::max(0.0, 1 - std::min(1.0, world.actors.health_attrition[actor] * .25));
         capacity *= std::max(.5, 1 / (1 + .2 * std::max(0.0, nutrition.hunger(actor))));
         if (world.actors.subsistence_arrival_turn[actor] == turn)
             capacity = std::max(0.0, capacity - world.actors.subsistence_travel_work[actor]);
+        if (is_child_helper) capacity *= 0.5;
         available[actor] = capacity;
-        engineering[actor] = std::min(std::max(0.0,
+        engineering[actor] = is_child_helper ? 0.0 : std::min(std::max(0.0,
             world.actors.engineering_work_turn[actor] == turn ? world.actors.engineering_work_share[actor] : 0), capacity);
         farm_assignments[actor].clear();
         assign_main[actor] = 0;
@@ -181,9 +210,12 @@ void WorkAllocation::prepare(World& world, Funds& funds, const Nutrition& nutrit
     }
     for (Row actor : eligible) {
         if (withholds_work(world, actor)) continue;
+        auto hp_it = helper_parent_map.find(actor);
+        const Row helper_parent = hp_it == helper_parent_map.end() ? missing : hp_it->second;
         for (auto& farm : needs) {
-            const bool operates = farm.operator_row == actor ||
-                (farm.employer_row != missing && world.actors.employers[actor] == farm.employer_row);
+            const bool operates = farm.operator_row == actor
+                || (farm.employer_row != missing && world.actors.employers[actor] == farm.employer_row)
+                || (helper_parent != missing && farm.operator_row == helper_parent);
             if (!operates || farm.supplied >= farm.requested) continue;
             const double supply = std::min(farm.requested - farm.supplied,
                                            std::max(0.0, available[actor] - used[actor]));
@@ -235,7 +267,7 @@ void WorkAllocation::prepare(World& world, Funds& funds, const Nutrition& nutrit
         double remaining = std::min(offer.quantity, std::max(0.0, farm.requested - farm.supplied));
         for (Row actor : eligible) {
             if (remaining <= 0) break;
-            if (world.actors.employers[actor] != missing || withholds_work(world, actor)) continue;
+            if (child_helpers.count(actor) || world.actors.employers[actor] != missing || withholds_work(world, actor)) continue;
             const double supplied = std::min(remaining, std::max(0.0, available[actor] - used[actor]));
             if (supplied <= 0) continue;
             remaining -= supplied;
@@ -264,8 +296,15 @@ void WorkAllocation::prepare(World& world, Funds& funds, const Nutrition& nutrit
         record.completed = true;
     }
     for (Row actor : eligible) {
-        bool food = food_profession[actor];
-        if (world.actors.employers[actor] == missing && world.has_actor_role(actor, NativeChildRole) && !has_primary[actor]
+        if (child_helpers.count(actor)) {
+            assign_main[actor] = 0;
+            main_work[actor] = 0;
+            continue;
+        }
+        const Row emp = world.actors.employers[actor];
+        const Row prod = emp == missing ? actor : emp;
+        bool food = world.actor_output(prod) == food_good;
+        if (emp == missing && world.has_actor_role(actor, NativeChildRole) && !has_primary[actor]
                 && !occupation.entered_primary(actor)) food = false;
         assign_main[actor] = !food && !withholds_work(world, actor);
         main_work[actor] = assign_main[actor]

@@ -16,7 +16,7 @@ public:
     void fund_opening_payroll(World& world, BankSettlement& banks, MarketResults& results,
                               const WorkAllocation& work, const MarketSales& sales,
                               Funds& funds, Row region, uint64_t turn, RecordWriter& evidence);
-    void enter(const World& world, Row actor, uint64_t turn, RecordWriter& evidence);
+    void enter(World& world, Row actor, uint64_t turn, RecordWriter& evidence);
     void save(World& world);
     bool entered_primary(Row actor) const { return entered.at(actor); }
 private:

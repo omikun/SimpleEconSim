@@ -151,7 +151,12 @@ void FarmOpening::settle_succession(World& world, const ActorOrder& order,
         if (region_filter != missing && region != region_filter) continue;
         Row tile = world.regions.objects[region];
         if (world.farms.region_rows[region].empty()) continue;
-        for (Row farm_row : world.farms.region_rows[region]) {
+        Row law_node = world.attribute(tile, "inheritance_law");
+        const std::string inheritance_law = (law_node != missing && !source.is_null(law_node))
+            ? std::string(source.string(law_node)) : std::string("partible");
+        constexpr double min_viable_farm_area = 0.08;
+        const std::vector<Row> existing_farms = world.farms.region_rows[region];
+        for (Row farm_row : existing_farms) {
             uint64_t operator_id = world.farms.operator_ids[farm_row];
             auto operator_row = actors.find(operator_id);
             // Python settles succession only in the dead owner's home region.
@@ -164,9 +169,8 @@ void FarmOpening::settle_succession(World& world, const ActorOrder& order,
                 ? world.actor_object(operator_id)
                 : world.actors.objects[operator_row->second];
             if (former == missing) continue;
-            uint64_t successor_id = UINT64_MAX;
-            double oldest_birth_turn = std::numeric_limits<double>::infinity();
-            Row successor = missing;
+            struct HeirInfo { Row object; uint64_t id; double birth_turn; };
+            std::vector<HeirInfo> heirs;
             auto consider = [&](Row object) {
                 Row actor_slot = world.actor_row(object);
                 const bool is_alive = actor_slot != missing
@@ -184,34 +188,88 @@ void FarmOpening::settle_succession(World& world, const ActorOrder& order,
                 uint64_t candidate_id = actor_slot == missing
                     ? source.integer(world.field(object, "id"))
                     : world.actors.ids[actor_slot];
-                if (successor == missing || birth_turn < oldest_birth_turn
-                        || (birth_turn == oldest_birth_turn && candidate_id < successor_id)) {
-                    successor = object;
-                    successor_id = candidate_id;
-                    oldest_birth_turn = birth_turn;
-                }
+                heirs.push_back({object, candidate_id, birth_turn});
             };
             for (Row pos = world.regions.actor_offsets[region];
                  pos < world.regions.actor_offsets[region + 1]; ++pos)
                 consider(world.actors.objects[world.regions.actor_roster[pos]]);
             for (Row child : order.pending_births(world, region)) consider(world.resolve(child));
-            if (successor == missing) {
-                const std::string& plot_id = world.farms.plot_ids[farm_row];
-                Row tenure = world.field(tile, "tenure");
-                Row plot_list = source.field(world.resolve(world.field(tenure, "plots")), "items");
-                for (uint32_t j = 0; j < source.nodes[plot_list].count; ++j) {
-                    Row plot = world.resolve(source.child(plot_list, j));
-                    Row id = world.field(plot, "plot_id");
-                    if (source.string(id) != plot_id) continue;
-                    uint64_t lord_id = source.integer(world.field(plot, "lord_id"));
-                    auto lord = actors.find(lord_id);
-                    if (lord != actors.end() && world.actors.regions[lord->second] == region
-                            && world.actors.alive[lord->second]) {
-                        successor_id = lord_id;
-                        successor = world.actors.objects[lord->second];
+            std::sort(heirs.begin(), heirs.end(), [](const HeirInfo& a, const HeirInfo& b) {
+                return a.birth_turn != b.birth_turn ? a.birth_turn < b.birth_turn : a.id < b.id;
+            });
+            if (!heirs.empty()) {
+                const double old_area = world.farms.area[farm_row];
+                const double old_storage = world.farms.storage_capacity[farm_row];
+                const int64_t total_food_milli = world.farms.food_milli[farm_row];
+                const std::string plot_id = world.farms.plot_ids[farm_row];
+                if (inheritance_law == "partible" && heirs.size() > 1
+                        && old_area >= 2.0 * min_viable_farm_area) {
+                    const size_t max_k = std::max<size_t>(1, size_t(std::floor(old_area / min_viable_farm_area)));
+                    const size_t k = std::min(heirs.size(), max_k);
+                    const double each_area = old_area / double(k);
+                    const double each_storage = old_storage / double(k);
+                    const int64_t each_food_milli = total_food_milli / int64_t(k);
+                    const int64_t rem_food_milli = total_food_milli - each_food_milli * int64_t(k);
+                    world.set_farm_operator(farm_row, heirs[0].id);
+                    world.set_farm_employer(farm_row, true);
+                    world.set_farm_number(farm_row, "area", each_area);
+                    world.set_farm_number(farm_row, "storage_capacity", each_storage);
+                    world.set_farm_food(farm_row, double(each_food_milli + rem_food_milli));
+                    Row ap0 = world.attribute(heirs[0].object, "assigned_plot_id");
+                    if (ap0 == missing || source.is_null(ap0))
+                        world.set_attribute(heirs[0].object, "assigned_plot_id", source.add_text(plot_id));
+                    for (size_t hi = 1; hi < k; ++hi) {
+                        Row ap = world.attribute(heirs[hi].object, "assigned_plot_id");
+                        if (ap == missing || source.is_null(ap))
+                            world.set_attribute(heirs[hi].object, "assigned_plot_id", source.add_text(plot_id));
+                        Row existing_heir_farm = missing;
+                        for (Row f : world.farms.region_rows[region]) {
+                            if (world.farms.plot_ids[f] == plot_id && world.farms.operator_ids[f] == heirs[hi].id) {
+                                existing_heir_farm = f;
+                                break;
+                            }
+                        }
+                        if (existing_heir_farm != missing) {
+                            world.set_farm_number(existing_heir_farm, "area",
+                                                  world.farms.area[existing_heir_farm] + each_area);
+                            world.set_farm_number(existing_heir_farm, "storage_capacity",
+                                                  world.farms.storage_capacity[existing_heir_farm] + each_storage);
+                            world.set_farm_food(existing_heir_farm,
+                                                double(world.farms.food_milli[existing_heir_farm] + each_food_milli));
+                        } else {
+                            const std::string new_id = "farm:" + plot_id + ":" + std::to_string(heirs[hi].id);
+                            Row nf = world.create_farm_record(region, new_id, plot_id, heirs[hi].id,
+                                                              each_area, turn, each_storage);
+                            if (each_food_milli > 0)
+                                world.set_farm_food(nf, double(each_food_milli));
+                        }
                     }
-                    break;
+                } else {
+                    world.set_farm_operator(farm_row, heirs[0].id);
+                    world.set_farm_employer(farm_row, true);
+                    Row assigned_plot = world.attribute(heirs[0].object, "assigned_plot_id");
+                    if (assigned_plot == missing || source.is_null(assigned_plot))
+                        world.set_attribute(heirs[0].object, "assigned_plot_id", source.add_text(plot_id));
                 }
+                continue;
+            }
+            uint64_t successor_id = UINT64_MAX;
+            Row successor = missing;
+            const std::string& plot_id = world.farms.plot_ids[farm_row];
+            Row tenure = world.field(tile, "tenure");
+            Row plot_list = source.field(world.resolve(world.field(tenure, "plots")), "items");
+            for (uint32_t j = 0; j < source.nodes[plot_list].count; ++j) {
+                Row plot = world.resolve(source.child(plot_list, j));
+                Row id = world.field(plot, "plot_id");
+                if (source.string(id) != plot_id) continue;
+                uint64_t lord_id = source.integer(world.field(plot, "lord_id"));
+                auto lord = actors.find(lord_id);
+                if (lord != actors.end() && world.actors.regions[lord->second] == region
+                        && world.actors.alive[lord->second]) {
+                    successor_id = lord_id;
+                    successor = world.actors.objects[lord->second];
+                }
+                break;
             }
             if (successor == missing) continue;
             world.set_farm_operator(farm_row, successor_id);

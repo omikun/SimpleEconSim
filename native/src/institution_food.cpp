@@ -390,9 +390,14 @@ void InstitutionFood::enforce_storage(World& world, const Households& households
                                       Row row, uint64_t turn) {
     auto& region = regions[row];
     std::string region_name(world.region_name(row));
+    constexpr double outdoor_spoilage_rate = 0.25;
+    auto overflow_loss = [&](double excess) {
+        if (excess <= 0.0) return 0.0;
+        const double raw = excess <= 0.01 ? excess : excess * outdoor_spoilage_rate;
+        return std::llround(raw * 1000.0) / 1000.0;
+    };
     auto consume_institution = [&](double& stock, bool& present, std::string source, double capacity) {
-        double quantity = std::max(0.0, stock - capacity);
-        quantity = std::llround(quantity * 1000) / 1000.0;
+        double quantity = overflow_loss(std::max(0.0, stock - capacity));
         if (quantity <= 0) return;
         stock = std::max(0.0, stock - quantity);
         present = true;
@@ -450,11 +455,11 @@ void InstitutionFood::enforce_storage(World& world, const Households& households
         for (const auto [good, capacity, name] : {std::tuple{food_good, food_capacity, std::string_view("food")},
                                                   std::tuple{prepared_good, prepared_capacity, std::string_view("prepared_food")}}) {
             auto& stock = world.actors.inventory[world.actors.inventory_offsets[actor] + good];
-            double excess = std::llround(std::max(0.0, stock - capacity) * 1000) / 1000.0;
-            if (excess <= 0) continue;
-            stock = std::max(0.0, stock - excess);
+            double loss = overflow_loss(std::max(0.0, stock - capacity));
+            if (loss <= 0) continue;
+            stock = std::max(0.0, stock - loss);
             record_storage_loss(world, row, turn, std::to_string(world.actors.ids[actor]), name,
-                                "uncovered_storage_overflow", excess, capacity);
+                                "uncovered_storage_overflow", loss, capacity);
         }
     }
     // Newborns are not part of the indexed actor columns until the turn
@@ -478,11 +483,11 @@ void InstitutionFood::enforce_storage(World& world, const Households& households
                  std::tuple{prepared_good, prepared_capacity, std::string_view("prepared_food")}}) {
             Row stock = world.source.child(inventory, good);
             double amount = world.source.numeric(stock);
-            double excess = std::llround(std::max(0.0, amount - capacity) * 1000) / 1000.0;
-            if (excess <= 0) continue;
-            world.source.set_number(stock, std::max(0.0, amount - excess));
+            double loss = overflow_loss(std::max(0.0, amount - capacity));
+            if (loss <= 0) continue;
+            world.source.set_number(stock, std::max(0.0, amount - loss));
             record_storage_loss(world, row, turn, std::to_string(id), name,
-                                "uncovered_storage_overflow", excess, capacity);
+                                "uncovered_storage_overflow", loss, capacity);
         }
     }
     if (region.government != missing) {
@@ -493,7 +498,7 @@ void InstitutionFood::enforce_storage(World& world, const Households& households
         consume_institution(region.charitable_food, region.charity_site_present,
                             region_name + ":institution:" + std::to_string(region.charity_id), region.granary_capacity);
     }
-    double quantity = std::llround(std::max(0.0, region.granary - region.granary_capacity) * 1000) / 1000.0;
+    double quantity = overflow_loss(std::max(0.0, region.granary - region.granary_capacity));
     if (quantity > 0) {
         region.granary = std::max(0.0, region.granary - quantity);
         record_storage_loss(world, row, turn, region_name + ":public:reserve", "food",

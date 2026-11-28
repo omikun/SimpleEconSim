@@ -373,6 +373,87 @@ def repoint_traders(region):
                              'assignment_applied': True})
 
 
+def prearrange_harvest_offtake(region, turn):
+    """On harvest turns (phase 6-7), let active food traders with spare cargo
+    capacity and spendable cash buy up farmer food that exceeds farm storage
+    capacity so it can be exported on the same turn before outdoor spoilage."""
+    from goods import Goods
+    from food_storage import capacity as storage_capacity
+    from state_handler import transfer_cash
+    if not all_routes(region) or getattr(region, 'wilderness', False):
+        return 0
+    offset = int(getattr(region, 'seasonal_phase_offset', 0) or 0)
+    phase = (int(turn) + offset) % 10
+    if phase not in (6, 7):
+        return 0
+    food_price = float(getattr(region, 'food_price', 0.0) or 0.0)
+    if food_price <= 0.0:
+        recipes = getattr(region, 'recipes', None)
+        if isinstance(recipes, dict) and Goods.food in recipes:
+            food_price = float(getattr(recipes[Goods.food], 'price', 1.0) or 1.0)
+        else:
+            food_price = 1.0
+    food_price = max(0.01, food_price)
+
+    farm_ops = {f['operator_id'] for f in getattr(region, 'farms', {}).values() if f.get('area', 0) > 0}
+    if not farm_ops:
+        return 0
+    sellers = []
+    for person in region.agents:
+        if (not person.alive or person.is_trader or person.is_government
+                or person.is_corporation or person.id not in farm_ops):
+            continue
+        stock = float(person.inv_get(Goods.food, 0))
+        cap = float(storage_capacity(region, person, Goods.food))
+        excess = stock - cap
+        if excess >= 1.0:
+            sellers.append([excess, person.id, person])
+    if not sellers:
+        return 0
+    sellers.sort(key=lambda r: (-r[0], r[1]))
+
+    col = food_price * 4.0
+    total_bought = 0
+    for trader in region.trader_agents:
+        if not trader.alive or not trader.is_trader:
+            continue
+        if getattr(trader, 'trade_good', None) != Goods.food:
+            continue
+        dest = getattr(trader, 'destination_region', None)
+        if dest is None or dest is region:
+            continue
+        dest_price = float(getattr(dest, 'food_price', 0.0) or 0.0)
+        if dest_price <= food_price:
+            continue
+        max_inv = float(max(80.0, getattr(trader, 'max_inventory', 80.0) or 80.0))
+        cur_cargo = float(sum(trader.inventory_export) + sum(trader.inventory_foreign))
+        space = int(max(0.0, max_inv - cur_cargo))
+        budget = max(0.0, float(trader.cash) - 2.0 * col)
+        if space <= 0 or budget < food_price:
+            continue
+        for entry in sellers:
+            if space <= 0 or budget < food_price:
+                break
+            avail = int(entry[0])
+            if avail <= 0:
+                continue
+            can_afford = int(budget // food_price)
+            qty = min(space, avail, can_afford)
+            if qty <= 0:
+                continue
+            seller = entry[2]
+            cost = qty * food_price
+            transfer_cash(trader, seller, cost, region=region,
+                          kind='harvest_offtake', record_event_kind='trade', turn=turn)
+            seller.inventory[Goods.food.value] = max(0.0, seller.inventory[Goods.food.value] - qty)
+            trader.inventory_export[Goods.food.value] += qty
+            entry[0] -= qty
+            space -= qty
+            budget -= cost
+            total_bought += qty
+    return total_bought
+
+
 def post_exports_to_route(region):
     """Move all traders' export inventory onto their destination Route."""
     from world_trade import TRADE_GOODS
