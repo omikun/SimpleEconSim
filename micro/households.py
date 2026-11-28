@@ -13,15 +13,50 @@ def human(person):
             and not getattr(person, 'is_government', False))
 
 
+def is_family_farm_helper(person, region, turn, farm_operators=None):
+    """True when a living child (age >= 8) works unpaid on their parent's farm
+    and has not switched professions, become a trader, taken a wage job, or
+    acquired a farm of their own."""
+    if not human(person) or getattr(person, 'is_trader', False):
+        return False
+    if getattr(person, 'employer', None) is not None:
+        return False
+    if person.age(turn) < 8:
+        return False
+    parent = getattr(person, 'parent', None)
+    if parent is None or not human(parent):
+        return False
+    if getattr(parent, 'region', None) is not region and parent not in getattr(region, 'agents', ()):
+        return False
+    # Must still be in food livelihood (hasn't switched professions).
+    liv = getattr(person, 'primary_livelihood', None) or getattr(person, 'output', None)
+    if liv != Goods.food:
+        return False
+    if farm_operators is None:
+        farm_operators = {
+            f['operator_id'] for f in getattr(region, 'farms', {}).values()
+            if f.get('area', 0) > 0
+        }
+    if person.id in farm_operators:
+        return False
+    return parent.id in farm_operators
+
+
 def rebuild(region, turn):
     people = {a.id: a for a in region.agents if human(a)}
+    farm_operators = {
+        f['operator_id'] for f in getattr(region, 'farms', {}).values()
+        if f.get('area', 0) > 0
+    }
     old = getattr(region, 'households', {})
     previous = {pid: row for row in old.values() for pid in row['members']}
     groups = {}
     for person in sorted(people.values(), key=lambda a: a.id):
         child = getattr(person, 'is_native_child', False) and person.age(turn) < 14
         parent = getattr(person, 'parent', None)
-        guardian = parent if child and parent is not None and parent.id in people else None
+        helper = (not child and parent is not None and parent.id in people
+                  and is_family_farm_helper(person, region, turn, farm_operators))
+        guardian = parent if (child or helper) and parent is not None and parent.id in people else None
         if child and guardian is None:
             prior = previous.get(person.id, {})
             guardian = next((people[pid] for pid in prior.get('members', ()) if pid in people

@@ -32,23 +32,38 @@ def capacity(region, person, good=Goods.food):
     return max(0, basic + owned + added)
 
 
+OUTDOOR_SPOILAGE_RATE = 0.25
+
+
+def _overflow_loss(excess):
+    if excess <= 0:
+        return 0.0
+    if excess <= 0.01:
+        return round(excess, 3)
+    return round(excess * OUTDOOR_SPOILAGE_RATE, 3)
+
+
 def enforce(region):
     from food_accounts import consume, LocatedAccount, PublicAccount
     for person in region.agents:
         for good in (Goods.food, Goods.prepared_food):
-            excess = max(0, person.inv_get(good, 0) - capacity(region, person, good))
-            if excess:
-                consume(region, person, excess, kind='storage_loss', good=good,
-                        reason='uncovered_storage_overflow', capacity=capacity(region, person, good))
+            cap = capacity(region, person, good)
+            excess = max(0, person.inv_get(good, 0) - cap)
+            loss = _overflow_loss(excess)
+            if loss > 0:
+                consume(region, person, loss, kind='storage_loss', good=good,
+                        reason='uncovered_storage_overflow', capacity=cap)
     institutions = {id(i): i for i in (getattr(region, 'gov', None), getattr(region, 'charity', None),
                     getattr(getattr(region, 'owner_nation', None), 'government', None)) if i is not None}
     limit = granary_capacity(region)
     for institution in institutions.values():
         excess = max(0, institution.food_at(region) - limit)
-        if excess:
-            consume(region, LocatedAccount(institution, region), excess, kind='storage_loss',
+        loss = _overflow_loss(excess)
+        if loss > 0:
+            consume(region, LocatedAccount(institution, region), loss, kind='storage_loss',
                     reason='institutional_storage_overflow', capacity=limit)
     excess = max(0, getattr(region, 'granary_stock', 0) - limit)
-    if excess:
-        consume(region, PublicAccount(region), excess, kind='storage_loss',
+    loss = _overflow_loss(excess)
+    if loss > 0:
+        consume(region, PublicAccount(region), loss, kind='storage_loss',
                 reason='granary_storage_overflow', capacity=limit)

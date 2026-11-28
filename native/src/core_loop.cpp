@@ -509,8 +509,10 @@ void CoreLoop::step_settled_region(Row region, bool provincial, uint64_t turn, b
         if (market_farms) market_farms->refresh_region(world, farms, region, turn);
     }
     institutions.release_granary(world, nutrition, region, turn);
-    if (world.regional_trade_enabled && trade_routes)
+    if (world.regional_trade_enabled && trade_routes) {
+        trade_routes->prearrange_harvest_offtake(region, turn);
         trade_routes->post_exports(region, turn, &market_results);
+    }
     obligations.settle_region(world, region, turn, &evidence);
     if (meal_market_preview) {
         // The meal auction happens after income and dispatch, before residents eat.

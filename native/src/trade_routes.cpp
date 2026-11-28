@@ -1003,6 +1003,97 @@ void TradeRoutes::settle_away_trader_food(uint64_t turn, RecordWriter& evidence)
     }
 }
 
+void TradeRoutes::prearrange_harvest_offtake(Row region_index, uint64_t turn) {
+    Row region = world.regions.objects[region_index];
+    if (world.flag(region, "wilderness")) return;
+    const uint64_t phase = (turn + world.regions.seasonal_phase_offset[region_index]) % 10;
+    if (phase != 6 && phase != 7) return;
+    if (world.farms.region_rows[region_index].empty()) return;
+    const uint32_t food_good = uint32_t(world.commodity_id("food"));
+    double food_price = numeric_or(world, region, "food_price", 0.0);
+    if (food_price <= 0.0) {
+        Row r = recipe_named(region, "food");
+        food_price = r != missing ? numeric_or(world, r, "price", 1.0) : 1.0;
+    }
+    food_price = std::max(0.01, food_price);
+
+    std::unordered_map<uint64_t, double> farm_storage;
+    for (Row farm : world.farms.region_rows[region_index]) {
+        if (world.farms.area[farm] <= 0.0) continue;
+        const double farm_food = world.farms.food_milli[farm] / 1000.0;
+        const double cap = std::max(0.0, world.farms.storage_capacity[farm] - farm_food);
+        farm_storage[world.farms.operator_ids[farm]] += cap;
+    }
+    if (farm_storage.empty()) return;
+
+    struct Seller { double excess; uint64_t id; Row actor; };
+    std::vector<Seller> sellers;
+    const Row begin = world.regions.actor_offsets[region_index];
+    const Row end = world.regions.actor_offsets[region_index + 1];
+    for (Row pos = begin; pos < end; ++pos) {
+        const Row actor = world.regions.actor_roster[pos];
+        if (!world.actors.alive[actor]
+                || world.has_actor_role(actor, TraderRole)
+                || world.has_actor_role(actor, GovernmentRole)
+                || world.has_actor_role(actor, CorporationRole)) continue;
+        const uint64_t aid = world.actors.ids[actor];
+        auto it = farm_storage.find(aid);
+        if (it == farm_storage.end()) continue;
+        const double stock = world.actors.inventory[world.actors.inventory_offsets[actor] + food_good];
+        const double cap = 12.0 + it->second;
+        const double excess = stock - cap;
+        if (excess >= 1.0) sellers.push_back({excess, aid, actor});
+    }
+    if (sellers.empty()) return;
+    std::sort(sellers.begin(), sellers.end(), [](const Seller& a, const Seller& b) {
+        return a.excess != b.excess ? a.excess > b.excess : a.id < b.id;
+    });
+
+    const double col = food_price * 4.0;
+    Row food_enum = good_named("food");
+    for (Row actor : actor_order.traders_by_region[region_index]) {
+        if (!world.actors.alive[actor]) continue;
+        Row trader_obj = world.actors.objects[actor];
+        Row tg = world.attribute(trader_obj, "trade_good");
+        if (tg == missing || world.source.is_null(tg)) continue;
+        Row tg_name = good_property(world, world.resolve(tg), "name");
+        if (tg_name == missing || world.source.string(tg_name) != "food") continue;
+        const Row dest_row = world.actors.destination_regions[actor];
+        if (dest_row == missing || dest_row == region_index) continue;
+        Row dest_obj = world.regions.objects[dest_row];
+        const double dest_price = numeric_or(world, dest_obj, "food_price", 0.0);
+        if (dest_price <= food_price) continue;
+        const double max_inv = std::max(80.0, numeric_or(world, trader_obj, "max_inventory", 80.0));
+        const Row inv_beg = world.actors.inventory_offsets[actor];
+        const Row inv_end = world.actors.inventory_offsets[actor + 1];
+        double cur_cargo = 0.0;
+        for (Row k = inv_beg; k < inv_end; ++k)
+            cur_cargo += world.actors.inventory_export[k] + world.actors.inventory_foreign[k];
+        int64_t space = int64_t(std::max(0.0, std::floor(max_inv - cur_cargo)));
+        const Row trader_fund = funds.bind(trader_obj);
+        double budget = std::max(0.0, funds.cash(trader_fund) - 2.0 * col);
+        if (space <= 0 || budget < food_price) continue;
+        for (auto& s : sellers) {
+            if (space <= 0 || budget < food_price) break;
+            const int64_t avail = int64_t(std::floor(s.excess));
+            if (avail <= 0) continue;
+            const int64_t can_afford = int64_t(std::floor(budget / food_price));
+            const int64_t qty = std::min({space, avail, can_afford});
+            if (qty <= 0) continue;
+            const double cost = double(qty) * food_price;
+            funds.change(trader_fund, -cost);
+            funds.change(funds.bind(world.actors.objects[s.actor]), cost);
+            auto& seller_stock = world.actors.inventory[world.actors.inventory_offsets[s.actor] + food_good];
+            seller_stock = std::max(0.0, seller_stock - double(qty));
+            world.actors.inventory_export[inv_beg + food_good] += double(qty);
+            s.excess -= double(qty);
+            space -= qty;
+            budget -= cost;
+        }
+    }
+    (void)food_enum;
+}
+
 void TradeRoutes::post_exports(Row region_index, uint64_t turn, MarketResults* results) {
     Row food = good_named("food");
     try {

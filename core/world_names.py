@@ -581,6 +581,40 @@ COUNTRY_CURRENCIES = {
     "South Korea": "KRW",
 }
 
+# Historical agrarian land inheritance traditions by country:
+#   "partible": equal subdivision among heirs (fenjia, Napoleonic Code, Hindu/Islamic fara'id, mir, legítima)
+#   "primogeniture": impartible farmstead to eldest heir (English common law, Japanese ie, Joseon jongson, Anerbenrecht, mayorazgo/hereu)
+COUNTRY_INHERITANCE_LAW = {
+    "United States": "partible",
+    "China": "partible",
+    "India": "partible",
+    "Indonesia": "partible",
+    "Brazil": "partible",
+    "Mexico": "partible",
+    "Nigeria": "partible",
+    "Pakistan": "partible",
+    "Bangladesh": "partible",
+    "Russia": "partible",
+    "Vietnam": "partible",
+    "France": "partible",
+    "Egypt": "partible",
+    "Italy": "partible",
+    "Britain": "primogeniture",
+    "Japan": "primogeniture",
+    "Korea": "primogeniture",
+    "Germany": "primogeniture",
+    "Spain": "primogeniture",
+    # Aliases
+    "US": "partible",
+    "UK": "primogeniture",
+    "South Korea": "primogeniture",
+}
+
+
+def get_inheritance_law(country_name: str) -> str:
+    """Return historical land inheritance rule ('partible' or 'primogeniture') for a country."""
+    return COUNTRY_INHERITANCE_LAW.get(country_name, "partible")
+
 # Real official national capitals for all nations
 NATIONAL_CAPITALS = {
     "United States": "Washington, D.C.",
@@ -666,6 +700,9 @@ def assign_world_identities(tiles, nations, seed=None):
         country_name = n.name if n.name in GLOBAL_NATION_DATA else available_countries[i % len(available_countries)]
         n.name = country_name
         n.display_name = country_name
+        n.inheritance_law = get_inheritance_law(country_name)
+        for t in getattr(n, 'tiles', ()):
+            t.inheritance_law = n.inheritance_law
         if not hasattr(n, 'currency') or n.currency in ("AL", "BE", "GA"):
             n.currency = COUNTRY_CURRENCIES.get(country_name, "USD")
         

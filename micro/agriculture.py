@@ -105,16 +105,74 @@ def ensure_operations(region, turn):
         farm['employer_id'] = (company.id if company is not None and company.output == Goods.food
                                and not getattr(company, 'business_closed', False) else None)
     # Succession keeps both physical stock and the standing crop.
-    for farm in farms.values():
+    # Culture-dependent inheritance: 'partible' subdivides equally among heirs
+    # down to MIN_VIABLE_FARM_AREA; 'primogeniture' passes the farm intact to
+    # the oldest heir.
+    MIN_VIABLE_FARM_AREA = 0.08
+    inheritance_law = getattr(
+        region, 'inheritance_law',
+        getattr(getattr(region, 'owner_nation', None), 'inheritance_law', 'partible')
+    ) or 'partible'
+    new_farms = {}
+    for farm in list(farms.values()):
         if farm['operator_id'] not in living:
             previous = next((a for a in region.agents if a.id == farm['operator_id']), None)
             if previous is None:  # A living absentee owner retains their property.
                 continue
-            heirs = [a for a in present.values() if getattr(a, 'parent', None) is previous] if previous else []
+            heirs = sorted(
+                [a for a in present.values() if getattr(a, 'parent', None) is previous],
+                key=lambda a: (getattr(a, 'birth_round', 0), a.id)
+            )
             plot = next((p for p in plots if p.plot_id == farm['plot_id']), None)
-            successor = min(heirs, key=lambda a: a.id) if heirs else present.get(getattr(plot, 'lord_id', None))
-            if successor is not None:
-                farm['operator_id'] = successor.id
+            if heirs:
+                if (inheritance_law == 'partible' and len(heirs) > 1
+                        and farm['area'] >= 2.0 * MIN_VIABLE_FARM_AREA):
+                    k = min(len(heirs), max(1, int(farm['area'] // MIN_VIABLE_FARM_AREA)))
+                    selected = heirs[:k]
+                    each_area = farm['area'] / k
+                    each_storage = farm['storage_capacity'] / k
+                    total_food_milli = int(farm.get('food_milli', 0))
+                    each_food_milli = total_food_milli // k
+                    rem_food_milli = total_food_milli - each_food_milli * k
+                    farm['operator_id'] = selected[0].id
+                    farm['area'] = each_area
+                    farm['storage_capacity'] = each_storage
+                    farm['food_milli'] = each_food_milli + rem_food_milli
+                    if getattr(selected[0], 'assigned_plot_id', None) is None:
+                        selected[0].assigned_plot_id = farm['plot_id']
+                    for heir in selected[1:]:
+                        if getattr(heir, 'assigned_plot_id', None) is None:
+                            heir.assigned_plot_id = farm['plot_id']
+                        existing_heir_farm = next(
+                            (f for f in list(farms.values()) + list(new_farms.values())
+                             if f['plot_id'] == farm['plot_id'] and f['operator_id'] == heir.id),
+                            None
+                        )
+                        if existing_heir_farm is not None:
+                            existing_heir_farm['area'] += each_area
+                            existing_heir_farm['storage_capacity'] += each_storage
+                            existing_heir_farm['food_milli'] = int(existing_heir_farm.get('food_milli', 0)) + each_food_milli
+                        else:
+                            hkey = f"farm:{farm['plot_id']}:{heir.id}"
+                            new_farms[hkey] = {
+                                'id': hkey, 'plot_id': farm['plot_id'], 'operator_id': heir.id,
+                                'area': each_area, 'food_milli': each_food_milli, 'crop': None,
+                                'created_turn': turn, 'loss_remainder': 0.0,
+                                'storage_capacity': each_storage,
+                                'work_history': {}, 'harvest_total': 0.0,
+                                'employer_id': None,
+                            }
+                else:
+                    successor = heirs[0]
+                    farm['operator_id'] = successor.id
+                    if getattr(successor, 'assigned_plot_id', None) is None:
+                        successor.assigned_plot_id = farm['plot_id']
+            else:
+                successor = present.get(getattr(plot, 'lord_id', None))
+                if successor is not None:
+                    farm['operator_id'] = successor.id
+    if new_farms:
+        farms.update(new_farms)
     allocate_seasonal_land(region, turn)
     return farms
 
