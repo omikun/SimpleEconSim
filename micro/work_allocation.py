@@ -77,6 +77,8 @@ def finish(region, turn, *, production_enabled=True):
     needs = requirements(region, turn) if production_enabled else {}
     from labor_choice import career_lifecycle_age
     from households import is_family_farm_helper
+    from agriculture import phase as crop_phase
+    is_tend = 2 <= crop_phase(region, turn) < 6
     farm_operators = {
         f['operator_id'] for f in getattr(region, 'farms', {}).values()
         if f.get('area', 0) > 0
@@ -100,7 +102,9 @@ def finish(region, turn, *, production_enabled=True):
                          or (helper_parent_id is not None and f['operator_id'] == helper_parent_id)]
             for farm in operations:
                 prior = sum(r['activities'].get(farm['id'], 0) for r in region.work_allocations['people'].values())
-                assign(region, person, farm['id'], max(0, needs.get(farm['id'], 0) - prior))
+                is_helper_on_farm = (helper_parent_id is not None and farm['operator_id'] == helper_parent_id)
+                cap_mult = 1.5 if (is_tend and is_helper_on_farm) else 1.0
+                assign(region, person, farm['id'], max(0, needs.get(farm['id'], 0) * cap_mult - prior))
     from collections import Counter
     counts = Counter(profession(p) for p in people.values())
     # Temporary farm jobs are real funded orders, not compulsory career changes.

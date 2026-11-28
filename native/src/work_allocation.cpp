@@ -208,16 +208,20 @@ void WorkAllocation::prepare(World& world, Funds& funds, const Nutrition& nutrit
                 snapshot_farms[employee].push_back(farm);
         }
     }
+    const uint32_t current_phase = uint32_t((turn + world.regions.seasonal_phase_offset[region]) % 10);
+    const bool is_tend = current_phase >= 2 && current_phase < 6;
     for (Row actor : eligible) {
         if (withholds_work(world, actor)) continue;
         auto hp_it = helper_parent_map.find(actor);
         const Row helper_parent = hp_it == helper_parent_map.end() ? missing : hp_it->second;
         for (auto& farm : needs) {
+            const bool is_helper_on_farm = helper_parent != missing && farm.operator_row == helper_parent;
             const bool operates = farm.operator_row == actor
                 || (farm.employer_row != missing && world.actors.employers[actor] == farm.employer_row)
-                || (helper_parent != missing && farm.operator_row == helper_parent);
-            if (!operates || farm.supplied >= farm.requested) continue;
-            const double supply = std::min(farm.requested - farm.supplied,
+                || is_helper_on_farm;
+            const double target_work = farm.requested * (is_tend && is_helper_on_farm ? 1.5 : 1.0);
+            if (!operates || farm.supplied >= target_work) continue;
+            const double supply = std::min(target_work - farm.supplied,
                                            std::max(0.0, available[actor] - used[actor]));
             if (supply <= 0) continue;
             farm.supplied += supply;
