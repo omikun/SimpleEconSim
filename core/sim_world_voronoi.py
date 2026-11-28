@@ -366,7 +366,7 @@ def build_world_voronoi(
             )
             n_fertile = 2 if len(ranked_tiles) >= 4 else 1
             for idx_f, ftile in enumerate(ranked_tiles):
-                ftile.soil_fertility = 1.25 if idx_f < n_fertile else 0.55
+                ftile.soil_fertility = 1.35 if idx_f < n_fertile else 0.75
 
         if nname == "Egypt" and egypt_geography is not None:
             n.tiles.sort(key=lambda tile: (getattr(tile, "scenario_location", "") != "Cairo",
