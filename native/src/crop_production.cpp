@@ -399,8 +399,10 @@ void CropProduction::produce_region(World& world, const Water& water,
                 const double growth = world.farms.crop_growth_sum[record] /
                     std::max(1.0, double(world.farms.crop_growth_counts[record]));
                 const double establishment = std::min(1.0, world.farms.crop_sow_work[record] / std::max(.001, area));
-                const double tending = std::min(1.0, world.farms.crop_tend_work[record] / std::max(.001, area * 2));
-                potential = area * crop_yield * growth * establishment * (.65 + .35 * tending);
+                const double tending_ratio = world.farms.crop_tend_work[record] / std::max(.001, area * 2);
+                const double tending = std::min(1.0, tending_ratio);
+                const double intensive_bonus = std::min(0.20, 0.15 * std::log1p(std::max(0.0, tending_ratio - 1.0)));
+                potential = area * crop_yield * growth * establishment * (.65 + .35 * tending + intensive_bonus);
                 world.set_crop_number(record, "potential", potential);
             }
             const double fraction = std::min(1.0, world.farms.crop_harvest_work[record] / std::max(.001, area * 1.5));

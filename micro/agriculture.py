@@ -582,8 +582,10 @@ def produce(region, turn, totals, receipts):
             if crop['potential'] is None:
                 factor = crop['growth_sum'] / max(1, crop['growth_count'])
                 establishment = min(1, crop['sow_work'] / max(.001, area))
-                tending = min(1, crop['tend_work'] / max(.001, area * 2))
-                crop['potential'] = area * getattr(region, 'crop_yield_per_area', YIELD_PER_AREA) * factor * establishment * (.65 + .35 * tending)
+                tending_ratio = crop['tend_work'] / max(.001, area * 2)
+                tending = min(1, tending_ratio)
+                intensive_bonus = min(0.20, 0.15 * math.log1p(max(0.0, tending_ratio - 1.0)))
+                crop['potential'] = area * getattr(region, 'crop_yield_per_area', YIELD_PER_AREA) * factor * establishment * (.65 + .35 * tending + intensive_bonus)
             fraction = min(1, crop['harvest_work'] / max(.001, area * 1.5))
             units = max(0, crop['potential'] * fraction - crop['harvested'])
             if units > 0:
