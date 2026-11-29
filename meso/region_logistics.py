@@ -173,18 +173,19 @@ def repoint_traders(region):
             from economy.trade_costs import import_tariff_terms
             tariff, drawback, effective_tariff = import_tariff_terms(
                 other, getattr(region, 'home_currency', None))
-            avail_goods = set()
+            local_supply_qty = {}
             for a in getattr(region, 'agents', ()):
                 if not getattr(a, 'alive', False) or getattr(a, 'is_trader', False):
                     continue
                 for g_chk in TRADE_GOODS:
-                    if a.inv_get(g_chk, 0) > 0:
-                        avail_goods.add(g_chk)
+                    q_chk = float(a.inv_get(g_chk, 0))
+                    if q_chk > 0:
+                        local_supply_qty[g_chk] = local_supply_qty.get(g_chk, 0.0) + q_chk
             for good in TRADE_GOODS:
                 if good not in region.recipes or good not in other.recipes:
                     reject('good_not_quoted_in_both_markets')
                     continue
-                if avail_goods and good not in avail_goods:
+                if local_supply_qty and local_supply_qty.get(good, 0.0) <= 0.0:
                     reject('no_local_supply')
                     continue
                 local_price = float(region.recipes[good].get('price', 0.0))
@@ -242,6 +243,10 @@ def repoint_traders(region):
                 selected_as_best = score > best_score
                 if score > 0:
                     base_maxinv = float(region.recipes[good].get('maxinv', 10.0))
+                    if good == Goods.wood:
+                        base_maxinv = max(base_maxinv, 25.0)
+                    elif good == Goods.furniture:
+                        base_maxinv = max(base_maxinv, 12.0)
                     profitable_candidates.append((score, len(profitable_candidates), other, good, local_price, net_edge, base_maxinv))
                 if score > best_score:
                     best_score = score
@@ -280,33 +285,45 @@ def repoint_traders(region):
         selected = best is not None and best_score > 0
         if selected:
             profitable_candidates.sort(key=lambda item: (-item[0], item[1]))
-            # Build top_k (up to 4): best route per distinct good first, then fill by ROI
+            # Build top_k (up to 6): best route per distinct good first, then fill by ROI
             top_k = []
             seen_goods = set()
             for item in profitable_candidates:
-                if item[3] not in seen_goods and len(top_k) < 4:
+                if item[3] not in seen_goods and len(top_k) < 6:
                     top_k.append(item)
                     seen_goods.add(item[3])
             for item in profitable_candidates:
-                if len(top_k) >= 4:
+                if len(top_k) >= 6:
                     break
                 if item not in top_k:
                     top_k.append(item)
-            col = float(getattr(region, 'cost_of_living', 11.25))
+            if 'remaining_supply' not in locals():
+                remaining_supply = dict(local_supply_qty)
+            food_price = max(0.01, float(region.recipes.get(Goods.food, {}).get('price', getattr(region, 'food_price', 1.0) or 1.0)))
+            trader_food_inv = max(0.0, float(trader.inv_get(Goods.food, 0)))
+            meal_reserve = max(0.0, 4.0 - trader_food_inv) * food_price
             tcash = max(0.0, float(getattr(trader, 'cash', 0.0)))
-            spendable = max(0.0, tcash - col * 2.0)
-            cap_mult = max(1, min(5, 1 + int(tcash // max(1.0, col * 10.0))))
-            affordable = [item for item in top_k if spendable >= item[4]]
-            pool = affordable if affordable else top_k
+            spendable = max(0.0, tcash - meal_reserve)
+            # Prefer candidates with remaining uncovered local supply
+            with_supply = [item for item in top_k if remaining_supply.get(item[3], 0.0) >= 1.0]
+            base_pool = with_supply if with_supply else top_k
+            affordable = [item for item in base_pool if spendable >= item[4]]
+            pool = affordable if affordable else base_pool
             scored_pool = []
             for item in pool:
-                units = min(item[6] * cap_mult, max(1.0, spendable // max(0.01, item[4])))
+                cap_mult = max(1, min(5, 1 + int(tcash // max(20.0, 5.0 * item[4]))))
+                sup_cap = remaining_supply.get(item[3], item[6] * cap_mult) if local_supply_qty else item[6] * cap_mult
+                units = min(item[6] * cap_mult, max(1.0, spendable // max(0.01, item[4])), max(1.0, sup_cap))
                 trip_profit = units * item[5]
-                scored_pool.append((trip_profit, item[1], item))
-            scored_pool.sort(key=lambda x: (-x[0], x[1]))
+                scored_pool.append((trip_profit, item[0], item[1], units, item))
+            scored_pool.sort(key=lambda x: (-x[0], x[2]))
             best_tp = scored_pool[0][0]
-            near_best = [x[2] for x in scored_pool if x[0] >= best_tp * 0.60]
-            chosen = near_best[alive_trader_idx % len(near_best)]
+            best_roi = max(x[1] for x in scored_pool)
+            near_best = [x for x in scored_pool if x[0] >= best_tp * 0.40 or x[1] >= best_roi * 0.65]
+            chosen_entry = near_best[alive_trader_idx % len(near_best)]
+            chosen = chosen_entry[4]
+            if chosen[3] in remaining_supply:
+                remaining_supply[chosen[3]] = max(0.0, remaining_supply[chosen[3]] - chosen_entry[3])
             best = (chosen[2], chosen[3])
             trader.destination_region, trader.trade_good = best
         alive_trader_idx += 1
@@ -428,7 +445,9 @@ def prearrange_harvest_offtake(region, turn):
         max_inv = float(max(80.0, getattr(trader, 'max_inventory', 80.0) or 80.0))
         cur_cargo = float(sum(trader.inventory_export) + sum(trader.inventory_foreign))
         space = int(max(0.0, max_inv - cur_cargo))
-        budget = max(0.0, float(trader.cash) - 2.0 * col)
+        trader_food_inv = max(0.0, float(trader.inv_get(Goods.food, 0)))
+        meal_reserve = max(0.0, 4.0 - trader_food_inv) * food_price
+        budget = max(0.0, float(trader.cash) - meal_reserve)
         if space <= 0 or budget < food_price:
             continue
         for entry in sellers:

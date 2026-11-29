@@ -233,7 +233,7 @@ void CoreLoop::step_wilderness_region(Row region, uint64_t turn, bool rng_audit,
     if (world.wilderness_enabled) households.rebuild(world, region, turn);
     double food_foraged = 0;
     if (world.foraging_enabled) {
-        work.prepare(world, funds, nutrition, occupation, order, region, turn);
+        work.prepare(world, funds, nutrition, occupation, order, region, turn, &banks);
         food_foraged = foraging.gather_region(world, nutrition, households, work, crops,
                                               region, turn, evidence);
     }
@@ -493,7 +493,7 @@ void CoreLoop::step_settled_region(Row region, bool provincial, uint64_t turn, b
     }
     if (world.household_food_enabled || world.foraging_enabled)
         households.rebuild(world, region, turn);
-    work.prepare(world, funds, nutrition, occupation, order, region, turn);
+    work.prepare(world, funds, nutrition, occupation, order, region, turn, &banks);
     double food_foraged = 0;
     if (world.foraging_enabled)
         food_foraged = foraging.gather_region(world, nutrition, households, work, crops,

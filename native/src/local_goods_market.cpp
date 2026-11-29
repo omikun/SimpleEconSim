@@ -279,20 +279,26 @@ std::vector<LocalGoodsOrders> prepare_local_goods(World& world, BankSettlement& 
                     freight = transport == missing ? 0 : dict_number(world, transport, "price") /
                         std::max(1.0, dict_number(world, transport, "capacity", 10));
                 }
-                double col = number(world, tile, "cost_of_living", 11.25);
-                int cap_mult = std::clamp(1 + int(std::floor(std::max(0.0, cash_left) / std::max(1.0, col * 10.0))), 1, 5);
-                double max_inventory = dict_number(world, current_recipe, "maxinv", 10) * cap_mult;
+                double base_maxinv = dict_number(world, current_recipe, "maxinv", 10);
+                if (good == "wood") base_maxinv = std::max(base_maxinv, 25.0);
+                else if (good == "furniture") base_maxinv = std::max(base_maxinv, 12.0);
+                int cap_mult = std::clamp(1 + int(std::floor(std::max(0.0, cash_left) / std::max(20.0, 5.0 * std::max(0.01, reference)))), 1, 5);
+                double max_inventory = base_maxinv * cap_mult;
                 auto stock_cell = world.actors.inventory_offsets[actor] + commodity;
                 double holding = world.actors.inventory[stock_cell] +
                                  world.actors.inventory_export[stock_cell] +
                                  world.actors.inventory_foreign[stock_cell];
                 if (!transit_stock.empty()) holding += transit_stock[stock_cell];
                 double space = std::max(0.0, max_inventory - holding);
-                double spendable = std::max(0.0, cash_left - number(world, tile, "cost_of_living") * 2);
+                const uint32_t fg = uint32_t(world.commodity_id("food"));
+                const double trader_food_inv = std::max(0.0, world.actors.inventory[world.actors.inventory_offsets[actor] + fg]);
+                const double meal_reserve = std::max(0.0, 4.0 - trader_food_inv) * std::max(0.01, food_price);
+                double spendable = std::max(0.0, cash_left - meal_reserve);
                 double margin = number(world, tile, "IMPORT_MARGIN_MIN", .05);
-                if (space > 0 && spendable >= reference &&
+                double max_fill_price = reference * 1.25;
+                if (space > 0 && spendable >= max_fill_price && max_fill_price > 0 &&
                     (destination == missing || foreign_net > (reference + freight) * (1 + margin))) {
-                    bid = integer_quantity(std::min(space, python_floor_divide(spendable, reference)));
+                    bid = integer_quantity(std::min(space, python_floor_divide(spendable, max_fill_price)));
                 }
             } else {
                 inputs = rules.inputs(world, consumption, actor, good, reference, food_price,

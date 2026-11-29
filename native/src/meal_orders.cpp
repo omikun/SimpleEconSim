@@ -105,16 +105,27 @@ MealOrders generate_meal_orders(World& world, const ActorOrder& order,
                             double holding = world.actors.inventory_export[cell]
                                 + world.actors.inventory_foreign[cell]
                                 + world.actors.inventory_transit[cell];
-                            double col = number(world, tile, "cost_of_living", 11.25);
-                            int cap_mult = std::clamp(1 + int(std::floor(std::max(0.0, budget) / std::max(1.0, col * 10.0))), 1, 5);
+                            int cap_mult = std::clamp(1 + int(std::floor(std::max(0.0, budget) / std::max(20.0, 5.0 * std::max(0.01, reference)))), 1, 5);
                             double space = std::max(0.0, max_inventory * cap_mult - holding);
-                            double spendable = std::max(0.0, budget - quantity * reference - col * 2);
-                            if (space > 0 && spendable >= reference && reference > 0)
-                                quantity += std::floor(std::min(space, python_floor_divide(spendable, reference)));
+                            double trader_food_inv = std::max(0.0, world.actors.inventory[cell]);
+                            double meal_reserve = std::max(0.0, 4.0 - trader_food_inv) * reference;
+                            double resale_cap = market_resale_limit(world, region, object, "food");
+                            double max_fill_price = std::max(reference, std::min(resale_cap, reference * 1.75));
+                            double cash_avail = std::min(budget, std::max(0.0, world.actors.cash[actor]));
+                            double spendable = std::max(0.0, cash_avail - quantity * max_fill_price - meal_reserve);
+                            if (space > 0 && spendable >= max_fill_price && max_fill_price > 0) {
+                                quantity += std::floor(std::min(space, python_floor_divide(spendable, max_fill_price)));
+                                ceiling = max_fill_price;
+                            }
                         }
                     }
                     if (quantity > 0) {
-                        ceiling = market_resale_limit(world, region, object, "food");
+                        double resale_cap = market_resale_limit(world, region, object, "food");
+                        ceiling = std::isfinite(ceiling) ? std::min(ceiling, resale_cap) : resale_cap;
+                        if (std::isfinite(ceiling) && ceiling > 0) {
+                            double max_affordable = std::floor(std::max(0.0, world.actors.cash[actor]) / ceiling);
+                            quantity = std::min(quantity, max_affordable);
+                        }
                         if (!result.trader_food_targets.empty())
                             result.trader_food_targets[actor] = demand.target;
                     }
@@ -180,6 +191,12 @@ MealOrders generate_meal_orders(World& world, const ActorOrder& order,
         }
     }
     if (!early) quote_meal_bids(world, nutrition, result, reference, phase);
+    for (auto& b : result.buyers) {
+        if (b.quantity > 0) {
+            const double max_unit = std::max(0.0, world.actors.cash[b.actor] - 1e-6) / double(b.quantity);
+            if (!std::isfinite(b.limit) || b.limit > max_unit) b.limit = max_unit;
+        }
+    }
     return result;
 }
 

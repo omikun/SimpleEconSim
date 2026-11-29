@@ -13,7 +13,9 @@ inline double new_basis(double buyer_cash, double seller_cash, double buyer_stoc
     if (!std::isfinite(amount) || !std::isfinite(seller_stock) || !std::isfinite(buyer_stock) ||
         !std::isfinite(basis) || !std::isfinite(buyer_cash) || !std::isfinite(seller_cash) ||
         seller_stock < fill.quantity || buyer_cash < amount)
-        throw std::runtime_error("Insufficient or invalid local market balance");
+        throw std::runtime_error("Insufficient or invalid local market balance (seller_stock="
+            + std::to_string(seller_stock) + " qty=" + std::to_string(fill.quantity)
+            + " buyer_cash=" + std::to_string(buyer_cash) + " amount=" + std::to_string(amount) + ")");
     double total = buyer_stock + fill.quantity;
     if (total <= 0 || !std::isfinite(total)) throw std::runtime_error("Invalid buyer inventory");
     double result = (buyer_stock * basis + amount) / total;

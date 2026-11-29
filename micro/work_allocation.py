@@ -107,6 +107,52 @@ def finish(region, turn, *, production_enabled=True):
                 assign(region, person, farm['id'], max(0, needs.get(farm['id'], 0) * cap_mult - prior))
     from collections import Counter
     counts = Counter(profession(p) for p in people.values())
+    # Post private seasonal work orders ONLY for genuine post-family shortfalls,
+    # with break-even/profitable harvest borrowing fallback when cash is short.
+    if production_enabled and needs:
+        if not hasattr(region, 'seasonal_work_orders'):
+            region.seasonal_work_orders = []
+        food_price = max(0.01, float(region.recipes.get(Goods.food, {}).get('price', getattr(region, 'food_price', 1.0) or 1.0)))
+        rate = max(1.0, 4.0 * food_price)
+        bank = getattr(region, 'bank', None)
+        crop_yield = float(getattr(region, 'crop_yield_per_area', 120.0) or 120.0)
+        soil_fert = max(0.1, float(getattr(region, 'soil_fertility', 1.0) or 1.0))
+        for key, req in needs.items():
+            if req <= 0:
+                continue
+            prior = sum(r['activities'].get(key, 0) for r in region.work_allocations['people'].values())
+            shortfall = max(0.0, req - prior)
+            if shortfall <= 0.001:
+                continue
+            farm = region.farms.get(key)
+            if farm is None:
+                continue
+            operator = people.get(farm['operator_id'])
+            company = operator if getattr(operator, 'is_corporation', False) else getattr(operator, 'company_owned', None)
+            payer = company if company is not None and company.output == Goods.food and not getattr(company, 'business_closed', False) else operator
+            if payer is None:
+                continue
+            payroll = sum(max(0, getattr(a, 'wage', 0)) for a in getattr(payer, 'employees', ()) if a.alive)
+            avail_cash = max(0.0, getattr(payer, 'cash', 0.0) - payroll)
+            needed_cash = shortfall * rate
+            # Break-even / profitable harvest borrowing fallback when short on cash
+            if avail_cash < needed_cash and bank is not None:
+                lcap = float(getattr(bank, 'lending_capacity', lambda: 0.0)() if callable(getattr(bank, 'lending_capacity', None)) else 0.0)
+                if lcap > 0.0:
+                    loan_rate = float(getattr(bank, 'loan_rate', 0.05) or 0.05)
+                    marginal_value = shortfall * (crop_yield / 1.5) * soil_fert * food_price
+                    if marginal_value >= needed_cash * (1.0 + loan_rate):
+                        borrow_amt = min(needed_cash - avail_cash, lcap)
+                        if borrow_amt > 0.01:
+                            bank.Borrow(turn, payer, borrow_amt, trace_region=region)
+                            avail_cash = max(0.0, getattr(payer, 'cash', 0.0) - payroll)
+            qty = min(shortfall, avail_cash / max(0.01, rate))
+            if qty > 0.001:
+                region.seasonal_work_orders.append({
+                    'turn': turn, 'program_id': None,
+                    'farm_id': key, 'payer_id': payer.id, 'pay_rate': rate,
+                    'quantity': qty, 'delivered': 0.0, 'completed': False,
+                })
     # Temporary farm jobs are real funded orders, not compulsory career changes.
     orders = getattr(region, 'seasonal_work_orders', []) if production_enabled else ()
     for order in orders:
@@ -139,6 +185,40 @@ def finish(region, turn, *, production_enabled=True):
                 short -= share
                 order['delivered'] += share
         order['completed'] = True
+    # Flexible in-kind food-wage fallback (1-4 food per work unit) for cash-poor
+    # farmers who still have unmet farm work shortfalls.
+    if production_enabled and needs:
+        for key, req in needs.items():
+            if req <= 0:
+                continue
+            prior = sum(r['activities'].get(key, 0) for r in region.work_allocations['people'].values())
+            shortfall = max(0.0, req - prior)
+            if shortfall <= 0.001:
+                continue
+            farm = region.farms.get(key)
+            if farm is None:
+                continue
+            operator = people.get(farm['operator_id'])
+            company = operator if getattr(operator, 'is_corporation', False) else getattr(operator, 'company_owned', None)
+            payer = company if company is not None and company.output == Goods.food and not getattr(company, 'business_closed', False) else operator
+            if payer is None:
+                continue
+            food_surplus = max(0.0, float(payer.inv_get(Goods.food, 0)) - 4.0)
+            if food_surplus < 0.5:
+                continue
+            food_rate = max(1.0, min(4.0, food_surplus / shortfall))
+            rem = min(shortfall, food_surplus / food_rate)
+            for person in sorted(people.values(), key=lambda a: (a.employer is not None, a.id)):
+                if (rem <= 0.001 or person.id == payer.id or career_lifecycle_age(person, turn) < 14
+                        or person.employer is not None or person.is_striking or person.in_revolt
+                        or person.id in getattr(region, 'pollution_revolt_ids', ())):
+                    continue
+                share = assign(region, person, key, rem)
+                if share > 0:
+                    food_pay = share * food_rate
+                    payer.inventory[Goods.food.value] = max(0.0, payer.inventory[Goods.food.value] - food_pay)
+                    person.inventory[Goods.food.value] += food_pay
+                    rem -= share
     for person in people.values():
         if (career_lifecycle_age(person, turn) >= 14
                 and profession(person) != Goods.food and not person.is_striking and not person.in_revolt

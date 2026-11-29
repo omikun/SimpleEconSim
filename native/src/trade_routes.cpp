@@ -58,34 +58,6 @@ Row good_property(const World& world, Row good, std::string_view key) {
     Row fields = world.source.find(object, "fields");
     return fields == missing ? missing : world.source.find(fields, key);
 }
-std::vector<uint8_t> available_region_goods(const World& world, Row region_index,
-                                            const std::vector<Row>& goods, bool& any_available) {
-    any_available = false;
-    uint32_t max_id = 0;
-    for (Row g : goods) {
-        Row val = good_property(world, g, "value");
-        if (val != missing && !world.source.is_null(val))
-            max_id = std::max(max_id, uint32_t(world.source.integer(val)) + 1);
-    }
-    std::vector<uint8_t> avail(max_id, 0);
-    for (Row pos = world.regions.actor_offsets[region_index];
-         pos < world.regions.actor_offsets[region_index + 1]; ++pos) {
-        Row actor = world.regions.actor_roster[pos];
-        if (!world.actors.alive[actor] || world.has_actor_role(actor, TraderRole)) continue;
-        Row begin = world.actors.inventory_offsets[actor];
-        Row size = world.actors.inventory_offsets[actor + 1] - begin;
-        for (Row g : goods) {
-            auto name = text_or_empty(world, good_property(world, g, "name"));
-            if (name.empty() || name == "none" || name == "gov" || name == "transport") continue;
-            uint32_t id = uint32_t(world.source.integer(good_property(world, g, "value")));
-            if (id < size && id < max_id && !avail[id] && world.actors.inventory[begin + id] > 0.0) {
-                avail[id] = 1;
-                any_available = true;
-            }
-        }
-    }
-    return avail;
-}
 }
 
 double route_edge_friction(const World& world, Row source, Row destination, Row route) {
@@ -267,7 +239,26 @@ void TradeRoutes::repoint_traders(Row source_index) {
     std::vector<RouteCandidate> candidates;
     double best_score = 0;
     bool any_local_supply = false;
-    const auto local_avail = available_region_goods(world, source_index, goods, any_local_supply);
+    std::vector<double> local_supply_qty(32, 0.0);
+    {
+        const Row abeg = world.regions.actor_offsets[source_index];
+        const Row aend = world.regions.actor_offsets[source_index + 1];
+        for (Row pos = abeg; pos < aend; ++pos) {
+            const Row a = world.regions.actor_roster[pos];
+            if (!world.actors.alive[a] || world.has_actor_role(a, TraderRole)) continue;
+            const Row ibeg = world.actors.inventory_offsets[a];
+            const Row iend = world.actors.inventory_offsets[a + 1];
+            const size_t n = size_t(iend - ibeg);
+            if (n > local_supply_qty.size()) local_supply_qty.resize(n, 0.0);
+            for (size_t k = 0; k < n; ++k) {
+                const double q = world.actors.inventory[ibeg + k];
+                if (q > 0.0) {
+                    local_supply_qty[k] += q;
+                    any_local_supply = true;
+                }
+            }
+        }
+    }
     for (uint32_t i = 0; i < world.source.nodes[neighbor_names].count; ++i) {
         const auto destination_name = text_or_empty(world, world.source.child(neighbor_names, i));
         Row destination_ref = world.dictionary_find(neighbors, destination_name);
@@ -317,7 +308,7 @@ void TradeRoutes::repoint_traders(Row source_index) {
             Row destination_recipe = recipe_named(destination, name);
             if (source_recipe == missing || destination_recipe == missing) continue;
             auto commodity = world.source.integer(good_property(world, good, "value"));
-            if (any_local_supply && (commodity >= local_avail.size() || !local_avail[commodity])) continue;
+            if (any_local_supply && (commodity >= local_supply_qty.size() || local_supply_qty[commodity] <= 0.0)) continue;
             const double local_price = numeric_or(world, source_recipe, "price", 0);
             const double destination_price = numeric_or(world, destination_recipe, "price", 0);
             if (local_price <= 0 || destination_price <= 0) continue;
@@ -330,7 +321,9 @@ void TradeRoutes::repoint_traders(Row source_index) {
             const double net_edge = unit_margin - threshold + demand_bonus;
             const double score = net_edge / local_price;
             if (score > 0) {
-                const double base_maxinv = numeric_or(world, source_recipe, "maxinv", 10.0);
+                double base_maxinv = numeric_or(world, source_recipe, "maxinv", 10.0);
+                if (name == "wood") base_maxinv = std::max(base_maxinv, 25.0);
+                else if (name == "furniture") base_maxinv = std::max(base_maxinv, 12.0);
                 candidates.push_back({score, candidates.size(), destination, good_object(destination, name),
                                       uint32_t(commodity), local_price, net_edge, base_maxinv});
                 if (score > best_score) best_score = score;
@@ -344,37 +337,67 @@ void TradeRoutes::repoint_traders(Row source_index) {
     std::vector<RouteCandidate> top_k;
     std::unordered_set<uint32_t> seen_goods;
     for (const auto& c : candidates) {
-        if (seen_goods.insert(c.good_id).second && top_k.size() < 4) top_k.push_back(c);
+        if (seen_goods.insert(c.good_id).second && top_k.size() < 6) top_k.push_back(c);
     }
     for (const auto& c : candidates) {
-        if (top_k.size() >= 4) break;
+        if (top_k.size() >= 6) break;
         bool already = false;
         for (const auto& k : top_k) if (k.order == c.order) { already = true; break; }
         if (!already) top_k.push_back(c);
     }
     if (top_k.empty()) return;
-    const double col = numeric_or(world, source, "cost_of_living", 11.25);
+    const uint32_t food_good_id = uint32_t(world.commodity_id("food"));
+    Row food_rec = recipe_named(source, "food");
+    const double food_price = std::max(0.01, food_rec != missing ? numeric_or(world, food_rec, "price", 1.0)
+                                                                 : numeric_or(world, source, "food_price", 1.0));
+    std::vector<double> remaining_supply = local_supply_qty;
     size_t alive_idx = 0;
     for (Row actor : traders) {
         if (!world.actors.alive[actor]) continue;
+        const double trader_food_inv = std::max(0.0, world.actors.inventory[world.actors.inventory_offsets[actor] + food_good_id]);
+        const double meal_reserve = std::max(0.0, 4.0 - trader_food_inv) * food_price;
         const double tcash = std::max(0.0, world.actors.cash[actor]);
-        const double spendable = std::max(0.0, tcash - col * 2.0);
-        const int cap_mult = std::clamp(1 + int(std::floor(tcash / std::max(1.0, col * 10.0))), 1, 5);
-        std::vector<const RouteCandidate*> pool;
-        for (const auto& c : top_k) if (spendable >= c.local_price) pool.push_back(&c);
-        if (pool.empty()) for (const auto& c : top_k) pool.push_back(&c);
-        std::vector<std::pair<double, const RouteCandidate*>> scored_pool;
-        for (const auto* c : pool) {
-            double units = std::min(c->base_maxinv * cap_mult, std::max(1.0, std::floor(spendable / std::max(0.01, c->local_price))));
-            scored_pool.push_back({units * c->net_edge, c});
+        const double spendable = std::max(0.0, tcash - meal_reserve);
+        std::vector<const RouteCandidate*> with_supply;
+        for (const auto& c : top_k) {
+            if (c.good_id < remaining_supply.size() && remaining_supply[c.good_id] >= 1.0)
+                with_supply.push_back(&c);
         }
-        std::sort(scored_pool.begin(), scored_pool.end(), [](const auto& a, const auto& b) {
-            return a.first != b.first ? a.first > b.first : a.second->order < b.second->order;
+        const auto& base_pool = with_supply.empty() ? [&]() {
+            static std::vector<const RouteCandidate*> all_top;
+            all_top.clear();
+            for (const auto& c : top_k) all_top.push_back(&c);
+            return all_top;
+        }() : with_supply;
+        std::vector<const RouteCandidate*> pool;
+        for (const auto* c : base_pool) if (spendable >= c->local_price) pool.push_back(c);
+        if (pool.empty()) pool = base_pool;
+        struct Scored { double tp; double roi; size_t order; double units; const RouteCandidate* cand; };
+        std::vector<Scored> scored_pool;
+        double best_roi = 0.0;
+        for (const auto* c : pool) {
+            const int cap_mult = std::clamp(1 + int(std::floor(tcash / std::max(20.0, 5.0 * c->local_price))), 1, 5);
+            const double sup_cap = (any_local_supply && c->good_id < remaining_supply.size())
+                ? remaining_supply[c->good_id] : c->base_maxinv * cap_mult;
+            const double units = std::min({c->base_maxinv * cap_mult,
+                                           std::max(1.0, std::floor(spendable / std::max(0.01, c->local_price))),
+                                           std::max(1.0, sup_cap)});
+            scored_pool.push_back({units * c->net_edge, c->score, c->order, units, c});
+            if (c->score > best_roi) best_roi = c->score;
+        }
+        std::sort(scored_pool.begin(), scored_pool.end(), [](const Scored& a, const Scored& b) {
+            return a.tp != b.tp ? a.tp > b.tp : a.order < b.order;
         });
-        const double best_tp = scored_pool[0].first;
-        std::vector<const RouteCandidate*> near_best;
-        for (const auto& sp : scored_pool) if (sp.first >= best_tp * 0.60) near_best.push_back(sp.second);
-        const RouteCandidate* chosen = near_best[alive_idx % near_best.size()];
+        const double best_tp = scored_pool[0].tp;
+        std::vector<const Scored*> near_best;
+        for (const auto& sp : scored_pool) {
+            if (sp.tp >= best_tp * 0.40 || sp.roi >= best_roi * 0.65)
+                near_best.push_back(&sp);
+        }
+        const Scored* chosen_entry = near_best[alive_idx % near_best.size()];
+        const RouteCandidate* chosen = chosen_entry->cand;
+        if (chosen->good_id < remaining_supply.size())
+            remaining_supply[chosen->good_id] = std::max(0.0, remaining_supply[chosen->good_id] - chosen_entry->units);
         Row trader = world.actors.objects[actor];
         world.set_attribute(trader, "destination_region", world.reference(chosen->destination));
         world.set_attribute(trader, "trade_good", chosen->good);
@@ -1049,7 +1072,6 @@ void TradeRoutes::prearrange_harvest_offtake(Row region_index, uint64_t turn) {
         return a.excess != b.excess ? a.excess > b.excess : a.id < b.id;
     });
 
-    const double col = food_price * 4.0;
     Row food_enum = good_named("food");
     for (Row actor : actor_order.traders_by_region[region_index]) {
         if (!world.actors.alive[actor]) continue;
@@ -1071,7 +1093,9 @@ void TradeRoutes::prearrange_harvest_offtake(Row region_index, uint64_t turn) {
             cur_cargo += world.actors.inventory_export[k] + world.actors.inventory_foreign[k];
         int64_t space = int64_t(std::max(0.0, std::floor(max_inv - cur_cargo)));
         const Row trader_fund = funds.bind(trader_obj);
-        double budget = std::max(0.0, funds.cash(trader_fund) - 2.0 * col);
+        const double trader_food_inv = std::max(0.0, world.actors.inventory[inv_beg + food_good]);
+        const double meal_reserve = std::max(0.0, 4.0 - trader_food_inv) * food_price;
+        double budget = std::max(0.0, funds.cash(trader_fund) - meal_reserve);
         if (space <= 0 || budget < food_price) continue;
         for (auto& s : sellers) {
             if (space <= 0 || budget < food_price) break;

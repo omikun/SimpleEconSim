@@ -101,7 +101,10 @@ void prepare_market_finance(World& world, BankSettlement& banks, const ActorOrde
         if (cash > floor && excess > 0)
             banks.deposit(world, bank, object, std::min(cash - floor, excess), {region, turn, "excess_cash_sweep"});
         if (trader) {
-            double reserve = cost_of_living * 2;
+            const uint32_t fg = uint32_t(world.commodity_id("food"));
+            const double trader_food_inv = std::max(0.0, world.actors.inventory[world.actors.inventory_offsets[actor] + fg]);
+            const double fprice = std::max(0.01, price(world, region, "food"));
+            double reserve = std::max(0.0, 4.0 - trader_food_inv) * fprice;
             double liquid = world.actors.cash[actor] + banks.deposit_balance(bank, object);
             if (liquid < reserve) borrow(actor, reserve - liquid);
             const Row destination = world.actors.destination_regions[actor];
@@ -123,7 +126,6 @@ void prepare_market_finance(World& world, BankSettlement& banks, const ActorOrde
                     }
                 }
                 double cur_liquid = world.actors.cash[actor] + banks.deposit_balance(bank, object);
-                int cap_mult = std::clamp(1 + int(std::floor(std::max(0.0, cur_liquid) / std::max(1.0, cost_of_living * 10.0))), 1, 5);
                 std::vector<std::string_view> check_goods;
                 if (world.actors.trade_good_present[actor]) {
                     auto tg_name = world.commodity_name(world.actors.trade_good_ids[actor]);
@@ -140,6 +142,9 @@ void prepare_market_finance(World& world, BankSettlement& banks, const ActorOrde
                         Row rec = world.region_recipe(region, world.commodity_id(good));
                         Row mi = rec == missing ? missing : world.dictionary_find(rec, "maxinv");
                         double base_maxinv = (mi == missing || world.source.is_null(mi)) ? 10.0 : world.source.numeric(mi);
+                        if (good == "wood") base_maxinv = std::max(base_maxinv, 25.0);
+                        else if (good == "furniture") base_maxinv = std::max(base_maxinv, 12.0);
+                        int cap_mult = std::clamp(1 + int(std::floor(std::max(0.0, cur_liquid) / std::max(20.0, 5.0 * local))), 1, 5);
                         double target = local * (base_maxinv * cap_mult) + reserve;
                         double available = world.actors.cash[actor] + banks.deposit_balance(bank, object);
                         if (available < target) borrow(actor, target - available);

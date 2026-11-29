@@ -373,11 +373,25 @@ def initialize(region, turn, *, mode=None):
 def requirements(region, turn):
     ensure_operations(region, turn)
     label = stage(region, turn)
+    p = phase(region, turn)
     actors = {a.id: a for a in region.agents if a.alive}
-    return {key: (farm.get('crop', {}).get('planted_area', farm['area']) * WORK_PER_AREA[label]
-                  / work_productivity(region, actors.get(farm['operator_id']), label)
-                  if label != 'fallow' and farm.get('crop') and not farm['crop']['closed'] else 0)
-            for key, farm in region.farms.items()}
+    out = {}
+    for key, farm in region.farms.items():
+        crop = farm.get('crop')
+        if label == 'fallow' or not crop or crop.get('closed'):
+            out[key] = 0
+            continue
+        area = crop.get('planted_area', farm['area'])
+        if label == 'sow':
+            rem = max(0.0, area - float(crop.get('sow_work', 0.0))) / max(1, 2 - p)
+        elif label == 'tend':
+            rem = max(0.0, area * 2.0 - float(crop.get('tend_work', 0.0))) / max(1, 6 - p)
+        elif label == 'harvest':
+            rem = max(0.0, area * 1.5 - float(crop.get('harvest_work', 0.0))) / max(1, 8 - p)
+        else:
+            rem = area * WORK_PER_AREA[label]
+        out[key] = rem / work_productivity(region, actors.get(farm['operator_id']), label)
+    return out
 
 
 def allocate_seasonal_land(region, turn, *, opening=False):

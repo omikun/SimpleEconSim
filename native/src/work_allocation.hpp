@@ -13,7 +13,7 @@ public:
     explicit WorkAllocation(const World& world);
     void append_actor(const World& world, Row actor);
     void prepare(World& world, Funds& funds, const Nutrition& nutrition, const OccupationEntry& occupation,
-                 const ActorOrder& order, Row region, uint64_t turn);
+                 const ActorOrder& order, Row region, uint64_t turn, BankSettlement* banks = nullptr);
     double assign_commons(const World& world, Row actor, double requested, uint64_t turn);
     void save(World& world) const;
     double available_hours(Row actor) const { return available[actor]; }
