@@ -74,7 +74,8 @@ def decide_borrow_deposit(region, agents, all_goods_price, food_price, t):
         borrow_inputs(region, a, t=t)
         deposit_excess(region, a, all_goods_price, t=t)
         if a.is_trader:
-            trader_reserve = region.cost_of_living * 2
+            trader_food_inv = max(0.0, float(a.inv_get(Goods.food, 0)))
+            trader_reserve = max(0.0, 4.0 - trader_food_inv) * food_price
             total_liquid = a.cash + region.bank.deposits.get(a, 0)
             if total_liquid < trader_reserve:
                 region.bank.Borrow(t, a, trader_reserve - total_liquid, trace_region=region)
@@ -85,7 +86,6 @@ def decide_borrow_deposit(region, agents, all_goods_price, food_price, t):
                 desk = region.forex_desks.get(dest.name) or getattr(region, 'forex', None)
                 fx_rate = desk.buy_rate() if desk is not None else 1.0
                 total_liquid = a.cash + region.bank.deposits.get(a, 0)
-                cap_mult = max(1, min(5, 1 + int(max(0.0, total_liquid) // max(1.0, region.cost_of_living * 10.0))))
                 tg = getattr(a, 'trade_good', None)
                 check_goods = [g for g in ([tg] if tg in (Goods.food, Goods.wood, Goods.furniture) else [])
                                + [Goods.food, Goods.wood, Goods.furniture]]
@@ -100,7 +100,12 @@ def decide_borrow_deposit(region, agents, all_goods_price, food_price, t):
                     remote = dest.recipes.get(g, {}).get('price', 0)
                     effective = remote * fx_rate * fee
                     if effective > local * 1.05:
-                        base_maxinv = region.recipes.get(g, {}).get('maxinv', 10)
+                        base_maxinv = float(region.recipes.get(g, {}).get('maxinv', 10))
+                        if g == Goods.wood:
+                            base_maxinv = max(base_maxinv, 25.0)
+                        elif g == Goods.furniture:
+                            base_maxinv = max(base_maxinv, 12.0)
+                        cap_mult = max(1, min(5, 1 + int(max(0.0, total_liquid) // max(20.0, 5.0 * local))))
                         target = local * (base_maxinv * cap_mult) + trader_reserve
                         total_liquid = a.cash + region.bank.deposits.get(a, 0)
                         if total_liquid < target:
@@ -191,16 +196,19 @@ def calculate_bid(region, agent, good, good_price, current_desired, agent_recipe
                     t_cost = transport_cost_per_unit(region)
                     profitable = net_foreign > (good_price + t_cost) * (1.0 + min_margin)
                 if profitable:
-                    cap_mult = max(1, min(5, 1 + int(max(0.0, agent.remainingCash) // max(1.0, region.cost_of_living * 10.0))))
+                    cap_mult = max(1, min(5, 1 + int(max(0.0, agent.remainingCash) // max(20.0, 5.0 * max(0.01, good_price)))))
                     max_trader_inventory = region.recipes.get(good, {}).get('maxinv', 10) * cap_mult
                     total_holding = (agent.inventory_export[good.value]
                                      + agent.inventory_foreign[good.value])
                     for rt in all_routes(region):
                         total_holding += rt.holdings_of(agent).get(good, 0)
                     space = max(0, max_trader_inventory - total_holding)
-                    spendable = max(0, agent.remainingCash - quantity * good_price - region.cost_of_living * 2)
-                    if space > 0 and spendable >= good_price and good_price > 0:
-                        export_bid = int(min(space, spendable // good_price))
+                    trader_food_inv = max(0.0, float(agent.inv_get(Goods.food, 0)))
+                    meal_reserve = max(0.0, 4.0 - trader_food_inv) * good_price
+                    max_fill_price = good_price * 1.75
+                    spendable = max(0, agent.remainingCash - quantity * max_fill_price - meal_reserve)
+                    if space > 0 and spendable >= max_fill_price and max_fill_price > 0:
+                        export_bid = int(min(space, spendable // max_fill_price))
             total_q = quantity + export_bid
             return _order_quantity(return_reason, total_q, 'trader_food_need_satisfied' if (demand['desired'] <= 0 and export_bid <= 0)
                           else 'trader_food_unaffordable')
@@ -216,19 +224,27 @@ def calculate_bid(region, agent, good, good_price, current_desired, agent_recipe
             t_cost = transport_cost_per_unit(region)
             if net_foreign <= (good_price + t_cost) * (1.0 + min_margin):
                 return _order_quantity(return_reason, 0, 'destination_margin_not_profitable')
-        cap_mult = max(1, min(5, 1 + int(max(0.0, agent.remainingCash) // max(1.0, region.cost_of_living * 10.0))))
-        max_trader_inventory = region.recipes.get(good, {}).get(
-            'maxinv', agent_recipe.get('maxinv', 10)) * cap_mult
+        base_maxinv = float(region.recipes.get(good, {}).get('maxinv', agent_recipe.get('maxinv', 10)))
+        if good == Goods.wood:
+            base_maxinv = max(base_maxinv, 25.0)
+        elif good == Goods.furniture:
+            base_maxinv = max(base_maxinv, 12.0)
+        cap_mult = max(1, min(5, 1 + int(max(0.0, agent.remainingCash) // max(20.0, 5.0 * max(0.01, good_price)))))
+        max_trader_inventory = base_maxinv * cap_mult
         total_holding = agent.inv_get(good, 0) + agent.inventory_export[good.value] + agent.inventory_foreign[good.value]
         for rt in all_routes(region):
             total_holding += rt.holdings_of(agent).get(good, 0)
         space = max(0, max_trader_inventory - total_holding)
-        spendable = max(0, agent.remainingCash - region.cost_of_living * 2)
+        food_price_local = max(0.01, float(region.recipes.get(Goods.food, {}).get('price', getattr(region, 'food_price', 1.0) or 1.0)))
+        trader_food_inv = max(0.0, float(agent.inv_get(Goods.food, 0)))
+        meal_reserve = max(0.0, 4.0 - trader_food_inv) * food_price_local
+        spendable = max(0, agent.remainingCash - meal_reserve)
         if space <= 0:
             return _order_quantity(return_reason, 0, 'trader_inventory_capacity_full')
-        if spendable < good_price:
+        max_fill_price = good_price * 1.25
+        if spendable < max_fill_price or max_fill_price <= 0:
             return _order_quantity(return_reason, 0, 'trader_cash_below_reserve')
-        affordable = spendable // good_price
+        affordable = spendable // max_fill_price
         bid = min(space, affordable)
         return _order_quantity(return_reason, max(0, bid), 'trader_cash_cannot_buy_unit')
     from abundance import order as household_order

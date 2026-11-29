@@ -105,7 +105,7 @@ double WorkAllocation::farm_assignment_hours(Row actor, Row farm) const {
     return found == assignments.end() ? 0 : found->hours;
 }
 void WorkAllocation::prepare(World& world, Funds& funds, const Nutrition& nutrition, const OccupationEntry& occupation,
-                              const ActorOrder& order, Row region, uint64_t turn) {
+                              const ActorOrder& order, Row region, uint64_t turn, BankSettlement* banks) {
     rows[region].clear();
     prepared_turns[region] = turn;
     for (Row actor = 0; actor < actor_regions.size(); ++actor)
@@ -181,18 +181,24 @@ void WorkAllocation::prepare(World& world, Funds& funds, const Nutrition& nutrit
     for (Row farm : world.farms.region_rows[region]) farm_supplied_by_row[farm] = 0;
     if (world.production_enabled) {
         const uint32_t phase = uint32_t((turn + world.regions.seasonal_phase_offset[region]) % 10);
-        const double work_per_area = phase < 2 ? .5 : phase >= 6 && phase < 8 ? .75
-                                    : phase >= 2 && phase < 6 ? .5 : 0;
+        const bool active_stage = phase < 8;
         for (Row farm : world.farms.region_rows[region]) {
             const std::string& key = world.farms.key_names[farm];
-            if (!world.farms.crop_present[farm] || world.farms.crop_closed[farm] || !work_per_area) continue;
+            if (!world.farms.crop_present[farm] || world.farms.crop_closed[farm] || !active_stage) continue;
             Row operator_row = world.farms.operators[farm];
             if (operator_row == missing) continue;
             Row employer_row = world.farms.employers[farm];
             const Row producer = employer_row == missing ? operator_row : employer_row;
+            const double area = world.farms.crop_planted_area[farm];
+            double stage_rem = 0.0;
+            if (phase < 2)
+                stage_rem = std::max(0.0, area - world.farms.crop_sow_work[farm]) / double(2 - phase);
+            else if (phase < 6)
+                stage_rem = std::max(0.0, area * 2.0 - world.farms.crop_tend_work[farm]) / double(6 - phase);
+            else
+                stage_rem = std::max(0.0, area * 1.5 - world.farms.crop_harvest_work[farm]) / double(8 - phase);
             needs.push_back({farm, key, operator_row, employer_row,
-                             world.farms.crop_planted_area[farm] * work_per_area
-                                / crop_work_productivity(world, region, producer, phase)});
+                             stage_rem / crop_work_productivity(world, region, producer, phase)});
         }
     }
     for (Row farm : world.farms.region_rows[region]) {
@@ -232,13 +238,16 @@ void WorkAllocation::prepare(World& world, Funds& funds, const Nutrition& nutrit
     }
     if (world.production_enabled && !needs.empty()) {
         const Row food_recipe = production_detail::recipe_for(world, region, "food");
-        const Row wood_recipe = production_detail::recipe_for(world, region, "wood");
-        const double food_price = production_detail::recipe_number(world, food_recipe, "price");
-        const double wood_price = production_detail::recipe_number(world, wood_recipe, "price");
-        const double rate = (4 * food_price + .5 * wood_price) * 10 / 4.5;
+        const double food_price = std::max(0.01, production_detail::recipe_number(world, food_recipe, "price"));
+        const double rate = std::max(1.0, 4.0 * food_price);
+        const Row bank = (banks != nullptr && region < world.regions.banks.size()) ? world.regions.banks[region] : missing;
+        Row cy_node = world.attribute(region_object, "crop_yield_per_area");
+        const double crop_yield = (cy_node != missing && !world.source.is_null(cy_node)) ? world.source.numeric(cy_node) : 120.0;
+        const double soil_fert = std::max(0.1, world.regions.soil_fertility[region]);
         for (size_t i = 0; i < needs.size(); ++i) {
             const auto& need = needs[i];
-            if (need.requested <= 0 || rate <= 0) continue;
+            const double shortfall = std::max(0.0, need.requested - need.supplied);
+            if (shortfall <= 0.001 || rate <= 0) continue;
             const Row payer = need.employer_row == missing ? need.operator_row : need.employer_row;
             double payroll = 0;
             for (Row employee = 0; employee < world.actors.ids.size(); ++employee) {
@@ -246,10 +255,24 @@ void WorkAllocation::prepare(World& world, Funds& funds, const Nutrition& nutrit
                 if (world.actors.wage_present[employee]) payroll += std::max(0.0, world.actors.wage[employee]);
             }
             const Row payer_account = funds.bind(world.actors.objects[payer]);
-            const double available_cash = std::max(0.0, funds.cash(payer_account) - payroll);
-            if (available_cash <= 0) continue;
-            const double quantity = std::min(need.requested, available_cash / std::max(.01, rate));
-            if (quantity <= 0) continue;
+            double available_cash = std::max(0.0, funds.cash(payer_account) - payroll);
+            const double needed_cash = shortfall * rate;
+            if (available_cash < needed_cash && bank != missing && banks != nullptr) {
+                const double lcap = banks->lending_capacity(bank);
+                if (lcap > 0.0) {
+                    const double loan_rate = banks->loan_rate(bank);
+                    const double marginal_value = shortfall * (crop_yield / 1.5) * soil_fert * food_price;
+                    if (marginal_value >= needed_cash * (1.0 + loan_rate)) {
+                        const double borrow_amt = std::min(needed_cash - available_cash, lcap);
+                        if (borrow_amt > 0.01) {
+                            banks->issue_loan(world, bank, world.actors.objects[payer], borrow_amt, borrow_amt, turn, region);
+                            available_cash = std::max(0.0, funds.cash(payer_account) - payroll);
+                        }
+                    }
+                }
+            }
+            const double quantity = std::min(shortfall, available_cash / std::max(.01, rate));
+            if (quantity <= 0.001) continue;
 
             Regions::SeasonalWorkOrder record;
             record.farm_id = world.farms.ids[need.farm];
@@ -298,6 +321,35 @@ void WorkAllocation::prepare(World& world, Funds& funds, const Nutrition& nutrit
         auto& record = world.regions.seasonal_work_order_records[region][offer.record];
         record.delivered = offer.delivered;
         record.completed = true;
+    }
+    // Flexible in-kind food-wage fallback (1-4 food per work unit) for cash-poor
+    // farmers who still have unmet farm work shortfalls.
+    if (world.production_enabled && !needs.empty()) {
+        for (auto& farm : needs) {
+            const double shortfall = std::max(0.0, farm.requested - farm.supplied);
+            if (shortfall <= 0.001) continue;
+            const Row payer = farm.employer_row == missing ? farm.operator_row : farm.employer_row;
+            auto& payer_food = world.actors.inventory[world.actors.inventory_offsets[payer] + food_good];
+            const double food_surplus = std::max(0.0, payer_food - 4.0);
+            if (food_surplus < 0.5) continue;
+            const double food_rate = std::clamp(food_surplus / shortfall, 1.0, 4.0);
+            double remaining = std::min(shortfall, food_surplus / food_rate);
+            for (Row actor : eligible) {
+                if (remaining <= 0.001) break;
+                if (actor == payer || child_helpers.count(actor)
+                        || world.actors.employers[actor] != missing || withholds_work(world, actor)) continue;
+                const double supplied = std::min(remaining, std::max(0.0, available[actor] - used[actor]));
+                if (supplied <= 0) continue;
+                const double food_pay = supplied * food_rate;
+                payer_food = std::max(0.0, payer_food - food_pay);
+                world.actors.inventory[world.actors.inventory_offsets[actor] + food_good] += food_pay;
+                remaining -= supplied;
+                farm.supplied += supplied;
+                used[actor] += supplied;
+                add_farm_assignment(actor, farm.farm, supplied);
+                farm_supplied_by_row[farm.farm] += supplied;
+            }
+        }
     }
     for (Row actor : eligible) {
         if (child_helpers.count(actor)) {
