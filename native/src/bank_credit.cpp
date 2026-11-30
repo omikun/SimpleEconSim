@@ -11,6 +11,11 @@ namespace coc {
 double BankSettlement::lending_capacity(Row row, double withdrawal) const {
     const auto& bank = banks.at(row);
     if (bank.frozen) return 0;
+    if (bank.banking_regime == "endogenous_capital") {
+        const double car = std::max(0.02, bank.capital_adequacy_ratio + bank.ccyb);
+        const double max_loans = std::max(0.0, bank.capital) / car;
+        return std::max(0.0, max_loans - bank.liabilities);
+    }
     return std::max(0.0, (bank.capital + bank.total_deposits - withdrawal) *
                     (1.0 - bank.reserve_fraction) - bank.liabilities);
 }
@@ -89,6 +94,7 @@ void BankSettlement::apply_loan_payment(World&, Row row, size_t loan_index, doub
     bank.liabilities -= principal;
     bank.capital += interest;
     bank.total_interest_earned += interest;
+    bank.turn_loan_interest += interest;
     bank.loans_changed = true;
 }
 double BankSettlement::repay_loans(World& world, Row row, Row borrower, double* interest_result,

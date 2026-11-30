@@ -294,8 +294,8 @@ def calculate_bid(region, agent, good, good_price, current_desired, agent_recipe
         if spendable < good_price:
             return _order_quantity(return_reason, 0, 'cash_reserved_for_food')
         if good == Goods.wood:
-            max_inventory_limit = 3 if mult <= 1.5 else int(3 * min(mult, 2.5))
-            eff_desired = min(current_desired, 2)
+            max_inventory_limit = 2 if mult <= 1.5 else int(2 * min(mult, 2.0))
+            eff_desired = 1 if mult <= 1.5 else min(current_desired, 2)
         elif good == Goods.furniture:
             max_inventory_limit = max(2, int(3 * min(mult, 3.0)))
             eff_desired = min(current_desired, 2)
@@ -341,7 +341,7 @@ def excess_non_producer_saleable(region, agent, good):
         equipment = recipe.get('setup_units', 0) if recipe.get('setup_good') == good else 0
         return max(0, stock - USES[good].saturation - equipment)
     if good == Goods.wood:
-        reserve = 3
+        reserve = 2
     elif good == Goods.furniture:
         reserve = 2
     else:

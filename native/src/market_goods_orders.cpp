@@ -23,7 +23,7 @@ double goods_bid(const GoodsOrderInputs& v) {
         double spendable = std::max(0.0, v.remaining_cash - 2 * v.food_price);
         if (spendable < v.price) return 0;
         double maximum;
-        if (v.kind == MarketGoodKind::Wood) maximum = v.multiplier <= 1.5 ? 3 : std::trunc(3 * std::min(v.multiplier, 2.5));
+        if (v.kind == MarketGoodKind::Wood) maximum = v.multiplier <= 1.5 ? 2 : std::trunc(2 * std::min(v.multiplier, 2.0));
         else if (v.kind == MarketGoodKind::Furniture) maximum = std::max(2.0, std::trunc(3 * std::min(v.multiplier, 3.0)));
         else {
             if (v.multiplier <= 1.05 && !v.lord) return 0;
@@ -31,7 +31,7 @@ double goods_bid(const GoodsOrderInputs& v) {
         }
         double space = std::max(0.0, maximum - v.stock);
         if (space <= 0) return 0;
-        double desired = std::min(v.desired, 2.0);
+        double desired = (v.kind == MarketGoodKind::Wood && v.multiplier <= 1.5) ? 1.0 : std::min(v.desired, 2.0);
         double base = v.price > 0 ? std::min(desired, std::trunc(python_floor_divide(spendable, v.price))) : desired;
         return std::max(0.0, std::min(std::trunc(std::max(base, base * v.multiplier)), space));
     }
@@ -42,7 +42,7 @@ double goods_offer(const GoodsOrderInputs& v) {
     if (!v.output_good && !v.output_government) {
         if (v.government || v.input_good) return 0;
         double stock = std::trunc(v.stock);
-        double reserve = v.kind == MarketGoodKind::Wood ? 3 : v.kind == MarketGoodKind::Furniture ? 2 : 0;
+        double reserve = v.kind == MarketGoodKind::Wood ? 2 : v.kind == MarketGoodKind::Furniture ? 2 : 0;
         return std::max(0.0, stock - reserve);
     }
     double cost = v.output_good && v.input_units > 0 && v.production_units > 0

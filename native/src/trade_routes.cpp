@@ -351,6 +351,10 @@ void TradeRoutes::repoint_traders(Row source_index) {
     const double food_price = std::max(0.01, food_rec != missing ? numeric_or(world, food_rec, "price", 1.0)
                                                                  : numeric_or(world, source, "food_price", 1.0));
     std::vector<double> remaining_supply = local_supply_qty;
+    std::unordered_map<uint32_t, size_t> assigned_per_good;
+    size_t total_alive_traders = 0;
+    for (Row actor : traders) if (world.actors.alive[actor]) ++total_alive_traders;
+    const size_t good_trader_cap = std::max<size_t>(1, total_alive_traders / 2);
     size_t alive_idx = 0;
     for (Row actor : traders) {
         if (!world.actors.alive[actor]) continue;
@@ -359,16 +363,24 @@ void TradeRoutes::repoint_traders(Row source_index) {
         const double tcash = std::max(0.0, world.actors.cash[actor]);
         const double spendable = std::max(0.0, tcash - meal_reserve);
         std::vector<const RouteCandidate*> with_supply;
+        std::vector<const RouteCandidate*> uncrowded;
         for (const auto& c : top_k) {
-            if (c.good_id < remaining_supply.size() && remaining_supply[c.good_id] >= 1.0)
+            if (c.good_id < remaining_supply.size() && remaining_supply[c.good_id] >= 1.0) {
                 with_supply.push_back(&c);
+                if (assigned_per_good[c.good_id] < good_trader_cap && remaining_supply[c.good_id] >= 5.0)
+                    uncrowded.push_back(&c);
+            }
         }
-        const auto& base_pool = with_supply.empty() ? [&]() {
-            static std::vector<const RouteCandidate*> all_top;
-            all_top.clear();
-            for (const auto& c : top_k) all_top.push_back(&c);
-            return all_top;
-        }() : with_supply;
+        std::vector<const RouteCandidate*> fallback_all;
+        const std::vector<const RouteCandidate*>* base_pool_ptr = &uncrowded;
+        if (uncrowded.empty()) {
+            if (!with_supply.empty()) base_pool_ptr = &with_supply;
+            else {
+                for (const auto& c : top_k) fallback_all.push_back(&c);
+                base_pool_ptr = &fallback_all;
+            }
+        }
+        const auto& base_pool = *base_pool_ptr;
         std::vector<const RouteCandidate*> pool;
         for (const auto* c : base_pool) if (spendable >= c->local_price) pool.push_back(c);
         if (pool.empty()) pool = base_pool;
@@ -396,6 +408,7 @@ void TradeRoutes::repoint_traders(Row source_index) {
         }
         const Scored* chosen_entry = near_best[alive_idx % near_best.size()];
         const RouteCandidate* chosen = chosen_entry->cand;
+        ++assigned_per_good[chosen->good_id];
         if (chosen->good_id < remaining_supply.size())
             remaining_supply[chosen->good_id] = std::max(0.0, remaining_supply[chosen->good_id] - chosen_entry->units);
         Row trader = world.actors.objects[actor];

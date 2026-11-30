@@ -130,9 +130,16 @@ def record_turn_result(actor, result, turn=None):
 
 
 def lending_capacity(bank, withdrawal=0):
-    """A withdrawal reduces the deposits supporting lending capacity."""
+    """Under 'endogenous_capital', credit creation is bounded by Basel III
+    Tier-1 capital adequacy (capital / capital_adequacy_ratio - liabilities).
+    Under legacy 'fractional_reserve', withdrawals reduce deposit-backed capacity."""
     if getattr(bank, 'is_frozen', False):
         return 0.0
+    if getattr(bank, 'banking_regime', 'endogenous_capital') == 'endogenous_capital':
+        car = max(0.02, float(getattr(bank, 'capital_adequacy_ratio', 0.12) or 0.12)
+                  + float(getattr(bank, 'ccyb', 0.0) or 0.0))
+        max_loans = max(0.0, float(getattr(bank, 'capital', 0.0))) / car
+        return max(0.0, max_loans - float(bank.total_liabilities))
     return max(0.0, (getattr(bank, 'capital', 0) + getattr(bank, 'total_deposits', 0) - withdrawal)
                * (1 - getattr(bank, 'reserve_fraction', 0)) - bank.total_liabilities)
 

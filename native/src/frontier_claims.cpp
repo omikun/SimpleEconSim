@@ -351,7 +351,11 @@ NewProvince create_frontier_province(World& world, BankSettlement& banks,
     world.set_attribute(bank, "foreign_reserves", empty_defaultdict(world, "float"));
     world.set_attribute(bank, "total_interest_earned", world.source.add_integer(0));
     world.set_attribute(bank, "total_deposit_interest_paid", world.source.add_integer(0));
-    world.set_attribute(bank, "turn_loan_interest", world.source.add_integer(0));
+    world.set_attribute(bank, "turn_loan_interest", world.source.add_number(0));
+    world.set_attribute(bank, "base_price_index", world.source.add_number(0));
+    world.set_attribute(bank, "prev_price_index", world.source.add_number(0));
+    world.set_attribute(bank, "inflation_streak", world.source.add_integer(0));
+    world.set_attribute(bank, "anti_inflation_policy_recommended", world.source.add_boolean(false));
     world.set_attribute(bank, "fx_pool", world.source.add_number(0));
     world.set_attribute(bank, "sovereign_bonds_held", world.new_list({}));
     world.set_attribute(bank, "is_frozen", world.source.add_boolean(false));

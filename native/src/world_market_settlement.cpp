@@ -71,7 +71,7 @@ double WorldMarketSettlement::settle(const MarketFill& fill, std::optional<uint6
     bool buyer_trader = world.flag(world.actors.objects[fill.buyer], "is_trader");
     bool seller_trader = world.flag(world.actors.objects[fill.seller], "is_trader");
     bool buyer_export = buyer_trader && !consumption && !transport;
-    bool seller_export = !fill.imported && (fill.export_stock || (seller_trader && !consumption && !transport));
+    bool seller_export = !fill.imported && (fill.export_stock || (seller_trader && !is_food && !consumption && !transport));
     auto buyer_cell = world.actors.inventory_offsets[fill.buyer] + good;
     auto seller_cell = world.actors.inventory_offsets[fill.seller] + good;
     double& buyer_stock = world.actors.inventory[buyer_cell];

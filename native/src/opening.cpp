@@ -84,6 +84,7 @@ void Opening::advance(World& world, uint64_t current_turn) {
         if (!world.actors.alive[child_rows[i]]) continue;
         double age = turn - world.actors.birth_round[child_rows[i]];
         dependent_needs[i].second = age < 5 ? 1000 : age < 14 ? 1500 : 2000;
+        world.actors.calorie_need_kcal[child_rows[i]] = dependent_needs[i].second;
         world.set_attribute(world.actors.objects[child_rows[i]], "calorie_need_kcal",
                             world.source.add_number(dependent_needs[i].second));
     }

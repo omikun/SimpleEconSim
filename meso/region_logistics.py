@@ -299,14 +299,22 @@ def repoint_traders(region):
                     top_k.append(item)
             if 'remaining_supply' not in locals():
                 remaining_supply = dict(local_supply_qty)
+                assigned_per_good = {}
+                total_alive_traders = sum(1 for tr in region.trader_agents if getattr(tr, 'alive', False))
             food_price = max(0.01, float(region.recipes.get(Goods.food, {}).get('price', getattr(region, 'food_price', 1.0) or 1.0)))
             trader_food_inv = max(0.0, float(trader.inv_get(Goods.food, 0)))
             meal_reserve = max(0.0, 4.0 - trader_food_inv) * food_price
             tcash = max(0.0, float(getattr(trader, 'cash', 0.0)))
             spendable = max(0.0, tcash - meal_reserve)
-            # Prefer candidates with remaining uncovered local supply
+            # Prefer candidates with remaining uncovered local supply; if multiple
+            # profitable goods have >= 5 units of supply, cap any single good at
+            # 50% of the tile's traders so breadbasket food doesn't crowd out wood/furniture.
+            good_trader_cap = max(1, total_alive_traders // 2)
             with_supply = [item for item in top_k if remaining_supply.get(item[3], 0.0) >= 1.0]
-            base_pool = with_supply if with_supply else top_k
+            uncrowded = [item for item in with_supply
+                         if assigned_per_good.get(item[3], 0) < good_trader_cap
+                         and remaining_supply.get(item[3], 0.0) >= 5.0]
+            base_pool = uncrowded if uncrowded else (with_supply if with_supply else top_k)
             affordable = [item for item in base_pool if spendable >= item[4]]
             pool = affordable if affordable else base_pool
             scored_pool = []
@@ -322,6 +330,7 @@ def repoint_traders(region):
             near_best = [x for x in scored_pool if x[0] >= best_tp * 0.40 or x[1] >= best_roi * 0.65]
             chosen_entry = near_best[alive_trader_idx % len(near_best)]
             chosen = chosen_entry[4]
+            assigned_per_good[chosen[3]] = assigned_per_good.get(chosen[3], 0) + 1
             if chosen[3] in remaining_supply:
                 remaining_supply[chosen[3]] = max(0.0, remaining_supply[chosen[3]] - chosen_entry[3])
             best = (chosen[2], chosen[3])

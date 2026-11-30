@@ -20,6 +20,27 @@ BankSettlement::BankSettlement(World& world, Funds& accounts) : funds(accounts) 
         bank.liabilities = source.numeric(world.field(object, "total_liabilities"));
         bank.loan_rate = source.numeric(world.field(object, "interest_rate"));
         bank.reserve_fraction = source.numeric(world.field(object, "reserve_fraction"));
+        Row reg_node = world.attribute(object, "banking_regime");
+        bank.banking_regime = (reg_node != missing && !source.is_null(reg_node))
+            ? std::string(source.string(reg_node)) : std::string("endogenous_capital");
+        Row car_node = world.attribute(object, "capital_adequacy_ratio");
+        bank.capital_adequacy_ratio = (car_node != missing && !source.is_null(car_node)) ? source.numeric(car_node) : 0.12;
+        Row ccyb_node = world.attribute(object, "ccyb");
+        bank.ccyb = (ccyb_node != missing && !source.is_null(ccyb_node)) ? source.numeric(ccyb_node) : 0.0;
+        Row pr_node = world.attribute(object, "policy_rate");
+        bank.policy_rate = (pr_node != missing && !source.is_null(pr_node)) ? source.numeric(pr_node) : 0.005;
+        Row bpi_node = world.attribute(object, "base_price_index");
+        bank.base_price_index = (bpi_node != missing && !source.is_null(bpi_node)) ? source.numeric(bpi_node) : 0.0;
+        Row ppi_node = world.attribute(object, "prev_price_index");
+        bank.prev_price_index = (ppi_node != missing && !source.is_null(ppi_node)) ? source.numeric(ppi_node) : 0.0;
+        Row streak_node = world.attribute(object, "inflation_streak");
+        bank.inflation_streak = (streak_node != missing && !source.is_null(streak_node)) ? int(source.integer(streak_node)) : 0;
+        Row tli_node = world.attribute(object, "turn_loan_interest");
+        bank.turn_loan_interest = (tli_node != missing && !source.is_null(tli_node)) ? source.numeric(tli_node) : 0.0;
+        bank.endogenous_banking_recommended = world.flag(object, "endogenous_banking_recommended");
+        bank.anti_inflation_policy_enabled = world.flag(object, "anti_inflation_policy_enabled");
+        bank.anti_inflation_policy_recommended = world.flag(object, "anti_inflation_policy_recommended");
+        bank.auto_anti_inflation_policy = world.flag(object, "auto_anti_inflation_policy");
         bank.total_interest_earned = source.numeric(world.field(object, "total_interest_earned"));
         bank.base_rate = source.numeric(world.field(object, "base_deposit_interest_rate"));
         bank.rate = source.numeric(world.field(object, "deposit_interest_rate"));
@@ -106,6 +127,27 @@ Row BankSettlement::register_frontier_bank(World& world, Row object, Row region,
     bank.liabilities = source.numeric(world.field(object, "total_liabilities"));
     bank.loan_rate = source.numeric(world.field(object, "interest_rate"));
     bank.reserve_fraction = source.numeric(world.field(object, "reserve_fraction"));
+    Row reg_node = world.attribute(object, "banking_regime");
+    bank.banking_regime = (reg_node != missing && !source.is_null(reg_node))
+        ? std::string(source.string(reg_node)) : std::string("endogenous_capital");
+    Row car_node = world.attribute(object, "capital_adequacy_ratio");
+    bank.capital_adequacy_ratio = (car_node != missing && !source.is_null(car_node)) ? source.numeric(car_node) : 0.12;
+    Row ccyb_node = world.attribute(object, "ccyb");
+    bank.ccyb = (ccyb_node != missing && !source.is_null(ccyb_node)) ? source.numeric(ccyb_node) : 0.0;
+    Row pr_node = world.attribute(object, "policy_rate");
+    bank.policy_rate = (pr_node != missing && !source.is_null(pr_node)) ? source.numeric(pr_node) : 0.005;
+    Row bpi_node = world.attribute(object, "base_price_index");
+    bank.base_price_index = (bpi_node != missing && !source.is_null(bpi_node)) ? source.numeric(bpi_node) : 0.0;
+    Row ppi_node = world.attribute(object, "prev_price_index");
+    bank.prev_price_index = (ppi_node != missing && !source.is_null(ppi_node)) ? source.numeric(ppi_node) : 0.0;
+    Row streak_node = world.attribute(object, "inflation_streak");
+    bank.inflation_streak = (streak_node != missing && !source.is_null(streak_node)) ? int(source.integer(streak_node)) : 0;
+    Row tli_node = world.attribute(object, "turn_loan_interest");
+    bank.turn_loan_interest = (tli_node != missing && !source.is_null(tli_node)) ? source.numeric(tli_node) : 0.0;
+    bank.endogenous_banking_recommended = world.flag(object, "endogenous_banking_recommended");
+    bank.anti_inflation_policy_enabled = world.flag(object, "anti_inflation_policy_enabled");
+    bank.anti_inflation_policy_recommended = world.flag(object, "anti_inflation_policy_recommended");
+    bank.auto_anti_inflation_policy = world.flag(object, "auto_anti_inflation_policy");
     bank.total_interest_earned = source.numeric(world.field(object, "total_interest_earned"));
     bank.base_rate = source.numeric(world.field(object, "base_deposit_interest_rate"));
     bank.rate = source.numeric(world.field(object, "deposit_interest_rate"));
@@ -165,6 +207,84 @@ void BankSettlement::settle_interest(World& world, Row row, const std::vector<Ro
                 record_account_event(world, posting, deposit.actor_id, "bank_deposit_interest", true, amount, detail);
             }
         }
+        // Central bank policy rate (Taylor-style inflation anchor), utilization
+        // risk spread, clearing-reserve funding cost, and early-era UI prompt.
+        double price_sum = 0.0;
+        int price_cnt = 0;
+        if (posting.region != missing) {
+            for (const char* gname : {"food", "wood", "furniture"}) {
+                Row rec = world.region_recipe(posting.region, world.commodity_id(gname));
+                if (rec == missing) continue;
+                Row pnode = world.dictionary_find(rec, "price");
+                if (pnode != missing && !world.source.is_null(pnode)) {
+                    double p = world.source.numeric(pnode);
+                    if (p > 0.0) { price_sum += p; ++price_cnt; }
+                }
+            }
+        }
+        const double price_index = price_cnt > 0 ? price_sum / double(price_cnt) : 0.0;
+        double prev_p = 0.0;
+        double infl = 0.0;
+        double cum_infl = 0.0;
+        if (price_index > 0.0) {
+            if (bank.base_price_index <= 0.0) bank.base_price_index = price_index;
+            prev_p = bank.prev_price_index;
+            if (prev_p > 0.0) {
+                infl = std::clamp((price_index - prev_p) / prev_p, -0.10, 0.25);
+                const double cum_ratio = price_index / std::max(0.01, bank.base_price_index);
+                cum_infl = std::max(0.0, cum_ratio - 1.25);
+                bank.inflation_streak = (infl > 0.03) ? (bank.inflation_streak + 1) : 0;
+                const bool triggered = (cum_ratio >= 1.35) || (bank.inflation_streak >= 3);
+                if (triggered && !bank.anti_inflation_policy_enabled) {
+                    if (bank.auto_anti_inflation_policy) {
+                        bank.anti_inflation_policy_enabled = true;
+                        bank.anti_inflation_policy_recommended = false;
+                    } else {
+                        bank.anti_inflation_policy_recommended = true;
+                    }
+                }
+            }
+            bank.prev_price_index = price_index;
+        }
+        const bool policy_active = bank.anti_inflation_policy_enabled;
+        if (policy_active) {
+            if (price_index > 0.0 && prev_p > 0.0) {
+                bank.policy_rate = std::clamp(0.005 + 0.25 * std::max(0.0, infl - 0.01) + 0.015 * cum_infl, 0.002, 0.06);
+                bank.ccyb = std::clamp(std::max(0.0, infl - 0.01) * 1.5 + 0.03 * cum_infl, 0.0, 0.08);
+            }
+        } else {
+            bank.policy_rate = 0.005;
+            bank.ccyb = 0.0;
+        }
+        if (bank.banking_regime == "endogenous_capital") {
+            const double car = std::max(0.02, bank.capital_adequacy_ratio + bank.ccyb);
+            const double max_loans = std::max(1.0, std::max(0.0, bank.capital) / car);
+            const double utilization = std::clamp(bank.liabilities / max_loans, 0.0, 1.0);
+            bank.loan_rate = std::clamp(bank.policy_rate + 0.015 * utilization, 0.002, 0.08);
+            const double collected = std::max(0.0, bank.turn_loan_interest);
+            if (policy_active && collected > 0.0) {
+                const double net_margin_keep = bank.liabilities * 0.003;
+                const double seigniorage = std::max(0.0, collected - net_margin_keep);
+                const double clearing_cost = std::min({seigniorage,
+                                                       collected * 0.75,
+                                                       std::max(0.0, bank.capital - 2000.0)});
+                if (clearing_cost > 0.0 && posting.region != missing) {
+                    Row tile = world.regions.objects[posting.region];
+                    Row inst = world.field(tile, "_institutions");
+                    Row gov = (inst != missing && !world.source.is_null(inst)) ? world.field(world.resolve(inst), "gov") : missing;
+                    Row gov_agent = (gov != missing && !world.source.is_null(gov)) ? world.field(world.resolve(gov), "agent") : missing;
+                    if (gov_agent != missing && !world.source.is_null(gov_agent)) {
+                        bank.capital -= clearing_cost;
+                        funds.change(funds.bind(world.resolve(gov_agent)), clearing_cost);
+                    }
+                }
+            }
+            bank.endogenous_banking_recommended = false;
+        } else {
+            if (lending_capacity(row) <= 0.0 && bank.liabilities > 0.0)
+                bank.endogenous_banking_recommended = true;
+        }
+        bank.turn_loan_interest = 0.0;
 }
 BankSettlement::Deposit& BankSettlement::account(World& world, Row bank, Row object) {
     object = world.resolve(object);
@@ -321,7 +441,22 @@ void BankSettlement::save(World& world) {
         world.source.set_number(world.field(bank.object, "capital"), bank.capital);
         world.source.set_number(world.field(bank.object, "total_deposits"), bank.total_deposits);
         world.source.set_number(world.field(bank.object, "deposit_interest_rate"), bank.rate);
+        world.source.set_number(world.field(bank.object, "interest_rate"), bank.loan_rate);
         world.source.set_number(world.field(bank.object, "total_deposit_interest_paid"), bank.earned_interest);
+        world.set_attribute(bank.object, "policy_rate", source.add_number(bank.policy_rate));
+        world.set_attribute(bank.object, "ccyb", source.add_number(bank.ccyb));
+        world.set_attribute(bank.object, "base_price_index", source.add_number(bank.base_price_index));
+        world.set_attribute(bank.object, "prev_price_index", source.add_number(bank.prev_price_index));
+        world.set_attribute(bank.object, "inflation_streak", source.add_integer(bank.inflation_streak));
+        world.set_attribute(bank.object, "turn_loan_interest", source.add_number(bank.turn_loan_interest));
+        world.set_attribute(bank.object, "endogenous_banking_recommended",
+                            source.add_boolean(bank.endogenous_banking_recommended));
+        world.set_attribute(bank.object, "anti_inflation_policy_enabled",
+                            source.add_boolean(bank.anti_inflation_policy_enabled));
+        world.set_attribute(bank.object, "anti_inflation_policy_recommended",
+                            source.add_boolean(bank.anti_inflation_policy_recommended));
+        world.set_attribute(bank.object, "auto_anti_inflation_policy",
+                            source.add_boolean(bank.auto_anti_inflation_policy));
         if (bank.loans_changed || world.source.numeric(world.field(bank.object, "total_liabilities")) != bank.liabilities)
             world.source.set_number(world.field(bank.object, "total_liabilities"), bank.liabilities);
         if (world.source.numeric(world.field(bank.object, "total_interest_earned")) != bank.total_interest_earned)

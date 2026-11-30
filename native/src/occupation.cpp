@@ -387,6 +387,8 @@ void OccupationEntry::enter(World& world, Row actor, uint64_t turn, RecordWriter
     }
     if (!eligible[actor] || entered[actor]) return;
     entered[actor] = true;
+    world.actors.has_primary_livelihood[actor] = 1;
+    world.actors.primary_livelihood_dirty[actor] = 1;
     const std::string output(world.actor_output_name(actor));
     if (prior[actor] == output) return;
     events.push_back({actor, world.actors.regions[actor], turn, prior[actor], output});
