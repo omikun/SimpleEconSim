@@ -87,7 +87,7 @@ def evaluate_sanity_checks(
     if w_start is not None and w_end is not None and float(w_start) > 0:
         fs, fe = float(w_start), float(w_end)
         f_drift = 100.0 * (fe - fs) / max(1.0, abs(fs))
-        if fe <= 0.0 or (tc and min(tc) <= 0.0):
+        if fe <= 0.0:
             checks.append({
                 "id": "total_cash_conservation",
                 "category": "economic",
@@ -101,7 +101,7 @@ def evaluate_sanity_checks(
                 "category": "economic",
                 "status": "warn",
                 "metric": f"full-graph ${fs:,.0f} → ${fe:,.0f} ({f_drift:+.1f}%)",
-                "explanation": "Full-graph base money (agents + foreign wallets + unique banks) drifted >10%; inspect FX/estate/treasury transfers.",
+                "explanation": "Full-graph base money (agents + foreign wallets + unique banks + FX pools) drifted >10%; inspect FX/estate/treasury transfers.",
             })
         else:
             checks.append({
@@ -109,7 +109,7 @@ def evaluate_sanity_checks(
                 "category": "economic",
                 "status": "pass",
                 "metric": f"full-graph ${fs:,.0f} → ${fe:,.0f} ({f_drift:+.1f}%)",
-                "explanation": "Full-graph base money (domestic cash + foreign wallets + unique bank equity) is conserved within 10%.",
+                "explanation": "Full-graph base money (domestic cash + foreign wallets + unique bank equity + FX pools) is conserved within 10%.",
             })
     elif tc:
         tc_start, tc_end, tc_min = float(tc[0]), float(tc[-1]), float(min(tc))

@@ -9,8 +9,8 @@
 
 namespace coc {
 namespace {
-constexpr uint32_t maximum_nodes = 16000000;
-constexpr uint32_t maximum_text = 512 * 1024 * 1024;
+constexpr uint32_t maximum_nodes = 64000000;
+constexpr uint32_t maximum_text = 1024 * 1024 * 1024;
 void require(bool valid, const char* reason) {
     if (!valid) throw std::runtime_error(reason);
 }
