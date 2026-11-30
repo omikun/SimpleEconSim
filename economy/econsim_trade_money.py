@@ -651,9 +651,17 @@ class Bank():
         estimated_loan_interest = sum(
             loan.getInterest() for loan in self.loans
         )
+        regime = getattr(self, 'banking_regime', 'endogenous_capital')
+        if regime == 'endogenous_capital':
+            car_now = max(0.02, float(getattr(self, 'capital_adequacy_ratio', 0.12) or 0.12)
+                          + float(getattr(self, 'ccyb', 0.0) or 0.0))
+            capital_cushion = float(self.total_liabilities) * car_now * 1.15
+            distributable_capital = max(0.0, float(self.capital) - capital_cushion)
+        else:
+            distributable_capital = max(0.0, float(self.capital))
         max_total_payout = min(
             estimated_loan_interest * 0.6,
-            max(0.0, self.capital),
+            distributable_capital,
         )
         total_payout = 0
         for agent, amount in list(self.deposits.items()):
@@ -715,8 +723,8 @@ class Bank():
         policy_active = bool(getattr(self, 'anti_inflation_policy_enabled', False))
         if policy_active:
             if price_index > 0.0 and prev_p > 0.0:
-                self.policy_rate = max(0.002, min(0.06, 0.005 + 0.25 * max(0.0, infl - 0.01) + 0.015 * cum_infl))
-                self.ccyb = max(0.0, min(0.08, max(0.0, infl - 0.01) * 1.5 + 0.03 * cum_infl))
+                self.policy_rate = max(0.002, min(0.08, 0.005 + 0.25 * max(0.0, infl - 0.01) + 0.02 * cum_infl))
+                self.ccyb = max(0.0, min(0.18, max(0.0, infl - 0.01) * 1.5 + 0.05 * cum_infl))
         else:
             self.policy_rate = 0.005
             self.ccyb = 0.0
@@ -727,16 +735,23 @@ class Bank():
             max_loans = max(1.0, max(0.0, float(self.capital)) / car)
             utilization = max(0.0, min(1.0, float(self.total_liabilities) / max_loans))
             pr = float(getattr(self, 'policy_rate', 0.005) or 0.005)
-            self.interest_rate = max(0.002, min(0.08, pr + 0.015 * utilization))
+            self.interest_rate = max(0.002, min(0.10, pr + 0.015 * utilization))
             # When anti-inflation policy is active, sweep excess *actually
-            # collected* loan interest above a ~0.3%/turn NIM to the treasury
-            # (100% double-entry conserved), preserving a $2,000 capital floor
-            # so healthy banks never freeze lending.
+            # collected* loan interest to the treasury (100% double-entry
+            # conserved), preserving a capped CAR cushion ($2k..$25k) so
+            # healthy banks never freeze lending and capital cannot ratchet
+            # into hyperinflation.
             collected = max(0.0, float(getattr(self, 'turn_loan_interest', 0.0) or 0.0))
-            if policy_active and collected > 0.0:
-                net_margin_keep = float(self.total_liabilities) * 0.003
-                seigniorage = max(0.0, collected - net_margin_keep)
-                clearing_cost = min(seigniorage, collected * 0.75, max(0.0, float(self.capital) - 2000.0))
+            if policy_active:
+                clearing_cost = 0.0
+                if collected > 0.0:
+                    net_margin_keep = min(float(self.total_liabilities) * 0.001, 50.0)
+                    seigniorage = max(0.0, collected - net_margin_keep)
+                    clearing_cost = min(seigniorage, collected * 0.95)
+                if cum_infl > 0.5 and float(self.capital) > 25000.0:
+                    clearing_cost += (float(self.capital) - 25000.0) * 0.03
+                capital_floor = max(2000.0, min(25000.0, float(self.total_liabilities) * car * 1.10))
+                clearing_cost = min(clearing_cost, max(0.0, float(self.capital) - capital_floor))
                 treasury = getattr(self.gov, 'agent', None) or getattr(getattr(trace_region, 'gov', None), 'agent', None)
                 if clearing_cost > 0.0 and treasury is not None:
                     self.capital -= clearing_cost

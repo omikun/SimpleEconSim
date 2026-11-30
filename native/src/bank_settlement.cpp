@@ -191,7 +191,13 @@ void BankSettlement::settle_interest(World& world, Row row, const std::vector<Ro
         }
         double ratio = bank.total_deposits / std::max(1.0, cash.value());
         bank.rate = bank.base_rate * (ratio < 5 ? 1 : ratio < 10 ? 0.4 : 0.1);
-        double cap = std::min(bank.loan_interest * 0.6, std::max(0.0, bank.capital));
+        double distributable_capital = std::max(0.0, bank.capital);
+        if (bank.banking_regime == "endogenous_capital") {
+            const double car_now = std::max(0.02, bank.capital_adequacy_ratio + bank.ccyb);
+            const double capital_cushion = bank.liabilities * car_now * 1.15;
+            distributable_capital = std::max(0.0, bank.capital - capital_cushion);
+        }
+        double cap = std::min(bank.loan_interest * 0.6, distributable_capital);
         double paid = 0;
         for (auto& deposit : bank.deposits) {
             if (!deposit.active) continue;
@@ -249,8 +255,8 @@ void BankSettlement::settle_interest(World& world, Row row, const std::vector<Ro
         const bool policy_active = bank.anti_inflation_policy_enabled;
         if (policy_active) {
             if (price_index > 0.0 && prev_p > 0.0) {
-                bank.policy_rate = std::clamp(0.005 + 0.25 * std::max(0.0, infl - 0.01) + 0.015 * cum_infl, 0.002, 0.06);
-                bank.ccyb = std::clamp(std::max(0.0, infl - 0.01) * 1.5 + 0.03 * cum_infl, 0.0, 0.08);
+                bank.policy_rate = std::clamp(0.005 + 0.25 * std::max(0.0, infl - 0.01) + 0.02 * cum_infl, 0.002, 0.08);
+                bank.ccyb = std::clamp(std::max(0.0, infl - 0.01) * 1.5 + 0.05 * cum_infl, 0.0, 0.18);
             }
         } else {
             bank.policy_rate = 0.005;
@@ -260,14 +266,19 @@ void BankSettlement::settle_interest(World& world, Row row, const std::vector<Ro
             const double car = std::max(0.02, bank.capital_adequacy_ratio + bank.ccyb);
             const double max_loans = std::max(1.0, std::max(0.0, bank.capital) / car);
             const double utilization = std::clamp(bank.liabilities / max_loans, 0.0, 1.0);
-            bank.loan_rate = std::clamp(bank.policy_rate + 0.015 * utilization, 0.002, 0.08);
+            bank.loan_rate = std::clamp(bank.policy_rate + 0.015 * utilization, 0.002, 0.10);
             const double collected = std::max(0.0, bank.turn_loan_interest);
-            if (policy_active && collected > 0.0) {
-                const double net_margin_keep = bank.liabilities * 0.003;
-                const double seigniorage = std::max(0.0, collected - net_margin_keep);
-                const double clearing_cost = std::min({seigniorage,
-                                                       collected * 0.75,
-                                                       std::max(0.0, bank.capital - 2000.0)});
+            if (policy_active) {
+                double clearing_cost = 0.0;
+                if (collected > 0.0) {
+                    const double net_margin_keep = std::min(bank.liabilities * 0.001, 50.0);
+                    const double seigniorage = std::max(0.0, collected - net_margin_keep);
+                    clearing_cost = std::min(seigniorage, collected * 0.95);
+                }
+                if (cum_infl > 0.5 && bank.capital > 25000.0)
+                    clearing_cost += (bank.capital - 25000.0) * 0.03;
+                const double capital_floor = std::max(2000.0, std::min(25000.0, bank.liabilities * car * 1.10));
+                clearing_cost = std::min(clearing_cost, std::max(0.0, bank.capital - capital_floor));
                 if (clearing_cost > 0.0 && posting.region != missing) {
                     Row tile = world.regions.objects[posting.region];
                     Row inst = world.field(tile, "_institutions");
