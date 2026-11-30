@@ -84,7 +84,10 @@ FarmOpening::FarmOpening(World& world) : food(commodity(world, "food")) {
         Row object = world.actors.objects[actor];
         human.push_back(world.flag(object, "alive") && !world.flag(object, "is_corporation") && !world.flag(object, "is_government"));
         assigned.push_back(text(world, object, "assigned_plot_id"));
-        profession.push_back(world.actor_output(actor));
+        const bool unassigned_child = world.flag(object, "is_native_child")
+            && world.actors.employers[actor] == missing
+            && !world.actors.has_primary_livelihood[actor];
+        profession.push_back(unassigned_child ? missing : world.actor_output(actor));
     }
 }
 void FarmOpening::append_actor_state(World& world) {
@@ -331,7 +334,7 @@ bool FarmOpening::can_operate(const World& world, Row actor, Row region, std::st
         context = "child livelihood";
         if (!world.actors.has_primary_livelihood[actor]) return false;
     }
-    return profession[actor] == food && field_access[actor] > 0;
+    return world.actor_output(actor) == food && field_access[actor] > 0;
     } catch (const std::exception& error) {
         throw std::runtime_error(context + ": " + error.what());
     }

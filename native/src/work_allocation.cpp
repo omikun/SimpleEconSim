@@ -205,6 +205,10 @@ void WorkAllocation::prepare(World& world, Funds& funds, const Nutrition& nutrit
         const Row operator_row = world.farms.operators[farm];
         if (operator_row == missing || world.actors.regions[operator_row] != region) continue;
         snapshot_farms[operator_row].push_back(farm);
+        for (const auto& [helper, hparent] : helper_parent_map) {
+            if (hparent == operator_row && helper != operator_row)
+                snapshot_farms[helper].push_back(farm);
+        }
         const Row employer_row = world.farms.employers[farm];
         if (employer_row == missing || !world.farms.employer_present[farm]
                 || world.farms.employer_is_null[farm]) continue;

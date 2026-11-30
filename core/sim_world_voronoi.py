@@ -57,6 +57,18 @@ def _starting_population_for_voronoi_center(center) -> int:
         return 95
 
 
+def _terrain_for_voronoi_center(center) -> dict:
+    """Biome-driven resource richness multipliers (gives forest tiles true timber surplus)."""
+    biome = str(getattr(center, 'biome', 'PLAINS')).upper()
+    if biome in ('TROPICAL_RAIN_FOREST', 'TEMPERATE_RAIN_FOREST'):
+        return {Goods.wood: 4.5}
+    if biome in ('TEMPERATE_DECIDUOUS_FOREST', 'TROPICAL_SEASONAL_FOREST', 'TAIGA'):
+        return {Goods.wood: 3.5}
+    if biome == 'SHRUBLAND':
+        return {Goods.wood: 2.0}
+    return {}
+
+
 def _professions_for_voronoi_center(center) -> dict:
     """Terrain-aware profession distribution."""
     elev = getattr(center, 'elevation', 0.20)
@@ -175,7 +187,7 @@ def build_world_voronoi(
     # 2. Convert Voronoi Centers into Region tiles
     for c in gen.centers:
         name = f"c{c.index}"
-        tile = Region(name, t=0, wilderness=True)
+        tile = Region(name, t=0, wilderness=True, terrain=_terrain_for_voronoi_center(c))
 
         tile.center = c
         tile.centroid = (float(c.x), float(c.y))
@@ -316,12 +328,14 @@ def build_world_voronoi(
                 idx = tiles.index(by_name[old_tile.name])
                 init_pop = _starting_population_for_voronoi_center(old_tile.center)
                 init_profs = _professions_for_voronoi_center(old_tile.center)
+                init_terrain = _terrain_for_voronoi_center(old_tile.center)
                 claimed = Region(
                     old_tile.name,
                     t=0,
                     number_of_agents=init_pop,
                     profession_distribution=init_profs,
                     number_of_traders=2,
+                    terrain=init_terrain,
                     institutions=prov.institutions,
                     seat_gov=(i == 0)
                 )

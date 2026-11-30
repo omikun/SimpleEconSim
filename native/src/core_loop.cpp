@@ -432,6 +432,7 @@ void CoreLoop::step_settled_region(Row region, bool provincial, uint64_t turn, b
         wealth.refresh_loan_principles(world, region);
         market_price = std::make_unique<WorldMarketPrice>(world, region, "food");
         food_market_reference = market_price->displayed();
+        if (market_farms) market_farms->refresh_region(world, farms, region, turn);
         auto orders = generate_meal_orders(world, order, households, nutrition, *market_farms,
             banks, region, food_market_reference, food_good, FoodAuction::BeforePayroll, turn);
         auto goods_orders = prepare_local_goods(world, banks, consumption, nutrition, order, region, turn);

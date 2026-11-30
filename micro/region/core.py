@@ -418,11 +418,14 @@ class Region:
         lord_fraction = 1.0 / n_lords
         for i in range(n_lords):
             lord = Agent(t)
+            lord_age = 25 + ((int(lord.id) * 19) % 40)
+            lord.birth_round = t - lord_age
+            lord.founding_age_offset = 0
+            lord.last_reproduction = t - ((int(lord.id) * 7) % 6)
             initialize_agent(lord, Goods.gov, 10, 2, 500 + random.randint(0, 300))
             seed_traits(lord)
             lord.is_lord = True
             lord.ambition = max(lord.ambition, 0.6)
-            lord.founding_age_offset = 25 + ((int(lord.id) * 19) % 35)
             lord.region = self.name
             lord._bank_ref = self.bank
             lord.home_currency = self.home_currency
@@ -442,27 +445,33 @@ class Region:
             self.tenure.add_plot(plot)
             agents.append(lord)
 
-        # ---- Serfs: ~90% of population, poor, depend on commons ----
+        # ---- Serfs: ~90% of population (adults + dependent founding children) ----
         n_serfs = n - n_lords - max(1, int(n * 0.05))
+        n_children = max(1, int(n_serfs * 0.22)) if n_serfs >= 10 else 0
+        n_serf_adults = n_serfs - n_children
         serf_prof_counts = {}
         serf_total = 0
         for prof, fraction in self.profession_distribution.items():
-            count = int(n_serfs * fraction)
+            count = int(n_serf_adults * fraction)
             serf_prof_counts[prof] = count
             serf_total += count
-        # Remaining serfs assigned to food production
-        serf_prof_counts[Goods.food] = serf_prof_counts.get(Goods.food, 0) + max(0, n_serfs - serf_total)
+        # Remaining serf adults assigned to food production
+        serf_prof_counts[Goods.food] = serf_prof_counts.get(Goods.food, 0) + max(0, n_serf_adults - serf_total)
 
         plot_list = self.tenure.plots
         plot_count = len(plot_list)
         serf_idx = 0
+        adult_parents = []
         for prof, count in serf_prof_counts.items():
             for _ in range(count):
                 serf = Agent(t)
+                serf_age = 18 + ((int(serf.id) * 17) % 65)
+                serf.birth_round = t - serf_age
+                serf.founding_age_offset = 0
+                serf.last_reproduction = t - ((int(serf.id) * 7) % 6)
                 cash = 40 + random.randint(0, 40)
                 initialize_agent(serf, prof, 10, 2, cash)
                 seed_traits(serf)
-                serf.founding_age_offset = 18 + ((int(serf.id) * 17) % 38)
                 serf.region = self.name
                 serf._bank_ref = self.bank
                 serf.home_currency = self.home_currency
@@ -472,36 +481,72 @@ class Region:
                     assigned_plot.tenant_ids.append(serf.id)
                     serf_idx += 1
                 agents.append(serf)
+                adult_parents.append(serf)
 
         # ---- Artisans: ~5%, moderate wealth, skilled crafts ----
         n_artisans = max(1, int(n * 0.05))
         artisan_profs = [Goods.wood, Goods.furniture]
         for j in range(n_artisans):
             artisan = Agent(t)
+            artisan_age = 24 + ((int(artisan.id) * 13) % 38)
+            artisan.birth_round = t - artisan_age
+            artisan.founding_age_offset = 0
+            artisan.last_reproduction = t - ((int(artisan.id) * 7) % 6)
             prof = artisan_profs[j % len(artisan_profs)]
             initialize_agent(artisan, prof, 10, 2, 100 + random.randint(0, 50))
             seed_traits(artisan)
             artisan.productivity = max(artisan.productivity, 0.6)
-            artisan.founding_age_offset = 24 + ((int(artisan.id) * 13) % 34)
             artisan.region = self.name
             artisan._bank_ref = self.bank
             artisan.home_currency = self.home_currency
             agents.append(artisan)
+            adult_parents.append(artisan)
+
+        # ---- Founding children (ages 1-13) linked under living adult parents ----
+        if n_children > 0 and adult_parents:
+            for c_idx in range(n_children):
+                child = Agent(t)
+                child_age = 1 + ((c_idx * 5 + int(child.id)) % 13)
+                eligible = [a for a in adult_parents if (t - a.birth_round) >= child_age + 18]
+                if not eligible:
+                    eligible = adult_parents
+                parent = eligible[c_idx % len(eligible)]
+                child.birth_round = t - child_age
+                child.founding_age_offset = 0
+                child.is_native_child = True
+                child.calorie_need_kcal = 1000.0 if child_age < 5 else 1500.0
+                child.parent = parent
+                parent.descendants.append(child)
+                initialize_agent(child, parent.output, 0, 1, 5)
+                seed_traits(child, parent=parent)
+                child.last_career_switch = int(child.birth_round)
+                child.region = self.name
+                child._bank_ref = self.bank
+                child.home_currency = self.home_currency
+                child.assigned_plot_id = getattr(parent, 'assigned_plot_id', None)
+                if child.assigned_plot_id is not None:
+                    home_plot = self.tenure.find_plot(child.assigned_plot_id)
+                    if home_plot is not None and child.id not in home_plot.tenant_ids:
+                        home_plot.tenant_ids.append(child.id)
+                agents.append(child)
 
         n_created = len(agents)
         loginfo(t, f"Region '{self.name}' feudal pop: {n_lords} lords, "
-                   f"{n_serfs} serfs, {n_artisans} artisans = {n_created}")
+                   f"{n_serf_adults} serfs, {n_artisans} artisans, {n_children} children = {n_created}")
 
         # ---- Traders (unchanged from existing logic) ----
         trader_goods = [Goods.food, Goods.wood, Goods.furniture]
         for trade_good in trader_goods:
             for _ in range(self._number_of_traders):
                 trader = Agent(t)
+                trader_age = 22 + ((int(trader.id) * 11) % 36)
+                trader.birth_round = t - trader_age
+                trader.founding_age_offset = 0
+                trader.last_reproduction = t - ((int(trader.id) * 7) % 6)
                 trader.is_trader = True
                 trader.output = Goods.food
                 trader.trade_good = trade_good
                 seed_traits(trader)
-                trader.founding_age_offset = 22 + ((int(trader.id) * 11) % 34)
                 trader.home_region = self.name
                 trader.region = self.name
                 trader.cash = 200.0

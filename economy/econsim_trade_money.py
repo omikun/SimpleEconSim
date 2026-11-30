@@ -93,6 +93,29 @@ class Bank():
         self.capital = 2000.0
         self.total_deposits = 0.0
         self.reserve_fraction = .1
+        # Banking regime:
+        #   "endogenous_capital": modern central-bank / Basel III regime where
+        #       loans create money endogenously up to capital / capital_adequacy_ratio,
+        #       steered by a Taylor-style central bank policy_rate.
+        #   "fractional_reserve": early-era deposit-constrained fractional reserve;
+        #       sets endogenous_banking_recommended=True when credit freezes so
+        #       the UI can prompt the player to modernize.
+        self.banking_regime = "endogenous_capital"
+        self.capital_adequacy_ratio = 0.12
+        self.ccyb = 0.0  # Basel III countercyclical capital buffer (0.0 - 0.08)
+        self.policy_rate = 0.005
+        self.base_price_index = 0.0
+        self.prev_price_index = 0.0
+        self.inflation_streak = 0
+        self.endogenous_banking_recommended = False
+        # Configurable anti-inflation monetary tightening (Taylor rate + CCyB +
+        # collected-interest seigniorage sweep).  In normal play, defaults to
+        # False and raises anti_inflation_policy_recommended=True when inflation
+        # breaches threshold so the player can decide.  Set auto_anti_inflation_policy
+        # to True in automated testing to engage automatically on trigger.
+        self.anti_inflation_policy_enabled = False
+        self.anti_inflation_policy_recommended = False
+        self.auto_anti_inflation_policy = False
         self.loans = []
         self.total_liabilities = 0
         self.deposits = defaultdict(int)
@@ -182,6 +205,23 @@ class Bank():
     def equity(self):
         """Real countable net worth: capital + deposits - loans outstanding."""
         return self.capital + self.total_deposits - self.total_liabilities
+
+    def switch_banking_regime(self, regime: str):
+        """Switch between 'fractional_reserve' and 'endogenous_capital'."""
+        if regime not in ("fractional_reserve", "endogenous_capital"):
+            raise ValueError(f"Unsupported banking regime: {regime}")
+        self.banking_regime = regime
+        if regime == "endogenous_capital":
+            self.endogenous_banking_recommended = False
+
+    def set_anti_inflation_policy(self, enabled: bool):
+        """Enable or disable central bank anti-inflation monetary tightening."""
+        self.anti_inflation_policy_enabled = bool(enabled)
+        if self.anti_inflation_policy_enabled:
+            self.anti_inflation_policy_recommended = False
+        else:
+            self.policy_rate = 0.005
+            self.ccyb = 0.0
 
     def Borrow(self, t, agent, amount, trace_region=None, *, trace_treasury=True):
         requested_amount = float(amount)
@@ -295,6 +335,7 @@ class Bank():
         # without a matching per-agent dict entry.
         self.capital += amount
         self.total_interest_earned += amount
+        self.turn_loan_interest += amount
 
     def Deposit(self, agent, amount, *, trace_region=None, t=None,
                 reason='unspecified'):
@@ -637,6 +678,75 @@ class Bank():
                     self._record_account_event(agent, 'bank_deposit_interest',
                                                float(interest), recipient=True,
                                                detail={'funded_from_bank_capital': True}, region=trace_region)
+        # Update central bank inflation monitor, configurable anti-inflation
+        # monetary policy (Taylor rate + CCyB + collected-interest seigniorage
+        # sweep), utilization-adjusted loan rate, and early-era UI prompts.
+        price_index = 0.0
+        if trace_region is not None and isinstance(getattr(trace_region, 'recipes', None), dict):
+            from goods import Goods
+            px = []
+            for g in (Goods.food, Goods.wood, Goods.furniture):
+                p = float(trace_region.recipes.get(g, {}).get('price', 0.0) or 0.0)
+                if p > 0.0:
+                    px.append(p)
+            if px:
+                price_index = sum(px) / len(px)
+        prev_p = 0.0
+        infl = 0.0
+        cum_infl = 0.0
+        if price_index > 0.0:
+            if not getattr(self, 'base_price_index', 0.0):
+                self.base_price_index = price_index
+            prev_p = float(getattr(self, 'prev_price_index', 0.0) or 0.0)
+            if prev_p > 0.0:
+                infl = max(-0.10, min(0.25, (price_index - prev_p) / prev_p))
+                cum_ratio = price_index / max(0.01, float(self.base_price_index))
+                cum_infl = max(0.0, cum_ratio - 1.25)
+                streak = int(getattr(self, 'inflation_streak', 0) or 0)
+                self.inflation_streak = streak + 1 if infl > 0.03 else 0
+                triggered = (cum_ratio >= 1.35) or (self.inflation_streak >= 3)
+                if triggered and not getattr(self, 'anti_inflation_policy_enabled', False):
+                    if getattr(self, 'auto_anti_inflation_policy', False):
+                        self.anti_inflation_policy_enabled = True
+                        self.anti_inflation_policy_recommended = False
+                    else:
+                        self.anti_inflation_policy_recommended = True
+            self.prev_price_index = price_index
+        policy_active = bool(getattr(self, 'anti_inflation_policy_enabled', False))
+        if policy_active:
+            if price_index > 0.0 and prev_p > 0.0:
+                self.policy_rate = max(0.002, min(0.06, 0.005 + 0.25 * max(0.0, infl - 0.01) + 0.015 * cum_infl))
+                self.ccyb = max(0.0, min(0.08, max(0.0, infl - 0.01) * 1.5 + 0.03 * cum_infl))
+        else:
+            self.policy_rate = 0.005
+            self.ccyb = 0.0
+        regime = getattr(self, 'banking_regime', 'endogenous_capital')
+        if regime == 'endogenous_capital':
+            car = max(0.02, float(getattr(self, 'capital_adequacy_ratio', 0.12) or 0.12)
+                      + float(getattr(self, 'ccyb', 0.0) or 0.0))
+            max_loans = max(1.0, max(0.0, float(self.capital)) / car)
+            utilization = max(0.0, min(1.0, float(self.total_liabilities) / max_loans))
+            pr = float(getattr(self, 'policy_rate', 0.005) or 0.005)
+            self.interest_rate = max(0.002, min(0.08, pr + 0.015 * utilization))
+            # When anti-inflation policy is active, sweep excess *actually
+            # collected* loan interest above a ~0.3%/turn NIM to the treasury
+            # (100% double-entry conserved), preserving a $2,000 capital floor
+            # so healthy banks never freeze lending.
+            collected = max(0.0, float(getattr(self, 'turn_loan_interest', 0.0) or 0.0))
+            if policy_active and collected > 0.0:
+                net_margin_keep = float(self.total_liabilities) * 0.003
+                seigniorage = max(0.0, collected - net_margin_keep)
+                clearing_cost = min(seigniorage, collected * 0.75, max(0.0, float(self.capital) - 2000.0))
+                treasury = getattr(self.gov, 'agent', None) or getattr(getattr(trace_region, 'gov', None), 'agent', None)
+                if clearing_cost > 0.0 and treasury is not None:
+                    self.capital -= clearing_cost
+                    treasury.cash += clearing_cost
+            self.endogenous_banking_recommended = False
+        else:
+            from economy.credit_policy import lending_capacity
+            if lending_capacity(self) <= 0.0 and float(self.total_liabilities) > 0.0:
+                self.endogenous_banking_recommended = True
+        self.turn_loan_interest = 0.0
         interest_event_id = None
         if trace_region is not None:
             from run_trace import emit

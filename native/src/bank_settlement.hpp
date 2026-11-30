@@ -65,6 +65,18 @@ private:
         std::vector<size_t> loans;
         double capital, total_deposits, base_rate, rate, earned_interest, loan_interest, liabilities;
         double loan_rate, reserve_fraction, total_interest_earned;
+        std::string banking_regime = "endogenous_capital";
+        double capital_adequacy_ratio = 0.12;
+        double ccyb = 0.0;
+        double policy_rate = 0.005;
+        double base_price_index = 0.0;
+        double prev_price_index = 0.0;
+        int inflation_streak = 0;
+        double turn_loan_interest = 0.0;
+        bool endogenous_banking_recommended = false;
+        bool anti_inflation_policy_enabled = false;
+        bool anti_inflation_policy_recommended = false;
+        bool auto_anti_inflation_policy = false;
         bool loans_changed = false;
     };
     Funds& funds;
