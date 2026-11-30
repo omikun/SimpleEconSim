@@ -234,29 +234,44 @@ void ForexCycle::cycle_desk(Row region, Row desk, std::string other, uint64_t tu
         book.push_back({order, actor, text(world, get(order, "kind")) == "bid",
                         number(order, "qty"), number(order, "rate")});
     }
-    const auto begin = world.regions.actor_offsets[region_index];
-    const auto end = world.regions.actor_offsets[region_index + 1];
-    for (Row member = begin; member < end; ++member) {
-        Row row = actor_order.rows[member];
+    std::vector<Row> home_traders;
+    const std::string_view region_name = text(world, get(region, "name"));
+    Row trader_list = items(world, get(region, "trader_agents"));
+    if (trader_list != missing && world.source.nodes[trader_list].tag == 'l') {
+        home_traders.reserve(world.source.nodes[trader_list].count);
+        for (uint32_t ti = 0; ti < world.source.nodes[trader_list].count; ++ti) {
+            Row actor = world.resolve(world.source.child(trader_list, ti));
+            Row row = actor_row(actor);
+            if (row == missing || !world.actors.alive[row]) continue;
+            if (text(world, get(actor, "home_region")) != region_name) continue;
+            home_traders.push_back(row);
+        }
+    } else {
+        const auto begin = world.regions.actor_offsets[region_index];
+        const auto end = world.regions.actor_offsets[region_index + 1];
+        for (Row member = begin; member < end; ++member) {
+            Row row = actor_order.rows[member];
+            Row actor = world.actors.objects[row];
+            if (!world.flag(actor, "is_trader") || text(world, get(actor, "home_region")) != region_name) continue;
+            home_traders.push_back(row);
+        }
+    }
+    for (Row row : home_traders) {
         Row actor = world.actors.objects[row];
-        if (!world.flag(actor, "is_trader") ||
-            text(world, get(actor, "home_region")) != text(world, get(region, "name"))) continue;
         const double balance = wallet(actor, other);
-        if (balance <= 0) continue;
+        if (balance <= 1e-9) continue;
         Row order = world.new_dictionary({{world.source.add_text("kind"), world.source.add_text("ask")},
             {world.source.add_text("trader"), world.reference(actor)},
             {world.source.add_text("qty"), world.source.add_number(balance)},
             {world.source.add_text("rate"), world.source.add_number(buy_rate)}});
         book.push_back({order, actor, false, balance, buy_rate});
     }
-    for (Row member = begin; member < end; ++member) {
-        Row row = actor_order.rows[member];
+    for (Row row : home_traders) {
         Row actor = world.actors.objects[row];
-        if (!world.flag(actor, "is_trader") || text(world, get(actor, "home_region")) != text(world, get(region, "name"))) continue;
         const double shortfall = std::max(0.0, 100.0 - wallet(actor, other));
         const double cash = std::max(0.0, world.actors.cash[row]);
         const double quantity = std::min(shortfall, sell_rate > 0 ? cash / sell_rate : 0);
-        if (quantity <= 0) continue;
+        if (quantity <= 1e-9) continue;
         Row order = world.new_dictionary({{world.source.add_text("kind"), world.source.add_text("bid")},
             {world.source.add_text("trader"), world.reference(actor)},
             {world.source.add_text("qty"), world.source.add_number(quantity)},
@@ -275,15 +290,16 @@ void ForexCycle::cycle_desk(Row region, Row desk, std::string other, uint64_t tu
         if (bid.rate < ask.rate) { ++i; continue; }
         const double price = ask.rate;
         const Row buyer_row = actor_row(bid.actor), seller_row = actor_row(ask.actor);
+        if (buyer_row == seller_row) { ++j; continue; }
         double held = wallet(ask.actor, other);
         double quantity = std::min({bid.qty, ask.qty, held});
-        if (quantity <= 0) { ++j; continue; }
+        if (quantity <= 1e-9) { ++j; continue; }
         double home_paid = quantity * price;
         if (world.actors.cash[buyer_row] < home_paid) {
             home_paid = world.actors.cash[buyer_row];
             quantity = price > 0 ? home_paid / price : 0;
         }
-        if (quantity <= 0) { ++i; continue; }
+        if (quantity <= 1e-9 || home_paid <= 1e-9) { ++i; continue; }
         world.change_actor_cash(buyer_row, -home_paid);
         world.change_actor_cash(seller_row, home_paid);
         wallet_set(ask.actor, other, held - quantity);
@@ -292,23 +308,23 @@ void ForexCycle::cycle_desk(Row region, Row desk, std::string other, uint64_t tu
         record_fx_match(world, region, desk, turn, match_index++, world.actors.ids[buyer_row],
                         world.actors.ids[seller_row], {moved, price, home_paid});
         bid.qty -= moved; ask.qty -= moved;
-        if (ask.qty <= 0 || wallet(ask.actor, other) <= 0) ++j;
-        if (bid.qty <= 0) ++i;
+        if (ask.qty <= 1e-9 || wallet(ask.actor, other) <= 1e-9) ++j;
+        if (bid.qty <= 1e-9) ++i;
     }
     // Repatriate residual foreign currency before funding new working capital.
-    for (Row member = begin; member < end; ++member) {
-        Row actor = world.actors.objects[actor_order.rows[member]];
-        if (world.flag(actor, "is_trader") && text(world, get(actor, "home_region")) == text(world, get(region, "name")))
-            sell_fx(region, bank, actor, other, wallet(actor, other), buy_rate, turn, true);
+    for (Row row : home_traders) {
+        Row actor = world.actors.objects[row];
+        const double bal = wallet(actor, other);
+        if (bal > 1e-9) sell_fx(region, bank, actor, other, bal, buy_rate, turn, true);
     }
     for (auto& order : book) {
-        if (order.bid && order.qty > 0)
+        if (order.bid && order.qty > 1e-9)
             order.qty -= buy_fx(region, bank, order.actor, other, order.qty, sell_rate, turn);
         world.dictionary_put(order.object, "qty", world.source.add_number(std::max(0.0, order.qty)));
     }
     std::vector<Row> remaining;
     for (const auto& order : book)
-        if (order.qty > 0 && !order.bid && wallet(order.actor, other) > 0)
+        if (order.qty > 1e-9 && !order.bid && wallet(order.actor, other) > 1e-9)
             remaining.push_back(order.object);
     if (book_row != missing) world.source.replace_children(items(world, book_row), remaining);
 }

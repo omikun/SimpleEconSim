@@ -339,13 +339,8 @@ def settle_trade(t, destination_region, source_region):
                         seller_food_before=seller_food_before)
                     bought += take
 
-    # 3. Post leftover foreign earnings as ASKs on the home desk for this
-    #    partner's currency (book persists; cycle clears/repatriates).
-    if use_fx:
-        for trader in traders:
-            bal = fx.fx_balance(trader, dest_currency)
-            if bal > 0:
-                desk.post_order('ask', trader, bal, desk.buy_rate())
+    # 3. Leftover foreign earnings are posted as ASKs during _cycle_one_desk
+    #    at the post-update_quotes buy_rate (matching native ForexCycle::cycle_desk).
 
     if total_sold_value > 0 and t % 50 == 0:
         from logger import loginfo

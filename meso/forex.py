@@ -240,19 +240,22 @@ class ForexDesk:
             price = a['rate']  # match at ask rate
             btrader = b['trader']
             atrader = a['trader']
+            if btrader is atrader:
+                j += 1
+                continue
             # Cap the match by the asker's ACTUAL wallet balance (the posted
             # qty may exceed it if the ask persisted across turns while the
             # trader's wallet shrank).  Also cap by the bidder's home cash.
             avail_foreign = fx_balance(atrader, self.other)
             qty = min(b['qty'], a['qty'], avail_foreign)
-            if qty <= 0:
+            if qty <= 1e-9:
                 j += 1
                 continue
             home = qty * price
             if btrader.cash < home:
                 home = btrader.cash
                 qty = home / price if price > 0 else 0.0
-            if qty <= 0:
+            if qty <= 1e-9 or home <= 1e-9:
                 i += 1
                 continue
             # Home leg (both are home-region traders)
@@ -346,11 +349,11 @@ class ForexDesk:
             total_home += moved * price
             b['qty'] -= moved
             a['qty'] -= moved
-            if a['qty'] <= 0 or fx_balance(atrader, self.other) <= 0:
+            if a['qty'] <= 1e-9 or fx_balance(atrader, self.other) <= 1e-9:
                 j += 1
-            if b['qty'] <= 0:
+            if b['qty'] <= 1e-9:
                 i += 1
-        self.book = [o for o in self.book if o['qty'] > 0]
+        self.book = [o for o in self.book if o['qty'] > 1e-9]
         return total_home
 
     def _seed_bank(self, bank, initial_reserves):
@@ -984,6 +987,15 @@ def _cycle_one_desk(region, partner, desk, t, *, legacy_repatriation=False):
     other = partner.home_currency
     bank = region.bank
 
+    # ---- Post foreign-wallet ASKs at current buy_rate (matches native ForexCycle) ----
+    ask_rate = desk.buy_rate()
+    for trader in region.trader_agents:
+        if trader.home_region != region.name:
+            continue
+        bal = fx_balance(trader, other)
+        if bal > 1e-9:
+            desk.post_order('ask', trader, bal, ask_rate)
+
     # ---- Post working-capital BIDs (buy foreign to fund travel) ----
     for trader in region.trader_agents:
         if trader.home_region != region.name:
@@ -995,7 +1007,7 @@ def _cycle_one_desk(region, partner, desk, t, *, legacy_repatriation=False):
         rate = desk.sell_rate()
         affordable = trader.cash / rate if rate > 0 else 0.0
         qty = min(shortfall, affordable)
-        if qty > 0:
+        if qty > 1e-9:
             desk.post_order('bid', trader, qty, rate)
 
     # ---- Clear the book (wallet-to-wallet, conserved) ----
@@ -1011,7 +1023,7 @@ def _cycle_one_desk(region, partner, desk, t, *, legacy_repatriation=False):
             if trader.home_region != region.name:
                 continue
             bal = fx_balance(trader, other)
-            if bal > 0:
+            if bal > 1e-9:
                 rate = desk.buy_rate()
                 home = sell_fx_to_bank(bank, trader, other, bal, rate, region)
                 if home > 0:
@@ -1023,7 +1035,7 @@ def _cycle_one_desk(region, partner, desk, t, *, legacy_repatriation=False):
             continue
         trader = order['trader']
         qty = order['qty']
-        if qty <= 0:
+        if qty <= 1e-9:
             continue
         bought = buy_fx_from_bank(bank, trader, other, qty, desk.sell_rate(), region)
         if bought > 0:
@@ -1032,8 +1044,8 @@ def _cycle_one_desk(region, partner, desk, t, *, legacy_repatriation=False):
     # Drop fully-filled bids and STALE asks (trader's wallet was drained
     # by repatriation this same turn, so those asks can never fill).
     desk.book = [o for o in desk.book
-                 if o['qty'] > 0 and o['kind'] == 'ask'
-                 and fx_balance(o['trader'], other) > 0]
+                 if o['qty'] > 1e-9 and o['kind'] == 'ask'
+                 and fx_balance(o['trader'], other) > 1e-9]
     return matched
 
 

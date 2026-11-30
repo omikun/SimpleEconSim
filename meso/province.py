@@ -155,6 +155,8 @@ class Province:
             deliver_province_food(self, t)
             dispatch_province_food(self, t)
         if charity is not None and bank is not None:
+            for a in all_agents:
+                a.clear_wealth_cache()
             charity.collect_donations(t, all_agents, bank, regions=self.tiles)
         for r in self.tiles:
             r.step_economy(t, gameplay_flags=gameplay_flags)
