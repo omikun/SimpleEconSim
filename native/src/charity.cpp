@@ -45,6 +45,8 @@ void Charity::collect(World& world, BankSettlement& banks, Wealth& wealth, Nutri
     members.clear(); ranked.clear();
     institution.hungry = 0;
     for (Row region : institution.regions) {
+        wealth.clear_region(world, region);
+        wealth.refresh_loan_principles(world, region);
         for (auto i = world.regions.actor_offsets[region]; i < world.regions.actor_offsets[region + 1]; ++i) {
             Row actor = order.rows[i];
             members.push_back(actor);

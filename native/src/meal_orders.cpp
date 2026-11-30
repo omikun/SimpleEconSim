@@ -193,7 +193,7 @@ MealOrders generate_meal_orders(World& world, const ActorOrder& order,
     if (!early) quote_meal_bids(world, nutrition, result, reference, phase);
     for (auto& b : result.buyers) {
         if (b.quantity > 0) {
-            const double max_unit = std::max(0.0, world.actors.cash[b.actor] - 1e-6) / double(b.quantity);
+            const double max_unit = std::max(0.0, world.actors.cash[b.actor]) / double(b.quantity);
             if (!std::isfinite(b.limit) || b.limit > max_unit) b.limit = max_unit;
         }
     }

@@ -394,7 +394,7 @@ void InstitutionFood::enforce_storage(World& world, const Households& households
     auto overflow_loss = [&](double excess) {
         if (excess <= 0.0) return 0.0;
         const double raw = excess <= 0.01 ? excess : excess * outdoor_spoilage_rate;
-        return std::llround(raw * 1000.0) / 1000.0;
+        return std::nearbyint(raw * 1000.0) / 1000.0;
     };
     auto consume_institution = [&](double& stock, bool& present, std::string source, double capacity) {
         double quantity = overflow_loss(std::max(0.0, stock - capacity));
