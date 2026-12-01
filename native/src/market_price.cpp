@@ -35,7 +35,10 @@ double update_market_reference(const PriceInputs& input) {
     if (input.input_units > 0 && input.output_units > 0)
         cost_floor = std::max(.1, (input.input_units * input.input_price) / input.output_units);
     if (input.abundance) cost_floor = .1;
-    return std::clamp(std::max(cost_floor, result), .1, 50.0);
+    const double cpi_ratio = input.cpi_scale > 0.0 ? input.cpi_scale : 1.0;
+    const double price_cap = 100.0 * std::max(1.0, cpi_ratio);
+    const double price_floor = std::max(1e-4, 0.1 * std::min(1.0, cpi_ratio));
+    return std::clamp(std::max(cost_floor, result), price_floor, price_cap);
 }
 double decay_market_price(double price, double input_units, double input_price,
                           double output_units, bool abundance) {

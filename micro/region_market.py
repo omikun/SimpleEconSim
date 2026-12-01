@@ -105,7 +105,7 @@ def decide_borrow_deposit(region, agents, all_goods_price, food_price, t):
                             base_maxinv = max(base_maxinv, 25.0)
                         elif g == Goods.furniture:
                             base_maxinv = max(base_maxinv, 12.0)
-                        cap_mult = max(1, min(5, 1 + int(max(0.0, total_liquid) // max(20.0, 5.0 * local))))
+                        cap_mult = max(1, min(5, 1 + int(max(0.0, total_liquid) // max(20.0 * max(0.01, food_price), 5.0 * local))))
                         target = local * (base_maxinv * cap_mult) + trader_reserve
                         total_liquid = a.cash + region.bank.deposits.get(a, 0)
                         if total_liquid < target:
@@ -196,7 +196,7 @@ def calculate_bid(region, agent, good, good_price, current_desired, agent_recipe
                     t_cost = transport_cost_per_unit(region)
                     profitable = net_foreign > (good_price + t_cost) * (1.0 + min_margin)
                 if profitable:
-                    cap_mult = max(1, min(5, 1 + int(max(0.0, agent.remainingCash) // max(20.0, 5.0 * max(0.01, good_price)))))
+                    cap_mult = max(1, min(5, 1 + int(max(0.0, agent.remainingCash) // max(20.0 * max(0.01, good_price), 5.0 * max(0.01, good_price)))))
                     max_trader_inventory = region.recipes.get(good, {}).get('maxinv', 10) * cap_mult
                     total_holding = (agent.inventory_export[good.value]
                                      + agent.inventory_foreign[good.value])
@@ -229,13 +229,13 @@ def calculate_bid(region, agent, good, good_price, current_desired, agent_recipe
             base_maxinv = max(base_maxinv, 25.0)
         elif good == Goods.furniture:
             base_maxinv = max(base_maxinv, 12.0)
-        cap_mult = max(1, min(5, 1 + int(max(0.0, agent.remainingCash) // max(20.0, 5.0 * max(0.01, good_price)))))
+        food_price_local = max(0.01, float(region.recipes.get(Goods.food, {}).get('price', getattr(region, 'food_price', 1.0) or 1.0)))
+        cap_mult = max(1, min(5, 1 + int(max(0.0, agent.remainingCash) // max(20.0 * food_price_local, 5.0 * max(0.01, good_price)))))
         max_trader_inventory = base_maxinv * cap_mult
         total_holding = agent.inv_get(good, 0) + agent.inventory_export[good.value] + agent.inventory_foreign[good.value]
         for rt in all_routes(region):
             total_holding += rt.holdings_of(agent).get(good, 0)
         space = max(0, max_trader_inventory - total_holding)
-        food_price_local = max(0.01, float(region.recipes.get(Goods.food, {}).get('price', getattr(region, 'food_price', 1.0) or 1.0)))
         trader_food_inv = max(0.0, float(agent.inv_get(Goods.food, 0)))
         meal_reserve = max(0.0, 4.0 - trader_food_inv) * food_price_local
         spendable = max(0, agent.remainingCash - meal_reserve)
@@ -679,7 +679,13 @@ def update_price_ref(region, good, demand_ratio, *, local_asks=None,
     if market_floor is not None:
         cost_floor = market_floor
     ref = max(cost_floor, ref)
-    ref = max(0.1, min(50.0, ref))
+    bank_ref = getattr(region, 'bank', None)
+    bpi = float(getattr(bank_ref, 'base_price_index', 0.0) or 0.0) if bank_ref is not None else 0.0
+    ppi = float(getattr(bank_ref, 'prev_price_index', 0.0) or 0.0) if bank_ref is not None else 0.0
+    cpi_scale = max(1.0, ppi / bpi) if (bpi > 0.0 and ppi > 0.0) else 1.0
+    price_cap = 100.0 * cpi_scale
+    price_floor = max(1e-4, 0.1 * min(1.0, ppi / bpi)) if (bpi > 0.0 and ppi > 0.0) else 0.1
+    ref = max(price_floor, min(price_cap, ref))
     region._price_ref[good] = ref
     if good in region.recipes:
         region.recipes[good]['price'] = ref
@@ -716,7 +722,7 @@ def update_price_ref(region, good, demand_ratio, *, local_asks=None,
                  'price_basis': 'displayed_recipe_reference',
                  'currency': getattr(region, 'home_currency', None)},
          constraints={'active_floor': cost_floor if after_vwap < cost_floor else None,
-                      'active_cap': 50.0 if max(cost_floor, after_vwap) > 50.0 else None})
+                      'active_cap': price_cap if max(cost_floor, after_vwap) > price_cap else None})
 
 
 def _group_zero_order_evidence(rows):

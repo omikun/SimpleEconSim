@@ -92,6 +92,15 @@ double WorldMarketPrice::update(int64_t turn, double demand_ratio) {
     input.max_inventory = maximum; input.average_inventory = producers ? inventory.value() / producers : 0;
     input.input_units = input_units; input.input_price = input_price(); input.output_units = output_units;
     input.half_life = half_life; input.turn = turn; input.window = window;
+    Row bank_row = world.regions.banks[region];
+    if (bank_row != missing && bank_row < world.bank_objects.size()) {
+        Row bank_obj = world.bank_objects[bank_row];
+        Row bpi_n = world.attribute(bank_obj, "base_price_index");
+        Row ppi_n = world.attribute(bank_obj, "prev_price_index");
+        double bpi = (bpi_n != missing && !world.source.is_null(bpi_n)) ? world.source.numeric(bpi_n) : 0.0;
+        double ppi = (ppi_n != missing && !world.source.is_null(ppi_n)) ? world.source.numeric(ppi_n) : 0.0;
+        if (bpi > 0.0 && ppi > 0.0) input.cpi_scale = ppi / bpi;
+    }
     for (const auto& sample : samples) input.observations.push_back(sample.price);
     reference_value = displayed_value = update_market_reference(input);
     world.source.set_number(reference_cell, reference_value);

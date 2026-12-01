@@ -312,17 +312,14 @@ def evaluate_sanity_checks(
                     "explanation": f"Global {good} supply exceeds aggregate demand (no map-wide scarcity).",
                 })
 
-    # 4. Price stability (no runaway hyperinflation)
+    # 4. Price stability (dimensionless ratio; scale-invariant across regimes)
     price_issues = []
     for label, key in (("food", "food_price"), ("wood", "wood_price"), ("furniture", "furn_price")):
         arr = series.get(key, [])
         if arr and arr[0] > 0:
             mult = max(arr) / max(0.01, arr[0])
-            cap_turns = sum(1 for p in arr if p >= 49.5)
             if mult > 25.0:
                 price_issues.append(f"{label} spiked {mult:.1f}x")
-            elif cap_turns >= 20:
-                price_issues.append(f"{label} pinned at $50 cap for {cap_turns} turns")
     if price_issues:
         checks.append({
             "id": "price_stability",

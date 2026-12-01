@@ -105,7 +105,7 @@ MealOrders generate_meal_orders(World& world, const ActorOrder& order,
                             double holding = world.actors.inventory_export[cell]
                                 + world.actors.inventory_foreign[cell]
                                 + world.actors.inventory_transit[cell];
-                            int cap_mult = std::clamp(1 + int(std::floor(std::max(0.0, budget) / std::max(20.0, 5.0 * std::max(0.01, reference)))), 1, 5);
+                            int cap_mult = std::clamp(1 + int(std::floor(std::max(0.0, budget) / std::max(20.0 * std::max(0.01, reference), 5.0 * std::max(0.01, reference)))), 1, 5);
                             double space = std::max(0.0, max_inventory * cap_mult - holding);
                             double trader_food_inv = std::max(0.0, world.actors.inventory[cell]);
                             double meal_reserve = std::max(0.0, 4.0 - trader_food_inv) * reference;

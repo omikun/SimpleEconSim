@@ -16,7 +16,8 @@ def close_firm(region, firm, turn):
         return
     from region_finance import liquidate_wage_arrears
     liquidate_wage_arrears(region, turn, firm, reason='payroll_insolvency')
-    recipient = firm.owner if firm.owner is not None and firm.owner.alive else region.gov.agent
+    owner = firm.owner
+    recipient = owner if (owner is not None and owner.alive and owner in region.agents) else region.gov.agent
     bank = region.bank
     deposit = bank.deposits.get(firm, 0)
     if deposit > 0 and not getattr(bank, 'is_frozen', False):
