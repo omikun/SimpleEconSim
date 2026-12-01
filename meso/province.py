@@ -32,24 +32,29 @@ class InstitutionBundle:
     """
 
     def __init__(self, name: str, recipes, t: int = 0,
-                 initial_cash: float = 200.0, wilderness: bool = False):
+                 initial_cash: float = 200.0, wilderness: bool = False,
+                 gov=None, charity=None, bank=None, central_bank=None):
         # Government (None on unclaimed wilderness — no institutions).
         if wilderness:
             self.gov = None
             self.bank = None
             self.charity = None
         else:
-            self.gov = govmod.Government(name, t, initial_cash=initial_cash)
-            self.gov.agent.is_government = True
-            self.bank = _tm.Bank(gov=self.gov)
-            self.charity = Charity(name, recipes)
+            if gov is not None:
+                self.gov = gov
+            else:
+                self.gov = govmod.Government(name, t, initial_cash=initial_cash)
+                self.gov.agent.is_government = True
+            self.bank = bank if bank is not None else _tm.Bank(gov=self.gov, central_bank=central_bank)
+            self.charity = charity if charity is not None else Charity(name, recipes)
 
 
 # Backwards-compatible factory: one bundle per Region (legacy 1:1).
-def make_bundle(name, recipes, t=0, initial_cash=200.0, wilderness=False):
+def make_bundle(name, recipes, t=0, initial_cash=200.0, wilderness=False, central_bank=None):
     return InstitutionBundle(name, recipes, t=t,
                              initial_cash=initial_cash,
-                             wilderness=wilderness)
+                             wilderness=wilderness,
+                             central_bank=central_bank)
 
 
 class Province:
@@ -86,8 +91,10 @@ class Province:
             # re-points to a new bundle would leave its old bank's $2000 capital
             # and $200 gov cash un-counted (a guaranteed SUPPLY SHIFT).
             initial_cash = 0.0 if zero_capital else 200.0
+            cb = getattr(nation, 'central_bank', None)
             self.institutions = make_bundle(name, recipes, t=t,
-                                            initial_cash=initial_cash)
+                                            initial_cash=initial_cash,
+                                            central_bank=cb)
             if zero_capital:
                 # Frontier founding: the fresh bank starts with NO share
                 # capital (0 mint) — the settlers' founding charter below
@@ -108,14 +115,23 @@ class Province:
         return self.institutions.charity
 
     @traced_membership_mutation
-    def add_tile(self, region):
-        """Adopt *region*, repointing it at this province's shared bundle.
+    def add_tile(self, region, *, own_bank: bool = False):
+        """Adopt *region*, wiring it to this province's gov & charity.
 
-        Only call this BEFORE the region has countable money in any old
-        bundle (i.e. immediately after construction with ``institutions=``
-        or for a freshly-claimed wilderness tile whose bundle is all-None).
+        When ``own_bank=True`` and this province already has a seat tile,
+        *region* receives its own tile-level commercial ``Bank`` linked to the
+        nation's ``CentralBank`` while sharing the province's gov & charity.
         """
-        region._institutions = self.institutions
+        if own_bank and self.tiles and region not in self.tiles:
+            cb = getattr(self.nation, 'central_bank', None)
+            tile_bank = _tm.Bank(gov=self.gov, central_bank=cb)
+            region._institutions = InstitutionBundle(
+                region.name, getattr(region, 'recipes', None),
+                gov=self.gov, charity=self.charity, bank=tile_bank, central_bank=cb)
+            for a in getattr(region, 'agents', ()):
+                a._bank_ref = tile_bank
+        else:
+            region._institutions = self.institutions
         region.province = self
         if region not in self.tiles:
             self.tiles.append(region)
@@ -160,9 +176,17 @@ class Province:
             charity.collect_donations(t, all_agents, bank, regions=self.tiles)
         for r in self.tiles:
             r.step_economy(t, gameplay_flags=gameplay_flags)
-        if bank is not None:
-            bank.PayDepositInterest(all_agents,
-                                    trace_region=self.tiles[0] if self.tiles else None)
+        cb = getattr(self.nation, 'central_bank', None)
+        if cb is not None:
+            cb.update_policy(getattr(self.nation, 'tiles', self.tiles), turn=t)
+        seen_banks = set()
+        for r in self.tiles:
+            rb = getattr(r, 'bank', None)
+            if rb is None or id(rb) in seen_banks:
+                continue
+            seen_banks.add(id(rb))
+            bank_agents = all_agents if rb is bank and all(getattr(t2, 'bank', None) is bank for t2 in self.tiles) else list(r.agents)
+            rb.PayDepositInterest(bank_agents, trace_region=r)
         # Each district distributes its share before its own meals/mortality.
         if gov is not None:
             income_snapshot = gov.seal_income(t)

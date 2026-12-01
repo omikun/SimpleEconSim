@@ -282,7 +282,7 @@ std::vector<LocalGoodsOrders> prepare_local_goods(World& world, BankSettlement& 
                 double base_maxinv = dict_number(world, current_recipe, "maxinv", 10);
                 if (good == "wood") base_maxinv = std::max(base_maxinv, 25.0);
                 else if (good == "furniture") base_maxinv = std::max(base_maxinv, 12.0);
-                int cap_mult = std::clamp(1 + int(std::floor(std::max(0.0, cash_left) / std::max(20.0, 5.0 * std::max(0.01, reference)))), 1, 5);
+                int cap_mult = std::clamp(1 + int(std::floor(std::max(0.0, cash_left) / std::max(20.0 * std::max(0.01, food_price), 5.0 * std::max(0.01, reference)))), 1, 5);
                 double max_inventory = base_maxinv * cap_mult;
                 auto stock_cell = world.actors.inventory_offsets[actor] + commodity;
                 double holding = world.actors.inventory[stock_cell] +

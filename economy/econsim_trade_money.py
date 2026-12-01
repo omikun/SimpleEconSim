@@ -81,7 +81,7 @@ class Loan:
 
 
 class Bank():
-    def __init__(self, gov=None):
+    def __init__(self, gov=None, central_bank=None):
         self.interest_rate = .001
         self.deposit_interest_rate = 0.0005
         self.base_deposit_interest_rate = 0.0005
@@ -91,6 +91,9 @@ class Bank():
         # countable capital tier — losses absorb here FIRST (Basel-style loss
         # absorption) before any depositor is touched.
         self.capital = 2000.0
+        self.cb_reserves = 0.0
+        self.total_dividends_paid = 0.0
+        self.central_bank = central_bank
         self.total_deposits = 0.0
         self.reserve_fraction = .1
         # Banking regime:
@@ -203,8 +206,8 @@ class Bank():
 
     @property
     def equity(self):
-        """Real countable net worth: capital + deposits - loans outstanding."""
-        return self.capital + self.total_deposits - self.total_liabilities
+        """Real countable net worth: capital + CB reserves + deposits - loans outstanding."""
+        return self.capital + float(getattr(self, 'cb_reserves', 0.0) or 0.0) + self.total_deposits - self.total_liabilities
 
     def switch_banking_regime(self, regime: str):
         """Switch between 'fractional_reserve' and 'endogenous_capital'."""
@@ -720,14 +723,28 @@ class Bank():
                     else:
                         self.anti_inflation_policy_recommended = True
             self.prev_price_index = price_index
-        policy_active = bool(getattr(self, 'anti_inflation_policy_enabled', False))
-        if policy_active:
-            if price_index > 0.0 and prev_p > 0.0:
-                self.policy_rate = max(0.002, min(0.08, 0.005 + 0.25 * max(0.0, infl - 0.01) + 0.02 * cum_infl))
-                self.ccyb = max(0.0, min(0.18, max(0.0, infl - 0.01) * 1.5 + 0.05 * cum_infl))
+        cb = getattr(self, 'central_bank', None)
+        if cb is not None:
+            # Two-tier banking: sync national policy_rate / CCyB / anti-inflation
+            # state from the Nation's CentralBank.
+            if getattr(self, 'auto_anti_inflation_policy', False):
+                cb.auto_anti_inflation_policy = True
+            if getattr(self, 'anti_inflation_policy_enabled', False) and not cb.anti_inflation_policy_enabled:
+                cb.set_anti_inflation_policy(True)
+            policy_active = bool(cb.anti_inflation_policy_enabled)
+            self.anti_inflation_policy_enabled = policy_active
+            self.anti_inflation_policy_recommended = bool(cb.anti_inflation_policy_recommended)
+            self.policy_rate = float(cb.policy_rate)
+            self.ccyb = float(cb.ccyb)
         else:
-            self.policy_rate = 0.005
-            self.ccyb = 0.0
+            policy_active = bool(getattr(self, 'anti_inflation_policy_enabled', False))
+            if policy_active:
+                if price_index > 0.0 and prev_p > 0.0:
+                    self.policy_rate = max(0.002, min(0.08, 0.005 + 0.25 * max(0.0, infl - 0.01) + 0.02 * cum_infl))
+                    self.ccyb = max(0.0, min(0.18, max(0.0, infl - 0.01) * 1.5 + 0.05 * cum_infl))
+            else:
+                self.policy_rate = 0.005
+                self.ccyb = 0.0
         regime = getattr(self, 'banking_regime', 'endogenous_capital')
         if regime == 'endogenous_capital':
             car = max(0.02, float(getattr(self, 'capital_adequacy_ratio', 0.12) or 0.12)
@@ -736,26 +753,55 @@ class Bank():
             utilization = max(0.0, min(1.0, float(self.total_liabilities) / max_loans))
             pr = float(getattr(self, 'policy_rate', 0.005) or 0.005)
             self.interest_rate = max(0.002, min(0.10, pr + 0.015 * utilization))
-            # When anti-inflation policy is active, sweep excess *actually
-            # collected* loan interest to the treasury (100% double-entry
-            # conserved), preserving a capped CAR cushion ($2k..$25k) so
-            # healthy banks never freeze lending and capital cannot ratchet
-            # into hyperinflation.
             collected = max(0.0, float(getattr(self, 'turn_loan_interest', 0.0) or 0.0))
+            food_px = 0.0
+            if trace_region is not None and isinstance(getattr(trace_region, 'recipes', None), dict):
+                from goods import Goods
+                food_px = float(trace_region.recipes.get(Goods.food, {}).get('price', 0.0) or 0.0)
+            price_scale = max(1e-4, food_px) if food_px > 0.0 else 1.0
+            excess_cap_target = 25000.0 * price_scale
+            capital_floor = max(2000.0 * price_scale, min(excess_cap_target, float(self.total_liabilities) * car * 1.10))
+            # If capital dips below CAR cushion and we hold CB reserves, release reserves back to capital.
+            if cb is not None and float(self.capital) < capital_floor and float(getattr(self, 'cb_reserves', 0.0) or 0.0) > 0.0:
+                cb.release_reserves(self, capital_floor - float(self.capital))
             if policy_active:
-                clearing_cost = 0.0
+                deployable = 0.0
                 if collected > 0.0:
-                    net_margin_keep = min(float(self.total_liabilities) * 0.001, 50.0)
+                    net_margin_keep = min(float(self.total_liabilities) * 0.001, collected * 0.15)
                     seigniorage = max(0.0, collected - net_margin_keep)
-                    clearing_cost = min(seigniorage, collected * 0.95)
-                if cum_infl > 0.5 and float(self.capital) > 25000.0:
-                    clearing_cost += (float(self.capital) - 25000.0) * 0.03
-                capital_floor = max(2000.0, min(25000.0, float(self.total_liabilities) * car * 1.10))
-                clearing_cost = min(clearing_cost, max(0.0, float(self.capital) - capital_floor))
-                treasury = getattr(self.gov, 'agent', None) or getattr(getattr(trace_region, 'gov', None), 'agent', None)
-                if clearing_cost > 0.0 and treasury is not None:
-                    self.capital -= clearing_cost
-                    treasury.cash += clearing_cost
+                    deployable = min(seigniorage, collected * 0.95)
+                if cum_infl > 0.5 and float(self.capital) > excess_cap_target:
+                    deployable += (float(self.capital) - excess_cap_target) * 0.03
+                deployable = min(deployable, max(0.0, float(self.capital) - capital_floor))
+                if deployable > 0.0:
+                    if cb is not None:
+                        # Commercial bank excess capital deployment:
+                        # 1) Park 70% in Central Bank reserves (0% risk weight, drains leverage)
+                        # 2) Pay 30% as local dividends to living depositors (or treasury fallback)
+                        cb.accept_reserves(self, deployable * 0.70)
+                        div_pool = deployable * 0.30
+                        dep_items = [(a, float(bal)) for a, bal in self.deposits.items()
+                                     if bal > 0 and getattr(a, 'alive', True)]
+                        dep_sum = sum(bal for _, bal in dep_items)
+                        if dep_sum > 0.0 and div_pool > 0.0:
+                            paid_div = 0.0
+                            for a, bal in dep_items:
+                                share = div_pool * (bal / dep_sum)
+                                if share > 0.0:
+                                    a.cash += share
+                                    paid_div += share
+                            self.capital -= paid_div
+                            self.total_dividends_paid = float(getattr(self, 'total_dividends_paid', 0.0) or 0.0) + paid_div
+                        else:
+                            treasury = getattr(self.gov, 'agent', None) or getattr(getattr(trace_region, 'gov', None), 'agent', None)
+                            if treasury is not None and div_pool > 0.0:
+                                self.capital -= div_pool
+                                treasury.cash += div_pool
+                    else:
+                        treasury = getattr(self.gov, 'agent', None) or getattr(getattr(trace_region, 'gov', None), 'agent', None)
+                        if treasury is not None:
+                            self.capital -= deployable
+                            treasury.cash += deployable
             self.endogenous_banking_recommended = False
         else:
             from economy.credit_policy import lending_capacity

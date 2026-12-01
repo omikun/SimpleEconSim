@@ -10,6 +10,7 @@ struct PriceInputs {
     double half_life = 3;
     int64_t turn = 0, window = 12;
     bool abundance = false;
+    double cpi_scale = 1.0;
     std::vector<PaidPrice> observations;
 };
 double update_market_reference(const PriceInputs& input);

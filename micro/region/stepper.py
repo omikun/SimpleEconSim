@@ -121,8 +121,19 @@ def record_delta(region: Any):
 
 
 def total_cash(region: Any) -> float:
-    """Total cash including agents, bank equity, and charity's hand cash."""
-    return get_total_cash(region.agents, region.bank) + region.charity.agent.cash
+    """Total cash including agents (domestic + foreign wallets), bank equity + FX pools, and charity's hand cash."""
+    base = get_total_cash(region.agents, region.bank) + region.charity.agent.cash
+    wallet_total = sum(
+        float(v)
+        for a in region.agents
+        for v in (getattr(a, 'wallets', None) or {}).values()
+    )
+    fx_total = 0.0
+    bank = getattr(region, 'bank', None)
+    if bank is not None:
+        fx_total += float(getattr(bank, 'fx_pool', 0.0) or 0.0)
+        fx_total += sum(float(v) for v in (getattr(bank, 'foreign_reserves', None) or {}).values())
+    return base + wallet_total + fx_total
 
 
 def live(region: Any, t: int, gameplay_flags=None):

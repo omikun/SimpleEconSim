@@ -698,7 +698,14 @@ void CoreLoop::step(RecordWriter& evidence) {
         // Province captures its membership before tiles shuffle and settles
         // interest before advancing the next province. Independent tiles only
         // settle through their market path, which the core profile disables.
-        if (group.provincial && !group.regions.empty()) pay_deposit_interest(group.regions.front(), turn, evidence);
+        if (group.provincial && !group.regions.empty()) {
+            std::unordered_set<Row> paid_banks;
+            for (Row reg : group.regions) {
+                Row b = world.regions.banks[reg];
+                if (b == missing || !paid_banks.insert(b).second) continue;
+                pay_deposit_interest(reg, turn, evidence);
+            }
+        }
     }
     step_world_trade_and_fx(turn, evidence);
     step_world_closeout(turn, evidence);

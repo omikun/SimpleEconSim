@@ -580,6 +580,18 @@ size_t Reproduction::spawn_immigrants(Row region, uint64_t turn, ActorOrder& ord
     if (turn < last || turn - last < interval) return 0;
     world.set_attribute(government, "_last_immigration_turn", world.source.add_integer(int64_t(turn)));
 
+    double food_scale = 1.0;
+    {
+        Row food_rec = world.region_recipe(region, world.commodity_id("food"));
+        if (food_rec != missing) {
+            Row pnode = world.dictionary_find(food_rec, "price");
+            if (pnode != missing && !world.source.is_null(pnode)) {
+                double fp = world.source.numeric(pnode);
+                if (fp > 0.0) food_scale = std::max(0.1, fp);
+            }
+        }
+    }
+    const double min_sponsor_cash = 40.0 * food_scale;
     std::vector<Row> eligible;
     const Row begin = world.regions.actor_offsets[region];
     const Row end = world.regions.actor_offsets[region + 1];
@@ -587,7 +599,7 @@ size_t Reproduction::spawn_immigrants(Row region, uint64_t turn, ActorOrder& ord
         Row actor = order.rows[position];
         if (!world.actors.alive[actor] || world.has_actor_role(actor, CorporationRole)
                 || world.has_actor_role(actor, GovernmentRole) || world.has_actor_role(actor, TraderRole)
-                || funds.cash(funds.bind(world.actors.objects[actor])) <= 40) continue;
+                || funds.cash(funds.bind(world.actors.objects[actor])) <= min_sponsor_cash) continue;
         const double born = world.actors.birth_round[actor];
         const double elapsed = std::max(0.0, double(turn) - born);
         const double age = born < 0 ? double(turn) - born
@@ -621,7 +633,7 @@ size_t Reproduction::spawn_immigrants(Row region, uint64_t turn, ActorOrder& ord
         Row immigrant = world.resolve(world.clone_instance(template_agent));
         const uint64_t id = next_id++;
         const double cash_before = funds.cash(funds.bind(parent));
-        const double share = std::max(0.0, std::min({cash_before * .3, 50.0, cash_before - 10.0}));
+        const double share = std::max(0.0, std::min({cash_before * .3, 50.0 * food_scale, cash_before - 10.0 * food_scale}));
         world.set_attribute(immigrant, "id", world.source.add_integer(int64_t(id)));
         world.set_attribute(immigrant, "birth_round", world.source.add_integer(int64_t(turn)));
         world.set_attribute(immigrant, "founding_age_offset",

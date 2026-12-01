@@ -362,7 +362,7 @@ def build_world_voronoi(
                 by_name[claimed.name] = claimed
                 old_tile.center.region = claimed
                 old_tile.owner_nation = n
-                prov.add_tile(claimed)
+                prov.add_tile(claimed, own_bank=True)
                 n.add_tile(claimed)
             n.provinces.append(prov)
 

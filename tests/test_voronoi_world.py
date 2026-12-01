@@ -71,11 +71,16 @@ class TestVoronoiWorld(unittest.TestCase):
             for prov in nation.provinces:
                 self.assertTrue(len(prov.tiles) >= 2 or len(nation.tiles) < 4)
                 prov_tiles.extend(prov.tiles)
-                # Verify bank/gov/charity shared
+                # Verify gov/charity shared per province, and two-tier banking
+                # (1 commercial bank per settled tile, 1 central bank per nation).
+                tile_banks = set()
                 for t in prov.tiles:
-                    self.assertEqual(t.bank, prov.bank)
+                    self.assertIsNotNone(t.bank)
+                    self.assertIs(t.bank.central_bank, nation.central_bank)
+                    tile_banks.add(id(t.bank))
                     self.assertEqual(t.gov, prov.gov)
                     self.assertEqual(t.charity, prov.charity)
+                self.assertEqual(len(tile_banks), len(prov.tiles))
             self.assertEqual(len(prov_tiles), len(nation.tiles))
 
     def test_voronoi_global_connectivity_and_degree_caps(self):

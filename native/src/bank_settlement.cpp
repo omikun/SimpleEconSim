@@ -16,6 +16,12 @@ BankSettlement::BankSettlement(World& world, Funds& accounts) : funds(accounts) 
         Row cap = world.attribute(object, "subsistence_withdrawal_cap");
         bank.withdrawal_cap = cap == missing ? 5 : source.numeric(cap);
         bank.capital = source.numeric(world.field(object, "capital"));
+        Row cbr_node = world.attribute(object, "cb_reserves");
+        bank.cb_reserves = (cbr_node != missing && !source.is_null(cbr_node)) ? source.numeric(cbr_node) : 0.0;
+        Row div_node = world.attribute(object, "total_dividends_paid");
+        bank.total_dividends_paid = (div_node != missing && !source.is_null(div_node)) ? source.numeric(div_node) : 0.0;
+        Row cb_node = world.attribute(object, "central_bank");
+        bank.central_bank = (cb_node != missing && !source.is_null(cb_node)) ? world.resolve(cb_node) : missing;
         bank.total_deposits = source.numeric(world.field(object, "total_deposits"));
         bank.liabilities = source.numeric(world.field(object, "total_liabilities"));
         bank.loan_rate = source.numeric(world.field(object, "interest_rate"));
@@ -251,6 +257,8 @@ void BankSettlement::settle_interest(World& world, Row row, const std::vector<Ro
                 }
             }
             bank.prev_price_index = price_index;
+            world.set_attribute(bank.object, "base_price_index", world.source.add_number(bank.base_price_index));
+            world.set_attribute(bank.object, "prev_price_index", world.source.add_number(bank.prev_price_index));
         }
         const bool policy_active = bank.anti_inflation_policy_enabled;
         if (policy_active) {
@@ -268,25 +276,74 @@ void BankSettlement::settle_interest(World& world, Row row, const std::vector<Ro
             const double utilization = std::clamp(bank.liabilities / max_loans, 0.0, 1.0);
             bank.loan_rate = std::clamp(bank.policy_rate + 0.015 * utilization, 0.002, 0.10);
             const double collected = std::max(0.0, bank.turn_loan_interest);
-            if (policy_active) {
-                double clearing_cost = 0.0;
-                if (collected > 0.0) {
-                    const double net_margin_keep = std::min(bank.liabilities * 0.001, 50.0);
-                    const double seigniorage = std::max(0.0, collected - net_margin_keep);
-                    clearing_cost = std::min(seigniorage, collected * 0.95);
+            double food_px = 0.0;
+            if (posting.region != missing) {
+                Row frec = world.region_recipe(posting.region, world.commodity_id("food"));
+                if (frec != missing) {
+                    Row fp = world.dictionary_find(frec, "price");
+                    if (fp != missing && !world.source.is_null(fp)) food_px = world.source.numeric(fp);
                 }
-                if (cum_infl > 0.5 && bank.capital > 25000.0)
-                    clearing_cost += (bank.capital - 25000.0) * 0.03;
-                const double capital_floor = std::max(2000.0, std::min(25000.0, bank.liabilities * car * 1.10));
-                clearing_cost = std::min(clearing_cost, std::max(0.0, bank.capital - capital_floor));
-                if (clearing_cost > 0.0 && posting.region != missing) {
-                    Row tile = world.regions.objects[posting.region];
-                    Row inst = world.field(tile, "_institutions");
-                    Row gov = (inst != missing && !world.source.is_null(inst)) ? world.field(world.resolve(inst), "gov") : missing;
-                    Row gov_agent = (gov != missing && !world.source.is_null(gov)) ? world.field(world.resolve(gov), "agent") : missing;
-                    if (gov_agent != missing && !world.source.is_null(gov_agent)) {
-                        bank.capital -= clearing_cost;
-                        funds.change(funds.bind(world.resolve(gov_agent)), clearing_cost);
+            }
+            const double price_scale = food_px > 0.0 ? std::max(1e-4, food_px) : 1.0;
+            const double excess_cap_target = 25000.0 * price_scale;
+            const double capital_floor = std::max(2000.0 * price_scale, std::min(excess_cap_target, bank.liabilities * car * 1.10));
+            if (bank.central_bank != missing && bank.capital < capital_floor && bank.cb_reserves > 0.0) {
+                const double release = std::min(bank.cb_reserves, capital_floor - bank.capital);
+                bank.cb_reserves -= release;
+                bank.capital += release;
+            }
+            if (policy_active) {
+                double deployable = 0.0;
+                if (collected > 0.0) {
+                    const double net_margin_keep = std::min(bank.liabilities * 0.001, collected * 0.15);
+                    const double seigniorage = std::max(0.0, collected - net_margin_keep);
+                    deployable = std::min(seigniorage, collected * 0.95);
+                }
+                if (cum_infl > 0.5 && bank.capital > excess_cap_target)
+                    deployable += (bank.capital - excess_cap_target) * 0.03;
+                deployable = std::min(deployable, std::max(0.0, bank.capital - capital_floor));
+                if (deployable > 0.0) {
+                    if (bank.central_bank != missing) {
+                        const double to_reserves = deployable * 0.70;
+                        bank.capital -= to_reserves;
+                        bank.cb_reserves += to_reserves;
+                        const double div_pool = deployable * 0.30;
+                        double dep_sum = 0.0;
+                        for (const auto& dep : bank.deposits) {
+                            if (dep.active && dep.balance > 0.0 && world.flag(dep.object, "alive"))
+                                dep_sum += dep.balance;
+                        }
+                        if (dep_sum > 0.0 && div_pool > 0.0) {
+                            double paid_div = 0.0;
+                            for (const auto& dep : bank.deposits) {
+                                if (!dep.active || dep.balance <= 0.0 || !world.flag(dep.object, "alive")) continue;
+                                const double share = div_pool * (dep.balance / dep_sum);
+                                if (share > 0.0) {
+                                    funds.change(dep.account, share);
+                                    paid_div += share;
+                                }
+                            }
+                            bank.capital -= paid_div;
+                            bank.total_dividends_paid += paid_div;
+                        } else if (div_pool > 0.0 && posting.region != missing) {
+                            Row tile = world.regions.objects[posting.region];
+                            Row inst = world.field(tile, "_institutions");
+                            Row gov = (inst != missing && !world.source.is_null(inst)) ? world.field(world.resolve(inst), "gov") : missing;
+                            Row gov_agent = (gov != missing && !world.source.is_null(gov)) ? world.field(world.resolve(gov), "agent") : missing;
+                            if (gov_agent != missing && !world.source.is_null(gov_agent)) {
+                                bank.capital -= div_pool;
+                                funds.change(funds.bind(world.resolve(gov_agent)), div_pool);
+                            }
+                        }
+                    } else if (posting.region != missing) {
+                        Row tile = world.regions.objects[posting.region];
+                        Row inst = world.field(tile, "_institutions");
+                        Row gov = (inst != missing && !world.source.is_null(inst)) ? world.field(world.resolve(inst), "gov") : missing;
+                        Row gov_agent = (gov != missing && !world.source.is_null(gov)) ? world.field(world.resolve(gov), "agent") : missing;
+                        if (gov_agent != missing && !world.source.is_null(gov_agent)) {
+                            bank.capital -= deployable;
+                            funds.change(funds.bind(world.resolve(gov_agent)), deployable);
+                        }
                     }
                 }
             }
@@ -468,6 +525,8 @@ void BankSettlement::save(World& world) {
                             source.add_boolean(bank.anti_inflation_policy_recommended));
         world.set_attribute(bank.object, "auto_anti_inflation_policy",
                             source.add_boolean(bank.auto_anti_inflation_policy));
+        world.set_attribute(bank.object, "cb_reserves", source.add_number(bank.cb_reserves));
+        world.set_attribute(bank.object, "total_dividends_paid", source.add_number(bank.total_dividends_paid));
         if (bank.loans_changed || world.source.numeric(world.field(bank.object, "total_liabilities")) != bank.liabilities)
             world.source.set_number(world.field(bank.object, "total_liabilities"), bank.liabilities);
         if (world.source.numeric(world.field(bank.object, "total_interest_earned")) != bank.total_interest_earned)
@@ -568,7 +627,7 @@ void BankSettlement::save(World& world) {
 double BankSettlement::equity(Row row) const {
     if (row == missing) return 0;
     const auto& bank = banks.at(row);
-    return bank.capital + bank.total_deposits - bank.liabilities;
+    return bank.capital + bank.cb_reserves + bank.total_deposits - bank.liabilities;
 }
 void BankSettlement::subscribe_capital(Row row, double amount) {
     if (row == missing || amount <= 0) return;

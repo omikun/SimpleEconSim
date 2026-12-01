@@ -459,14 +459,25 @@ class Government(FoodStore):
         self._last_immigration_turn = t
 
         # Eligible resident adults (non-corp, non-gov) we can split off.
+        # Scale cash thresholds by local food price so immigration remains
+        # scale-invariant under long-horizon inflation.
         from labor_choice import career_lifecycle_age
+        food_scale = 1.0
+        for a in agents:
+            reg = getattr(a, 'region', None)
+            if reg is not None and isinstance(getattr(reg, 'recipes', None), dict):
+                fp = float(reg.recipes.get(Goods.food, {}).get('price', 1.0) or 1.0)
+                if fp > 0.0:
+                    food_scale = max(0.1, fp)
+                break
+        min_sponsor_cash = 40.0 * food_scale
         parents = [a for a in agents
                    if getattr(a, 'alive', True)
                    and not getattr(a, 'is_corporation', False)
                    and not getattr(a, 'is_government', False)
                    and not getattr(a, 'is_trader', False)
                    and career_lifecycle_age(a, t) > 20
-                   and a.cash > 40]
+                   and a.cash > min_sponsor_cash]
         if not parents:
             return []
 
@@ -475,8 +486,8 @@ class Government(FoodStore):
             parent = random.choice(parents)
             # Split the parent's cash: the child takes a bounded share, the
             # parent keeps the rest — a pure transfer, no money created.
-            share = min(parent.cash * 0.3, 50.0)
-            share = min(share, parent.cash - 10.0)
+            share = min(parent.cash * 0.3, 50.0 * food_scale)
+            share = min(share, parent.cash - 10.0 * food_scale)
             share = max(0.0, share)
 
             immigrant = Agent(t)

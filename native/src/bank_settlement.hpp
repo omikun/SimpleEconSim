@@ -65,6 +65,9 @@ private:
         std::vector<size_t> loans;
         double capital, total_deposits, base_rate, rate, earned_interest, loan_interest, liabilities;
         double loan_rate, reserve_fraction, total_interest_earned;
+        Row central_bank = missing;
+        double cb_reserves = 0.0;
+        double total_dividends_paid = 0.0;
         std::string banking_regime = "endogenous_capital";
         double capital_adequacy_ratio = 0.12;
         double ccyb = 0.0;

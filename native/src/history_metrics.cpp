@@ -252,15 +252,35 @@ void CoreHistories::sample(World& world, Nutrition& nutrition, BankSettlement& b
     append(world, region.bank_cash, equity);
     OrderedArithmetic cash, trader_cash;
     double need = 0;
+    double wallet_total = 0.0;
     for (auto i = begin; i < end; ++i) {
         Row actor = order.rows[i];
         cash.add(world.actors.cash[actor], world.actors.cash_floating[actor]);
+        const size_t wcount = world.actors.wallet_currencies.size();
+        for (size_t wc = 0; wc < wcount; ++wc)
+            wallet_total += world.actors.wallet_balances[world.actors.wallet_cell(actor, wc)];
         if (world.has_actor_role(actor, TraderRole)) trader_cash.add(world.actors.cash[actor], world.actors.cash_floating[actor]);
         if (world.actors.alive[actor] && !world.has_actor_role(actor, CorporationRole)
             && !world.has_actor_role(actor, GovernmentRole)) need += nutrition.basic(actor);
     }
+    double fx_total = 0.0;
+    if (region.active && region.bank != missing && region.bank < world.bank_objects.size()) {
+        Row bank_obj = world.bank_objects[region.bank];
+        Row pool = world.attribute(bank_obj, "fx_pool");
+        if (pool != missing && !world.source.is_null(pool)) fx_total += world.source.numeric(pool);
+        Row fr = world.attribute(bank_obj, "foreign_reserves");
+        if (fr != missing && !world.source.is_null(fr)) {
+            Row fitems = world.source.field(world.resolve(fr), "items");
+            if (fitems != missing) {
+                for (uint32_t fi = 0; fi < world.source.nodes[fitems].count; ++fi) {
+                    Row pair = world.source.child(fitems, fi);
+                    fx_total += world.source.numeric(world.source.child(pair, 1));
+                }
+            }
+        }
+    }
     double charity = region.charity_account == missing ? 0 : banks.liquid_cash(world, region.bank, region.charity_account);
-    append(world, region.total_cash, region.active ? cash.value() + equity + charity : 0);
+    append(world, region.total_cash, region.active ? cash.value() + equity + charity + wallet_total + fx_total : 0);
     append(world, region.trader_cash, region.active ? trader_cash.value() : 0);
     auto count = world.source.nodes[region.population].count;
     double baseline = count >= 10 ? world.source.numeric(world.source.child(region.population, count - 10)) : 0;

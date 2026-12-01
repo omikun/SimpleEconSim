@@ -98,6 +98,10 @@ class Nation:
         self.government = Government(name, t, initial_cash=initial_cash)
         # Give the government a stable currency pointer too (same seam).
         self.government.currency = self.currency
+        # One National Central Bank per Nation (governs policy rate, CCyB,
+        # commercial bank reserves, and statutory seigniorage).
+        from economy.central_bank import CentralBank
+        self.central_bank = CentralBank(name=name, currency=self.currency, gov=self.government)
 
         if register:
             econsim_states.governments.append(self.government)
