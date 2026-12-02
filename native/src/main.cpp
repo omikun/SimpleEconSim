@@ -99,7 +99,13 @@ int main(int argc, char** argv) {
                   << ",\"engine_rebuilds\":" << phase.engine_rebuilds
                   << ",\"phase_records\":" << phase.records
                   << ",\"random_words\":" << phase.random_words
-                  << ",\"compacted_objects\":" << compacted_objects << "}\n";
+                  << ",\"compacted_objects\":" << compacted_objects
+                  << ",\"turn_ms\":[";
+        for (size_t i = 0; i < phase.turn_ms.size(); ++i) {
+            if (i) std::cout << ',';
+            std::cout << std::fixed << std::setprecision(2) << phase.turn_ms[i];
+        }
+        std::cout << "]}\n";
     } catch (const std::exception& error) {
         std::cerr << error.what() << '\n';
         return 1;

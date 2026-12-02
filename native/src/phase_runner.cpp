@@ -32,11 +32,15 @@ PhaseResult run_phase(World& world, std::string_view name, uint32_t iterations,
         result.engine_rebuild_seconds += std::chrono::duration<double>(
             std::chrono::steady_clock::now() - rebuild_start).count();
         result.engine_rebuilds = 1;
+        result.turn_ms.reserve(iterations);
         auto start = std::chrono::steady_clock::now();
         for (uint32_t i = 0; i < iterations; ++i) {
+            auto turn_start = std::chrono::steady_clock::now();
             engine->step(output);
             if (world.actor_roster_dirty) engine->sync_actor_changes();
             if (save_interval && (i + 1) % save_interval == 0) engine->save();
+            result.turn_ms.push_back(std::chrono::duration<double, std::milli>(
+                std::chrono::steady_clock::now() - turn_start).count());
         }
         engine->save();
         result.random_words = engine->random_words();
