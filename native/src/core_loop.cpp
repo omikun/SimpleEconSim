@@ -424,6 +424,35 @@ void CoreLoop::step_settled_region(Row region, bool provincial, uint64_t turn, b
     double food_market_paid = 0, food_market_reference = 0;
     bool early_food_sample = false;
     wealth.clear_region(world, region);
+    {
+        Row tile = world.regions.objects[region];
+        if (world.flag(tile, "dummy_tech_enabled") && turn > 0) {
+            Row int_n = world.attribute(tile, "dummy_tech_interval");
+            Row max_n = world.attribute(tile, "dummy_tech_max_level");
+            Row cur_n = world.attribute(tile, "tech_level");
+            Row bonus_n = world.attribute(tile, "dummy_tech_step_bonus");
+            const uint64_t interval = (int_n != missing && !world.source.is_null(int_n)) ? std::max<uint64_t>(1, uint64_t(world.source.integer(int_n))) : 20;
+            const int64_t max_lvl = (max_n != missing && !world.source.is_null(max_n)) ? std::max<int64_t>(1, world.source.integer(max_n)) : 4;
+            int64_t cur_lvl = (cur_n != missing && !world.source.is_null(cur_n)) ? world.source.integer(cur_n) : 0;
+            const double step_bonus = (bonus_n != missing && !world.source.is_null(bonus_n)) ? world.source.numeric(bonus_n) : 0.25;
+            if (turn % interval == 0 && cur_lvl < max_lvl) {
+                ++cur_lvl;
+                const double mult = 1.0 + double(cur_lvl) * step_bonus;
+                world.set_attribute(tile, "tech_level", world.source.add_integer(cur_lvl));
+                Row tmap = world.attribute(tile, "tech_multipliers");
+                if (tmap == missing || world.source.is_null(tmap)) {
+                    tmap = world.new_dictionary();
+                    world.set_attribute(tile, "tech_multipliers", tmap);
+                }
+                Row dict = world.resolve(tmap);
+                for (const char* gname : {"food", "wood", "furniture"})
+                    world.dictionary_put(dict, gname, world.source.add_number(mult));
+                evidence << "{\"turn\":" << turn << ",\"kind\":\"tech_unlocked\",\"region\":" << region
+                         << ",\"tech\":\"dummy_productivity\",\"level\":" << cur_lvl
+                         << ",\"multiplier\":" << mult << "}\n";
+            }
+        }
+    }
     histories.begin_region(world, banks, order, region);
     if (meal_market_preview) {
         if (!provincial) pay_deposit_interest(region, turn, evidence);
@@ -486,7 +515,8 @@ void CoreLoop::step_settled_region(Row region, bool provincial, uint64_t turn, b
                           region, turn, std::move(goods_orders), &evidence, &trade_market_sales);
     }
     if (world.production_enabled) {
-        try { crops.begin_region(world, farms, water, region, turn); }
+        farms.ensure_frontier_farms(world, region, turn);
+        try { crops.begin_region(world, farms, water, funds, region, turn, &banks); }
         catch (const std::exception& error) {
             throw std::runtime_error("Crop setup failed at turn " + std::to_string(turn)
                 + " region " + std::to_string(region) + ": " + error.what());
@@ -649,6 +679,57 @@ void CoreLoop::step_world_closeout(uint64_t turn, RecordWriter& evidence) {
             institutions.refresh(world);
             charity = Charity(world, schedule);
             if (world.forex_enabled) forex_cycle = std::make_unique<ForexCycle>(world, order);
+        }
+    }
+    // Sweep any stray cash or foreign wallets stranded on deceased agents (e.g., from
+    // pre-settlement wilderness deaths or post-mortem trade/FX receipts) to their
+    // settled tile's gov.agent so base money stays in active circulation (100% conserved).
+    for (Row actor = 0; actor < world.actors.ids.size(); ++actor) {
+        if (world.actors.alive[actor]) continue;
+        if (world.has_actor_role(actor, CorporationRole) || world.has_actor_role(actor, GovernmentRole)) continue;
+        Row reg = world.actors.regions[actor];
+        if (reg >= world.regions.objects.size() || world.regions.wilderness[reg]) continue;
+        const double stray_cash = world.actors.cash[actor];
+        const size_t wcnt = world.wallet_order_size(actor);
+        bool has_wallet = false;
+        for (size_t wi = 0; wi < wcnt; ++wi) {
+            if (world.wallet_balance_column(world.actors.objects[actor], world.wallet_order_at(actor, wi)) > 1e-9) {
+                has_wallet = true;
+                break;
+            }
+        }
+        if (stray_cash <= 1e-9 && !has_wallet) continue;
+        Row inst = world.field(world.regions.objects[reg], "_institutions");
+        Row gov = (inst != missing && !world.source.is_null(inst)) ? world.field(world.resolve(inst), "gov") : missing;
+        Row gov_agent = (gov != missing && !world.source.is_null(gov)) ? world.field(world.resolve(gov), "agent") : missing;
+        if (gov_agent == missing || world.source.is_null(gov_agent)) continue;
+        gov_agent = world.resolve(gov_agent);
+        if (stray_cash > 1e-9) {
+            world.set_actor_cash(actor, 0.0);
+            funds.change(funds.bind(gov_agent), stray_cash);
+        }
+        if (has_wallet) {
+            Row actor_obj = world.actors.objects[actor];
+            Row gov_row = world.actor_row(gov_agent);
+            for (size_t wi = 0; wi < wcnt; ++wi) {
+                Row wc = world.wallet_order_at(actor, wi);
+                const double wb = world.wallet_balance_column(actor_obj, wc);
+                if (wb <= 1e-9) continue;
+                world.set_wallet_balance_column(actor_obj, wc, 0.0);
+                if (gov_row != missing) {
+                    world.set_wallet_balance_column(gov_agent, wc, world.wallet_balance_column(gov_agent, wc) + wb);
+                } else {
+                    Row wallets = world.attribute(gov_agent, "wallets");
+                    if (wallets == missing || world.source.is_null(wallets)) {
+                        wallets = world.new_dictionary();
+                        world.set_attribute(gov_agent, "wallets", wallets);
+                    }
+                    const std::string& cname = world.actors.wallet_currencies[wc];
+                    Row prior = world.dictionary_find(wallets, cname);
+                    const double old = (prior == missing || world.source.is_null(prior)) ? 0.0 : world.source.numeric(prior);
+                    world.dictionary_put(wallets, cname, world.source.add_number(old + wb));
+                }
+            }
         }
     }
     histories.close_world(world);

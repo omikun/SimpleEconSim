@@ -221,6 +221,20 @@ void FarmOpening::settle_succession(World& world, const ActorOrder& order,
                     Row ap0 = world.attribute(heirs[0].object, "assigned_plot_id");
                     if (ap0 == missing || source.is_null(ap0))
                         world.set_attribute(heirs[0].object, "assigned_plot_id", source.add_text(plot_id));
+                    {
+                        Row hslot = world.actor_row(heirs[0].object);
+                        if (hslot != missing && !world.has_actor_role(hslot, LordRole)
+                                && !world.has_actor_role(hslot, TraderRole)
+                                && !world.has_actor_role(hslot, CorporationRole)
+                                && world.actors.employers[hslot] == missing
+                                && world.actors.outputs[hslot] != food) {
+                            world.actors.outputs[hslot] = food;
+                            world.set_attribute(heirs[0].object, "output", world.commodity_value(food));
+                            world.set_attribute(heirs[0].object, "primary_livelihood", world.commodity_value(food));
+                            world.actors.has_primary_livelihood[hslot] = 1;
+                            world.actors.primary_livelihood_dirty[hslot] = 1;
+                        }
+                    }
                     for (size_t hi = 1; hi < k; ++hi) {
                         Row ap = world.attribute(heirs[hi].object, "assigned_plot_id");
                         if (ap == missing || source.is_null(ap))
@@ -253,6 +267,18 @@ void FarmOpening::settle_succession(World& world, const ActorOrder& order,
                     Row assigned_plot = world.attribute(heirs[0].object, "assigned_plot_id");
                     if (assigned_plot == missing || source.is_null(assigned_plot))
                         world.set_attribute(heirs[0].object, "assigned_plot_id", source.add_text(plot_id));
+                    Row hslot = world.actor_row(heirs[0].object);
+                    if (hslot != missing && !world.has_actor_role(hslot, LordRole)
+                            && !world.has_actor_role(hslot, TraderRole)
+                            && !world.has_actor_role(hslot, CorporationRole)
+                            && world.actors.employers[hslot] == missing
+                            && world.actors.outputs[hslot] != food) {
+                        world.actors.outputs[hslot] = food;
+                        world.set_attribute(heirs[0].object, "output", world.commodity_value(food));
+                        world.set_attribute(heirs[0].object, "primary_livelihood", world.commodity_value(food));
+                        world.actors.has_primary_livelihood[hslot] = 1;
+                        world.actors.primary_livelihood_dirty[hslot] = 1;
+                    }
                 }
                 continue;
             }
@@ -319,13 +345,95 @@ void FarmOpening::settle_succession(World& world, const ActorOrder& order,
         world.set_attribute(tile, "_commons_allotment_epoch", source.add_integer(int64_t(epoch)));
     }
 }
+void FarmOpening::ensure_frontier_farms(World& world, Row region, uint64_t turn) {
+    if (region >= world.regions.objects.size()) return;
+    if (world.regions.wilderness[region]) return;
+    double existing_area = 0.0;
+    for (Row f : world.farms.region_rows[region]) existing_area += world.farms.area[f];
+    if (existing_area > 0.001) return;
+    const double ag_area = world.regions.agricultural_area[region];
+    if (ag_area <= 0.001) return;
+    append_actor_state(world);
+    std::vector<Row> adults;
+    std::vector<Row> farmers;
+    for (Row pos = world.regions.actor_offsets[region]; pos < world.regions.actor_offsets[region + 1]; ++pos) {
+        Row actor = world.regions.actor_roster[pos];
+        if (!world.actors.alive[actor]) continue;
+        Row obj = world.actors.objects[actor];
+        if (world.flag(obj, "is_corporation") || world.flag(obj, "is_government")) continue;
+        if (actor < field_access.size() && field_access[actor] <= 0.0)
+            field_access[actor] = 1.0;
+        if (world.has_actor_role(actor, LordRole) || world.has_actor_role(actor, TraderRole)) continue;
+        const double born = world.actors.birth_round[actor];
+        const double elapsed = std::max(0.0, double(turn) - born);
+        const double age = world.has_actor_role(actor, NativeChildRole) ? elapsed
+            : born < 0 ? double(turn) - born : (world.actors.founding_age_offset[actor] > 0
+                ? world.actors.founding_age_offset[actor] : 22) + elapsed;
+        if (age < 14.0) continue;
+        adults.push_back(actor);
+        if (world.actors.outputs[actor] == food) farmers.push_back(actor);
+    }
+    if (adults.empty()) return;
+    const size_t min_farmers = std::max<size_t>(1, adults.size() / 3);
+    for (Row actor : adults) {
+        if (farmers.size() >= min_farmers) break;
+        if (world.actors.outputs[actor] == food) continue;
+        Row obj = world.actors.objects[actor];
+        world.actors.outputs[actor] = food;
+        world.set_attribute(obj, "output", world.commodity_value(food));
+        world.set_attribute(obj, "primary_livelihood", world.commodity_value(food));
+        world.actors.has_primary_livelihood[actor] = 1;
+        world.actors.primary_livelihood_dirty[actor] = 1;
+        farmers.push_back(actor);
+    }
+    if (farmers.empty()) return;
+    const std::string plot_id = world.regions.names[region] + "-frontier-commons";
+    bool has_plot = false;
+    for (const auto& p : plots) {
+        if (p.region == region && p.id == plot_id) { has_plot = true; break; }
+    }
+    if (!has_plot) {
+        Plot p;
+        p.object = missing;
+        p.region = region;
+        p.id = plot_id;
+        p.tenure = "COMMONS";
+        p.fraction = 1.0;
+        p.controller = 0;
+        for (Row a : adults) p.tenants.push_back(world.actors.ids[a]);
+        plots.push_back(std::move(p));
+    }
+    const double each_area = ag_area / double(farmers.size());
+    const double each_storage = each_area * 120.0 * 1.5;
+    for (Row actor : farmers) {
+        const uint64_t aid = world.actors.ids[actor];
+        Row existing = missing;
+        for (Row f : world.farms.region_rows[region]) {
+            if (world.farms.plot_ids[f] == plot_id && world.farms.operator_ids[f] == aid) {
+                existing = f;
+                break;
+            }
+        }
+        if (existing != missing) {
+            world.set_farm_number(existing, "area", each_area);
+            world.set_farm_number(existing, "storage_capacity", each_storage);
+        } else {
+            const std::string fid = "farm:" + plot_id + ":" + std::to_string(aid);
+            world.create_farm_record(region, fid, plot_id, aid, each_area, turn, each_storage);
+        }
+        world.set_attribute(world.actors.objects[actor], "assigned_plot_id", world.source.add_text(plot_id));
+    }
+}
+
 bool FarmOpening::can_operate(const World& world, Row actor, Row region, std::string_view id) const {
     std::string context = "actor state";
     try {
     if (actor >= world.actors.ids.size()) return false;
     bool controlled = false;
+    bool is_frontier_commons = false;
     for (const auto& plot : plots) if (plot.region == region && plot.id == id) {
         controlled = plot.tenure == "ENCLOSED" && plot.controller == world.actors.ids[actor];
+        is_frontier_commons = (plot.tenure == "COMMONS" && plot.object == missing);
         break;
     }
     if (controlled) return true;
@@ -334,7 +442,7 @@ bool FarmOpening::can_operate(const World& world, Row actor, Row region, std::st
         context = "child livelihood";
         if (!world.actors.has_primary_livelihood[actor]) return false;
     }
-    return world.actor_output(actor) == food && field_access[actor] > 0;
+    return world.actor_output(actor) == food && (is_frontier_commons || field_access[actor] > 0);
     } catch (const std::exception& error) {
         throw std::runtime_error(context + ": " + error.what());
     }

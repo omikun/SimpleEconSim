@@ -1,6 +1,8 @@
 #pragma once
+#include "bank_settlement.hpp"
 #include "farm_opening.hpp"
 #include "farm_rules.hpp"
+#include "funds.hpp"
 #include "work_allocation.hpp"
 #include "core_histories.hpp"
 #include "trace_writer.hpp"
@@ -19,7 +21,7 @@ public:
                                        double quantity, std::string_view kind,
                                        std::string_view reason);
     void begin_region(World& world, const FarmOpening& farms, const Water& water,
-                      Row region, uint64_t turn);
+                      Funds& funds, Row region, uint64_t turn, BankSettlement* banks = nullptr);
     void produce_region(World& world, const Water& water,
                         const WorkAllocation& work, CoreHistories& histories,
                         Row region, uint64_t turn, RecordWriter& evidence);

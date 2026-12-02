@@ -198,7 +198,7 @@ void WorkAllocation::prepare(World& world, Funds& funds, const Nutrition& nutrit
             else
                 stage_rem = std::max(0.0, area * 1.5 - world.farms.crop_harvest_work[farm]) / double(8 - phase);
             needs.push_back({farm, key, operator_row, employer_row,
-                             stage_rem / crop_work_productivity(world, region, producer, phase)});
+                             stage_rem / crop_work_productivity(world, region, producer, phase, area)});
         }
     }
     for (Row farm : world.farms.region_rows[region]) {

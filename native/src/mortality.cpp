@@ -417,6 +417,25 @@ double settle_estate(World& world, BankSettlement& banks, InstitutionFood& insti
 
     if (bank == missing) {
         world.set_attribute(deceased, "is_homesteader", source.add_boolean(false));
+        if (!heirs.empty()) {
+            const double estate_cash = std::max(0.0, world.actors.cash[actor_row]);
+            if (estate_cash > 0) {
+                const double share = std::floor(estate_cash / heirs.size());
+                const double remainder = estate_cash - share * heirs.size();
+                for (size_t i = 0; i < heirs.size(); ++i) {
+                    const auto& heir = heirs[i];
+                    const double amount = share + (i == 0 ? remainder : 0);
+                    if (heir.actor != missing) {
+                        world.change_actor_cash(heir.actor, amount);
+                    } else {
+                        world.set_attribute(heir.person, "cash",
+                            source.add_number(number(world, heir.person, "cash") + amount));
+                    }
+                }
+                world.set_actor_cash(actor_row, 0);
+            }
+            settle_wallet_estate(world, region, actor_row, heirs);
+        }
         Row estates = world.attribute(world.regions.objects[region], "unclaimed_estates");
         if (estates == missing || source.is_null(estates)) {
             estates = world.new_list({});

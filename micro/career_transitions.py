@@ -84,11 +84,43 @@ def voluntary(reason):
 
 def change_allowed(region, person, good, turn, reason):
     """Check the shared departure ledger without consuming a slot."""
+    from goods import Goods
     old = profession(person)
     if region is None or old is None or old == good or not voluntary(reason):
         return True
     if not working_adult(person, turn):
         return False
+    # Land-attachment & firstborn farm-heir rule: breaking-even landed farmers
+    # (and the eldest living child of a living farmer) do not abandon family land
+    # merely for a craft premium; they only leave if forced by sustained distress.
+    if old == Goods.food and good != Goods.food:
+        farms = getattr(region, 'farms', None) or {}
+        owns_active_farm = any(
+            f.get('operator_id') == person.id and float(f.get('area', 0.0)) > 0.001
+            for f in farms.values()
+        )
+        parent = getattr(person, 'parent', None)
+        is_firstborn_farm_heir = False
+        if not owns_active_farm and parent is not None and getattr(parent, 'alive', False):
+            parent_farms = any(
+                f.get('operator_id') == parent.id and float(f.get('area', 0.0)) > 0.001
+                for f in farms.values()
+            )
+            if parent_farms:
+                siblings = [
+                    a for a in getattr(region, 'agents', ())
+                    if getattr(a, 'alive', False) and getattr(a, 'parent', None) is parent
+                    and not getattr(a, 'is_corporation', False)
+                ]
+                if siblings:
+                    eldest = min(siblings, key=lambda a: (getattr(a, 'birth_round', 0), a.id))
+                    is_firstborn_farm_heir = (eldest.id == person.id)
+        if owns_active_farm or is_firstborn_farm_heir:
+            hungry = float(getattr(person, 'hungry_steps', 0.0) or 0.0)
+            food_price = max(0.01, float((getattr(region, 'recipes', None) or {}).get(Goods.food, {}).get('price', 1.0)))
+            insolvent = float(getattr(person, 'cash', 0.0) or 0.0) < food_price and float(person.inv_get(Goods.food, 0)) < 4.0
+            if hungry < 3.0 and not insolvent:
+                return False
     state = begin_turn(region, turn)
     # Noncanonical callers cannot create their own second allowance. They must
     # submit proposals to the common decision phase before attempting a move.

@@ -1,4 +1,5 @@
 #include "work_allocation.hpp"
+#include <algorithm>
 #include <string>
 
 namespace coc {
@@ -13,9 +14,17 @@ void WorkAllocation::save(World& world) const {
             world.dictionary_put(activities, "engineering", source.add_number(engineering[actor]));
             if (commons_assignment_present[actor])
                 world.dictionary_put(activities, "commons", source.add_number(commons_work[actor]));
-            if (!withholds_work(world, actor)) for (Row farm : snapshot_farms[actor]) {
-                world.dictionary_put(activities, world.farms.key_names[farm],
-                    source.add_number(farm_assignment_hours(actor, farm)));
+            if (!withholds_work(world, actor)) {
+                for (Row farm : snapshot_farms[actor]) {
+                    world.dictionary_put(activities, world.farms.key_names[farm],
+                        source.add_number(farm_assignment_hours(actor, farm)));
+                }
+                for (const auto& fa : farm_assignments[actor]) {
+                    if (std::find(snapshot_farms[actor].begin(), snapshot_farms[actor].end(), fa.farm) == snapshot_farms[actor].end()) {
+                        world.dictionary_put(activities, world.farms.key_names[fa.farm],
+                            source.add_number(fa.hours));
+                    }
+                }
             }
             if (assign_main[actor]) world.dictionary_put(activities, "main", source.add_number(main_work[actor]));
             Row value = world.new_dictionary();

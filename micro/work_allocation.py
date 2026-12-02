@@ -137,9 +137,10 @@ def finish(region, turn, *, production_enabled=True):
             needed_cash = shortfall * rate
             # Break-even / profitable harvest borrowing fallback when short on cash
             if avail_cash < needed_cash and bank is not None:
-                lcap = float(getattr(bank, 'lending_capacity', lambda: 0.0)() if callable(getattr(bank, 'lending_capacity', None)) else 0.0)
+                from economy.credit_policy import lending_capacity
+                lcap = float(lending_capacity(bank))
                 if lcap > 0.0:
-                    loan_rate = float(getattr(bank, 'loan_rate', 0.05) or 0.05)
+                    loan_rate = float(getattr(bank, 'interest_rate', getattr(bank, 'loan_rate', 0.05)) or 0.05)
                     marginal_value = shortfall * (crop_yield / 1.5) * soil_fert * food_price
                     if marginal_value >= needed_cash * (1.0 + loan_rate):
                         borrow_amt = min(needed_cash - avail_cash, lcap)

@@ -39,9 +39,15 @@ uint32_t crop_phase(const World& world, Row region, uint64_t turn) {
     return uint32_t((turn + world.regions.seasonal_phase_offset[region]) % 10);
 }
 
-double crop_work_productivity(const World& world, Row region, Row producer, uint32_t phase) {
+double farm_scale_efficiency(double area) {
+    if (area <= 1.0) return 1.0;
+    return 1.0 + std::min(1.0, 0.35 * std::log1p(area - 1.0));
+}
+
+double crop_work_productivity(const World& world, Row region, Row producer, uint32_t phase, double area) {
+    const double scale = farm_scale_efficiency(area);
     Row list = world.attribute(world.regions.objects[region], "buildings");
-    if (list == missing || world.source.is_null(list)) return 1;
+    if (list == missing || world.source.is_null(list)) return scale;
     Row items = world.source.field(world.resolve(list), "items");
     double factor = 1;
     for (uint32_t i = 0; i < world.source.nodes[items].count; ++i) {
@@ -53,7 +59,7 @@ double crop_work_productivity(const World& world, Row region, Row producer, uint
                            : name == "mechanized_harvesting" ? phase < 8 : false;
         if (applies && applies_to(world, building, producer)) factor *= food_bonus(world, building);
     }
-    return factor;
+    return factor * scale;
 }
 
 double crop_yield_factor(const World& world, const Water& water, Row region, Row producer,
@@ -77,6 +83,12 @@ double crop_yield_factor(const World& world, const Water& water, Row region, Row
             if (name == "seed_drills" || name == "mechanized_harvesting") continue;
             if (applies_to(world, building, producer)) technology *= food_bonus(world, building);
         }
+    }
+    Row tmap = world.attribute(tile, "tech_multipliers");
+    if (tmap != missing && !world.source.is_null(tmap)) {
+        Row fval = world.dictionary_find(world.resolve(tmap), "food");
+        if (fval != missing && !world.source.is_null(fval))
+            technology *= std::max(0.1, world.source.numeric(fval));
     }
     const double pollution = std::max(.4, 1 - std::max(0.0, world.regions.pollution_water[region] - 10) * .01);
     double chemical = world.regions.crop_input_turn[region] == turn

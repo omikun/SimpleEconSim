@@ -13,6 +13,7 @@ public:
     void initialize(World& world, uint64_t turn, const Water& water);
     void save(World& world);
     void append_actor_state(World& world);
+    void ensure_frontier_farms(World& world, Row region, uint64_t turn);
     bool can_operate(const World& world, Row actor, Row region, std::string_view plot_id) const;
     bool initialized = false;
 private:

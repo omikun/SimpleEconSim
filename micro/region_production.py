@@ -54,6 +54,11 @@ def terrain_bonus(region, good, t: int | None = None, producer=None):
         if regime == 'rotation':
             mult *= 1.35  # Clover forage boosts livestock health and fleece weight by +35%
 
+    tech_map = getattr(region, 'tech_multipliers', None)
+    if isinstance(tech_map, dict):
+        gname = good.name if hasattr(good, 'name') else str(good)
+        mult *= max(0.1, float(tech_map.get(gname, 1.0) or 1.0))
+
     return base * mult
 
 
