@@ -10,6 +10,21 @@ def run(region, t, flags, legacy):
     from micro.region.stepper import _profession_population_members, record_start, audit_cash
     from food_economy import begin_turn as begin_food_turn
     begin_food_turn(region, t)
+    if getattr(region, 'dummy_tech_enabled', False) and t > 0:
+        interval = max(1, int(getattr(region, 'dummy_tech_interval', 20) or 20))
+        max_lvl = max(1, int(getattr(region, 'dummy_tech_max_level', 4) or 4))
+        cur_lvl = int(getattr(region, 'tech_level', 0) or 0)
+        if t % interval == 0 and cur_lvl < max_lvl:
+            cur_lvl += 1
+            step_bonus = float(getattr(region, 'dummy_tech_step_bonus', 0.25) or 0.25)
+            mult = 1.0 + cur_lvl * step_bonus
+            region.tech_level = cur_lvl
+            tmap = getattr(region, 'tech_multipliers', None)
+            if not isinstance(tmap, dict):
+                tmap = {}
+                region.tech_multipliers = tmap
+            for gname in ('food', 'wood', 'furniture'):
+                tmap[gname] = mult
     if (getattr(region, '_run_trace', None) is not None
             and not hasattr(region, '_trace_profession_members')):
         region._trace_profession_members = _profession_population_members(region)

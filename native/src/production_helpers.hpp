@@ -15,15 +15,25 @@ inline Row enum_id(World& world, std::string_view name) {
 inline Row recipe_for(World& world, Row region, std::string_view output) {
     return world.region_recipe(region, world.commodity_id(output));
 }
+inline double tech_multiplier(const World& world, Row region, std::string_view output) {
+    Row tmap = world.attribute(world.regions.objects[region], "tech_multipliers");
+    if (tmap == missing || world.source.is_null(tmap)) return 1.0;
+    Row val = world.dictionary_find(world.resolve(tmap), output);
+    if (val == missing || world.source.is_null(val)) return 1.0;
+    return std::max(0.1, world.source.numeric(val));
+}
 inline double terrain_factor(World& world, Row region, std::string_view output) {
     Row terrain = world.resolve(world.field(world.regions.objects[region], "terrain"));
     Row entries = world.source.field(terrain, "items");
+    double base = 1.0;
     for (uint32_t i = 0; i < world.source.nodes[entries].count; ++i) {
         Row pair = world.source.child(entries, i);
-        if (enum_name(world, world.source.child(pair, 0)) == output)
-            return world.source.numeric(world.source.child(pair, 1));
+        if (enum_name(world, world.source.child(pair, 0)) == output) {
+            base = world.source.numeric(world.source.child(pair, 1));
+            break;
+        }
     }
-    return 1;
+    return base * tech_multiplier(world, region, output);
 }
 inline double recipe_number(World& world, Row recipe, std::string_view key, double fallback = 0) {
     Row value = world.dictionary_find(recipe, key);

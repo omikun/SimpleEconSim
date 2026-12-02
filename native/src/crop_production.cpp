@@ -1,9 +1,11 @@
 #include "crop_production.hpp"
 #include "economic_ledger.hpp"
 #include "ordered_arithmetic.hpp"
+#include "production_helpers.hpp"
 #include <algorithm>
 #include <cmath>
 #include <string>
+#include <unordered_set>
 
 namespace coc {
 namespace {
@@ -275,7 +277,7 @@ void CropProduction::append_actor(const World& world, Row actor) {
 }
 
 void CropProduction::begin_region(World& world, const FarmOpening& opening, const Water& water,
-                                  Row region, uint64_t turn) {
+                                  Funds& funds, Row region, uint64_t turn, BankSettlement* banks) {
     std::string context = "region object";
     try {
     Row tile = world.regions.objects[region];
@@ -283,6 +285,121 @@ void CropProduction::begin_region(World& world, const FarmOpening& opening, cons
     const uint32_t phase = crop_phase(world, region, turn);
     const uint64_t offset = world.regions.seasonal_phase_offset[region];
     const uint64_t epoch = (turn + offset) / 10;
+    const bool sowing = phase < sow_end;
+    if (sowing && !world.farms.region_rows[region].empty()) {
+        context = "consolidate idle farms";
+        constexpr double land_price_mult = 4.0;
+        constexpr double min_transfer_area = 0.05;
+        const Row food_recipe = production_detail::recipe_for(world, region, "food");
+        const double food_price = std::max(0.01, production_detail::recipe_number(world, food_recipe, "price"));
+        const double price_per_area = food_price * land_price_mult;
+        const double cash_buffer = food_price * 2.0;
+        const Row bank = (banks != nullptr && region < world.regions.banks.size()) ? world.regions.banks[region] : missing;
+        const double crop_yield = std::max(1.0, attribute(world, tile, "crop_yield_per_area", 120.0));
+        const double soil_fert = std::max(0.1, world.regions.soil_fertility[region]);
+        Row gov = world.attribute(tile, "gov");
+        Row gov_agent = (gov != missing && !world.source.is_null(gov))
+            ? world.attribute(world.resolve(gov), "agent") : missing;
+        if (gov_agent != missing && world.source.is_null(gov_agent)) gov_agent = missing;
+        if (gov_agent != missing) gov_agent = world.resolve(gov_agent);
+
+        struct IdleFarm { Row record; Row seller_obj; std::string plot_id; };
+        struct BuyerFarm { Row record; uint64_t op_id; Row payer_obj; std::string plot_id; };
+        std::vector<IdleFarm> idle_farms;
+        std::vector<BuyerFarm> buyer_farms;
+        std::unordered_set<uint64_t> seen_buyers;
+        for (Row record : world.farms.region_rows[region]) {
+            const double area = world.farms.area[record];
+            if (area <= 0.001) continue;
+            Row owner = world.farms.operators[record];
+            const bool owner_present = (owner != missing && world.actors.alive[owner]
+                                        && world.actors.regions[owner] == region);
+            const bool active = owner_present && opening.can_operate(world, owner, region, world.farms.plot_ids[record]);
+            if (!active) {
+                if (world.farms.created_turns[record] >= turn) continue;
+                if (world.farms.crop_present[record] && !world.farms.crop_closed[record]) continue;
+                Row seller_obj = owner_present ? world.actors.objects[owner] : gov_agent;
+                if (seller_obj != missing) idle_farms.push_back({record, seller_obj, world.farms.plot_ids[record]});
+            } else {
+                const uint64_t op_id = world.actors.ids[owner];
+                if (seen_buyers.insert(op_id).second) {
+                    Row company = operating_company(world, owner);
+                    Row payer_obj = company != missing ? world.resolve(company) : world.actors.objects[owner];
+                    buyer_farms.push_back({record, op_id, payer_obj, world.farms.plot_ids[record]});
+                }
+            }
+        }
+        if (!idle_farms.empty() && !buyer_farms.empty()) {
+            for (const auto& idle : idle_farms) {
+                while (world.farms.area[idle.record] > 0.001) {
+                    size_t best_idx = buyer_farms.size();
+                    double best_cash = -1.0;
+                    uint64_t best_id = 0;
+                    for (size_t i = 0; i < buyer_farms.size(); ++i) {
+                        const auto& bf = buyer_farms[i];
+                        if (bf.plot_id != idle.plot_id) continue;
+                        const double avail = std::max(0.0, funds.cash(funds.bind(bf.payer_obj)) - cash_buffer);
+                        if (avail > best_cash + 1e-9 || (std::abs(avail - best_cash) <= 1e-9
+                                && (best_idx == buyer_farms.size() || bf.op_id < best_id))) {
+                            best_idx = i;
+                            best_cash = avail;
+                            best_id = bf.op_id;
+                        }
+                    }
+                    if (best_idx == buyer_farms.size()) break;
+                    const auto& bf = buyer_farms[best_idx];
+                    const double idle_area = world.farms.area[idle.record];
+                    const double needed_cost = idle_area * price_per_area;
+                    if (best_cash < needed_cost && bank != missing && banks != nullptr) {
+                        const double lcap = banks->lending_capacity(bank);
+                        if (lcap > 0.0) {
+                            const double loan_rate = banks->loan_rate(bank);
+                            const double marginal_value = idle_area * std::max(1.0, crop_yield * soil_fert - seed_per_area) * food_price;
+                            if (marginal_value >= needed_cost * (1.0 + loan_rate)) {
+                                const double borrow_amt = std::min(needed_cost - best_cash, lcap);
+                                if (borrow_amt > 0.01) {
+                                    banks->issue_loan(world, bank, bf.payer_obj, borrow_amt, borrow_amt, turn, region);
+                                    best_cash = std::max(0.0, funds.cash(funds.bind(bf.payer_obj)) - cash_buffer);
+                                }
+                            }
+                        }
+                    }
+                    if (best_cash < min_transfer_area * price_per_area) break;
+                    const double affordable = best_cash / price_per_area;
+                    const double transfer_area = std::min(idle_area, affordable);
+                    if (transfer_area < min_transfer_area && transfer_area < idle_area - 1e-6) break;
+                    const double cost = transfer_area * price_per_area;
+                    funds.change(funds.bind(bf.payer_obj), -cost);
+                    funds.change(funds.bind(idle.seller_obj), cost);
+                    release_seed(world, region, idle.record);
+                    const bool full = transfer_area >= idle_area - 1e-6;
+                    const double idle_storage = world.farms.storage_capacity[idle.record];
+                    const int64_t idle_food = world.farms.food_milli[idle.record];
+                    double t_area = 0.0, t_storage = 0.0;
+                    int64_t t_food = 0;
+                    if (full) {
+                        t_area = idle_area;
+                        t_storage = idle_storage;
+                        t_food = idle_food;
+                        world.set_farm_number(idle.record, "area", 0.0);
+                        world.set_farm_number(idle.record, "storage_capacity", 0.0);
+                        world.set_farm_food(idle.record, 0.0);
+                    } else {
+                        const double frac = transfer_area / idle_area;
+                        t_area = transfer_area;
+                        t_storage = idle_storage * frac;
+                        t_food = int64_t(std::llround(double(idle_food) * frac));
+                        world.set_farm_number(idle.record, "area", std::max(0.0, idle_area - t_area));
+                        world.set_farm_number(idle.record, "storage_capacity", std::max(0.0, idle_storage - t_storage));
+                        world.set_farm_food(idle.record, double(std::max<int64_t>(0, idle_food - t_food)));
+                    }
+                    world.set_farm_number(bf.record, "area", world.farms.area[bf.record] + t_area);
+                    world.set_farm_number(bf.record, "storage_capacity", world.farms.storage_capacity[bf.record] + t_storage);
+                    world.set_farm_food(bf.record, double(world.farms.food_milli[bf.record] + t_food));
+                }
+            }
+        }
+    }
     struct FarmRow { Row record, actor, company; double area; std::string id, plot; };
     std::vector<FarmRow> operations;
     OrderedArithmetic active_area_sum, ordinary_need_sum;
@@ -313,7 +430,6 @@ void CropProduction::begin_region(World& world, const FarmOpening& opening, cons
     const double ordinary_need = ordinary_need_sum.value();
     const double yield_per_area = std::max(.001, attribute(world, tile, "crop_yield_per_area", 120));
     const double until_harvest = phase == 6 ? 1 : ((6 + 10 - phase) % 10 ? (6 + 10 - phase) % 10 : 10);
-    const bool sowing = phase < sow_end;
     for (const auto& item : operations) {
         context = "plan farm " + item.id;
         if (world.farms.crop_present[item.record] && world.farms.crop_epoch_present[item.record]
@@ -325,11 +441,15 @@ void CropProduction::begin_region(World& world, const FarmOpening& opening, cons
         double company_stock = item.company == missing ? 0 : world.actors.inventory[
             world.actors.inventory_offsets[actor_rows.at(world.source.integer(world.field(item.company, "id")))] + food];
         double stock_at_harvest = std::max(0.0, farm_stock + operator_stock + company_stock - share * until_harvest);
-        double desired = std::max(0.0, share * 11 - stock_at_harvest);
         double factor = crop_yield_factor(world, water, region,
                     item.company == missing ? item.actor : actor_rows.at(world.source.integer(world.field(item.company, "id"))),
                     item.plot, turn);
-        double planned_area = std::min(item.area, desired / std::max(.001, yield_per_area * std::max(.001, factor) - seed_per_area));
+        double net_yield = std::max(.001, yield_per_area * std::max(.001, factor) - seed_per_area);
+        double subsistence_desired = std::max(0.0, share * 11 - stock_at_harvest);
+        double commercial_cap = std::max(share * 22.0, item.area * net_yield * 1.25);
+        double commercial_desired = std::max(0.0, commercial_cap - stock_at_harvest);
+        double desired = std::max(subsistence_desired, commercial_desired);
+        double planned_area = std::min(item.area, desired / net_yield);
         world.set_farm_planting_plan(item.record, turn, planned_area, share, stock_at_harvest);
 
         release_seed(world, region, item.record);
@@ -378,7 +498,7 @@ void CropProduction::produce_region(World& world, const Water& water,
         Row producer = operator_row;
         if (world.farms.employer_present[record] && !world.farms.employer_is_null[record])
             producer = world.farms.employers[record];
-        const double productivity = crop_work_productivity(world, region, producer, phase);
+        const double productivity = crop_work_productivity(world, region, producer, phase, area);
         if (label != "fallow") {
             std::string field = label + "_work";
             const double worked = label == "sow" ? world.farms.crop_sow_work[record]

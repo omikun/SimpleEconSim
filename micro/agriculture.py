@@ -21,14 +21,21 @@ def operating_producer(operator):
     return company if company is not None and company.output == Goods.food and not getattr(company, 'business_closed', False) else operator
 
 
-def work_productivity(region, operator, label):
+def farm_scale_efficiency(area):
+    """Shared tools & amortized fixed overhead on consolidated commercial farms."""
+    if area <= 1.0:
+        return 1.0
+    return 1.0 + min(1.0, 0.35 * math.log1p(area - 1.0))
+
+
+def work_productivity(region, operator, label, area=1.0):
     from technology_adoption import applies_to_producer
     factor = 1.0
     for building in getattr(region, 'buildings', ()):
         tech = building.name.removesuffix('_prototype')
         if label in WORK_TECHNOLOGIES.get(tech, ()) and applies_to_producer(building, operating_producer(operator)):
             factor *= max(1, building.production_bonuses.get(Goods.food, 1))
-    return factor
+    return factor * farm_scale_efficiency(area)
 
 
 def phase(region, turn=None):
@@ -140,6 +147,13 @@ def ensure_operations(region, turn):
                     farm['food_milli'] = each_food_milli + rem_food_milli
                     if getattr(selected[0], 'assigned_plot_id', None) is None:
                         selected[0].assigned_plot_id = farm['plot_id']
+                    if (not getattr(selected[0], 'is_lord', False)
+                            and not getattr(selected[0], 'is_trader', False)
+                            and not getattr(selected[0], 'is_corporation', False)
+                            and getattr(selected[0], 'employer', None) is None
+                            and getattr(selected[0], 'output', None) != Goods.food):
+                        selected[0].output = Goods.food
+                        selected[0].primary_livelihood = Goods.food
                     for heir in selected[1:]:
                         if getattr(heir, 'assigned_plot_id', None) is None:
                             heir.assigned_plot_id = farm['plot_id']
@@ -167,6 +181,13 @@ def ensure_operations(region, turn):
                     farm['operator_id'] = successor.id
                     if getattr(successor, 'assigned_plot_id', None) is None:
                         successor.assigned_plot_id = farm['plot_id']
+                    if (not getattr(successor, 'is_lord', False)
+                            and not getattr(successor, 'is_trader', False)
+                            and not getattr(successor, 'is_corporation', False)
+                            and getattr(successor, 'employer', None) is None
+                            and getattr(successor, 'output', None) != Goods.food):
+                        successor.output = Goods.food
+                        successor.primary_livelihood = Goods.food
             else:
                 successor = present.get(getattr(plot, 'lord_id', None))
                 if successor is not None:
@@ -227,6 +248,9 @@ def yield_factor(region, operator, turn, *, farm=None):
         if (applies_to_producer(building, operating_producer(operator))
                 and building.name.removesuffix('_prototype') not in WORK_TECHNOLOGIES):
             tech *= getattr(building, 'production_bonuses', {}).get(Goods.food, 1)
+    tech_map = getattr(region, 'tech_multipliers', None)
+    if isinstance(tech_map, dict):
+        tech *= max(0.1, float(tech_map.get('food', 1.0) or 1.0))
     shock = float(getattr(region, 'scenario_food_yield_modifier', 1))
     until = getattr(region, 'scenario_food_yield_modifier_until', None)
     if until is not None and turn > until:
@@ -297,6 +321,13 @@ def settle_succession(region, prior_agents, survivors):
             farm['employer_id'] = None
             if getattr(heir, 'assigned_plot_id', None) is None:
                 heir.assigned_plot_id = farm['plot_id']
+            if (heirs and not getattr(heir, 'is_lord', False)
+                    and not getattr(heir, 'is_trader', False)
+                    and not getattr(heir, 'is_corporation', False)
+                    and getattr(heir, 'employer', None) is None
+                    and getattr(heir, 'output', None) != Goods.food):
+                heir.output = Goods.food
+                heir.primary_livelihood = Goods.food
 
 
 def initialize(region, turn, *, mode=None):
@@ -390,7 +421,7 @@ def requirements(region, turn):
             rem = max(0.0, area * 1.5 - float(crop.get('harvest_work', 0.0))) / max(1, 8 - p)
         else:
             rem = area * WORK_PER_AREA[label]
-        out[key] = rem / work_productivity(region, actors.get(farm['operator_id']), label)
+        out[key] = rem / work_productivity(region, actors.get(farm['operator_id']), label, area=area)
     return out
 
 
@@ -428,9 +459,119 @@ def planting_area(region, farm, operator, turn, *, demand=None):
     company = getattr(operator, 'company_owned', None)
     business_stock = company.inv_get(Goods.food, 0) if company is not None and company.output == Goods.food and not getattr(company, 'business_closed', False) else 0
     stock_at_harvest = max(0, balance(farm) + operator.inv_get(Goods.food, 0) + business_stock - share * until)
-    desired = max(0, share * 11 - stock_at_harvest)
     yield_per_area = getattr(region, 'crop_yield_per_area', YIELD_PER_AREA) * max(.001, yield_factor(region, operator, turn, farm=farm))
-    return min(farm['area'], desired / max(.001, yield_per_area - SEED_PER_AREA)), share, stock_at_harvest
+    net_yield = max(.001, yield_per_area - SEED_PER_AREA)
+    subsistence_desired = max(0, share * 11 - stock_at_harvest)
+    commercial_cap = max(share * 22.0, farm['area'] * net_yield * 1.25)
+    commercial_desired = max(0.0, commercial_cap - stock_at_harvest)
+    desired = max(subsistence_desired, commercial_desired)
+    return min(farm['area'], desired / net_yield), share, stock_at_harvest
+
+
+LAND_PRICE_MULT = 4.0
+MIN_TRANSFER_AREA = 0.05
+
+
+def consolidate_idle_farms(region, turn):
+    """Surviving active farmers buy idle plots left by exiting/dead farmers (100% conserved, uncapped)."""
+    farms = getattr(region, 'farms', None)
+    if not farms:
+        return
+    recipes = getattr(region, 'recipes', None) or {}
+    food_recipe = recipes.get(Goods.food)
+    food_price = max(0.01, float(food_recipe.get('price', 1.0))) if isinstance(food_recipe, dict) else 1.0
+    price_per_area = food_price * LAND_PRICE_MULT
+    cash_buffer = food_price * 2.0
+    gov_agent = getattr(getattr(region, 'gov', None), 'agent', None)
+    bank = getattr(region, 'bank', None)
+    crop_yield = max(1.0, float(getattr(region, 'crop_yield_per_area', YIELD_PER_AREA)))
+    soil_fert = max(0.1, float(getattr(region, 'soil_fertility', 1.0)))
+    people = living_actors(region)
+
+    idle_farms = []
+    buyer_farms = []
+    seen_buyers = set()
+    for farm in farms.values():
+        area = float(farm.get('area', 0.0))
+        if area <= 0.001:
+            continue
+        op = people.get(farm['operator_id'])
+        active = op is not None and can_operate(region, farm, op)
+        if not active:
+            if int(farm.get('created_turn', 0)) >= turn:
+                continue
+            crop = farm.get('crop')
+            if crop and not crop.get('closed'):
+                continue
+            seller = op if op is not None else gov_agent
+            if seller is not None:
+                idle_farms.append((farm, seller))
+        else:
+            if op.id not in seen_buyers:
+                seen_buyers.add(op.id)
+                buyer_farms.append((farm, op, operating_producer(op)))
+
+    if not idle_farms or not buyer_farms:
+        return
+
+    for idle, seller in idle_farms:
+        while idle['area'] > 0.001:
+            best = None
+            best_cash = -1.0
+            best_id = None
+            for entry in buyer_farms:
+                bfarm, bop, bpayer = entry
+                if bfarm['plot_id'] != idle['plot_id']:
+                    continue
+                avail = max(0.0, float(getattr(bpayer, 'cash', 0.0)) - cash_buffer)
+                if avail > best_cash + 1e-9 or (abs(avail - best_cash) <= 1e-9 and (best_id is None or bop.id < best_id)):
+                    best = entry
+                    best_cash = avail
+                    best_id = bop.id
+            if best is None:
+                break
+            bfarm, bop, bpayer = best
+            needed_cost = idle['area'] * price_per_area
+            if best_cash < needed_cost and bank is not None:
+                from economy.credit_policy import lending_capacity
+                lcap = float(lending_capacity(bank))
+                if lcap > 0.0:
+                    loan_rate = float(getattr(bank, 'interest_rate', getattr(bank, 'loan_rate', 0.05)) or 0.05)
+                    marginal_value = idle['area'] * max(1.0, crop_yield * soil_fert - SEED_PER_AREA) * food_price
+                    if marginal_value >= needed_cost * (1.0 + loan_rate):
+                        borrow_amt = min(needed_cost - best_cash, lcap)
+                        if borrow_amt > 0.01:
+                            bank.Borrow(turn, bpayer, borrow_amt, trace_region=region)
+                            best_cash = max(0.0, float(getattr(bpayer, 'cash', 0.0)) - cash_buffer)
+            if best_cash < MIN_TRANSFER_AREA * price_per_area:
+                break
+            affordable = best_cash / price_per_area
+            transfer_area = min(idle['area'], affordable)
+            if transfer_area < MIN_TRANSFER_AREA and transfer_area < idle['area'] - 1e-6:
+                break
+            cost = transfer_area * price_per_area
+            bpayer.cash -= cost
+            seller.cash += cost
+            release(region, idle, 'seed')
+            full = transfer_area >= idle['area'] - 1e-6
+            if full:
+                t_area = idle['area']
+                t_storage = idle['storage_capacity']
+                t_food_milli = int(idle.get('food_milli', 0))
+                idle['area'] = 0.0
+                idle['storage_capacity'] = 0.0
+                idle['food_milli'] = 0
+            else:
+                frac = transfer_area / idle['area']
+                t_area = transfer_area
+                t_storage = idle['storage_capacity'] * frac
+                t_food_milli = int(round(int(idle.get('food_milli', 0)) * frac))
+                idle['area'] = max(0.0, idle['area'] - t_area)
+                idle['storage_capacity'] = max(0.0, idle['storage_capacity'] - t_storage)
+                idle['food_milli'] = max(0, int(idle.get('food_milli', 0)) - t_food_milli)
+            bfarm['area'] += t_area
+            bfarm['storage_capacity'] += t_storage
+            bfarm['food_milli'] = int(bfarm.get('food_milli', 0)) + t_food_milli
 
 
 def begin_crops(region, turn):
@@ -439,6 +580,7 @@ def begin_crops(region, turn):
     current = phase(region, turn)
     if current not in SOW:
         return
+    consolidate_idle_farms(region, turn)
     people = living_actors(region)
     from nutrition import basic_food_units
     from households import human
@@ -537,9 +679,9 @@ def expected_harvest(region, farm, turn):
     seasonal = sum(max(.45, 1 + .45 * math.sin(2 * math.pi * (p - 2) / 10)) for p in TEND) / len(TEND)
     return (area * getattr(region, 'crop_yield_per_area', YIELD_PER_AREA)
             * yield_factor(region, operator, turn, farm=farm) * seasonal
-            * min(1, capacity * 2 * work_productivity(region, operator, 'sow') / max(.001, area))
-            * (.65 + .35 * min(1, capacity * 4 * work_productivity(region, operator, 'tend') / max(.001, area * 2)))
-            * min(1, capacity * 2 * work_productivity(region, operator, 'harvest') / max(.001, area * 1.5)))
+            * min(1, capacity * 2 * work_productivity(region, operator, 'sow', area=area) / max(.001, area))
+            * (.65 + .35 * min(1, capacity * 4 * work_productivity(region, operator, 'tend', area=area) / max(.001, area * 2)))
+            * min(1, capacity * 2 * work_productivity(region, operator, 'harvest', area=area) / max(.001, area * 1.5)))
 
 
 def produce(region, turn, totals, receipts):
@@ -572,7 +714,7 @@ def produce(region, turn, totals, receipts):
         farm['work_history'][str(turn)] = supplied
         farm['work_history'] = dict(list(farm['work_history'].items())[-30:])
         if label in WORK_PER_AREA:
-            crop[f'{label}_work'] += supplied * work_productivity(region, operator, label)
+            crop[f'{label}_work'] += supplied * work_productivity(region, operator, label, area=crop['planted_area'])
         if label == 'tend':
             location = getattr(region, 'scenario_location', None)
             world = getattr(getattr(region, 'gov', None), 'scenario_debt_world', None)
