@@ -293,10 +293,10 @@ def calculate_bid(region, agent, good, good_price, current_desired, agent_recipe
         spendable = max(0.0, agent.remainingCash - 2.0 * getattr(region, 'food_price', 1.0))
         if spendable < good_price:
             return _order_quantity(return_reason, 0, 'cash_reserved_for_food')
-        if good == Goods.wood:
+        if good in (Goods.wood, Goods.coal):
             max_inventory_limit = 2 if mult <= 1.5 else int(2 * min(mult, 2.0))
             eff_desired = 1 if mult <= 1.5 else min(current_desired, 2)
-        elif good == Goods.furniture:
+        elif good in (Goods.furniture, Goods.cloth, Goods.iron):
             max_inventory_limit = max(2, int(3 * min(mult, 3.0)))
             eff_desired = min(current_desired, 2)
         else:
@@ -886,6 +886,8 @@ def clear_discriminatory(region, good, ref, total_asks, total_bids,
             available = max(0, buyer.cash) if consumption else spendable_cash(region, buyer)
             afford = int(available / unit_price) if unit_price > 0 else want
             take = min(remaining, want, max(0, afford), total_bids - units)
+            if not is_import:
+                take = min(take, int(max(0, seller.inv_get(good, 0))))
             if take <= 0:
                 bi += 1
                 continue

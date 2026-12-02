@@ -44,7 +44,9 @@ GoodsOrderInputs WorldGoodsOrders::inputs(const World& world, const Consumption&
     if (input_id != missing && input_id < world.actors.inventory_offsets[actor + 1] -
             world.actors.inventory_offsets[actor])
         cost = world.actors.cost_basis[world.actors.inventory_offsets[actor] + input_id];
-    auto kind = good == "wood" ? MarketGoodKind::Wood : good == "furniture" ? MarketGoodKind::Furniture : MarketGoodKind::Other;
+    auto kind = (good == "wood" || good == "coal") ? MarketGoodKind::Wood
+              : (good == "furniture" || good == "cloth" || good == "iron") ? MarketGoodKind::Furniture
+              : MarketGoodKind::Other;
     return {kind, price, food_price, world.actors.inventory[world.actors.inventory_offsets[actor] + id],
             remaining_cash, consumption.multiplier(actor), desired,
             recipe_number(world, recipe, "numInput"), recipe_number(world, recipe, "production"), cost,

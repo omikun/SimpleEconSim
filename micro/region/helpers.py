@@ -68,8 +68,8 @@ _recipes_init = {
         'is_luxury': True, 'prestige_rating': 10.0,
     },
     Goods.porcelain: {
-        'commodity': Goods.porcelain, 'production': 1, 'input': Goods.iron_ore,
-        'numInput': 1, 'price': 55.0, 'maxtotalprod': 150, 'maxinv': 5,
+        'commodity': Goods.porcelain, 'production': 1, 'input': Goods.wood,
+        'numInput': 2, 'price': 28.0, 'maxtotalprod': 150, 'maxinv': 5,
         'is_luxury': True, 'prestige_rating': 12.0,
     },
     Goods.rum: {

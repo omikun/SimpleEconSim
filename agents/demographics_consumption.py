@@ -108,6 +108,26 @@ def consume_goods(ctx, agent, number_food_consumed, number_wood_consumed, number
                 stock_before=stock_before, random_draw=float(furniture_draw),
                 consumption_threshold=0.066)
             number_furniture_consumed += 1
+    if (agent.inv_get(Goods.coal, 0) > 1 and get_input_commodity(agent) != Goods.coal
+            and get_output_commodity(agent) != Goods.coal):
+        stock_before = int(agent.inv_get(Goods.coal, 0))
+        inventory_before.setdefault(Goods.coal, stock_before)
+        agent.inv_add(Goods.coal, -1)
+        record_consumption(Goods.coal, 1, 'coal_fuel_drawdown', stock_before=stock_before, threshold_units=1)
+    for _g, _prob, _mech in (
+        (Goods.cloth, 0.08, 'cloth_wear'),
+        (Goods.iron, 0.05, 'iron_tool_wear'),
+        (Goods.porcelain, 0.04, 'porcelain_wear'),
+    ):
+        if (agent.inv_get(_g, 0) > 0 and get_input_commodity(agent) != _g
+                and get_output_commodity(agent) != _g):
+            _draw = rand.random()
+            if _draw < _prob:
+                stock_before = int(agent.inv_get(_g, 0))
+                inventory_before.setdefault(_g, stock_before)
+                agent.inv_add(_g, -1)
+                record_consumption(_g, 1, _mech, stock_before=stock_before,
+                                   random_draw=float(_draw), consumption_threshold=_prob)
     _trace_nonfood_consumption(
         ctx, agent, inventory_before, consumed_components, mult)
     return number_food_consumed, number_wood_consumed, number_furniture_consumed

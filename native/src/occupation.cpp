@@ -355,22 +355,100 @@ void OccupationEntry::enter(World& world, Row actor, uint64_t turn, RecordWriter
                 }
             }
             if (!has_commons_or_vacant) {
-                double wood_price = 1.0, furn_price = 3.0;
-                Row wrec = world.region_recipe(region, world.commodity_id("wood"));
-                if (wrec != missing) {
-                    Row pnode = world.dictionary_find(wrec, "price");
-                    if (pnode != missing && !world.source.is_null(pnode))
-                        wood_price = world.source.numeric(pnode);
+                // Collect Phase 1 non-food goods that are actually active on this tile
+                // (at least 1 living producer on the tile, so legacy 3-good worlds stay unchanged)
+                std::vector<std::string> tile_goods;
+                for (const char* gn : {"wood", "furniture", "wool", "cloth", "iron_ore", "iron", "coal", "porcelain"}) {
+                    Row cid = world.commodity_id(gn);
+                    if (cid == missing) continue;
+                    bool has_prod = false;
+                    for (Row pos = world.regions.actor_offsets[region]; pos < world.regions.actor_offsets[region + 1]; ++pos) {
+                        Row a = world.regions.actor_roster[pos];
+                        if (world.actors.alive[a] && world.actors.outputs[a] == cid) { has_prod = true; break; }
+                    }
+                    if (has_prod) tile_goods.emplace_back(gn);
                 }
-                Row frec = world.region_recipe(region, world.commodity_id("furniture"));
-                if (frec != missing) {
-                    Row pnode = world.dictionary_find(frec, "price");
-                    if (pnode != missing && !world.source.is_null(pnode))
-                        furn_price = world.source.numeric(pnode);
+                std::string target_name = "wood";
+                if (tile_goods.size() <= 2) {
+                    // Legacy 3-good world: preserve exact wood/furniture comparison
+                    double wood_price = 1.0, furn_price = 3.0;
+                    Row wrec = world.region_recipe(region, world.commodity_id("wood"));
+                    if (wrec != missing) {
+                        Row pnode = world.dictionary_find(wrec, "price");
+                        if (pnode != missing && !world.source.is_null(pnode))
+                            wood_price = world.source.numeric(pnode);
+                    }
+                    Row frec = world.region_recipe(region, world.commodity_id("furniture"));
+                    if (frec != missing) {
+                        Row pnode = world.dictionary_find(frec, "price");
+                        if (pnode != missing && !world.source.is_null(pnode))
+                            furn_price = world.source.numeric(pnode);
+                    }
+                    const bool pick_furn = wood_price > 0.0 && (furn_price / 3.0) > wood_price * 1.15;
+                    target_name = pick_furn ? "furniture" : "wood";
+                } else {
+                    // Multi-good Phase 1 world: pick highest net return per batch across tile's active goods
+                    Row terrain = world.attribute(tile, "terrain");
+                    Row terrain_dict = (terrain != missing && !world.source.is_null(terrain)) ? world.resolve(terrain) : missing;
+                    double best_score = -1e9;
+                    for (const std::string& gn : tile_goods) {
+                        Row cid = world.commodity_id(gn);
+                        if (cid == missing) continue;
+                        Row rec = world.region_recipe(region, cid);
+                        if (rec == missing) continue;
+                        Row pnode = world.dictionary_find(rec, "price");
+                        Row prod_node = world.dictionary_find(rec, "production");
+                        Row n_in_node = world.dictionary_find(rec, "numInput");
+                        double price = (pnode != missing && !world.source.is_null(pnode)) ? world.source.numeric(pnode) : 1.0;
+                        double prod = (prod_node != missing && !world.source.is_null(prod_node)) ? world.source.numeric(prod_node) : 1.0;
+                        double num_in = (n_in_node != missing && !world.source.is_null(n_in_node)) ? world.source.numeric(n_in_node) : 0.0;
+                        double in_cost = 0.0;
+                        if (num_in > 0.0) {
+                            Row in_node = world.dictionary_find(rec, "input");
+                            if (in_node != missing && !world.source.is_null(in_node)) {
+                                Row in_obj = world.resolve(in_node);
+                                Row in_name = world.source.find(in_obj, "name");
+                                if (in_name != missing) {
+                                    Row in_cid = world.commodity_id(world.source.string(in_name));
+                                    Row in_rec = in_cid != missing ? world.region_recipe(region, in_cid) : missing;
+                                    Row in_p = in_rec != missing ? world.dictionary_find(in_rec, "price") : missing;
+                                    if (in_p != missing && !world.source.is_null(in_p))
+                                        in_cost = num_in * world.source.numeric(in_p);
+                                }
+                            }
+                        }
+                        double tbonus = 1.0;
+                        if (terrain_dict != missing) {
+                            Row items = world.source.field(terrain_dict, "items");
+                            for (uint32_t k = 0; k < world.source.nodes[items].count; ++k) {
+                                Row pair = world.source.child(items, k);
+                                Row kobj = world.resolve(world.source.child(pair, 0));
+                                std::string_view kname;
+                                if (world.source.nodes[kobj].tag == 's') kname = world.source.string(kobj);
+                                else if (world.source.nodes[kobj].tag == 'o') {
+                                    Row kn = world.source.find(kobj, "name");
+                                    if (kn != missing) kname = world.source.string(kn);
+                                }
+                                if (kname == gn) {
+                                    tbonus = std::max(0.1, world.source.numeric(world.source.child(pair, 1)));
+                                    break;
+                                }
+                            }
+                        }
+                        // Balance sector size: penalize overcrowded sectors slightly to avoid mono-craft gluts
+                        size_t workers = 0;
+                        for (Row pos = world.regions.actor_offsets[region]; pos < world.regions.actor_offsets[region + 1]; ++pos) {
+                            Row a = world.regions.actor_roster[pos];
+                            if (world.actors.alive[a] && world.actors.outputs[a] == cid) ++workers;
+                        }
+                        double net = (price * prod * tbonus - in_cost) / (1.0 + 0.05 * double(workers));
+                        if (net > best_score) {
+                            best_score = net;
+                            target_name = gn;
+                        }
+                    }
                 }
-                const bool pick_furn = wood_price > 0.0 && (furn_price / 3.0) > wood_price * 1.15;
-                const Row target_good = world.commodity_id(pick_furn ? "furniture" : "wood");
-                const std::string target_name = pick_furn ? "furniture" : "wood";
+                const Row target_good = world.commodity_id(target_name);
                 world.actors.outputs[actor] = target_good;
                 world.set_attribute(actor_obj, "output", world.commodity_value(target_good));
                 world.set_attribute(actor_obj, "primary_livelihood", world.commodity_value(target_good));

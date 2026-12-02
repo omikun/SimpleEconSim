@@ -14,6 +14,12 @@ Consumption::Consumption(World& world) : world(world) {
     };
     food = commodity("food"); prepared = commodity("prepared_food"); government = commodity("gov");
     transport = commodity("transport"); wood = commodity("wood"); furniture = commodity("furniture");
+    auto opt_commodity = [&](std::string_view name) -> uint32_t {
+        Row id = world.commodity_id(name);
+        return id == missing ? UINT32_MAX : uint32_t(id);
+    };
+    coal = opt_commodity("coal"); cloth = opt_commodity("cloth");
+    iron = opt_commodity("iron"); porcelain = opt_commodity("porcelain");
     for (Row actor = 0; actor < world.actors.ids.size(); ++actor) append_actor(world, actor);
     // Every tile has its own ordered commodity selection.
     for (Row region : world.regions.objects) {
@@ -73,6 +79,10 @@ const std::vector<NonfoodUse>& Consumption::consume_nonfood(World& world, Row ac
     }
     if (world.actors.inventory[start + wood] > 2 && input_goods[actor] != wood && output_goods[actor] != wood) consume(wood, 1);
     if (world.actors.inventory[start + furniture] > 0 && output_goods[actor] != furniture && random.uniform() < 0.066) consume(furniture, 1);
+    if (coal != UINT32_MAX && world.actors.inventory[start + coal] > 1 && input_goods[actor] != coal && output_goods[actor] != coal) consume(coal, 1);
+    if (cloth != UINT32_MAX && world.actors.inventory[start + cloth] > 0 && input_goods[actor] != cloth && output_goods[actor] != cloth && random.uniform() < 0.08) consume(cloth, 1);
+    if (iron != UINT32_MAX && world.actors.inventory[start + iron] > 0 && input_goods[actor] != iron && output_goods[actor] != iron && random.uniform() < 0.05) consume(iron, 1);
+    if (porcelain != UINT32_MAX && world.actors.inventory[start + porcelain] > 0 && output_goods[actor] != porcelain && random.uniform() < 0.04) consume(porcelain, 1);
     return records;
 }
 void Consumption::set_multiplier(Row actor, double value) {

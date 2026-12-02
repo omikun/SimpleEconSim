@@ -57,31 +57,74 @@ def _starting_population_for_voronoi_center(center) -> int:
         return 95
 
 
+PHASE1_GOODS = (
+    Goods.food, Goods.wood, Goods.furniture,
+    Goods.wool, Goods.cloth, Goods.iron_ore, Goods.iron, Goods.coal, Goods.porcelain,
+    Goods.transport, Goods.gov,
+)
+
+
 def _terrain_for_voronoi_center(center) -> dict:
-    """Biome-driven resource richness multipliers (gives forest tiles true timber surplus)."""
+    """Biome-driven resource richness multipliers across Phase 1 pre-industrial goods."""
+    elev = float(getattr(center, 'elevation', 0.20))
     biome = str(getattr(center, 'biome', 'PLAINS')).upper()
+    is_coast = bool(getattr(center, 'coast', False)) or biome == 'BEACH'
+    out = {}
+    if elev >= 0.55 or biome in ('SNOW', 'TUNDRA', 'BARE', 'SCORCHED'):
+        out[Goods.iron_ore] = 2.5
+        out[Goods.coal] = 2.0
+        out[Goods.wool] = 1.5
     if biome in ('TROPICAL_RAIN_FOREST', 'TEMPERATE_RAIN_FOREST'):
-        return {Goods.wood: 4.5}
-    if biome in ('TEMPERATE_DECIDUOUS_FOREST', 'TROPICAL_SEASONAL_FOREST', 'TAIGA'):
-        return {Goods.wood: 3.5}
-    if biome == 'SHRUBLAND':
-        return {Goods.wood: 2.0}
-    return {}
+        out[Goods.wood] = 4.5
+        out[Goods.porcelain] = 1.5
+    elif biome in ('TEMPERATE_DECIDUOUS_FOREST', 'TROPICAL_SEASONAL_FOREST', 'TAIGA'):
+        out[Goods.wood] = 3.5
+        out[Goods.porcelain] = 1.5
+    elif biome == 'SHRUBLAND':
+        out[Goods.wood] = 2.0
+        out[Goods.wool] = 2.5
+    elif biome in ('GRASSLAND', 'PLAINS', 'TEMPERATE_DESERT'):
+        out[Goods.wool] = 2.5
+        out[Goods.wood] = 1.5
+    if is_coast:
+        out.setdefault(Goods.porcelain, 2.0)
+        out.setdefault(Goods.wool, 1.5)
+    # Baseline mineral/fuel presence on hills so every nation has iron/coal access
+    if elev >= 0.35:
+        out.setdefault(Goods.iron_ore, 1.8)
+        out.setdefault(Goods.coal, 1.8)
+    return out
 
 
 def _professions_for_voronoi_center(center) -> dict:
-    """Terrain-aware profession distribution."""
-    elev = getattr(center, 'elevation', 0.20)
-    biome = getattr(center, 'biome', 'PLAINS').upper()
-    is_mountain = (elev >= 0.70) or (biome in ('SNOW', 'TUNDRA', 'BARE', 'SCORCHED'))
-    is_coast = center.coast or (biome == 'BEACH')
+    """Terrain-aware profession distribution across all 9 Phase 1 goods."""
+    elev = float(getattr(center, 'elevation', 0.20))
+    biome = str(getattr(center, 'biome', 'PLAINS')).upper()
+    is_mountain = (elev >= 0.55) or (biome in ('SNOW', 'TUNDRA', 'BARE', 'SCORCHED'))
+    is_forest = biome in ('TROPICAL_RAIN_FOREST', 'TEMPERATE_RAIN_FOREST',
+                          'TEMPERATE_DECIDUOUS_FOREST', 'TROPICAL_SEASONAL_FOREST', 'TAIGA')
+    is_coast = bool(getattr(center, 'coast', False)) or (biome == 'BEACH')
 
     if is_mountain:
-        return {Goods.food: 1.0, Goods.wood: 0.0, Goods.furniture: 0.0}
+        return {
+            Goods.food: 0.45, Goods.iron_ore: 0.20, Goods.coal: 0.15,
+            Goods.iron: 0.10, Goods.wool: 0.10,
+        }
+    elif is_forest:
+        return {
+            Goods.food: 0.50, Goods.wood: 0.20, Goods.furniture: 0.12,
+            Goods.porcelain: 0.08, Goods.coal: 0.05, Goods.cloth: 0.05,
+        }
     elif is_coast:
-        return {Goods.food: 0.85, Goods.wood: 0.10, Goods.furniture: 0.05}
+        return {
+            Goods.food: 0.58, Goods.wood: 0.10, Goods.cloth: 0.10,
+            Goods.iron: 0.07, Goods.porcelain: 0.07, Goods.furniture: 0.04, Goods.wool: 0.04,
+        }
     else:
-        return {Goods.food: 0.60, Goods.wood: 0.25, Goods.furniture: 0.15}
+        return {
+            Goods.food: 0.52, Goods.wool: 0.14, Goods.cloth: 0.09,
+            Goods.wood: 0.10, Goods.furniture: 0.06, Goods.iron_ore: 0.04, Goods.iron: 0.05,
+        }
 
 
 def build_world_voronoi(

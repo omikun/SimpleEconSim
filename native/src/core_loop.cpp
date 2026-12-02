@@ -445,7 +445,7 @@ void CoreLoop::step_settled_region(Row region, bool provincial, uint64_t turn, b
                     world.set_attribute(tile, "tech_multipliers", tmap);
                 }
                 Row dict = world.resolve(tmap);
-                for (const char* gname : {"food", "wood", "furniture"})
+                for (const char* gname : {"food", "wood", "furniture", "wool", "cloth", "iron_ore", "iron", "coal", "porcelain"})
                     world.dictionary_put(dict, gname, world.source.add_number(mult));
                 evidence << "{\"turn\":" << turn << ",\"kind\":\"tech_unlocked\",\"region\":" << region
                          << ",\"tech\":\"dummy_productivity\",\"level\":" << cur_lvl
