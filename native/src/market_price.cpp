@@ -31,6 +31,10 @@ double update_market_reference(const PriceInputs& input) {
         result = (1.0 - blend) * result + blend * (weighted.value() / total_weight.value());
     }
     result = std::max(input.reference * .9125, std::min(input.reference * 1.125, result));
+    if (input.max_affordable_bid > 0.0 && result > input.max_affordable_bid) {
+        const double cap = std::max(input.max_affordable_bid, input.reference * 0.95);
+        result = std::min(result, cap);
+    }
     double cost_floor = 1.0;
     if (input.input_units > 0 && input.output_units > 0)
         cost_floor = std::max(.1, (input.input_units * input.input_price) / input.output_units);

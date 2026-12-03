@@ -77,7 +77,7 @@ void WorldMarketPrice::record(int64_t turn, double units, double paid) {
     } else samples.push_back({{turn, units, paid}, missing});
     dirty_samples = true;
 }
-double WorldMarketPrice::update(int64_t turn, double demand_ratio) {
+double WorldMarketPrice::update(int64_t turn, double demand_ratio, double max_affordable_bid) {
     if (reference_cell == missing) throw std::runtime_error("Missing internal reference for market price update");
     OrderedArithmetic inventory;
     uint64_t producers = 0;
@@ -92,6 +92,7 @@ double WorldMarketPrice::update(int64_t turn, double demand_ratio) {
     input.max_inventory = maximum; input.average_inventory = producers ? inventory.value() / producers : 0;
     input.input_units = input_units; input.input_price = input_price(); input.output_units = output_units;
     input.half_life = half_life; input.turn = turn; input.window = window;
+    input.max_affordable_bid = max_affordable_bid;
     Row bank_row = world.regions.banks[region];
     if (bank_row != missing && bank_row < world.bank_objects.size()) {
         Row bank_obj = world.bank_objects[bank_row];
@@ -110,6 +111,8 @@ double WorldMarketPrice::update(int64_t turn, double demand_ratio) {
 }
 double WorldMarketPrice::decay() {
     displayed_value = decay_market_price(displayed_value, input_units, input_price(), output_units, false);
+    reference_value = displayed_value;
+    if (reference_cell != missing) world.source.set_number(reference_cell, reference_value);
     world.source.set_number(displayed_cell, displayed_value);
     dirty_price = true;
     return displayed_value;

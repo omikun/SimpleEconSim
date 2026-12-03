@@ -341,18 +341,47 @@ void clear_local_goods(World& world, BankSettlement& banks, const ActorOrder& or
         int64_t total_bids = market.bids, total_asks = market.asks;
         WorldMarketPrice price(world, region, good);
         double ratio = total_asks > 0 ? double(total_bids) / total_asks : total_bids > 0 ? 5.0 : 1.0;
+        auto compute_afford_cap = [&]() -> double {
+            if (ratio <= 1.0 || market.buyers.empty()) return 0.0;
+            std::vector<double> caps;
+            caps.reserve(market.buyers.size());
+            for (const auto& buyer : market.buyers) {
+                double cap = std::max(0.0, world.actors.cash[buyer.actor]);
+                auto output = world.actor_output_name(buyer.actor);
+                Row output_recipe = recipe_for(world, region, output);
+                Row input = output_recipe == missing ? missing : world.dictionary_find(output_recipe, "input");
+                if (name_of(world, input) == good && output_recipe != missing) {
+                    double units = dict_number(world, output_recipe, "numInput");
+                    double output_units = dict_number(world, output_recipe, "production");
+                    if (units > 0 && output_units > 0) {
+                        double payroll = std::max(0.0, world.actor_wage(buyer.actor) *
+                            world.employee_count(buyer.actor));
+                        double ceiling = std::max(0.0, (output_units * dict_number(world, output_recipe, "price") - payroll) / units);
+                        cap = std::min(cap, ceiling);
+                    }
+                }
+                if (std::isfinite(buyer.limit) && buyer.limit > 0.0) cap = std::min(cap, buyer.limit);
+                if (cap > 0.0) caps.push_back(cap);
+            }
+            if (caps.empty()) return 0.0;
+            std::sort(caps.begin(), caps.end());
+            size_t idx = caps.size() < 4 ? caps.size() - 1 : (caps.size() * 3) / 4;
+            if (idx >= caps.size()) idx = caps.size() - 1;
+            return caps[idx];
+        };
         if (total_bids == 0 || total_asks == 0) {
             if (total_bids == 0 && total_asks == 0) {
                 price.decay();
                 record_market_chart_ratio(world, region, good, turn, ratio);
             } else {
-                price.update(turn, ratio);
+                price.update(turn, ratio, compute_afford_cap());
                 record_market_metrics(world, region, good, turn, total_bids, total_asks, 0, reference,
                                       MarketSamples::None);
             }
             price.save();
             continue;
         }
+        const double afford_cap = compute_afford_cap();
         for (auto& buyer : market.buyers) {
             auto output = world.actor_output_name(buyer.actor);
             Row output_recipe = recipe_for(world, region, output);
@@ -386,7 +415,7 @@ void clear_local_goods(World& world, BankSettlement& banks, const ActorOrder& or
         price.record(turn, cleared.units, cleared.paid);
         record_market_metrics(world, region, good, turn, total_bids, total_asks,
                               cleared.units, cleared.units ? cleared.paid : reference);
-        price.update(turn, ratio);
+        price.update(turn, ratio, afford_cap);
         price.save();
     }
     clear_transport(world, results, order, region, turn, evidence);

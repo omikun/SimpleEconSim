@@ -11,6 +11,7 @@ struct PriceInputs {
     int64_t turn = 0, window = 12;
     bool abundance = false;
     double cpi_scale = 1.0;
+    double max_affordable_bid = 0.0;
     std::vector<PaidPrice> observations;
 };
 double update_market_reference(const PriceInputs& input);

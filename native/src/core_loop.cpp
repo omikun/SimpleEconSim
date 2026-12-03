@@ -565,8 +565,24 @@ void CoreLoop::step_settled_region(Row region, bool provincial, uint64_t turn, b
         market_price->record(turn, sale.units, sale.paid);
         double ratio = food_market_asks > 0 ? double(food_market_bids) / food_market_asks
                                             : food_market_bids > 0 ? 5.0 : 1.0;
+        double food_afford_cap = 0.0;
+        if (ratio > 1.0 && food_market_bids > 0) {
+            std::vector<double> caps;
+            for (Row i = 0; i < food_bids.size(); ++i) {
+                if (food_bids[i] <= 0) continue;
+                Row actor = order.rows[first_actor + i];
+                double c = std::max(0.0, world.actors.cash[actor]);
+                if (c > 0.0) caps.push_back(c);
+            }
+            if (!caps.empty()) {
+                std::sort(caps.begin(), caps.end());
+                size_t idx = caps.size() < 4 ? caps.size() - 1 : (caps.size() * 3) / 4;
+                if (idx >= caps.size()) idx = caps.size() - 1;
+                food_afford_cap = caps[idx];
+            }
+        }
         if (food_market_asks == 0 && food_market_bids == 0) market_price->decay();
-        else market_price->update(turn, ratio);
+        else market_price->update(turn, ratio, food_afford_cap);
         market_price->save();
         settlement.save();
         auto samples = early_food_sample || local_food_bought

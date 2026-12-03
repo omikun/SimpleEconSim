@@ -127,6 +127,41 @@ bool move_person(World& world, BankSettlement& banks, ActorOrder& order, Househo
         world.set_attribute(person, "last_forage_turn", world.source.add_integer(int64_t(turn)));
         world.set_attribute(person, "home_currency", world.source.add_null());
         world.set_attribute(person, "_bank_ref", world.source.add_null());
+        // Frontier homesteaders default to subsistence farming unless their trade
+        // matches a rich local resource deposit (e.g. mining/porcelain boom >= 1.5x).
+        if (!world.has_actor_role(actor, TraderRole) && !world.has_actor_role(actor, LordRole)
+                && !world.has_actor_role(actor, CorporationRole) && !world.has_actor_role(actor, GovernmentRole)) {
+            const Row food_cid = world.commodity_id("food");
+            const Row cur_out = world.actors.outputs[actor];
+            if (food_cid != missing && cur_out != food_cid) {
+                std::string_view out_name = world.actor_output_name(actor);
+                double dest_bonus = 0.0;
+                Row dest_tile = world.regions.objects[destination];
+                Row tr = world.attribute(dest_tile, "terrain");
+                if (tr != missing && !world.source.is_null(tr)) {
+                    Row td = world.resolve(tr);
+                    Row items = world.source.field(td, "items");
+                    for (uint32_t k = 0; k < world.source.nodes[items].count; ++k) {
+                        Row pair = world.source.child(items, k);
+                        Row kobj = world.resolve(world.source.child(pair, 0));
+                        std::string_view kname;
+                        if (world.source.nodes[kobj].tag == 's') kname = world.source.string(kobj);
+                        else if (world.source.nodes[kobj].tag == 'o') {
+                            Row kn = world.source.find(kobj, "name");
+                            if (kn != missing) kname = world.source.string(kn);
+                        }
+                        if (kname == out_name) { dest_bonus = world.source.numeric(world.source.child(pair, 1)); break; }
+                    }
+                }
+                if (dest_bonus < 1.5) {
+                    world.actors.outputs[actor] = food_cid;
+                    world.set_attribute(person, "output", world.commodity_value(food_cid));
+                    world.set_attribute(person, "primary_livelihood", world.commodity_value(food_cid));
+                    world.actors.has_primary_livelihood[actor] = 1;
+                    world.actors.primary_livelihood_dirty[actor] = 1;
+                }
+            }
+        }
     } else {
         world.set_attribute(person, "is_homesteader", world.source.add_boolean(false));
         world.actors.homesteader[actor] = 0;

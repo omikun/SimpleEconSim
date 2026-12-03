@@ -11,7 +11,7 @@ public:
     double reference() const { return reference_value; }
     double displayed() const { return displayed_value; }
     void record(int64_t turn, double units, double paid);
-    double update(int64_t turn, double demand_ratio);
+    double update(int64_t turn, double demand_ratio, double max_affordable_bid = 0.0);
     double decay();
     void save();
 private:

@@ -625,8 +625,37 @@ def record_paid_price(region, good, turn, quantity, paid, event_id=None):
         history[-1].setdefault('cause_event_ids', []).append(event_id)
 
 
+def _buyer_afford_cap(region, good, buyers, demand_ratio):
+    """75th-percentile affordable unit price among active bidders when demand > supply."""
+    if demand_ratio <= 1.0 or not buyers:
+        return None
+    caps = []
+    for row in buyers:
+        agent = row['agent']
+        cap = max(0.0, float(getattr(agent, 'cash', 0.0)))
+        out_rec = region.recipes.get(getattr(agent, 'output', None), {})
+        if out_rec.get('input') == good:
+            units = float(out_rec.get('numInput', 0) or 0)
+            out_u = float(out_rec.get('production', 0) or 0)
+            if units > 0 and out_u > 0:
+                payroll = max(0.0, float(getattr(agent, 'wage', 0.0) or 0.0) * len(getattr(agent, 'employees', ()) or ()))
+                ceiling = max(0.0, (out_u * float(out_rec.get('price', 0.0) or 0.0) - payroll) / units)
+                cap = min(cap, ceiling)
+        lim = row.get('limit')
+        if lim is not None and math.isfinite(lim) and lim > 0.0:
+            cap = min(cap, float(lim))
+        if cap > 0.0:
+            caps.append(cap)
+    if not caps:
+        return None
+    caps.sort()
+    idx = len(caps) - 1 if len(caps) < 4 else min(len(caps) - 1, (len(caps) * 3) // 4)
+    return caps[idx]
+
+
 def update_price_ref(region, good, demand_ratio, *, local_asks=None,
-                     imported_asks=None, bids=None, cause_event_ids=None):
+                     imported_asks=None, bids=None, cause_event_ids=None,
+                     max_affordable_bid=None):
     """Bounded move-toward-target price reference WITH demand-gated supply scarcity."""
     from run_trace import emit
     ref = region._price_ref[good]
@@ -665,6 +694,8 @@ def update_price_ref(region, good, demand_ratio, *, local_asks=None,
         sample_mean = sum(price * weight for price, weight in zip(recent, weights)) / sum(weights)
         ref = (1 - sample_blend) * ref + sample_blend * sample_mean
     ref = max(old_ref * .9125, min(old_ref * 1.125, ref))
+    if max_affordable_bid is not None and max_affordable_bid > 0.0 and ref > max_affordable_bid:
+        ref = min(ref, max(max_affordable_bid, old_ref * 0.95))
     after_vwap = ref
     r = region.recipes.get(good, {})
     from abundance import enabled as abundance_enabled
@@ -1356,17 +1387,19 @@ def price_decay(region, good, *, cause_event_ids=None):
     market_floor = 0.1 if enabled(region) else None
     if market_floor is not None:
         cost_to_make = market_floor
+    prior_ref = region._price_ref.get(good)
     if r['price'] > cost_to_make * 1.05:
         r['price'] = max(cost_to_make, r['price'] * 0.95)
     r['price'] = max(cost_to_make, r['price'])
+    region._price_ref[good] = r['price']
     emit(region, kind='market_price_decay', record_class='calculation',
          subject={'type': 'tile', 'id': region.name, 'good': good.name},
          metric_id='goods.price', unit='local_currency_per_unit',
          before=before, after=r['price'], formula_id='market.decay.v1',
          cause_event_ids=cause_event_ids,
          inputs={'prior_display_price': before, 'market_floor': market_floor,
-                 'prior_internal_reference': region._price_ref.get(good),
-                 'new_internal_reference': region._price_ref.get(good),
+                 'prior_internal_reference': prior_ref,
+                 'new_internal_reference': r['price'],
                  'trigger': 'no_bids_and_no_asks', 'threshold_multiplier': 1.05,
                  'decay_factor': 0.95, 'input_cost_floor': cost_to_make,
                  'input_good': input_good.name if input_good is not None else None,
@@ -2240,10 +2273,12 @@ def trade(region, t, *, defer_food_price=False):
                 region._auction_import_sale_trace_ids[good] = no_trade_event_id
             if good != Goods.food or (ta == 0 and emergency_surplus == 0):
                 if not (good == Goods.food and defer_food_price):
+                    _aff = _buyer_afford_cap(region, good, local_orders[good]['buyers'], demand_ratio)
                     update_price_ref(region, good, demand_ratio, local_asks=ta,
                                      imported_asks=imp_total, bids=tb,
                                      cause_event_ids=[pressure_event_id]
-                                     if pressure_event_id is not None else None)
+                                     if pressure_event_id is not None else None,
+                                     max_affordable_bid=_aff)
                 continue
             # A cash-poor population can make zero private bids. Public food
             # procurement must still be able to buy locally offered grain.
@@ -2262,10 +2297,12 @@ def trade(region, t, *, defer_food_price=False):
                                                 - food_before_clear[r['agent'].id])
                                for r in local_orders[good]['buyers']}}
         else:
+            _aff = _buyer_afford_cap(region, good, local_orders[good]['buyers'], demand_ratio)
             update_price_ref(region, good, demand_ratio, local_asks=ta,
                              imported_asks=imp_total, bids=tb,
                              cause_event_ids=[pressure_event_id]
-                             if pressure_event_id is not None else None)
+                             if pressure_event_id is not None else None,
+                             max_affordable_bid=_aff)
         price = region._price_ref[good]
         region.sold_log[good].append(total_bought)
         region._trade_prices[good].append(realized)
@@ -2570,9 +2607,23 @@ def food_after_payroll(region, t):
         if combined_bids == 0 and combined_asks == 0:
             price_decay(region, Goods.food)
         else:
+            _food_aff = None
+            if ratio > 1.0 and combined_bids > 0:
+                _fcaps = []
+                _by_id = {a.id: a for a in region.agents}
+                for _aid, _q in (merged_bids.items() if 'main_bids' in pending else ()):
+                    if _q > 0 and _aid in _by_id:
+                        _c = max(0.0, float(_by_id[_aid].cash))
+                        if _c > 0.0:
+                            _fcaps.append(_c)
+                if _fcaps:
+                    _fcaps.sort()
+                    _idx = len(_fcaps) - 1 if len(_fcaps) < 4 else min(len(_fcaps) - 1, (len(_fcaps) * 3) // 4)
+                    _food_aff = _fcaps[_idx]
             update_price_ref(region, Goods.food, ratio, local_asks=combined_asks,
                              imported_asks=0, bids=combined_bids,
-                             cause_event_ids=[*pending['cause_ids'], *([late_id] if late_id else [])])
+                             cause_event_ids=[*pending['cause_ids'], *([late_id] if late_id else [])],
+                             max_affordable_bid=_food_aff)
         region._food_market_pending = None
     region.food_after_payroll_units = units
     return units
