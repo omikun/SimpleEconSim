@@ -12,6 +12,7 @@ EMISSION_FACTORS = {
     Goods.coal: (0.50, 0.25),
     Goods.iron_ore: (0.15, 0.30),
     Goods.iron: (0.80, 0.50),
+    Goods.tools: (0.20, 0.15),
     Goods.porcelain: (0.50, 0.15),
     Goods.cloth: (0.0, 0.25),
     Goods.fine_textiles: (0.0, 0.30),

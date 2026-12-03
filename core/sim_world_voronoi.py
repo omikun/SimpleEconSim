@@ -59,13 +59,18 @@ def _starting_population_for_voronoi_center(center) -> int:
 
 PHASE1_GOODS = (
     Goods.food, Goods.wood, Goods.furniture,
-    Goods.wool, Goods.cloth, Goods.iron_ore, Goods.iron, Goods.coal, Goods.porcelain,
+    Goods.wool, Goods.cloth, Goods.iron_ore, Goods.iron, Goods.tools, Goods.coal, Goods.porcelain,
     Goods.transport, Goods.gov,
 )
 
 
 def _terrain_for_voronoi_center(center) -> dict:
-    """Biome-driven resource richness multipliers across Phase 1 pre-industrial goods."""
+    """Biome-driven resource richness multipliers across Phase 1 pre-industrial goods.
+
+    Porcelain kaolin/petuntse deposits are NOT seeded uniformly across forests/coasts;
+    instead they are placed on only 1-2 rare tiles per map in build_world_voronoi()
+    so porcelain behaves like a scarce Jingdezhen-style luxury export good.
+    """
     elev = float(getattr(center, 'elevation', 0.20))
     biome = str(getattr(center, 'biome', 'PLAINS')).upper()
     is_coast = bool(getattr(center, 'coast', False)) or biome == 'BEACH'
@@ -76,10 +81,8 @@ def _terrain_for_voronoi_center(center) -> dict:
         out[Goods.wool] = 1.5
     if biome in ('TROPICAL_RAIN_FOREST', 'TEMPERATE_RAIN_FOREST'):
         out[Goods.wood] = 4.5
-        out[Goods.porcelain] = 1.5
     elif biome in ('TEMPERATE_DECIDUOUS_FOREST', 'TROPICAL_SEASONAL_FOREST', 'TAIGA'):
         out[Goods.wood] = 3.5
-        out[Goods.porcelain] = 1.5
     elif biome == 'SHRUBLAND':
         out[Goods.wood] = 2.0
         out[Goods.wool] = 2.5
@@ -87,7 +90,6 @@ def _terrain_for_voronoi_center(center) -> dict:
         out[Goods.wool] = 2.5
         out[Goods.wood] = 1.5
     if is_coast:
-        out.setdefault(Goods.porcelain, 2.0)
         out.setdefault(Goods.wool, 1.5)
     # Baseline mineral/fuel presence on hills so every nation has iron/coal access
     if elev >= 0.35:
@@ -96,8 +98,10 @@ def _terrain_for_voronoi_center(center) -> dict:
     return out
 
 
-def _professions_for_voronoi_center(center) -> dict:
-    """Terrain-aware profession distribution across all 9 Phase 1 goods."""
+def _professions_for_voronoi_center(center, has_kaolin: bool = False) -> dict:
+    """Terrain-aware profession distribution across Phase 1 goods (including iron -> tools).
+    Initial potters are only seeded on rare kaolin/porcelain deposit tiles.
+    """
     elev = float(getattr(center, 'elevation', 0.20))
     biome = str(getattr(center, 'biome', 'PLAINS')).upper()
     is_mountain = (elev >= 0.55) or (biome in ('SNOW', 'TUNDRA', 'BARE', 'SCORCHED'))
@@ -106,25 +110,31 @@ def _professions_for_voronoi_center(center) -> dict:
     is_coast = bool(getattr(center, 'coast', False)) or (biome == 'BEACH')
 
     if is_mountain:
-        return {
-            Goods.food: 0.45, Goods.iron_ore: 0.20, Goods.coal: 0.15,
-            Goods.iron: 0.10, Goods.wool: 0.10,
+        profs = {
+            Goods.food: 0.44, Goods.iron_ore: 0.18, Goods.coal: 0.14,
+            Goods.iron: 0.10, Goods.tools: 0.06, Goods.wool: 0.08,
         }
     elif is_forest:
-        return {
-            Goods.food: 0.50, Goods.wood: 0.20, Goods.furniture: 0.12,
-            Goods.porcelain: 0.08, Goods.coal: 0.05, Goods.cloth: 0.05,
+        profs = {
+            Goods.food: 0.52, Goods.wood: 0.20, Goods.furniture: 0.12,
+            Goods.coal: 0.05, Goods.cloth: 0.06, Goods.tools: 0.05,
         }
     elif is_coast:
-        return {
+        profs = {
             Goods.food: 0.58, Goods.wood: 0.10, Goods.cloth: 0.10,
-            Goods.iron: 0.07, Goods.porcelain: 0.07, Goods.furniture: 0.04, Goods.wool: 0.04,
+            Goods.iron: 0.06, Goods.tools: 0.07, Goods.furniture: 0.05, Goods.wool: 0.04,
         }
     else:
-        return {
-            Goods.food: 0.52, Goods.wool: 0.14, Goods.cloth: 0.09,
-            Goods.wood: 0.10, Goods.furniture: 0.06, Goods.iron_ore: 0.04, Goods.iron: 0.05,
+        profs = {
+            Goods.food: 0.52, Goods.wool: 0.13, Goods.cloth: 0.09,
+            Goods.wood: 0.09, Goods.furniture: 0.05, Goods.iron_ore: 0.04,
+            Goods.iron: 0.04, Goods.tools: 0.04,
         }
+    if has_kaolin:
+        # Carve out 7% initial potters on rare kaolin deposit tiles
+        profs[Goods.food] = max(0.35, profs[Goods.food] - 0.07)
+        profs[Goods.porcelain] = 0.07
+    return profs
 
 
 def build_world_voronoi(
@@ -438,6 +448,47 @@ def build_world_voronoi(
     for t in tiles:
         for n_name in list(t.adjacent_tiles.keys()):
             t.adjacent_tiles[n_name] = by_name[n_name]
+
+    # 4b. Seed rare kaolin/petuntse clay deposits (porcelain) on only 1-2 tiles map-wide
+    # (Jingdezhen-style regional export monopoly rather than universal forest/coast porcelain).
+    claimed_land = [t for t in tiles if not t.is_ocean and not getattr(t, 'wilderness', False)]
+    if claimed_land:
+        kaolin_candidates = sorted(
+            claimed_land,
+            key=lambda t: (
+                0 if getattr(t, 'is_river_corridor', False) else 1,
+                0 if getattr(t, 'biome', '').lower() in (
+                    'temperate_deciduous_forest', 'temperate_rain_forest',
+                    'tropical_seasonal_forest', 'tropical_rain_forest'
+                ) else 1,
+                0 if getattr(t, 'is_coast', False) else 1,
+                t.name,
+            ),
+        )
+        n_kaolin = 2 if len(claimed_land) >= 10 else 1
+        chosen_kaolin = []
+        seen_nations = set()
+        for cand in kaolin_candidates:
+            nat_name = getattr(getattr(cand, 'owner_nation', None), 'name', None)
+            if nat_name not in seen_nations or len(chosen_kaolin) == 0:
+                chosen_kaolin.append(cand)
+                seen_nations.add(nat_name)
+                if len(chosen_kaolin) >= n_kaolin:
+                    break
+        for ktile in chosen_kaolin:
+            ktile.terrain[Goods.porcelain] = 2.8
+            farmers = [
+                a for a in ktile.agents
+                if getattr(a, 'output', None) == Goods.food
+                and not getattr(a, 'is_government', False)
+                and not getattr(a, 'is_trader', False)
+                and not getattr(a, 'is_lord', False)
+                and not getattr(a, 'is_corporation', False)
+            ]
+            n_potters = max(2, int(round(len(ktile.agents) * 0.06)))
+            for a in farmers[:n_potters]:
+                a.output = Goods.porcelain
+                a.primary_livelihood = Goods.porcelain
 
     # 5. Geographic Passability & Trade Network Degree Capping
     edge_mgr = reset_edge_manager(tiles, layout)

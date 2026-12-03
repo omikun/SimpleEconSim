@@ -615,6 +615,43 @@ def get_inheritance_law(country_name: str) -> str:
     """Return historical land inheritance rule ('partible' or 'primogeniture') for a country."""
     return COUNTRY_INHERITANCE_LAW.get(country_name, "partible")
 
+
+# Baseline intergenerational occupational stickiness (0.05..0.90, default 0.50):
+# Probability that a landless / coming-of-age youth follows their parent's
+# non-farm occupation before government propaganda and transport-tech mobility
+# modifiers are applied. Higher values reflect stronger family/clan/guild
+# occupational continuity; lower values reflect individualistic / frontier mobility.
+COUNTRY_FAMILY_OCCUPATION_WEIGHT = {
+    "India": 0.72,          # Hereditary artisan guilds / joint-family workshops
+    "China": 0.68,          # Confucian lineage / clan craft transmission
+    "Japan": 0.66,          # Ie household system & hereditary artisan houses
+    "Korea": 0.65,          # Confucian clan & household lineage continuity
+    "Vietnam": 0.64,        # Village craft guilds & extended-family workshops
+    "Pakistan": 0.64,       # Biraderi kinship & hereditary craft networks
+    "Bangladesh": 0.63,     # Extended-family & village trade continuity
+    "Nigeria": 0.62,        # Kinship apprenticeship & lineage trade networks
+    "Egypt": 0.62,          # Ta'ifa craft guilds & family workshop continuity
+    "Indonesia": 0.60,      # Kinship & family craft continuity
+    "Mexico": 0.60,         # Familismo & multigenerational family trades
+    "Italy": 0.58,          # Regional family-firm & artisan workshop heritage
+    "Spain": 0.56,          # Family trade continuity & guild traditions
+    "Brazil": 0.55,         # Extended-family networks balanced by frontier growth
+    "Russia": 0.54,         # Village artel/mir ties & household continuity
+    "Germany": 0.52,        # Handwerk guild apprenticeship, moderate mobility
+    "France": 0.50,         # Balanced family artisan tradition & urban mobility
+    "Britain": 0.45,        # Early wage labor market & internal migration
+    "United States": 0.36,  # Frontier individualism & fluid labor markets
+    # Aliases
+    "US": 0.36,
+    "UK": 0.45,
+    "South Korea": 0.65,
+}
+
+
+def get_family_occupation_weight(country_name: str) -> float:
+    """Return baseline parental occupation weight for a country (default 0.50)."""
+    return float(COUNTRY_FAMILY_OCCUPATION_WEIGHT.get(country_name, 0.50))
+
 # Real official national capitals for all nations
 NATIONAL_CAPITALS = {
     "United States": "Washington, D.C.",

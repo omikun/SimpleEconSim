@@ -116,7 +116,7 @@ def consume_goods(ctx, agent, number_food_consumed, number_wood_consumed, number
         record_consumption(Goods.coal, 1, 'coal_fuel_drawdown', stock_before=stock_before, threshold_units=1)
     for _g, _prob, _mech in (
         (Goods.cloth, 0.08, 'cloth_wear'),
-        (Goods.iron, 0.05, 'iron_tool_wear'),
+        (Goods.tools, 0.05, 'tool_wear'),
         (Goods.porcelain, 0.04, 'porcelain_wear'),
     ):
         if (agent.inv_get(_g, 0) > 0 and get_input_commodity(agent) != _g

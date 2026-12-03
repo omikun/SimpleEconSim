@@ -79,10 +79,10 @@ class Agent:
         # ---- Per-good bid/ask (set via setattr in region._trade) ----
         'bid_food', 'bid_wood', 'bid_furniture', 'bid_transport', 'bid_wool', 'bid_cloth', 'bid_nitrates',
         'bid_cotton', 'bid_iron_ore', 'bid_iron', 'bid_coal', 'bid_tobacco', 'bid_sugar', 'bid_tea',
-        'bid_fine_textiles', 'bid_porcelain', 'bid_rum', 'bid_foreign_luxuries',
+        'bid_fine_textiles', 'bid_porcelain', 'bid_rum', 'bid_foreign_luxuries', 'bid_tools',
         'ask_food', 'ask_wood', 'ask_furniture', 'ask_transport', 'ask_wool', 'ask_cloth', 'ask_nitrates',
         'ask_cotton', 'ask_iron_ore', 'ask_iron', 'ask_coal', 'ask_tobacco', 'ask_sugar', 'ask_tea',
-        'ask_fine_textiles', 'ask_porcelain', 'ask_rum', 'ask_foreign_luxuries',
+        'ask_fine_textiles', 'ask_porcelain', 'ask_rum', 'ask_foreign_luxuries', 'ask_tools',
         '_custom_bids',
         # ---- Inherited wealth protection (child of rich parent) ----
         '_birth_parent_wealth', '_birth_protection_until',

@@ -71,8 +71,13 @@ class Nation:
         # Data-driven names used when a frontier claim founds a province.
         # Keeping this on the nation makes the naming policy available to the
         # native runtime instead of leaving it as Python module-only state.
-        from world_names import GLOBAL_NATION_DATA
+        from world_names import GLOBAL_NATION_DATA, get_family_occupation_weight
         self.frontier_province_names = GLOBAL_NATION_DATA.get(name, {})
+        # Cultural/institutional parental occupation stickiness (default 0.50,
+        # country-calibrated, modifiable by government propaganda & transport tech).
+        self.family_occupation_weight: float = get_family_occupation_weight(name)
+        self.propaganda_occupation_mod: float = 0.0   # <0 modernizing/mobile, >0 traditionalist
+        self.transport_mobility_mod: float = 0.0      # <0 as roads/canals/railroads expand mobility
         self.claims: dict = {name: 1.0}
         # ---- M3 regime state (population-driven consent / ruling faction) ----
         # ruling_faction: name of the faction currently holding power (None =
@@ -105,6 +110,30 @@ class Nation:
 
         if register:
             econsim_states.governments.append(self.government)
+
+    def effective_family_occupation_weight(self, region=None) -> float:
+        """Compute effective parental occupation weight in [0.05, 0.90].
+
+        Combines country baseline family-centricity with government propaganda
+        modifiers, explicit transport mobility modifiers, and unlocked
+        transportation technologies.
+        """
+        w = float(getattr(self, 'family_occupation_weight', 0.50))
+        w += float(getattr(self, 'propaganda_occupation_mod', 0.0))
+        w += float(getattr(self, 'transport_mobility_mod', 0.0))
+        if region is not None:
+            w += float(getattr(region, 'propaganda_occupation_mod', 0.0))
+        techs = getattr(self, 'unlocked_techs', None)
+        if techs:
+            if 'paved_roads' in techs or 'turnpikes' in techs:
+                w -= 0.04
+            if 'canals' in techs:
+                w -= 0.05
+            if 'railroads' in techs:
+                w -= 0.08
+            if 'steam_transport' in techs or 'automobiles' in techs:
+                w -= 0.08
+        return max(0.05, min(0.90, w))
 
     # ------------------------------------------------------------------
     # Tile membership

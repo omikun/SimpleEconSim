@@ -22,6 +22,7 @@ class Goods(IntEnum):
     foreign_luxuries = auto()
     none = auto()
     prepared_food = auto()  # Appended: existing serialized commodity IDs stay stable.
+    tools = auto()  # Appended: iron-forged tools & implements; existing IDs stay stable.
 
 
 # Profession display characters (one per Goods value)
@@ -47,5 +48,6 @@ profession = {
     Goods.foreign_luxuries: 'L', # Luxury Merchant
     Goods.none: '-',
     Goods.prepared_food: 'M',
+    Goods.tools: 'H',            # Toolmaker / Smith (iron -> tools)
 }
 

@@ -92,6 +92,10 @@ _recipes_init = {
         'setup_good': Goods.furniture, 'setup_units': 1,
         'household_use': True,
     },
+    Goods.tools: {
+        'commodity': Goods.tools, 'production': 2, 'input': Goods.iron,
+        'numInput': 1, 'price': 14.0, 'maxtotalprod': 400, 'maxinv': 10,
+    },
 }
 
 for _g, _r in _recipes_init.items():

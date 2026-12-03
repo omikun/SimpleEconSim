@@ -296,7 +296,7 @@ def calculate_bid(region, agent, good, good_price, current_desired, agent_recipe
         if good in (Goods.wood, Goods.coal):
             max_inventory_limit = 2 if mult <= 1.5 else int(2 * min(mult, 2.0))
             eff_desired = 1 if mult <= 1.5 else min(current_desired, 2)
-        elif good in (Goods.furniture, Goods.cloth, Goods.iron):
+        elif good in (Goods.furniture, Goods.cloth, Goods.tools):
             max_inventory_limit = max(2, int(3 * min(mult, 3.0)))
             eff_desired = min(current_desired, 2)
         else:
