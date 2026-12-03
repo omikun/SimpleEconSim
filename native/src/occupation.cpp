@@ -355,21 +355,86 @@ void OccupationEntry::enter(World& world, Row actor, uint64_t turn, RecordWriter
                 }
             }
             if (!has_commons_or_vacant) {
-                // Collect Phase 1 non-food goods that are actually active on this tile
-                // (at least 1 living producer on the tile, so legacy 3-good worlds stay unchanged)
-                std::vector<std::string> tile_goods;
-                for (const char* gn : {"wood", "furniture", "wool", "cloth", "iron_ore", "iron", "coal", "porcelain"}) {
-                    Row cid = world.commodity_id(gn);
-                    if (cid == missing) continue;
-                    bool has_prod = false;
-                    for (Row pos = world.regions.actor_offsets[region]; pos < world.regions.actor_offsets[region + 1]; ++pos) {
-                        Row a = world.regions.actor_roster[pos];
-                        if (world.actors.alive[a] && world.actors.outputs[a] == cid) { has_prod = true; break; }
+                auto terrain_bonus_for = [&](Row tdict, std::string_view gn) -> double {
+                    if (tdict == missing) return 0.0;
+                    Row items = world.source.field(tdict, "items");
+                    for (uint32_t k = 0; k < world.source.nodes[items].count; ++k) {
+                        Row pair = world.source.child(items, k);
+                        Row kobj = world.resolve(world.source.child(pair, 0));
+                        std::string_view kname;
+                        if (world.source.nodes[kobj].tag == 's') kname = world.source.string(kobj);
+                        else if (world.source.nodes[kobj].tag == 'o') {
+                            Row kn = world.source.find(kobj, "name");
+                            if (kn != missing) kname = world.source.string(kn);
+                        }
+                        if (kname == gn) return world.source.numeric(world.source.child(pair, 1));
                     }
-                    if (has_prod) tile_goods.emplace_back(gn);
+                    return 0.0;
+                };
+                // Detect whether Phase 1 multi-goods are active in this world (preserves legacy 3-good parity)
+                bool phase1_world = false;
+                for (Row r = 0; !phase1_world && r < world.regions.objects.size(); ++r) {
+                    Row tr = world.attribute(world.regions.objects[r], "terrain");
+                    if (tr == missing || world.source.is_null(tr)) continue;
+                    Row td = world.resolve(tr);
+                    for (const char* p1g : {"wool", "cloth", "iron_ore", "iron", "coal", "porcelain"}) {
+                        if (terrain_bonus_for(td, p1g) > 0.0) { phase1_world = true; break; }
+                    }
+                }
+                Row terrain = world.attribute(tile, "terrain");
+                Row terrain_dict = (terrain != missing && !world.source.is_null(terrain)) ? world.resolve(terrain) : missing;
+                std::vector<std::string> tile_goods;
+                if (phase1_world) {
+                    auto has_local_producer = [&](Row cid) -> bool {
+                        for (Row pos = world.regions.actor_offsets[region]; pos < world.regions.actor_offsets[region + 1]; ++pos) {
+                            Row a = world.regions.actor_roster[pos];
+                            if (world.actors.alive[a] && world.actors.outputs[a] == cid) return true;
+                        }
+                        return false;
+                    };
+                    auto has_local_input_avail = [&](Row in_cid, double need) -> bool {
+                        if (in_cid == missing) return true;
+                        if (has_local_producer(in_cid)) return true;
+                        double stock = 0.0;
+                        for (Row pos = world.regions.actor_offsets[region]; pos < world.regions.actor_offsets[region + 1]; ++pos) {
+                            Row a = world.regions.actor_roster[pos];
+                            if (!world.actors.alive[a]) continue;
+                            auto cell = world.actors.inventory_offsets[a] + in_cid;
+                            stock += world.actors.inventory[cell] + world.actors.inventory_foreign[cell];
+                            if (stock >= need) return true;
+                        }
+                        return false;
+                    };
+                    // Raw extractive goods: eligible if tile has local terrain deposit or existing producer
+                    for (const char* gn : {"wood", "wool", "iron_ore", "coal"}) {
+                        Row cid = world.commodity_id(gn);
+                        if (cid == missing) continue;
+                        if (terrain_bonus_for(terrain_dict, gn) > 0.0 || has_local_producer(cid))
+                            tile_goods.emplace_back(gn);
+                    }
+                    // Manufactured craft goods: eligible on ANY tile where their input is locally produced or imported
+                    for (const char* gn : {"furniture", "cloth", "iron", "porcelain"}) {
+                        Row cid = world.commodity_id(gn);
+                        if (cid == missing) continue;
+                        Row rec = world.region_recipe(region, cid);
+                        if (rec == missing) continue;
+                        Row n_in_node = world.dictionary_find(rec, "numInput");
+                        double num_in = (n_in_node != missing && !world.source.is_null(n_in_node)) ? world.source.numeric(n_in_node) : 0.0;
+                        Row in_cid = missing;
+                        if (num_in > 0.0) {
+                            Row in_node = world.dictionary_find(rec, "input");
+                            if (in_node != missing && !world.source.is_null(in_node)) {
+                                Row in_obj = world.resolve(in_node);
+                                Row in_name = world.source.find(in_obj, "name");
+                                if (in_name != missing) in_cid = world.commodity_id(world.source.string(in_name));
+                            }
+                        }
+                        if (has_local_input_avail(in_cid, std::max(1.0, num_in)))
+                            tile_goods.emplace_back(gn);
+                    }
                 }
                 std::string target_name = "wood";
-                if (tile_goods.size() <= 2) {
+                if (!phase1_world || tile_goods.empty()) {
                     // Legacy 3-good world: preserve exact wood/furniture comparison
                     double wood_price = 1.0, furn_price = 3.0;
                     Row wrec = world.region_recipe(region, world.commodity_id("wood"));
@@ -387,9 +452,7 @@ void OccupationEntry::enter(World& world, Row actor, uint64_t turn, RecordWriter
                     const bool pick_furn = wood_price > 0.0 && (furn_price / 3.0) > wood_price * 1.15;
                     target_name = pick_furn ? "furniture" : "wood";
                 } else {
-                    // Multi-good Phase 1 world: pick highest net return per batch across tile's active goods
-                    Row terrain = world.attribute(tile, "terrain");
-                    Row terrain_dict = (terrain != missing && !world.source.is_null(terrain)) ? world.resolve(terrain) : missing;
+                    // Multi-good Phase 1 world: pick highest net return per batch across tile's eligible goods
                     double best_score = -1e9;
                     for (const std::string& gn : tile_goods) {
                         Row cid = world.commodity_id(gn);
