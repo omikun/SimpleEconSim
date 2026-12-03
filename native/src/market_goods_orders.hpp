@@ -1,7 +1,7 @@
 #pragma once
 
 namespace coc {
-enum class MarketGoodKind { Wood, Furniture, Other };
+enum class MarketGoodKind { Wood, Furniture, IndustrialInput, Other };
 struct GoodsOrderInputs {
     MarketGoodKind kind;
     double price, food_price, stock, remaining_cash, multiplier, desired;

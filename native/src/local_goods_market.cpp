@@ -342,32 +342,60 @@ void clear_local_goods(World& world, BankSettlement& banks, const ActorOrder& or
         WorldMarketPrice price(world, region, good);
         double ratio = total_asks > 0 ? double(total_bids) / total_asks : total_bids > 0 ? 5.0 : 1.0;
         auto compute_afford_cap = [&]() -> double {
-            if (ratio <= 1.0 || market.buyers.empty()) return 0.0;
+            if (ratio <= 1.0 || total_bids <= 0) return 0.0;
+            const bool is_consumer = (good == "wood" || good == "coal" || good == "furniture"
+                                      || good == "cloth" || good == "tools");
+            const bool is_industrial = (good == "wool" || good == "iron_ore" || good == "iron"
+                                        || good == "cotton" || good == "nitrates");
+            Row food_rec = recipe_for(world, region, "food");
+            const double food_p = food_rec != missing ? std::max(0.01, dict_number(world, food_rec, "price", 1.0)) : 1.0;
             std::vector<double> caps;
-            caps.reserve(market.buyers.size());
-            for (const auto& buyer : market.buyers) {
-                double cap = std::max(0.0, world.actors.cash[buyer.actor]);
-                auto output = world.actor_output_name(buyer.actor);
-                Row output_recipe = recipe_for(world, region, output);
-                Row input = output_recipe == missing ? missing : world.dictionary_find(output_recipe, "input");
-                if (name_of(world, input) == good && output_recipe != missing) {
-                    double units = dict_number(world, output_recipe, "numInput");
-                    double output_units = dict_number(world, output_recipe, "production");
-                    if (units > 0 && output_units > 0) {
-                        double payroll = std::max(0.0, world.actor_wage(buyer.actor) *
-                            world.employee_count(buyer.actor));
-                        double ceiling = std::max(0.0, (output_units * dict_number(world, output_recipe, "price") - payroll) / units);
+            const Row rbegin = world.regions.actor_offsets[region];
+            const Row rend = world.regions.actor_offsets[region + 1];
+            if (is_consumer) {
+                for (Row pos = rbegin; pos < rend; ++pos) {
+                    Row a = world.regions.actor_roster[pos];
+                    if (!world.actors.alive[a] || world.has_actor_role(a, GovernmentRole)
+                        || world.has_actor_role(a, CorporationRole) || world.has_actor_role(a, TraderRole)) continue;
+                    caps.push_back(std::max(0.0, world.actors.cash[a] - 2.0 * food_p));
+                }
+            } else if (is_industrial) {
+                for (Row pos = rbegin; pos < rend; ++pos) {
+                    Row a = world.regions.actor_roster[pos];
+                    if (!world.actors.alive[a] || world.has_actor_role(a, GovernmentRole)
+                        || world.has_actor_role(a, TraderRole)) continue;
+                    Row out_rec = recipe_for(world, region, world.actor_output_name(a));
+                    Row in_node = out_rec == missing ? missing : world.dictionary_find(out_rec, "input");
+                    if (name_of(world, in_node) != good) continue;
+                    double cap = std::max(0.0, world.actors.cash[a]);
+                    double units = dict_number(world, out_rec, "numInput");
+                    double out_u = dict_number(world, out_rec, "production");
+                    if (units > 0 && out_u > 0) {
+                        double payroll = std::max(0.0, world.actor_wage(a) * world.employee_count(a));
+                        double ceiling = std::max(0.0, (out_u * dict_number(world, out_rec, "price") - payroll) / units);
                         cap = std::min(cap, ceiling);
                     }
+                    caps.push_back(cap);
                 }
-                if (std::isfinite(buyer.limit) && buyer.limit > 0.0) cap = std::min(cap, buyer.limit);
-                if (cap > 0.0) caps.push_back(cap);
+                if (caps.empty()) {
+                    for (const auto& buyer : market.buyers)
+                        caps.push_back(std::max(0.0, world.actors.cash[buyer.actor]));
+                }
+            } else {
+                // Luxury consumer goods: affluent households & lords on the tile
+                for (Row pos = rbegin; pos < rend; ++pos) {
+                    Row a = world.regions.actor_roster[pos];
+                    if (!world.actors.alive[a] || world.has_actor_role(a, GovernmentRole)
+                        || world.has_actor_role(a, CorporationRole) || world.has_actor_role(a, TraderRole)) continue;
+                    if (world.actors.consumption_multiplier[a] <= 1.05 && !world.has_actor_role(a, LordRole)) continue;
+                    caps.push_back(std::max(0.0, world.actors.cash[a] - 2.0 * food_p));
+                }
             }
             if (caps.empty()) return 0.0;
             std::sort(caps.begin(), caps.end());
             size_t idx = caps.size() < 4 ? caps.size() - 1 : (caps.size() * 3) / 4;
             if (idx >= caps.size()) idx = caps.size() - 1;
-            return caps[idx];
+            return std::max(0.5, caps[idx]);
         };
         if (total_bids == 0 || total_asks == 0) {
             if (total_bids == 0 && total_asks == 0) {
@@ -381,7 +409,6 @@ void clear_local_goods(World& world, BankSettlement& banks, const ActorOrder& or
             price.save();
             continue;
         }
-        const double afford_cap = compute_afford_cap();
         for (auto& buyer : market.buyers) {
             auto output = world.actor_output_name(buyer.actor);
             Row output_recipe = recipe_for(world, region, output);
@@ -415,7 +442,7 @@ void clear_local_goods(World& world, BankSettlement& banks, const ActorOrder& or
         price.record(turn, cleared.units, cleared.paid);
         record_market_metrics(world, region, good, turn, total_bids, total_asks,
                               cleared.units, cleared.units ? cleared.paid : reference);
-        price.update(turn, ratio, afford_cap);
+        price.update(turn, ratio, compute_afford_cap());
         price.save();
     }
     clear_transport(world, results, order, region, turn, evidence);

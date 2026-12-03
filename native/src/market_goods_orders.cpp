@@ -23,6 +23,7 @@ double goods_bid(const GoodsOrderInputs& v) {
         double spendable = std::max(0.0, v.remaining_cash - 2 * v.food_price);
         if (spendable < v.price) return 0;
         double maximum;
+        if (v.kind == MarketGoodKind::IndustrialInput) return 0;
         if (v.kind == MarketGoodKind::Wood) maximum = v.multiplier <= 1.5 ? 2 : std::trunc(2 * std::min(v.multiplier, 2.0));
         else if (v.kind == MarketGoodKind::Furniture) maximum = std::max(2.0, std::trunc(3 * std::min(v.multiplier, 3.0)));
         else {

@@ -568,17 +568,19 @@ void CoreLoop::step_settled_region(Row region, bool provincial, uint64_t turn, b
         double food_afford_cap = 0.0;
         if (ratio > 1.0 && food_market_bids > 0) {
             std::vector<double> caps;
-            for (Row i = 0; i < food_bids.size(); ++i) {
-                if (food_bids[i] <= 0) continue;
-                Row actor = order.rows[first_actor + i];
-                double c = std::max(0.0, world.actors.cash[actor]);
-                if (c > 0.0) caps.push_back(c);
+            const Row rbegin = world.regions.actor_offsets[region];
+            const Row rend = world.regions.actor_offsets[region + 1];
+            for (Row pos = rbegin; pos < rend; ++pos) {
+                Row actor = world.regions.actor_roster[pos];
+                if (!world.actors.alive[actor] || world.has_actor_role(actor, GovernmentRole)
+                    || world.has_actor_role(actor, CorporationRole) || world.has_actor_role(actor, TraderRole)) continue;
+                caps.push_back(std::max(0.0, world.actors.cash[actor]));
             }
             if (!caps.empty()) {
                 std::sort(caps.begin(), caps.end());
                 size_t idx = caps.size() < 4 ? caps.size() - 1 : (caps.size() * 3) / 4;
                 if (idx >= caps.size()) idx = caps.size() - 1;
-                food_afford_cap = caps[idx];
+                food_afford_cap = std::max(0.5, caps[idx]);
             }
         }
         if (food_market_asks == 0 && food_market_bids == 0) market_price->decay();

@@ -293,6 +293,8 @@ def calculate_bid(region, agent, good, good_price, current_desired, agent_recipe
         spendable = max(0.0, agent.remainingCash - 2.0 * getattr(region, 'food_price', 1.0))
         if spendable < good_price:
             return _order_quantity(return_reason, 0, 'cash_reserved_for_food')
+        if good in (Goods.wool, Goods.iron_ore, Goods.iron, Goods.cotton, Goods.nitrates):
+            return _order_quantity(return_reason, 0, 'industrial_input_not_household_good')
         if good in (Goods.wood, Goods.coal):
             max_inventory_limit = 2 if mult <= 1.5 else int(2 * min(mult, 2.0))
             eff_desired = 1 if mult <= 1.5 else min(current_desired, 2)
@@ -626,31 +628,51 @@ def record_paid_price(region, good, turn, quantity, paid, event_id=None):
 
 
 def _buyer_afford_cap(region, good, buyers, demand_ratio):
-    """75th-percentile affordable unit price among active bidders when demand > supply."""
+    """75th-percentile affordable unit price over the tile's full target population
+    when demand > supply (avoids selection bias from pre-filtered high-cash bidders)."""
     if demand_ratio <= 1.0 or not buyers:
         return None
+    food_p = max(0.01, float(region.recipes.get(Goods.food, {}).get('price', getattr(region, 'food_price', 1.0) or 1.0)))
+    agents = getattr(region, 'agents', ()) or ()
     caps = []
-    for row in buyers:
-        agent = row['agent']
-        cap = max(0.0, float(getattr(agent, 'cash', 0.0)))
-        out_rec = region.recipes.get(getattr(agent, 'output', None), {})
-        if out_rec.get('input') == good:
+    if good in (Goods.wood, Goods.coal, Goods.furniture, Goods.cloth, Goods.tools):
+        for a in agents:
+            if (not getattr(a, 'alive', True) or getattr(a, 'is_government', False)
+                    or getattr(a, 'is_corporation', False) or getattr(a, 'is_trader', False)):
+                continue
+            caps.append(max(0.0, float(getattr(a, 'cash', 0.0)) - 2.0 * food_p))
+    elif good in (Goods.wool, Goods.iron_ore, Goods.iron, Goods.cotton, Goods.nitrates):
+        for a in agents:
+            if (not getattr(a, 'alive', True) or getattr(a, 'is_government', False)
+                    or getattr(a, 'is_trader', False)):
+                continue
+            out_rec = region.recipes.get(getattr(a, 'output', None), {})
+            if out_rec.get('input') != good:
+                continue
+            cap = max(0.0, float(getattr(a, 'cash', 0.0)))
             units = float(out_rec.get('numInput', 0) or 0)
             out_u = float(out_rec.get('production', 0) or 0)
             if units > 0 and out_u > 0:
-                payroll = max(0.0, float(getattr(agent, 'wage', 0.0) or 0.0) * len(getattr(agent, 'employees', ()) or ()))
+                payroll = max(0.0, float(getattr(a, 'wage', 0.0) or 0.0) * len(getattr(a, 'employees', ()) or ()))
                 ceiling = max(0.0, (out_u * float(out_rec.get('price', 0.0) or 0.0) - payroll) / units)
                 cap = min(cap, ceiling)
-        lim = row.get('limit')
-        if lim is not None and math.isfinite(lim) and lim > 0.0:
-            cap = min(cap, float(lim))
-        if cap > 0.0:
             caps.append(cap)
+        if not caps:
+            for row in buyers:
+                caps.append(max(0.0, float(getattr(row['agent'], 'cash', 0.0))))
+    else:
+        for a in agents:
+            if (not getattr(a, 'alive', True) or getattr(a, 'is_government', False)
+                    or getattr(a, 'is_corporation', False) or getattr(a, 'is_trader', False)):
+                continue
+            if float(getattr(a, 'consumption_multiplier', 1.0) or 1.0) <= 1.05 and not getattr(a, 'is_lord', False):
+                continue
+            caps.append(max(0.0, float(getattr(a, 'cash', 0.0)) - 2.0 * food_p))
     if not caps:
         return None
     caps.sort()
     idx = len(caps) - 1 if len(caps) < 4 else min(len(caps) - 1, (len(caps) * 3) // 4)
-    return caps[idx]
+    return max(0.5, caps[idx])
 
 
 def update_price_ref(region, good, demand_ratio, *, local_asks=None,
@@ -2609,17 +2631,16 @@ def food_after_payroll(region, t):
         else:
             _food_aff = None
             if ratio > 1.0 and combined_bids > 0:
-                _fcaps = []
-                _by_id = {a.id: a for a in region.agents}
-                for _aid, _q in (merged_bids.items() if 'main_bids' in pending else ()):
-                    if _q > 0 and _aid in _by_id:
-                        _c = max(0.0, float(_by_id[_aid].cash))
-                        if _c > 0.0:
-                            _fcaps.append(_c)
+                _fcaps = [
+                    max(0.0, float(getattr(a, 'cash', 0.0)))
+                    for a in region.agents
+                    if getattr(a, 'alive', True) and not getattr(a, 'is_government', False)
+                    and not getattr(a, 'is_corporation', False) and not getattr(a, 'is_trader', False)
+                ]
                 if _fcaps:
                     _fcaps.sort()
                     _idx = len(_fcaps) - 1 if len(_fcaps) < 4 else min(len(_fcaps) - 1, (len(_fcaps) * 3) // 4)
-                    _food_aff = _fcaps[_idx]
+                    _food_aff = max(0.5, _fcaps[_idx])
             update_price_ref(region, Goods.food, ratio, local_asks=combined_asks,
                              imported_asks=0, bids=combined_bids,
                              cause_event_ids=[*pending['cause_ids'], *([late_id] if late_id else [])],
