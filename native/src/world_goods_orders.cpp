@@ -49,6 +49,18 @@ GoodsOrderInputs WorldGoodsOrders::inputs(const World& world, const Consumption&
               : (good == "wool" || good == "iron_ore" || good == "iron" || good == "cotton" || good == "nitrates")
                   ? MarketGoodKind::IndustrialInput
               : MarketGoodKind::Other;
+    // Household fuel substitution: skip household coal demand when wood is already
+    // stocked or locally cheaper than coal (wood is an abundant substitute for heating).
+    if (good == "coal") {
+        Row wood_id = world.commodity_id("wood");
+        if (wood_id != missing) {
+            double wood_stock = world.actors.inventory[world.actors.inventory_offsets[actor] + wood_id];
+            Row wood_rec = world.region_recipe(region, wood_id);
+            double wood_price = recipe_number(world, wood_rec, "price", 1.0);
+            if (wood_stock >= 1.0 || wood_price <= price * 1.25)
+                kind = MarketGoodKind::IndustrialInput;
+        }
+    }
     return {kind, price, food_price, world.actors.inventory[world.actors.inventory_offsets[actor] + id],
             remaining_cash, consumption.multiplier(actor), desired,
             recipe_number(world, recipe, "numInput"), recipe_number(world, recipe, "production"), cost,

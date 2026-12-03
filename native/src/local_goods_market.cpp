@@ -160,6 +160,8 @@ void clear_transport(World& world, MarketResults& results, const ActorOrder& ord
     else if (ratio < .2) price *= .90 + .05 * ratio / .2;
     else if (ratio < .5) price *= .95 + .05 * (ratio - .2) / .3;
     price = std::max({floor, price, .1});
+    const double transport_cap = std::max(floor, 25.0 * std::max(1.0, food_price));
+    price = std::min(price, transport_cap);
     world.source.set_number(world.dictionary(recipe, "price"), price);
     for (auto& order : buyers) order.limit = price;
     for (auto& order : sellers) order.limit = price;

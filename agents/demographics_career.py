@@ -81,17 +81,26 @@ def _landless_craft_target(region, agent, t):
         return Goods.wood
     recipes = getattr(region, 'recipes', {}) or {}
     agents = getattr(region, 'agents', ()) or ()
+    def _has_prod_in(reg, g):
+        return any(getattr(a, 'alive', True) and getattr(a, 'output', None) == g for a in (getattr(reg, 'agents', ()) or ()))
     def _has_prod(g):
-        return any(getattr(a, 'alive', True) and getattr(a, 'output', None) == g for a in agents)
+        return _has_prod_in(region, g)
     def _has_input(in_g, need):
         if in_g is None or _has_prod(in_g):
             return True
         stock = sum(a.inv_get(in_g, 0) for a in agents if getattr(a, 'alive', True))
-        return stock >= need
+        if stock >= need:
+            return True
+        for nbr in (getattr(region, 'neighbors', None) or {}).values():
+            if not getattr(nbr, 'wilderness', False) and _has_prod_in(nbr, in_g):
+                return True
+        return False
     tile_goods = []
     for g in (Goods.wood, Goods.wool, Goods.iron_ore, Goods.coal):
         if float(terrain.get(g, 0.0)) > 0.0 or _has_prod(g):
             tile_goods.append(g)
+    if getattr(region, 'neighbors', None):
+        tile_goods.append(Goods.transport)
     for g in (Goods.furniture, Goods.cloth, Goods.iron, Goods.tools):
         rec = recipes.get(g)
         if not rec:

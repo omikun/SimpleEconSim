@@ -385,13 +385,14 @@ void OccupationEntry::enter(World& world, Row actor, uint64_t turn, RecordWriter
                 Row terrain_dict = (terrain != missing && !world.source.is_null(terrain)) ? world.resolve(terrain) : missing;
                 std::vector<std::string> tile_goods;
                 if (phase1_world) {
-                    auto has_local_producer = [&](Row cid) -> bool {
-                        for (Row pos = world.regions.actor_offsets[region]; pos < world.regions.actor_offsets[region + 1]; ++pos) {
+                    auto has_producer_in = [&](Row reg, Row cid) -> bool {
+                        for (Row pos = world.regions.actor_offsets[reg]; pos < world.regions.actor_offsets[reg + 1]; ++pos) {
                             Row a = world.regions.actor_roster[pos];
                             if (world.actors.alive[a] && world.actors.outputs[a] == cid) return true;
                         }
                         return false;
                     };
+                    auto has_local_producer = [&](Row cid) -> bool { return has_producer_in(region, cid); };
                     auto has_local_input_avail = [&](Row in_cid, double need) -> bool {
                         if (in_cid == missing) return true;
                         if (has_local_producer(in_cid)) return true;
@@ -403,6 +404,13 @@ void OccupationEntry::enter(World& world, Row actor, uint64_t turn, RecordWriter
                             stock += world.actors.inventory[cell] + world.actors.inventory_foreign[cell];
                             if (stock >= need) return true;
                         }
+                        // Also allow craft entry if any connected trade neighbor produces the input
+                        const uint32_t nb0 = world.regions.neighbor_offsets[region];
+                        const uint32_t nb1 = world.regions.neighbor_offsets[region + 1];
+                        for (uint32_t ni = nb0; ni < nb1; ++ni) {
+                            Row nbr = world.regions.neighbor_regions[ni];
+                            if (!world.regions.wilderness[nbr] && has_producer_in(nbr, in_cid)) return true;
+                        }
                         return false;
                     };
                     // Raw extractive goods: eligible if tile has local terrain deposit or existing producer
@@ -411,6 +419,11 @@ void OccupationEntry::enter(World& world, Row actor, uint64_t turn, RecordWriter
                         if (cid == missing) continue;
                         if (terrain_bonus_for(terrain_dict, gn) > 0.0 || has_local_producer(cid))
                             tile_goods.emplace_back(gn);
+                    }
+                    // Transport service: eligible on any settled tile with connected trade neighbors
+                    if (world.regions.neighbor_offsets[region + 1] > world.regions.neighbor_offsets[region]
+                            && world.commodity_id("transport") != missing) {
+                        tile_goods.emplace_back("transport");
                     }
                     // Manufactured craft goods: eligible on ANY tile where their input is locally produced or imported
                     for (const char* gn : {"furniture", "cloth", "iron", "tools"}) {

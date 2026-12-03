@@ -300,7 +300,15 @@ void FarmOpening::settle_succession(World& world, const ActorOrder& order,
                 }
                 break;
             }
-            if (successor == missing) continue;
+            if (successor == missing) {
+                // Reversion to commons: heirless, lordless dead farm frees its arable area
+                // back to the plot so living homesteaders or neighboring farmers can cultivate it.
+                if (world.farms.area[farm_row] > 0.0) {
+                    world.set_farm_number(farm_row, "area", 0.0);
+                    world.set_farm_number(farm_row, "storage_capacity", 0.0);
+                }
+                continue;
+            }
             world.set_farm_operator(farm_row, successor_id);
             world.set_farm_employer(farm_row, true);
             Row assigned_plot = world.attribute(successor, "assigned_plot_id");

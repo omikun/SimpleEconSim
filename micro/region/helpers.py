@@ -39,7 +39,7 @@ _recipes_init = {
         'maxtotalprod': 1200, 'maxinv': 15,
     },
     Goods.iron_ore: {
-        'commodity': Goods.iron_ore, 'production': 2, 'price': 4.0, 'numInput': 0,
+        'commodity': Goods.iron_ore, 'production': 3, 'price': 4.0, 'numInput': 0,
         'maxtotalprod': 800, 'maxinv': 20,
     },
     Goods.iron: {

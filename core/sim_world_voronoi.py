@@ -76,7 +76,7 @@ def _terrain_for_voronoi_center(center) -> dict:
     is_coast = bool(getattr(center, 'coast', False)) or biome == 'BEACH'
     out = {}
     if elev >= 0.55 or biome in ('SNOW', 'TUNDRA', 'BARE', 'SCORCHED'):
-        out[Goods.iron_ore] = 2.5
+        out[Goods.iron_ore] = 3.0
         out[Goods.coal] = 2.0
         out[Goods.wool] = 1.5
     if biome in ('TROPICAL_RAIN_FOREST', 'TEMPERATE_RAIN_FOREST'):
@@ -91,16 +91,17 @@ def _terrain_for_voronoi_center(center) -> dict:
         out[Goods.wood] = 1.5
     if is_coast:
         out.setdefault(Goods.wool, 1.5)
-    # Baseline mineral/fuel presence on hills so every nation has iron/coal access
+    # Iron ore is widespread across hills/uplands so smelters & toolmakers stay supplied
+    if elev >= 0.20:
+        out.setdefault(Goods.iron_ore, 2.0)
     if elev >= 0.35:
-        out.setdefault(Goods.iron_ore, 1.8)
         out.setdefault(Goods.coal, 1.8)
     return out
 
 
 def _professions_for_voronoi_center(center, has_kaolin: bool = False) -> dict:
-    """Terrain-aware profession distribution across Phase 1 goods (including iron -> tools).
-    Initial potters are only seeded on rare kaolin/porcelain deposit tiles.
+    """Terrain-aware profession distribution across Phase 1 goods (including iron -> tools
+    and transport teamsters). Initial potters are only seeded on rare kaolin/porcelain tiles.
     """
     elev = float(getattr(center, 'elevation', 0.20))
     biome = str(getattr(center, 'biome', 'PLAINS')).upper()
@@ -111,24 +112,24 @@ def _professions_for_voronoi_center(center, has_kaolin: bool = False) -> dict:
 
     if is_mountain:
         profs = {
-            Goods.food: 0.44, Goods.iron_ore: 0.18, Goods.coal: 0.14,
-            Goods.iron: 0.10, Goods.tools: 0.06, Goods.wool: 0.08,
+            Goods.food: 0.40, Goods.iron_ore: 0.20, Goods.coal: 0.12,
+            Goods.iron: 0.10, Goods.tools: 0.06, Goods.wool: 0.08, Goods.transport: 0.04,
         }
     elif is_forest:
         profs = {
-            Goods.food: 0.52, Goods.wood: 0.20, Goods.furniture: 0.12,
-            Goods.coal: 0.05, Goods.cloth: 0.06, Goods.tools: 0.05,
+            Goods.food: 0.48, Goods.wood: 0.19, Goods.furniture: 0.11,
+            Goods.iron_ore: 0.05, Goods.coal: 0.03, Goods.cloth: 0.05, Goods.tools: 0.05, Goods.transport: 0.04,
         }
     elif is_coast:
         profs = {
-            Goods.food: 0.58, Goods.wood: 0.10, Goods.cloth: 0.10,
-            Goods.iron: 0.06, Goods.tools: 0.07, Goods.furniture: 0.05, Goods.wool: 0.04,
+            Goods.food: 0.52, Goods.wood: 0.09, Goods.cloth: 0.09,
+            Goods.iron_ore: 0.05, Goods.iron: 0.06, Goods.tools: 0.06, Goods.furniture: 0.05, Goods.wool: 0.04, Goods.transport: 0.04,
         }
     else:
         profs = {
-            Goods.food: 0.52, Goods.wool: 0.13, Goods.cloth: 0.09,
-            Goods.wood: 0.09, Goods.furniture: 0.05, Goods.iron_ore: 0.04,
-            Goods.iron: 0.04, Goods.tools: 0.04,
+            Goods.food: 0.48, Goods.wool: 0.12, Goods.cloth: 0.08,
+            Goods.wood: 0.08, Goods.furniture: 0.05, Goods.iron_ore: 0.07,
+            Goods.iron: 0.04, Goods.tools: 0.04, Goods.transport: 0.04,
         }
     if has_kaolin:
         # Carve out 7% initial potters on rare kaolin deposit tiles

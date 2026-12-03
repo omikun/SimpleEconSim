@@ -295,6 +295,10 @@ def calculate_bid(region, agent, good, good_price, current_desired, agent_recipe
             return _order_quantity(return_reason, 0, 'cash_reserved_for_food')
         if good in (Goods.wool, Goods.iron_ore, Goods.iron, Goods.cotton, Goods.nitrates):
             return _order_quantity(return_reason, 0, 'industrial_input_not_household_good')
+        if good == Goods.coal:
+            wood_p = float(region.recipes.get(Goods.wood, {}).get('price', 1.0))
+            if agent.inv_get(Goods.wood, 0) >= 1 or wood_p <= good_price * 1.25:
+                return _order_quantity(return_reason, 0, 'wood_fuel_substitute')
         if good in (Goods.wood, Goods.coal):
             max_inventory_limit = 2 if mult <= 1.5 else int(2 * min(mult, 2.0))
             eff_desired = 1 if mult <= 1.5 else min(current_desired, 2)
@@ -1459,6 +1463,8 @@ def set_price(region, demand_ratio, good):
         price *= lerp(0.95, 1.0, (demand_ratio - 0.2) / 0.3)
     min_price_floor = fundamental_cost * 1.10 if r.get('numInput', 0) > 0 else max(living_cost_floor, 0.10)
     price = max(min_price_floor, price, 0.1)
+    if good == Goods.transport:
+        price = min(price, max(min_price_floor, 25.0 * max(1.0, float(food_price))))
     r['price'] = price
     emit(region, kind='transport_price_update', record_class='calculation',
          subject={'type': 'tile', 'id': region.name, 'good': good.name},
