@@ -466,7 +466,9 @@ void CoreLoop::step_settled_region(Row region, bool provincial, uint64_t turn, b
             };
             static constexpr const char* p1_goods[] = {
                 "food", "wood", "furniture", "wool", "cloth",
-                "iron_ore", "iron", "tools", "coal", "porcelain"
+                "iron_ore", "iron", "tools", "coal", "porcelain",
+                "nitrates", "cotton", "fine_textiles", "sugar", "rum",
+                "tea", "tobacco"
             };
             double trade_delta = 0.0;
             for (const char* gn : p1_goods) {
@@ -525,20 +527,33 @@ void CoreLoop::step_settled_region(Row region, bool provincial, uint64_t turn, b
                 const char* prereq;
                 const char* xp1;
                 const char* xp2;
+                const char* xp3;
                 double threshold;
                 bool geo_ok;
             };
+            const bool cotton_ok = has_terrain("cotton") || has_prod("cotton");
+            const bool plant_ok = has_terrain("sugar") || has_terrain("tea") || has_terrain("tobacco")
+                || has_prod("sugar") || has_prod("tea") || has_prod("tobacco");
             const TechSpec specs[] = {
-                {"crop_rotation", 1, nullptr, "food", nullptr, 3500.0, true},
-                {"bloomery_iron", 1, nullptr, "iron_ore", "iron", 250.0, has_terrain("iron_ore") || has_prod("iron_ore") || has_prod("iron")},
-                {"fluvial_watermills", 1, nullptr, "food", "wood", 4000.0, is_river},
-                {"selective_livestock_breeding", 1, nullptr, "wool", nullptr, 300.0, has_terrain("wool") || has_prod("wool")},
-                {"pottery_wheels_kilns", 1, nullptr, "porcelain", nullptr, 120.0, has_terrain("porcelain")},
-                {"legume_nitrogen_fixation", 2, "crop_rotation", "food", nullptr, 12000.0, true},
-                {"seed_drills", 2, "bloomery_iron", "food", "tools", 14000.0, true},
-                {"mechanized_textiles", 2, "fluvial_watermills", "cloth", nullptr, 400.0, true},
-                {"turnpikes", 2, nullptr, "trade", nullptr, 8000.0, has_nbrs},
-                {"canals", 2, "fluvial_watermills", "trade", nullptr, 15000.0, is_river},
+                {"crop_rotation", 1, nullptr, "food", nullptr, nullptr, 3500.0, true},
+                {"bloomery_iron", 1, nullptr, "iron_ore", "iron", nullptr, 250.0, has_terrain("iron_ore") || has_prod("iron_ore") || has_prod("iron")},
+                {"fluvial_watermills", 1, nullptr, "food", "wood", nullptr, 4000.0, is_river},
+                {"selective_livestock_breeding", 1, nullptr, "wool", nullptr, nullptr, 300.0, has_terrain("wool") || has_prod("wool")},
+                {"pottery_wheels_kilns", 1, nullptr, "porcelain", nullptr, nullptr, 120.0, has_terrain("porcelain")},
+                {"legume_nitrogen_fixation", 2, "crop_rotation", "food", nullptr, nullptr, 12000.0, true},
+                {"seed_drills", 2, "bloomery_iron", "food", "tools", nullptr, 14000.0, true},
+                {"mechanized_textiles", 2, "fluvial_watermills", "cloth", nullptr, nullptr, 400.0, true},
+                {"turnpikes", 2, nullptr, "trade", nullptr, nullptr, 8000.0, has_nbrs},
+                {"canals", 2, "fluvial_watermills", "trade", nullptr, nullptr, 15000.0, is_river},
+                // Phase 4: Era 3 Industrial Revolution technologies
+                {"coal_coking", 3, "bloomery_iron", "iron", "coal", nullptr, 500.0, true},
+                {"steam_engines", 3, "coal_coking", "iron", "tools", nullptr, 900.0, true},
+                {"bessemer_steel", 3, "coal_coking", "iron", nullptr, nullptr, 1200.0, true},
+                {"gunpowder_blasting", 3, "bloomery_iron", "iron_ore", "coal", "nitrates", 1000.0, true},
+                {"cotton_ginning", 3, nullptr, "cotton", nullptr, nullptr, 350.0, cotton_ok},
+                {"guano_nitrate_fertilizer", 3, "legume_nitrogen_fixation", "food", "nitrates", nullptr, 24000.0, true},
+                {"plantation_processing", 3, nullptr, "sugar", "tea", "tobacco", 500.0, plant_ok},
+                {"railroads", 3, "steam_engines", "trade", nullptr, nullptr, 28000.0, has_nbrs},
             };
             std::vector<std::pair<const char*, int>> newly;
             // Phase 3: Trade-route tech diffusion (+2.5% threshold XP per turn per
@@ -568,7 +583,7 @@ void CoreLoop::step_settled_region(Row region, bool provincial, uint64_t turn, b
                         ++diff_cnt;
                 }
                 if (diff_cnt > 0) add_xp(sp.xp1, 0.025 * sp.threshold * double(diff_cnt));
-                double tot = get_xp(sp.xp1) + (sp.xp2 ? get_xp(sp.xp2) : 0.0);
+                double tot = get_xp(sp.xp1) + (sp.xp2 ? get_xp(sp.xp2) : 0.0) + (sp.xp3 ? get_xp(sp.xp3) : 0.0);
                 if (tot >= sp.threshold) {
                     unlocked_set.insert(sp.id);
                     unlocked_rows.push_back(world.source.add_text(sp.id));
@@ -619,6 +634,13 @@ void CoreLoop::step_settled_region(Row region, bool provincial, uint64_t turn, b
                 if (unlocked_set.count("legume_nitrogen_fixation")) mults["food"] *= 1.15;
                 if (unlocked_set.count("seed_drills")) mults["food"] *= 1.25;
                 if (unlocked_set.count("mechanized_textiles")) mults["cloth"] *= 1.40;
+                if (unlocked_set.count("coal_coking")) mults["iron"] *= 1.45;
+                if (unlocked_set.count("steam_engines")) { mults["furniture"] *= 1.45; mults["tools"] *= 1.35; mults["cloth"] *= 1.30; }
+                if (unlocked_set.count("bessemer_steel")) { mults["iron"] *= 1.50; mults["tools"] *= 1.35; }
+                if (unlocked_set.count("gunpowder_blasting")) { mults["iron_ore"] *= 1.40; mults["coal"] *= 1.40; mults["nitrates"] *= 1.40; }
+                if (unlocked_set.count("cotton_ginning")) { mults["cotton"] *= 1.40; mults["fine_textiles"] *= 1.35; }
+                if (unlocked_set.count("guano_nitrate_fertilizer")) mults["food"] *= 1.35;
+                if (unlocked_set.count("plantation_processing")) { mults["sugar"] *= 1.35; mults["rum"] *= 1.35; mults["tea"] *= 1.35; mults["tobacco"] *= 1.35; }
                 for (const auto& [gn, mv] : mults)
                     world.dictionary_put(dict, gn, world.source.add_number(std::round(mv * 10000.0) / 10000.0));
                 // Upgrade transport capacity & max_trade_hops
@@ -626,6 +648,7 @@ void CoreLoop::step_settled_region(Row region, bool provincial, uint64_t turn, b
                 int64_t best_hops = 0;
                 if (unlocked_set.count("turnpikes")) { best_cap = std::max(best_cap, 18.0); best_hops = std::max<int64_t>(best_hops, 3); }
                 if (unlocked_set.count("canals")) { best_cap = std::max(best_cap, 30.0); best_hops = std::max<int64_t>(best_hops, 4); }
+                if (unlocked_set.count("railroads")) { best_cap = std::max(best_cap, 80.0); best_hops = std::max<int64_t>(best_hops, 5); }
                 if (best_cap > 0.0) {
                     Row trec = world.region_recipe(region, world.commodity_id("transport"));
                     if (trec != missing) {
@@ -646,7 +669,8 @@ void CoreLoop::step_settled_region(Row region, bool provincial, uint64_t turn, b
             }
             // Soil fertility replenishment from unlocked agronomy techs
             double regen_rate = 0.0, regen_cap = 0.0;
-            if (unlocked_set.count("legume_nitrogen_fixation")) { regen_rate = 0.030; regen_cap = 1.20; }
+            if (unlocked_set.count("guano_nitrate_fertilizer")) { regen_rate = 0.040; regen_cap = 1.35; }
+            else if (unlocked_set.count("legume_nitrogen_fixation")) { regen_rate = 0.030; regen_cap = 1.20; }
             else if (unlocked_set.count("crop_rotation")) { regen_rate = 0.015; regen_cap = 1.05; }
             if (regen_rate > 0.0 && world.regions.soil_fertility[region] < regen_cap) {
                 double next_soil = std::round(std::min(regen_cap, world.regions.soil_fertility[region] + regen_rate) * 10000.0) / 10000.0;

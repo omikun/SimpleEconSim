@@ -106,11 +106,89 @@ ERA1_2_TECHS = (
         'transport_capacity': 30.0,
         'max_trade_hops': 4,
     },
+    # ---- Phase 4: Era 3 Industrial Revolution Technologies ----
+    {
+        'id': 'coal_coking',
+        'era': 3,
+        'prereq': 'bloomery_iron',
+        'xp_keys': ('iron', 'coal'),
+        'xp_threshold': 500.0,
+        'geo_req': None,
+        'multipliers': {'iron': 1.45},
+    },
+    {
+        'id': 'steam_engines',
+        'era': 3,
+        'prereq': 'coal_coking',
+        'xp_keys': ('iron', 'tools'),
+        'xp_threshold': 900.0,
+        'geo_req': None,
+        'multipliers': {'furniture': 1.45, 'tools': 1.35, 'cloth': 1.30},
+    },
+    {
+        'id': 'bessemer_steel',
+        'era': 3,
+        'prereq': 'coal_coking',
+        'xp_keys': ('iron',),
+        'xp_threshold': 1200.0,
+        'geo_req': None,
+        'multipliers': {'iron': 1.50, 'tools': 1.35},
+    },
+    {
+        'id': 'gunpowder_blasting',
+        'era': 3,
+        'prereq': 'bloomery_iron',
+        'xp_keys': ('iron_ore', 'coal', 'nitrates'),
+        'xp_threshold': 1000.0,
+        'geo_req': None,
+        'multipliers': {'iron_ore': 1.40, 'coal': 1.40, 'nitrates': 1.40},
+    },
+    {
+        'id': 'cotton_ginning',
+        'era': 3,
+        'prereq': None,
+        'xp_keys': ('cotton',),
+        'xp_threshold': 350.0,
+        'geo_req': 'cotton_access',
+        'multipliers': {'cotton': 1.40, 'fine_textiles': 1.35},
+    },
+    {
+        'id': 'guano_nitrate_fertilizer',
+        'era': 3,
+        'prereq': 'legume_nitrogen_fixation',
+        'xp_keys': ('food', 'nitrates'),
+        'xp_threshold': 24000.0,
+        'geo_req': None,
+        'multipliers': {'food': 1.35},
+        'soil_regen': (0.040, 1.35),
+    },
+    {
+        'id': 'plantation_processing',
+        'era': 3,
+        'prereq': None,
+        'xp_keys': ('sugar', 'tea', 'tobacco'),
+        'xp_threshold': 500.0,
+        'geo_req': 'plantation_access',
+        'multipliers': {'sugar': 1.35, 'rum': 1.35, 'tea': 1.35, 'tobacco': 1.35},
+    },
+    {
+        'id': 'railroads',
+        'era': 3,
+        'prereq': 'steam_engines',
+        'xp_keys': ('trade',),
+        'xp_threshold': 28000.0,
+        'geo_req': 'has_neighbors',
+        'multipliers': {},
+        'transport_capacity': 80.0,
+        'max_trade_hops': 5,
+    },
 )
 
 _PHASE1_GOOD_ENUMS = (
     Goods.food, Goods.wood, Goods.furniture, Goods.wool, Goods.cloth,
     Goods.iron_ore, Goods.iron, Goods.tools, Goods.coal, Goods.porcelain,
+    Goods.nitrates, Goods.cotton, Goods.fine_textiles, Goods.sugar, Goods.rum,
+    Goods.tea, Goods.tobacco,
 )
 
 
@@ -132,6 +210,14 @@ def _geo_satisfied(region, geo_req: str | None) -> bool:
                        for a in (getattr(region, 'agents', ()) or ())))
     if geo_req == 'porcelain_access':
         return float(terrain.get(Goods.porcelain, 0.0)) > 0.0
+    if geo_req == 'cotton_access':
+        return (float(terrain.get(Goods.cotton, 0.0)) > 0.0
+                or any(getattr(a, 'alive', True) and getattr(a, 'output', None) == Goods.cotton
+                       for a in (getattr(region, 'agents', ()) or ())))
+    if geo_req == 'plantation_access':
+        return (any(float(terrain.get(g, 0.0)) > 0.0 for g in (Goods.sugar, Goods.tea, Goods.tobacco))
+                or any(getattr(a, 'alive', True) and getattr(a, 'output', None) in (Goods.sugar, Goods.tea, Goods.tobacco)
+                       for a in (getattr(region, 'agents', ()) or ())))
     return True
 
 
@@ -245,7 +331,9 @@ def step_region_era1_2_tech(region, t: int) -> list[str]:
 
     # Soil fertility replenishment from unlocked agronomy techs
     regen_rate, regen_cap = 0.0, 0.0
-    if 'legume_nitrogen_fixation' in unlocked_set:
+    if 'guano_nitrate_fertilizer' in unlocked_set:
+        regen_rate, regen_cap = 0.040, 1.35
+    elif 'legume_nitrogen_fixation' in unlocked_set:
         regen_rate, regen_cap = 0.030, 1.20
     elif 'crop_rotation' in unlocked_set:
         regen_rate, regen_cap = 0.015, 1.05

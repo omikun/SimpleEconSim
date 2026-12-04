@@ -79,18 +79,31 @@ def _terrain_for_voronoi_center(center) -> dict:
         out[Goods.iron_ore] = 3.0
         out[Goods.coal] = 2.0
         out[Goods.wool] = 1.5
+        out[Goods.nitrates] = 2.0
     if biome in ('TROPICAL_RAIN_FOREST', 'TEMPERATE_RAIN_FOREST'):
         out[Goods.wood] = 4.5
+        out[Goods.tea] = 2.4
+        out[Goods.sugar] = 2.2
     elif biome in ('TEMPERATE_DECIDUOUS_FOREST', 'TROPICAL_SEASONAL_FOREST', 'TAIGA'):
         out[Goods.wood] = 3.5
+        out[Goods.tobacco] = 2.0
+        out[Goods.tea] = 1.8
     elif biome == 'SHRUBLAND':
         out[Goods.wood] = 2.0
         out[Goods.wool] = 2.5
+        out[Goods.cotton] = 2.2
+        out[Goods.nitrates] = 1.8
     elif biome in ('GRASSLAND', 'PLAINS', 'TEMPERATE_DESERT'):
         out[Goods.wool] = 2.5
         out[Goods.wood] = 1.5
+        out[Goods.cotton] = 2.4
+        out[Goods.tobacco] = 2.0
+        if biome == 'TEMPERATE_DESERT':
+            out[Goods.nitrates] = 2.8
     if is_coast:
         out.setdefault(Goods.wool, 1.5)
+        out.setdefault(Goods.sugar, 2.2)
+        out.setdefault(Goods.nitrates, 1.6)
     # Iron ore is widespread across hills/uplands so smelters & toolmakers stay supplied
     if elev >= 0.20:
         out.setdefault(Goods.iron_ore, 2.0)
@@ -100,8 +113,9 @@ def _terrain_for_voronoi_center(center) -> dict:
 
 
 def _professions_for_voronoi_center(center, has_kaolin: bool = False) -> dict:
-    """Terrain-aware profession distribution across Phase 1 goods (including iron -> tools
-    and transport teamsters). Initial potters are only seeded on rare kaolin/porcelain tiles.
+    """Terrain-aware profession distribution across Phase 1-4 goods (including iron -> tools,
+    transport teamsters, nitrates, and biome cash crops). Initial potters are only seeded on
+    rare kaolin/porcelain tiles.
     """
     elev = float(getattr(center, 'elevation', 0.20))
     biome = str(getattr(center, 'biome', 'PLAINS')).upper()
@@ -112,24 +126,27 @@ def _professions_for_voronoi_center(center, has_kaolin: bool = False) -> dict:
 
     if is_mountain:
         profs = {
-            Goods.food: 0.40, Goods.iron_ore: 0.20, Goods.coal: 0.12,
+            Goods.food: 0.38, Goods.iron_ore: 0.18, Goods.coal: 0.10, Goods.nitrates: 0.06,
             Goods.iron: 0.10, Goods.tools: 0.06, Goods.wool: 0.08, Goods.transport: 0.04,
         }
     elif is_forest:
         profs = {
-            Goods.food: 0.48, Goods.wood: 0.19, Goods.furniture: 0.11,
-            Goods.iron_ore: 0.05, Goods.coal: 0.03, Goods.cloth: 0.05, Goods.tools: 0.05, Goods.transport: 0.04,
+            Goods.food: 0.44, Goods.wood: 0.16, Goods.furniture: 0.10,
+            Goods.tea: 0.05, Goods.tobacco: 0.04, Goods.iron_ore: 0.04,
+            Goods.coal: 0.03, Goods.cloth: 0.05, Goods.tools: 0.05, Goods.transport: 0.04,
         }
     elif is_coast:
         profs = {
-            Goods.food: 0.52, Goods.wood: 0.09, Goods.cloth: 0.09,
-            Goods.iron_ore: 0.05, Goods.iron: 0.06, Goods.tools: 0.06, Goods.furniture: 0.05, Goods.wool: 0.04, Goods.transport: 0.04,
+            Goods.food: 0.46, Goods.wood: 0.08, Goods.cloth: 0.08, Goods.sugar: 0.05,
+            Goods.rum: 0.03, Goods.nitrates: 0.03, Goods.iron_ore: 0.04, Goods.iron: 0.05,
+            Goods.tools: 0.05, Goods.furniture: 0.05, Goods.wool: 0.04, Goods.transport: 0.04,
         }
     else:
         profs = {
-            Goods.food: 0.48, Goods.wool: 0.12, Goods.cloth: 0.08,
-            Goods.wood: 0.08, Goods.furniture: 0.05, Goods.iron_ore: 0.07,
-            Goods.iron: 0.04, Goods.tools: 0.04, Goods.transport: 0.04,
+            Goods.food: 0.44, Goods.wool: 0.10, Goods.cloth: 0.07, Goods.cotton: 0.06,
+            Goods.fine_textiles: 0.03, Goods.tobacco: 0.04, Goods.wood: 0.07,
+            Goods.furniture: 0.04, Goods.iron_ore: 0.05, Goods.iron: 0.03,
+            Goods.tools: 0.03, Goods.transport: 0.04,
         }
     if has_kaolin:
         # Carve out 7% initial potters on rare kaolin deposit tiles

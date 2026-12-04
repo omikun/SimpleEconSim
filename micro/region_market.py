@@ -296,9 +296,11 @@ def calculate_bid(region, agent, good, good_price, current_desired, agent_recipe
         if good in (Goods.wool, Goods.iron_ore, Goods.iron, Goods.cotton, Goods.nitrates):
             return _order_quantity(return_reason, 0, 'industrial_input_not_household_good')
         if good == Goods.coal:
-            wood_p = float(region.recipes.get(Goods.wood, {}).get('price', 1.0))
-            if agent.inv_get(Goods.wood, 0) >= 1 or wood_p <= good_price * 1.25:
-                return _order_quantity(return_reason, 0, 'wood_fuel_substitute')
+            _ul = set(getattr(region, 'unlocked_techs', ()) or ())
+            if 'coal_coking' not in _ul and 'steam_engines' not in _ul:
+                wood_p = float(region.recipes.get(Goods.wood, {}).get('price', 1.0))
+                if agent.inv_get(Goods.wood, 0) >= 1 or wood_p <= good_price * 1.25:
+                    return _order_quantity(return_reason, 0, 'wood_fuel_substitute')
         if good in (Goods.wood, Goods.coal):
             max_inventory_limit = 2 if mult <= 1.5 else int(2 * min(mult, 2.0))
             eff_desired = 1 if mult <= 1.5 else min(current_desired, 2)

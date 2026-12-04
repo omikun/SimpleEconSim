@@ -572,8 +572,8 @@ void OccupationEntry::enter(World& world, Row actor, uint64_t turn, RecordWriter
                         }
                         return false;
                     };
-                    // Raw extractive goods: eligible if tile has local terrain deposit or existing producer
-                    for (const char* gn : {"wood", "wool", "iron_ore", "coal"}) {
+                    // Raw extractive & cash-crop goods: eligible if tile has local terrain deposit or existing producer
+                    for (const char* gn : {"wood", "wool", "iron_ore", "coal", "nitrates", "cotton", "sugar", "tea", "tobacco"}) {
                         Row cid = world.commodity_id(gn);
                         if (cid == missing) continue;
                         if (terrain_bonus_for(terrain_dict, gn) > 0.0 || has_local_producer(cid))
@@ -584,8 +584,8 @@ void OccupationEntry::enter(World& world, Row actor, uint64_t turn, RecordWriter
                             && world.commodity_id("transport") != missing) {
                         tile_goods.emplace_back("transport");
                     }
-                    // Manufactured craft goods: eligible on ANY tile where their input is locally produced or imported
-                    for (const char* gn : {"furniture", "cloth", "iron", "tools"}) {
+                    // Manufactured craft goods: eligible on ANY tile where their input is locally or neighbor-available
+                    for (const char* gn : {"furniture", "cloth", "iron", "tools", "fine_textiles", "rum"}) {
                         Row cid = world.commodity_id(gn);
                         if (cid == missing) continue;
                         Row rec = world.region_recipe(region, cid);

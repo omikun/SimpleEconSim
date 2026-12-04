@@ -96,12 +96,13 @@ def _landless_craft_target(region, agent, t):
                 return True
         return False
     tile_goods = []
-    for g in (Goods.wood, Goods.wool, Goods.iron_ore, Goods.coal):
+    for g in (Goods.wood, Goods.wool, Goods.iron_ore, Goods.coal,
+              Goods.nitrates, Goods.cotton, Goods.sugar, Goods.tea, Goods.tobacco):
         if float(terrain.get(g, 0.0)) > 0.0 or _has_prod(g):
             tile_goods.append(g)
     if getattr(region, 'neighbors', None):
         tile_goods.append(Goods.transport)
-    for g in (Goods.furniture, Goods.cloth, Goods.iron, Goods.tools):
+    for g in (Goods.furniture, Goods.cloth, Goods.iron, Goods.tools, Goods.fine_textiles, Goods.rum):
         rec = recipes.get(g)
         if not rec:
             continue

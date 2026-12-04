@@ -20,5 +20,6 @@ private:
     std::vector<uint32_t> goods_offsets{0};
     uint32_t food, prepared, government, transport, wood, furniture;
     uint32_t coal = UINT32_MAX, cloth = UINT32_MAX, tools = UINT32_MAX, porcelain = UINT32_MAX;
+    uint32_t tea = UINT32_MAX, tobacco = UINT32_MAX, sugar = UINT32_MAX, rum = UINT32_MAX, fine_textiles = UINT32_MAX;
 };
 }

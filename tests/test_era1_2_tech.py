@@ -104,6 +104,22 @@ class Era12TechTests(unittest.TestCase):
         self.assertAlmostEqual(artisan.machinery_level, 1.5, places=4)
         self.assertAlmostEqual(artisan.cash + gov_agent.cash, cash_before, places=9)
 
+    def test_era3_industrial_chain_coal_steam_railroads(self):
+        region, nation = self._make_region(river=True, iron=True)
+        # Step 1: unlock bloomery_iron -> coal_coking -> steam_engines -> railroads
+        region.production_log[Goods.iron].append(1500.0)
+        region.production_log[Goods.tools].append(1000.0)
+        region.sold_log[Goods.food].append(30000.0)
+        unlocked = step_region_era1_2_tech(region, t=1)
+        self.assertIn("bloomery_iron", unlocked)
+        self.assertIn("coal_coking", unlocked)
+        self.assertIn("steam_engines", unlocked)
+        self.assertIn("railroads", unlocked)
+        self.assertAlmostEqual(region.recipes[Goods.transport]["capacity"], 80.0, places=4)
+        self.assertEqual(region.max_trade_hops, 5)
+        # Turnpikes (-0.04) + railroads (-0.08) reduce China's 0.68 parental stickiness
+        self.assertLessEqual(nation.effective_family_occupation_weight(region), 0.56)
+
 
 if __name__ == "__main__":
     unittest.main()

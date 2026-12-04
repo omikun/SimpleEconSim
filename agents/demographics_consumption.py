@@ -118,6 +118,11 @@ def consume_goods(ctx, agent, number_food_consumed, number_wood_consumed, number
         (Goods.cloth, 0.08, 'cloth_wear'),
         (Goods.tools, 0.05, 'tool_wear'),
         (Goods.porcelain, 0.04, 'porcelain_wear'),
+        (Goods.tea, 0.12, 'tea_consumption'),
+        (Goods.tobacco, 0.12, 'tobacco_consumption'),
+        (Goods.sugar, 0.10, 'sugar_consumption'),
+        (Goods.rum, 0.10, 'rum_consumption'),
+        (Goods.fine_textiles, 0.05, 'fine_textiles_wear'),
     ):
         if (agent.inv_get(_g, 0) > 0 and get_input_commodity(agent) != _g
                 and get_output_commodity(agent) != _g):

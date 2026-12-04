@@ -20,6 +20,9 @@ Consumption::Consumption(World& world) : world(world) {
     };
     coal = opt_commodity("coal"); cloth = opt_commodity("cloth");
     tools = opt_commodity("tools"); porcelain = opt_commodity("porcelain");
+    tea = opt_commodity("tea"); tobacco = opt_commodity("tobacco");
+    sugar = opt_commodity("sugar"); rum = opt_commodity("rum");
+    fine_textiles = opt_commodity("fine_textiles");
     for (Row actor = 0; actor < world.actors.ids.size(); ++actor) append_actor(world, actor);
     // Every tile has its own ordered commodity selection.
     for (Row region : world.regions.objects) {
@@ -83,6 +86,11 @@ const std::vector<NonfoodUse>& Consumption::consume_nonfood(World& world, Row ac
     if (cloth != UINT32_MAX && world.actors.inventory[start + cloth] > 0 && input_goods[actor] != cloth && output_goods[actor] != cloth && random.uniform() < 0.08) consume(cloth, 1);
     if (tools != UINT32_MAX && world.actors.inventory[start + tools] > 0 && input_goods[actor] != tools && output_goods[actor] != tools && random.uniform() < 0.05) consume(tools, 1);
     if (porcelain != UINT32_MAX && world.actors.inventory[start + porcelain] > 0 && output_goods[actor] != porcelain && random.uniform() < 0.04) consume(porcelain, 1);
+    if (tea != UINT32_MAX && world.actors.inventory[start + tea] > 0 && input_goods[actor] != tea && output_goods[actor] != tea && random.uniform() < 0.12) consume(tea, 1);
+    if (tobacco != UINT32_MAX && world.actors.inventory[start + tobacco] > 0 && input_goods[actor] != tobacco && output_goods[actor] != tobacco && random.uniform() < 0.12) consume(tobacco, 1);
+    if (sugar != UINT32_MAX && world.actors.inventory[start + sugar] > 0 && input_goods[actor] != sugar && output_goods[actor] != sugar && random.uniform() < 0.10) consume(sugar, 1);
+    if (rum != UINT32_MAX && world.actors.inventory[start + rum] > 0 && input_goods[actor] != rum && output_goods[actor] != rum && random.uniform() < 0.10) consume(rum, 1);
+    if (fine_textiles != UINT32_MAX && world.actors.inventory[start + fine_textiles] > 0 && input_goods[actor] != fine_textiles && output_goods[actor] != fine_textiles && random.uniform() < 0.05) consume(fine_textiles, 1);
     return records;
 }
 void Consumption::set_multiplier(Row actor, double value) {

@@ -63,8 +63,8 @@ _recipes_init = {
         'maxtotalprod': 500, 'maxinv': 15,
     },
     Goods.fine_textiles: {
-        'commodity': Goods.fine_textiles, 'production': 1, 'input': Goods.cloth,
-        'numInput': 2, 'price': 50.0, 'maxtotalprod': 200, 'maxinv': 5,
+        'commodity': Goods.fine_textiles, 'production': 1, 'input': Goods.cotton,
+        'numInput': 2, 'price': 42.0, 'maxtotalprod': 200, 'maxinv': 5,
         'is_luxury': True, 'prestige_rating': 10.0,
     },
     Goods.porcelain: {

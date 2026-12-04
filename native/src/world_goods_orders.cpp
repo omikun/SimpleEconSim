@@ -50,10 +50,24 @@ GoodsOrderInputs WorldGoodsOrders::inputs(const World& world, const Consumption&
                   ? MarketGoodKind::IndustrialInput
               : MarketGoodKind::Other;
     // Household fuel substitution: skip household coal demand when wood is already
-    // stocked or locally cheaper than coal (wood is an abundant substitute for heating).
+    // stocked or locally cheaper than coal — UNLESS Era 3 industrial coal/steam
+    // techs (coal_coking / steam_engines) have unlocked on this tile.
     if (good == "coal") {
+        bool industrial_coal = false;
+        Row ul = world.attribute(world.regions.objects[region], "unlocked_techs");
+        if (ul != missing && !world.source.is_null(ul)) {
+            Row uobj = world.resolve(ul);
+            Row uitems = world.source.nodes[uobj].tag == 'l' ? uobj : world.source.field(uobj, "items");
+            for (uint32_t k = 0; k < world.source.nodes[uitems].count; ++k) {
+                Row r = world.resolve(world.source.child(uitems, k));
+                if (world.source.nodes[r].tag == 's') {
+                    auto ts = world.source.string(r);
+                    if (ts == "coal_coking" || ts == "steam_engines") { industrial_coal = true; break; }
+                }
+            }
+        }
         Row wood_id = world.commodity_id("wood");
-        if (wood_id != missing) {
+        if (!industrial_coal && wood_id != missing) {
             double wood_stock = world.actors.inventory[world.actors.inventory_offsets[actor] + wood_id];
             Row wood_rec = world.region_recipe(region, wood_id);
             double wood_price = recipe_number(world, wood_rec, "price", 1.0);
