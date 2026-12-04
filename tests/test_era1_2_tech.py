@@ -72,6 +72,38 @@ class Era12TechTests(unittest.TestCase):
         self.assertNotIn("bloomery_iron", unlocked)
         self.assertNotIn("seed_drills", unlocked)
 
+    def test_trade_route_diffusion_grants_spillover_xp(self):
+        region, _ = self._make_region(river=False, iron=False)
+        nbr = SimpleNamespace(wilderness=False, unlocked_techs=["crop_rotation"])
+        region.neighbors = {"nbr": nbr}
+        # Zero local production, but connected neighbor has crop_rotation (+2.5%/t = 87.5 XP/t)
+        step_region_era1_2_tech(region, t=1)
+        self.assertAlmostEqual(region.tech_xp.get("food", 0.0), 87.5, places=4)
+
+    def test_npv_capital_adoption_conserves_cash_and_upgrades_machinery(self):
+        from macro.era1_2_tech import step_region_npv_capital_adoption
+        region, _ = self._make_region(river=True, iron=True)
+        gov_agent = SimpleNamespace(id=999, cash=0.0)
+        region.gov = SimpleNamespace(agent=gov_agent)
+        region.bank = SimpleNamespace(interest_rate=0.05)
+        region.recipes = {
+            Goods.food: {"price": 1.0, "production": 5},
+            Goods.wood: {"price": 1.0, "production": 3},
+            Goods.tools: {"price": 14.0, "production": 2},
+            Goods.furniture: {"price": 25.0, "production": 1},
+        }
+        artisan = SimpleNamespace(
+            id=42, alive=True, is_government=False, is_trader=False,
+            employer=None, output=Goods.furniture, cash=120.0,
+            machinery_level=1.0, employees=[], wage=0.0,
+        )
+        region.agents = [artisan]
+        cash_before = artisan.cash + gov_agent.cash
+        adopted = step_region_npv_capital_adoption(region, t=5, unlocked_set={"fluvial_watermills"})
+        self.assertEqual(len(adopted), 1)
+        self.assertAlmostEqual(artisan.machinery_level, 1.5, places=4)
+        self.assertAlmostEqual(artisan.cash + gov_agent.cash, cash_before, places=9)
+
 
 if __name__ == "__main__":
     unittest.main()

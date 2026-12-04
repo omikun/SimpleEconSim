@@ -541,10 +541,33 @@ void CoreLoop::step_settled_region(Row region, bool provincial, uint64_t turn, b
                 {"canals", 2, "fluvial_watermills", "trade", nullptr, 15000.0, is_river},
             };
             std::vector<std::pair<const char*, int>> newly;
+            // Phase 3: Trade-route tech diffusion (+2.5% threshold XP per turn per
+            // connected settled neighbor that has already unlocked the technology).
+            const uint32_t nb0 = world.regions.neighbor_offsets[region];
+            const uint32_t nb1 = world.regions.neighbor_offsets[region + 1];
+            auto nbr_has_tech = [&](Row nbr, std::string_view tid) -> bool {
+                Row ntile = world.regions.objects[nbr];
+                Row nul = world.attribute(ntile, "unlocked_techs");
+                if (nul == missing || world.source.is_null(nul)) return false;
+                Row nobj = world.resolve(nul);
+                Row nitems = world.source.nodes[nobj].tag == 'l' ? nobj : world.source.field(nobj, "items");
+                for (uint32_t k = 0; k < world.source.nodes[nitems].count; ++k) {
+                    Row r = world.resolve(world.source.child(nitems, k));
+                    if (world.source.nodes[r].tag == 's' && world.source.string(r) == tid) return true;
+                }
+                return false;
+            };
             for (const auto& sp : specs) {
                 if (unlocked_set.count(sp.id)) continue;
                 if (sp.prereq && !unlocked_set.count(sp.prereq)) continue;
                 if (!sp.geo_ok) continue;
+                int diff_cnt = 0;
+                for (uint32_t ni = nb0; ni < nb1; ++ni) {
+                    Row nbr = world.regions.neighbor_regions[ni];
+                    if (nbr < world.regions.objects.size() && !world.regions.wilderness[nbr] && nbr_has_tech(nbr, sp.id))
+                        ++diff_cnt;
+                }
+                if (diff_cnt > 0) add_xp(sp.xp1, 0.025 * sp.threshold * double(diff_cnt));
                 double tot = get_xp(sp.xp1) + (sp.xp2 ? get_xp(sp.xp2) : 0.0);
                 if (tot >= sp.threshold) {
                     unlocked_set.insert(sp.id);
@@ -629,6 +652,71 @@ void CoreLoop::step_settled_region(Row region, bool provincial, uint64_t turn, b
                 double next_soil = std::round(std::min(regen_cap, world.regions.soil_fertility[region] + regen_rate) * 10000.0) / 10000.0;
                 world.regions.soil_fertility[region] = next_soil;
                 world.set_attribute(tile, "soil_fertility", world.source.add_number(next_soil));
+            }
+            // Phase 3: Scale-invariant NPV capital equipment adoption (every 5 turns, strictly cash-conserving)
+            if (turn % 5 == 0 && !unlocked_set.empty()) {
+                auto rec_p = [&](std::string_view gn, double fb) -> double {
+                    Row cid = world.commodity_id(gn);
+                    Row rec = cid != missing ? world.region_recipe(region, cid) : missing;
+                    Row pn = rec != missing ? world.dictionary_find(rec, "price") : missing;
+                    return (pn != missing && !world.source.is_null(pn)) ? std::max(0.1, world.source.numeric(pn)) : fb;
+                };
+                const double wood_p = std::max(0.5, rec_p("wood", 1.0));
+                const double tools_p = std::max(1.0, rec_p("tools", 14.0));
+                const double food_p = std::max(0.5, rec_p("food", 1.0));
+                const double capital_cost = std::round((6.0 * wood_p + 2.0 * tools_p) * 100.0) / 100.0;
+                const Row bank_row = world.regions.banks[region];
+                const double rate = bank_row != missing ? std::max(0.01, banks.loan_rate(bank_row)) : 0.05;
+                const double discount = rate + 0.02;
+                const double annuity = (1.0 - std::pow(1.0 + discount, -24.0)) / discount;
+                Row inst = world.field(tile, "_institutions");
+                Row gov = inst != missing ? world.field(inst, "gov") : missing;
+                Row gov_agent = (gov != missing && !world.source.is_null(gov)) ? world.field(world.resolve(gov), "agent") : missing;
+                if (gov_agent != missing && !world.source.is_null(gov_agent)) {
+                    gov_agent = world.resolve(gov_agent);
+                    auto max_mach_for = [&](std::string_view gn) -> double {
+                        double cap = 1.0;
+                        if (gn == "wood") cap += 0.5 * (double(unlocked_set.count("fluvial_watermills")) + double(unlocked_set.count("bloomery_iron")));
+                        else if ((gn == "iron" || gn == "tools") && unlocked_set.count("bloomery_iron")) cap += 0.5;
+                        else if (gn == "cloth" && unlocked_set.count("mechanized_textiles")) cap += 0.5;
+                        else if (gn == "porcelain" && unlocked_set.count("pottery_wheels_kilns")) cap += 0.5;
+                        else if (gn == "furniture" && (unlocked_set.count("fluvial_watermills") || unlocked_set.count("bloomery_iron"))) cap += 0.5;
+                        return std::min(2.5, cap);
+                    };
+                    int adopted_cnt = 0;
+                    for (Row pos = world.regions.actor_offsets[region]; pos < world.regions.actor_offsets[region + 1] && adopted_cnt < 3; ++pos) {
+                        Row a = world.regions.actor_roster[pos];
+                        if (!world.actors.alive[a] || world.has_actor_role(a, GovernmentRole)
+                                || world.has_actor_role(a, TraderRole) || world.actors.employers[a] != missing) continue;
+                        const auto gname = world.actor_output_name(a);
+                        const double max_m = max_mach_for(gname);
+                        if (max_m <= 1.0) continue;
+                        Row aobj = world.actors.objects[a];
+                        Row mn = world.attribute(aobj, "machinery_level");
+                        const double cur_m = (mn != missing && !world.source.is_null(mn)) ? world.source.numeric(mn) : 1.0;
+                        if (cur_m + 0.49 > max_m) continue;
+                        Row rec = world.region_recipe(region, world.actors.outputs[a]);
+                        if (rec == missing) continue;
+                        Row prod_n = world.dictionary_find(rec, "production");
+                        const double prod = (prod_n != missing && !world.source.is_null(prod_n)) ? std::max(1.0, world.source.numeric(prod_n)) : 1.0;
+                        const double price = rec_p(gname, 1.0);
+                        const double scale = double(1 + world.employee_count(a));
+                        const double extra_rev = price * prod * scale * 0.25 * 0.65;
+                        const double reserve = std::max(6.0 * food_p, 2.0 * world.actor_wage(a, 0.0) * double(world.employee_count(a)));
+                        if (world.actors.cash[a] - reserve < capital_cost) continue;
+                        const double npv = extra_rev * annuity - capital_cost;
+                        if (npv <= 0.0) continue;
+                        funds.change(funds.bind(aobj), -capital_cost);
+                        funds.change(funds.bind(gov_agent), capital_cost);
+                        const double new_m = std::round(std::min(max_m, cur_m + 0.5) * 100.0) / 100.0;
+                        world.set_attribute(aobj, "machinery_level", world.source.add_number(new_m));
+                        ++adopted_cnt;
+                        evidence << "{\"turn\":" << turn << ",\"kind\":\"capital_equipment_adopted\",\"region\":" << region
+                                 << ",\"actor_id\":" << world.actors.ids[a] << ",\"good\":\"" << gname
+                                 << "\",\"machinery_before\":" << cur_m << ",\"machinery_after\":" << new_m
+                                 << ",\"capital_cost\":" << capital_cost << ",\"npv\":" << npv << "}\n";
+                    }
+                }
             }
         }
         if (world.flag(tile, "dummy_tech_enabled") && turn > 0) {

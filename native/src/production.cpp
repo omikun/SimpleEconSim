@@ -65,7 +65,10 @@ void produce_independent_goods(World& world, RandomCache& random, const ActorOrd
         if (input_count > 0) world.actors.inventory[begin + input_good] -= input_count;
         const double terrain = terrain_factor(world, region, output);
         const double tenure = tenure_factor(world, object, output, turn);
-        double units = std::nearbyint(base_output * terrain * tenure);
+        Row mach_n = world.attribute(object, "machinery_level");
+        const double mach = (mach_n != missing && !world.source.is_null(mach_n)) ? world.source.numeric(mach_n) : 1.0;
+        const double mach_mult = mach > 1.0 ? 1.0 + 0.35 * std::min(3.0, mach - 1.0) : 1.0;
+        double units = std::nearbyint(base_output * terrain * tenure * mach_mult);
         if (output == "prepared_food" && input_count > 0) units = std::min(units, input_count);
         if (units <= 0) continue;
         world.actors.inventory[output_cell] += units;

@@ -157,6 +157,30 @@ def step_region_era1_2_tech(region, t: int) -> list[str]:
             trade_delta += max(0.0, float(s_series[-1]))
     xp['trade'] = float(xp.get('trade', 0.0)) + trade_delta
 
+    # Phase 3: Trade-route tech diffusion — connected settled neighbors that already
+    # unlocked a technology grant +2.5% of that tech's XP threshold per turn.
+    unlocked_preview = set(getattr(region, 'unlocked_techs', ()) or ())
+    neighbors = getattr(region, 'neighbors', None) or {}
+    if neighbors:
+        for spec in ERA1_2_TECHS:
+            tid = spec['id']
+            if tid in unlocked_preview:
+                continue
+            prereq = spec['prereq']
+            if prereq and prereq not in unlocked_preview:
+                continue
+            if not _geo_satisfied(region, spec['geo_req']):
+                continue
+            diffusing_nbrs = sum(
+                1 for nbr in neighbors.values()
+                if not getattr(nbr, 'wilderness', False)
+                and tid in (getattr(nbr, 'unlocked_techs', ()) or ())
+            )
+            if diffusing_nbrs > 0:
+                spill_xp = 0.025 * float(spec['xp_threshold']) * diffusing_nbrs
+                primary_key = spec['xp_keys'][0]
+                xp[primary_key] = float(xp.get(primary_key, 0.0)) + spill_xp
+
     unlocked = getattr(region, 'unlocked_techs', None)
     if not isinstance(unlocked, list):
         unlocked = list(unlocked) if unlocked else []
@@ -230,4 +254,88 @@ def step_region_era1_2_tech(region, t: int) -> list[str]:
         if cur_soil < regen_cap:
             region.soil_fertility = round(min(regen_cap, cur_soil + regen_rate), 4)
 
+    # Phase 3: Commercial NPV capital equipment adoption (every 5 turns)
+    if t % 5 == 0 and unlocked_set:
+        step_region_npv_capital_adoption(region, t, unlocked_set)
+
     return newly_unlocked
+
+
+def _capital_tech_cap_for_good(good_name: str, unlocked_set: set[str]) -> float:
+    """Maximum machinery_level supported by unlocked Era 1-2 capital techs for *good_name*."""
+    cap = 1.0
+    if good_name == 'wood' and ('fluvial_watermills' in unlocked_set or 'bloomery_iron' in unlocked_set):
+        cap += 0.5 * (int('fluvial_watermills' in unlocked_set) + int('bloomery_iron' in unlocked_set))
+    elif good_name in ('iron', 'tools') and 'bloomery_iron' in unlocked_set:
+        cap += 0.5
+    elif good_name == 'cloth' and 'mechanized_textiles' in unlocked_set:
+        cap += 0.5
+    elif good_name == 'porcelain' and 'pottery_wheels_kilns' in unlocked_set:
+        cap += 0.5
+    elif good_name == 'furniture' and ('fluvial_watermills' in unlocked_set or 'bloomery_iron' in unlocked_set):
+        cap += 0.5
+    return min(2.5, cap)
+
+
+def step_region_npv_capital_adoption(region, t: int, unlocked_set: set[str] | None = None) -> list[dict]:
+    """Scale-invariant NPV evaluation for capital equipment upgrades (double-entry conserved)."""
+    if unlocked_set is None:
+        unlocked_set = set(getattr(region, 'unlocked_techs', ()) or ())
+    if not unlocked_set:
+        return []
+    recipes = getattr(region, 'recipes', {}) or {}
+    wood_p = max(0.5, float(recipes.get(Goods.wood, {}).get('price', 1.0) or 1.0))
+    tools_p = max(1.0, float(recipes.get(Goods.tools, {}).get('price', 14.0) or 14.0))
+    food_p = max(0.5, float(recipes.get(Goods.food, {}).get('price', 1.0) or 1.0))
+    capital_cost = round(6.0 * wood_p + 2.0 * tools_p, 2)
+
+    bank = getattr(region, 'bank', None)
+    rate = max(0.01, float(getattr(bank, 'interest_rate', 0.05) or 0.05))
+    discount = rate + 0.02
+    horizon = 24.0
+    annuity = (1.0 - (1.0 + discount) ** (-horizon)) / discount
+
+    gov_agent = getattr(getattr(region, 'gov', None), 'agent', None)
+    if gov_agent is None:
+        return []
+
+    adopted: list[dict] = []
+    agents = getattr(region, 'agents', ()) or ()
+    for a in agents:
+        if (not getattr(a, 'alive', True) or getattr(a, 'is_government', False)
+                or getattr(a, 'is_trader', False) or getattr(a, 'employer', None) is not None):
+            continue
+        g = getattr(a, 'output', None)
+        gname = getattr(g, 'name', '')
+        max_mach = _capital_tech_cap_for_good(gname, unlocked_set)
+        cur_mach = float(getattr(a, 'machinery_level', 1.0) or 1.0)
+        if cur_mach + 0.49 > max_mach:
+            continue
+        rec = recipes.get(g)
+        if not rec:
+            continue
+        price = max(0.1, float(rec.get('price', 1.0) or 1.0))
+        prod = max(1.0, float(rec.get('production', 1.0) or 1.0))
+        scale = 1 + len(getattr(a, 'employees', ()) or ())
+        est_revenue = price * prod * scale
+        extra_rev = est_revenue * 0.25 * 0.65
+        reserve = max(6.0 * food_p, 2.0 * float(getattr(a, 'wage', 0.0) or 0.0) * len(getattr(a, 'employees', ()) or ()))
+        if float(a.cash) - reserve < capital_cost:
+            continue
+        npv = extra_rev * annuity - capital_cost
+        if npv <= 0.0:
+            continue
+        # Strict cash-conserving transfer: investor -> local gov/equipment foundry
+        a.cash -= capital_cost
+        gov_agent.cash += capital_cost
+        new_mach = round(min(max_mach, cur_mach + 0.5), 2)
+        a.machinery_level = new_mach
+        adopted.append({
+            'turn': t, 'kind': 'capital_equipment_adopted',
+            'actor_id': a.id, 'good': gname,
+            'machinery_before': cur_mach, 'machinery_after': new_mach,
+            'capital_cost': capital_cost, 'npv': round(npv, 2),
+        })
+        if len(adopted) >= 3:  # bounded per-turn construction throughput per city
+            break
+    return adopted
