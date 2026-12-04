@@ -275,6 +275,165 @@ void OccupationEntry::fund_opening_payroll(World& world, BankSettlement& banks, 
                  << ",\"firm_survives\":"
                  << (world.actors.business_closed[firm_row] ? "false" : "true") << "}\n";
     }
+    // Anti-involution horizontal M&A (buyouts): when >=2 competing corporations operate in
+    // an oversupplied sector (D/S < 0.95), a profitable dominant firm can buy out a distressed
+    // or smaller rival, absorbing inventory/half machinery and mothballing excess capacity.
+    std::unordered_map<Row, std::vector<Row>> firms_by_good;
+    for (Row position = begin; position < end; ++position) {
+        const Row firm_row = world.regions.actor_roster[position];
+        if (!world.actors.alive[firm_row] || !world.has_actor_role(firm_row, CorporationRole)
+                || world.actors.business_closed[firm_row]) continue;
+        firms_by_good[world.actors.outputs[firm_row]].push_back(firm_row);
+    }
+    Row tile = world.regions.objects[region];
+    Row dr_log = world.attribute(tile, "demand_ratio_log");
+    auto last_ds_for = [&](std::string_view gname) -> double {
+        if (dr_log == missing || world.source.is_null(dr_log)) return 1.0;
+        Row items = world.source.field(world.resolve(dr_log), "items");
+        for (uint32_t k = 0; k < world.source.nodes[items].count; ++k) {
+            Row pair = world.source.child(items, k);
+            Row kobj = world.resolve(world.source.child(pair, 0));
+            Row kn = world.source.nodes[kobj].tag == 'o' ? world.source.find(kobj, "name") : missing;
+            std::string_view ks = kn != missing ? world.source.string(kn)
+                : (world.source.nodes[kobj].tag == 's' ? world.source.string(kobj) : std::string_view{});
+            if (ks != gname) continue;
+            Row series = world.resolve(world.source.child(pair, 1));
+            Row vals = world.source.nodes[series].tag == 'l' ? series : world.source.field(series, "items");
+            if (world.source.nodes[vals].count > 0)
+                return world.source.numeric(world.source.child(vals, world.source.nodes[vals].count - 1));
+            break;
+        }
+        return 1.0;
+    };
+    for (auto& [good_id, firms] : firms_by_good) {
+        if (firms.size() < 2) continue;
+        const std::string gname(world.commodity_name(good_id));
+        const double last_ds = last_ds_for(gname);
+        if (last_ds <= 0.0 || last_ds >= 0.95) continue;
+        std::sort(firms.begin(), firms.end(), [&](Row a, Row b) {
+            size_t ea = world.employee_count(a), eb = world.employee_count(b);
+            if (ea != eb) return ea > eb;
+            if (world.actors.cash[a] != world.actors.cash[b]) return world.actors.cash[a] > world.actors.cash[b];
+            return world.actors.ids[a] < world.actors.ids[b];
+        });
+        const Row acq_row = firms[0];
+        const Row acq = world.actors.objects[acq_row];
+        if (results.loss_turns(acq_row) > 0) continue;
+        const size_t acq_emp = world.employee_count(acq_row);
+        const double acq_payroll = contractual_payroll(world, acq_row);
+        const double acq_dep = (bank != missing && !banks.is_frozen(bank)) ? banks.accessible_deposits(bank, acq) : 0.0;
+        const double acq_liquid = world.actors.cash[acq_row] + acq_dep;
+        Row tgt_row = missing;
+        for (size_t i = 1; i < firms.size(); ++i) {
+            Row cand = firms[i];
+            size_t c_emp = world.employee_count(cand);
+            double c_payroll = contractual_payroll(world, cand);
+            bool distressed = (results.loss_turns(cand) >= 2) || (world.actors.cash[cand] < 2.0 * c_payroll);
+            bool small_glut = (last_ds < 0.85) && (c_emp <= std::max<size_t>(1, acq_emp / 2));
+            if (distressed || small_glut) { tgt_row = cand; break; }
+        }
+        if (tgt_row == missing) continue;
+        const Row tgt = world.actors.objects[tgt_row];
+        const double t_mach = std::max(0.0, number(world, tgt, "machinery_level", 1.0) - number(world, tgt, "broken_machinery", 0.0));
+        double inv_val = 0.0;
+        const Row t_begin = world.actors.inventory_offsets[tgt_row];
+        const Row t_end = world.actors.inventory_offsets[tgt_row + 1];
+        for (Row cid = 0; cid < t_end - t_begin; ++cid) {
+            double q = world.actors.inventory[t_begin + cid];
+            if (q <= 0.0) continue;
+            Row rec = world.region_recipe(region, cid);
+            Row pn = rec != missing ? world.dictionary_find(rec, "price") : missing;
+            double p = (pn != missing && !world.source.is_null(pn)) ? world.source.numeric(pn) : 1.0;
+            inv_val += q * p;
+        }
+        const double distress_mult = results.loss_turns(tgt_row) >= 2 ? 0.75 : 1.0;
+        const double equity_price = std::round(std::max(10.0, (t_mach * 25.0 + inv_val * 0.5) * distress_mult) * 100.0) / 100.0;
+        if (acq_liquid - equity_price < 2.0 * acq_payroll) continue;
+        if (world.actors.cash[acq_row] < equity_price && bank != missing && acq_dep > 0.0) {
+            double need = std::min(acq_dep, equity_price - world.actors.cash[acq_row]);
+            if (need > 0.0) banks.withdraw(world, bank, acq, need, {region, turn, "corporate_buyout"});
+        }
+        if (world.actors.cash[acq_row] + 1e-9 < equity_price) continue;
+        Row recipient = missing;
+        Row owner = world.attribute(tgt, "owner");
+        if (owner != missing && !world.source.is_null(owner)) {
+            Row cand = world.actor_row(world.resolve(owner));
+            if (cand != missing && world.actors.alive[cand]) recipient = cand;
+        }
+        if (recipient == missing) {
+            Row inst = world.field(tile, "_institutions");
+            Row gov = world.field(inst, "gov");
+            if (gov != missing && !world.source.is_null(gov)) {
+                Row ga = world.field(world.resolve(gov), "agent");
+                if (ga != missing && !world.source.is_null(ga)) recipient = world.actor_row(world.resolve(ga));
+            }
+        }
+        if (recipient == missing) continue;
+        // 1. Transfer equity_price from acquirer -> target owner (strict cash conservation)
+        funds.change(funds.bind(acq), -equity_price);
+        funds.change(funds.bind(world.actors.objects[recipient]), equity_price);
+        // 2. Withdraw target deposit & transfer target cash -> target owner
+        if (bank != missing && !banks.is_frozen(bank)) {
+            double t_dep = banks.deposit_balance(bank, tgt);
+            if (t_dep > 0.0) banks.withdraw(world, bank, tgt, t_dep, {region, turn, "buyout_liquidation"});
+        }
+        const double t_cash = std::max(0.0, funds.cash(funds.bind(tgt)));
+        if (t_cash > 0.0) {
+            funds.change(funds.bind(tgt), -t_cash);
+            funds.change(funds.bind(world.actors.objects[recipient]), t_cash);
+        }
+        // 3. Transfer target inventory -> acquirer
+        const Row a_begin = world.actors.inventory_offsets[acq_row];
+        for (Row cid = 0; cid < t_end - t_begin; ++cid) {
+            double q = world.actors.inventory[t_begin + cid];
+            if (q <= 0.0) continue;
+            world.actors.inventory[t_begin + cid] = 0.0;
+            world.actors.inventory[a_begin + cid] += q;
+            world.set_actor_inventory_graph_number(tgt_row, uint32_t(cid), 0.0);
+            world.set_actor_inventory_graph_number(acq_row, uint32_t(cid), world.actors.inventory[a_begin + cid]);
+        }
+        // 4. Absorb 50% of target working machinery; mothball 50% to cut excess capacity
+        const double absorbed_mach = std::round(t_mach * 0.5 * 1000.0) / 1000.0;
+        const double mothballed_mach = std::round((t_mach - absorbed_mach) * 1000.0) / 1000.0;
+        world.set_attribute(acq, "machinery_level",
+            world.source.add_number(number(world, acq, "machinery_level", 1.0) + absorbed_mach));
+        // 5. Transfer employees up to acquirer max_employees; release redundant workers
+        const size_t acq_max = size_t(std::max(0.0, number(world, acq, "max_employees", 10.0)));
+        size_t absorbed_w = 0, released_w = 0;
+        std::vector<Row> tgt_workers;
+        for (size_t wi = 0; wi < world.employee_count(tgt_row); ++wi)
+            tgt_workers.push_back(world.employee_at(tgt_row, wi));
+        for (Row wr : tgt_workers) {
+            Row wobj = world.actors.objects[wr];
+            if (world.employee_count(acq_row) + absorbed_w < acq_max) {
+                world.set_attribute(wobj, "employer", world.reference(acq));
+                world.actors.employers[wr] = acq_row;
+                ++absorbed_w;
+            } else {
+                world.set_attribute(wobj, "employer", world.source.add_null());
+                world.actors.employers[wr] = missing;
+                Row contract = world.attribute(wobj, "labor_agreement");
+                if (contract != missing && !world.source.is_null(contract))
+                    world.set_attribute(world.resolve(contract), "active", world.source.add_boolean(false));
+                append_labor_status(world, region, wr, tgt_row, turn, evidence);
+                ++released_w;
+            }
+        }
+        world.actors.employee_index_dirty = true;
+        world.rebuild_employee_index();
+        // 6. Close target firm
+        world.actors.business_closed[tgt_row] = 1;
+        world.actors.alive[tgt_row] = 0;
+        world.set_attribute(tgt, "business_closed", world.source.add_boolean(true));
+        world.set_attribute(tgt, "alive", world.source.add_boolean(false));
+        world.actors.actor_state_dirty[tgt_row] = 1;
+        evidence << "{\"turn\":" << turn << ",\"kind\":\"corporate_buyout\",\"acquirer_id\":"
+                 << world.actors.ids[acq_row] << ",\"target_id\":" << world.actors.ids[tgt_row]
+                 << ",\"good\":\"" << gname << "\",\"price_paid\":" << equity_price
+                 << ",\"demand_ratio\":" << last_ds << ",\"workers_absorbed\":" << absorbed_w
+                 << ",\"workers_released\":" << released_w
+                 << ",\"machinery_mothballed\":" << mothballed_mach << "}\n";
+    }
 }
 void OccupationEntry::enter(World& world, Row actor, uint64_t turn, RecordWriter& evidence) {
     while (eligible.size() <= actor) append_actor(world, eligible.size());

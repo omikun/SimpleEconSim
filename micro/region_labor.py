@@ -94,6 +94,8 @@ def borrow_or_layoff(region, t):
                      'bank_credit_received': region.bank.total_liabilities - liabilities_before,
                      'layoffs': employees_before - len(a.employees),
                      'firm_survives': bool(a.is_corporation)})
+    from corporate_ma import run_horizontal_buyouts
+    run_horizontal_buyouts(region, t)
 
 
 def incorporate(region, t):

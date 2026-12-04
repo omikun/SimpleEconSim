@@ -113,6 +113,36 @@ void produce_corporation_actor(World& world, RandomCache& random, const WorkAllo
         if (working_machinery < 1) per_slot *= .5;
         else if (working_machinery > 1) per_slot *= 1 + .4 * std::min(3.0, working_machinery - 1);
 
+        // Corporate output discipline (MR = MC): dominant firms (>=25% local sector share)
+        // throttle utilization when local demand/supply < 1.0 to hold supply slightly below
+        // demand (~1.08) and protect margins instead of dumping into a glut.
+        double throttle_mult = 1.0;
+        {
+            double sector_workers = double(worker_count);
+            if (good < producer_count.size()) sector_workers = std::max(sector_workers, double(producer_count[good]) + double(worker_count));
+            const double market_share = sector_workers > 0.0 ? double(worker_count) / sector_workers : 0.0;
+            if (market_share >= 0.25) {
+                Row dr_log = world.attribute(world.regions.objects[region], "demand_ratio_log");
+                if (dr_log != missing && !world.source.is_null(dr_log)) {
+                    Row items = world.source.field(world.resolve(dr_log), "items");
+                    for (uint32_t k = 0; k < world.source.nodes[items].count; ++k) {
+                        Row pair = world.source.child(items, k);
+                        if (enum_name(world, world.source.child(pair, 0)) != output) continue;
+                        Row series = world.resolve(world.source.child(pair, 1));
+                        Row vals = world.source.nodes[series].tag == 'l' ? series : world.source.field(series, "items");
+                        if (world.source.nodes[vals].count > 0) {
+                            const double last_ds = world.source.numeric(world.source.child(vals, world.source.nodes[vals].count - 1));
+                            if (last_ds > 0.0 && last_ds < 1.0)
+                                throttle_mult = std::clamp(last_ds / 1.08, 0.25, 1.0);
+                        }
+                        break;
+                    }
+                }
+            }
+        }
+        per_slot *= throttle_mult;
+        world.set_attribute(firm, "output_throttle_ratio", world.source.add_number(throttle_mult));
+
         const double inventory = world.actors.inventory[begin + good];
         double chance = 1 / (1 + std::max(0.0, world.actors.hungry_steps[firm_row]) * .2);
         if (output == "wood" && good < producer_count.size() && producer_count[good] > 0)

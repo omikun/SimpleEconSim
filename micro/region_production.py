@@ -158,6 +158,20 @@ def produce_corporation(region, agent, recipe, output, num_agents_per_good,
     working_machinery = max(0, machinery - broken)
     production_per_slot = production_math.production_per_slot(
         base_production, num_employees, terrain_mult, shift_mult, practice_mult, working_machinery)
+    # Corporate output discipline (MR = MC): dominant firms (>=25% local sector share)
+    # throttle utilization when local demand/supply < 1.0 to hold supply slightly below
+    # demand (~1.08) and protect margins instead of dumping into a glut.
+    throttle_mult = 1.0
+    sector_workers = max(num_employees, num_agents_per_good.get(output, 0) + num_employees)
+    market_share = (num_employees / sector_workers) if sector_workers > 0 else 0.0
+    if market_share >= 0.25:
+        dr_series = getattr(region, 'demand_ratio_log', {}).get(output) or ()
+        if dr_series:
+            last_ds = float(dr_series[-1])
+            if 0.0 < last_ds < 1.0:
+                throttle_mult = max(0.25, min(1.0, last_ds / 1.08))
+    production_per_slot *= throttle_mult
+    agent.output_throttle_ratio = throttle_mult
     resource_factor = (min(1.0, recipe['maxtotalprod'] / max(1, num_agents_per_good[output]) / base_production)
                        if output in (Goods.food, Goods.wood) else 1.0)
     chance = production_math.success_probability(agent.hungry_steps, agent.inv_get(output, 0),
