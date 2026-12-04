@@ -15,6 +15,7 @@
 #include <stdexcept>
 #include <limits>
 #include <unordered_map>
+#include <unordered_set>
 
 namespace coc {
 namespace {
@@ -426,6 +427,210 @@ void CoreLoop::step_settled_region(Row region, bool provincial, uint64_t turn, b
     wealth.clear_region(world, region);
     {
         Row tile = world.regions.objects[region];
+        if (world.flag(tile, "era1_2_tech_enabled") && turn > 0 && !world.regions.wilderness[region]) {
+            auto last_log_val = [&](std::string_view log_attr, std::string_view gname) -> double {
+                Row lg = world.attribute(tile, log_attr);
+                if (lg == missing || world.source.is_null(lg)) return 0.0;
+                Row items = world.source.field(world.resolve(lg), "items");
+                for (uint32_t k = 0; k < world.source.nodes[items].count; ++k) {
+                    Row pair = world.source.child(items, k);
+                    Row kobj = world.resolve(world.source.child(pair, 0));
+                    std::string_view ks;
+                    if (world.source.nodes[kobj].tag == 's') ks = world.source.string(kobj);
+                    else if (world.source.nodes[kobj].tag == 'o') {
+                        Row kn = world.source.find(kobj, "name");
+                        if (kn != missing) ks = world.source.string(kn);
+                    }
+                    if (ks != gname) continue;
+                    Row ser = world.resolve(world.source.child(pair, 1));
+                    Row vals = world.source.nodes[ser].tag == 'l' ? ser : world.source.field(ser, "items");
+                    if (world.source.nodes[vals].count > 0)
+                        return std::max(0.0, world.source.numeric(world.source.child(vals, world.source.nodes[vals].count - 1)));
+                    break;
+                }
+                return 0.0;
+            };
+            Row xp_ref = world.attribute(tile, "tech_xp");
+            if (xp_ref == missing || world.source.is_null(xp_ref)) {
+                xp_ref = world.new_dictionary();
+                world.set_attribute(tile, "tech_xp", xp_ref);
+            }
+            Row xp_dict = world.resolve(xp_ref);
+            auto get_xp = [&](std::string_view key) -> double {
+                Row n = world.dictionary_find(xp_dict, key);
+                return (n != missing && !world.source.is_null(n)) ? world.source.numeric(n) : 0.0;
+            };
+            auto add_xp = [&](std::string_view key, double delta) {
+                if (delta <= 0.0) return;
+                world.dictionary_put(xp_dict, key, world.source.add_number(get_xp(key) + delta));
+            };
+            static constexpr const char* p1_goods[] = {
+                "food", "wood", "furniture", "wool", "cloth",
+                "iron_ore", "iron", "tools", "coal", "porcelain"
+            };
+            double trade_delta = 0.0;
+            for (const char* gn : p1_goods) {
+                add_xp(gn, last_log_val("production_log", gn));
+                trade_delta += last_log_val("sold_log", gn);
+            }
+            add_xp("trade", trade_delta);
+
+            std::unordered_set<std::string> unlocked_set;
+            std::vector<Row> unlocked_rows;
+            Row ul_ref = world.attribute(tile, "unlocked_techs");
+            if (ul_ref != missing && !world.source.is_null(ul_ref)) {
+                Row ul_obj = world.resolve(ul_ref);
+                Row ul_items = world.source.nodes[ul_obj].tag == 'l' ? ul_obj : world.source.field(ul_obj, "items");
+                for (uint32_t k = 0; k < world.source.nodes[ul_items].count; ++k) {
+                    Row item = world.source.child(ul_items, k);
+                    Row r = world.resolve(item);
+                    if (world.source.nodes[r].tag == 's') {
+                        unlocked_set.emplace(world.source.string(r));
+                        unlocked_rows.push_back(item);
+                    }
+                }
+            }
+            auto has_terrain = [&](std::string_view gn) -> bool {
+                Row tr = world.attribute(tile, "terrain");
+                if (tr == missing || world.source.is_null(tr)) return false;
+                Row td = world.resolve(tr);
+                Row items = world.source.field(td, "items");
+                for (uint32_t k = 0; k < world.source.nodes[items].count; ++k) {
+                    Row pair = world.source.child(items, k);
+                    Row kobj = world.resolve(world.source.child(pair, 0));
+                    std::string_view ks;
+                    if (world.source.nodes[kobj].tag == 's') ks = world.source.string(kobj);
+                    else if (world.source.nodes[kobj].tag == 'o') {
+                        Row kn = world.source.find(kobj, "name");
+                        if (kn != missing) ks = world.source.string(kn);
+                    }
+                    if (ks == gn && world.source.numeric(world.source.child(pair, 1)) > 0.0) return true;
+                }
+                return false;
+            };
+            auto has_prod = [&](std::string_view gn) -> bool {
+                Row cid = world.commodity_id(gn);
+                if (cid == missing) return false;
+                for (Row pos = world.regions.actor_offsets[region]; pos < world.regions.actor_offsets[region + 1]; ++pos) {
+                    Row a = world.regions.actor_roster[pos];
+                    if (world.actors.alive[a] && world.actors.outputs[a] == cid) return true;
+                }
+                return false;
+            };
+            const bool is_river = world.flag(tile, "is_river_corridor");
+            const bool has_nbrs = world.regions.neighbor_offsets[region + 1] > world.regions.neighbor_offsets[region];
+            struct TechSpec {
+                const char* id;
+                int era;
+                const char* prereq;
+                const char* xp1;
+                const char* xp2;
+                double threshold;
+                bool geo_ok;
+            };
+            const TechSpec specs[] = {
+                {"crop_rotation", 1, nullptr, "food", nullptr, 3500.0, true},
+                {"bloomery_iron", 1, nullptr, "iron_ore", "iron", 250.0, has_terrain("iron_ore") || has_prod("iron_ore") || has_prod("iron")},
+                {"fluvial_watermills", 1, nullptr, "food", "wood", 4000.0, is_river},
+                {"selective_livestock_breeding", 1, nullptr, "wool", nullptr, 300.0, has_terrain("wool") || has_prod("wool")},
+                {"pottery_wheels_kilns", 1, nullptr, "porcelain", nullptr, 120.0, has_terrain("porcelain")},
+                {"legume_nitrogen_fixation", 2, "crop_rotation", "food", nullptr, 12000.0, true},
+                {"seed_drills", 2, "bloomery_iron", "food", "tools", 14000.0, true},
+                {"mechanized_textiles", 2, "fluvial_watermills", "cloth", nullptr, 400.0, true},
+                {"turnpikes", 2, nullptr, "trade", nullptr, 8000.0, has_nbrs},
+                {"canals", 2, "fluvial_watermills", "trade", nullptr, 15000.0, is_river},
+            };
+            std::vector<std::pair<const char*, int>> newly;
+            for (const auto& sp : specs) {
+                if (unlocked_set.count(sp.id)) continue;
+                if (sp.prereq && !unlocked_set.count(sp.prereq)) continue;
+                if (!sp.geo_ok) continue;
+                double tot = get_xp(sp.xp1) + (sp.xp2 ? get_xp(sp.xp2) : 0.0);
+                if (tot >= sp.threshold) {
+                    unlocked_set.insert(sp.id);
+                    unlocked_rows.push_back(world.source.add_text(sp.id));
+                    newly.emplace_back(sp.id, sp.era);
+                }
+            }
+            if (!newly.empty()) {
+                world.set_attribute(tile, "unlocked_techs", world.new_list(unlocked_rows));
+                world.set_attribute(tile, "tech_level", world.source.add_integer(int64_t(unlocked_rows.size())));
+                // Sync to owner_nation.unlocked_techs so mobility & multi-hop hooks see it
+                Row nat_ref = world.attribute(tile, "owner_nation");
+                if (nat_ref != missing && !world.source.is_null(nat_ref)) {
+                    Row nat = world.resolve(nat_ref);
+                    std::unordered_set<std::string> nat_set;
+                    std::vector<Row> nat_rows;
+                    Row nt = world.attribute(nat, "unlocked_techs");
+                    if (nt != missing && !world.source.is_null(nt)) {
+                        Row nto = world.resolve(nt);
+                        Row nti = world.source.nodes[nto].tag == 'l' ? nto : world.source.field(nto, "items");
+                        for (uint32_t k = 0; k < world.source.nodes[nti].count; ++k) {
+                            Row item = world.source.child(nti, k);
+                            Row r = world.resolve(item);
+                            if (world.source.nodes[r].tag == 's') {
+                                nat_set.emplace(world.source.string(r));
+                                nat_rows.push_back(item);
+                            }
+                        }
+                    }
+                    for (const auto& [tid, _] : newly) {
+                        if (nat_set.insert(tid).second) nat_rows.push_back(world.source.add_text(tid));
+                    }
+                    world.set_attribute(nat, "unlocked_techs", world.new_list(nat_rows));
+                }
+                // Recompute multiplicative tech_multipliers
+                Row tmap = world.attribute(tile, "tech_multipliers");
+                if (tmap == missing || world.source.is_null(tmap)) {
+                    tmap = world.new_dictionary();
+                    world.set_attribute(tile, "tech_multipliers", tmap);
+                }
+                Row dict = world.resolve(tmap);
+                std::unordered_map<std::string, double> mults;
+                for (const char* gn : p1_goods) mults[gn] = 1.0;
+                if (unlocked_set.count("crop_rotation")) mults["food"] *= 1.10;
+                if (unlocked_set.count("bloomery_iron")) { mults["iron"] *= 1.25; mults["tools"] *= 1.25; mults["wood"] *= 1.20; }
+                if (unlocked_set.count("fluvial_watermills")) { mults["food"] *= 1.20; mults["wood"] *= 1.35; }
+                if (unlocked_set.count("selective_livestock_breeding")) mults["wool"] *= 1.25;
+                if (unlocked_set.count("pottery_wheels_kilns")) mults["porcelain"] *= 1.30;
+                if (unlocked_set.count("legume_nitrogen_fixation")) mults["food"] *= 1.15;
+                if (unlocked_set.count("seed_drills")) mults["food"] *= 1.25;
+                if (unlocked_set.count("mechanized_textiles")) mults["cloth"] *= 1.40;
+                for (const auto& [gn, mv] : mults)
+                    world.dictionary_put(dict, gn, world.source.add_number(std::round(mv * 10000.0) / 10000.0));
+                // Upgrade transport capacity & max_trade_hops
+                double best_cap = 0.0;
+                int64_t best_hops = 0;
+                if (unlocked_set.count("turnpikes")) { best_cap = std::max(best_cap, 18.0); best_hops = std::max<int64_t>(best_hops, 3); }
+                if (unlocked_set.count("canals")) { best_cap = std::max(best_cap, 30.0); best_hops = std::max<int64_t>(best_hops, 4); }
+                if (best_cap > 0.0) {
+                    Row trec = world.region_recipe(region, world.commodity_id("transport"));
+                    if (trec != missing) {
+                        Row cn = world.dictionary_find(trec, "capacity");
+                        double cur_c = (cn != missing && !world.source.is_null(cn)) ? world.source.numeric(cn) : 10.0;
+                        if (best_cap > cur_c) world.dictionary_put(trec, "capacity", world.source.add_number(best_cap));
+                    }
+                }
+                if (best_hops > 0) {
+                    Row hn = world.attribute(tile, "max_trade_hops");
+                    int64_t cur_h = (hn != missing && !world.source.is_null(hn)) ? world.source.integer(hn) : 1;
+                    if (best_hops > cur_h) world.set_attribute(tile, "max_trade_hops", world.source.add_integer(best_hops));
+                }
+                for (const auto& [tid, era] : newly) {
+                    evidence << "{\"turn\":" << turn << ",\"kind\":\"tech_unlocked\",\"region\":" << region
+                             << ",\"tech\":\"" << tid << "\",\"era\":" << era << "}\n";
+                }
+            }
+            // Soil fertility replenishment from unlocked agronomy techs
+            double regen_rate = 0.0, regen_cap = 0.0;
+            if (unlocked_set.count("legume_nitrogen_fixation")) { regen_rate = 0.030; regen_cap = 1.20; }
+            else if (unlocked_set.count("crop_rotation")) { regen_rate = 0.015; regen_cap = 1.05; }
+            if (regen_rate > 0.0 && world.regions.soil_fertility[region] < regen_cap) {
+                double next_soil = std::round(std::min(regen_cap, world.regions.soil_fertility[region] + regen_rate) * 10000.0) / 10000.0;
+                world.regions.soil_fertility[region] = next_soil;
+                world.set_attribute(tile, "soil_fertility", world.source.add_number(next_soil));
+            }
+        }
         if (world.flag(tile, "dummy_tech_enabled") && turn > 0) {
             Row int_n = world.attribute(tile, "dummy_tech_interval");
             Row max_n = world.attribute(tile, "dummy_tech_max_level");

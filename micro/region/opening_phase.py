@@ -10,6 +10,9 @@ def run(region, t, flags, legacy):
     from micro.region.stepper import _profession_population_members, record_start, audit_cash
     from food_economy import begin_turn as begin_food_turn
     begin_food_turn(region, t)
+    if getattr(region, 'era1_2_tech_enabled', False) and t > 0:
+        from macro.era1_2_tech import step_region_era1_2_tech
+        step_region_era1_2_tech(region, t)
     if getattr(region, 'dummy_tech_enabled', False) and t > 0:
         interval = max(1, int(getattr(region, 'dummy_tech_interval', 20) or 20))
         max_lvl = max(1, int(getattr(region, 'dummy_tech_max_level', 4) or 4))
