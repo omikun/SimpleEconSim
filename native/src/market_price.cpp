@@ -35,20 +35,21 @@ double update_market_reference(const PriceInputs& input) {
         const double cap = std::max(input.max_affordable_bid, input.reference * 0.95);
         result = std::min(result, cap);
     }
-    double cost_floor = 1.0;
+    double cost_floor = input.low_floor ? 0.01 : 1.0;
     if (input.input_units > 0 && input.output_units > 0)
-        cost_floor = std::max(.1, (input.input_units * input.input_price) / input.output_units);
-    if (input.abundance) cost_floor = .1;
+        cost_floor = std::max(input.low_floor ? 0.01 : 0.1, (input.input_units * input.input_price) / input.output_units);
+    if (input.abundance) cost_floor = input.low_floor ? 0.01 : 0.1;
     const double cpi_ratio = input.cpi_scale > 0.0 ? input.cpi_scale : 1.0;
     const double price_cap = 100.0 * std::max(1.0, cpi_ratio);
-    const double price_floor = std::max(1e-4, 0.1 * std::min(1.0, cpi_ratio));
+    const double base_floor = input.low_floor ? 0.01 : 0.1;
+    const double price_floor = std::max(1e-4, base_floor * std::min(1.0, cpi_ratio));
     return std::clamp(std::max(cost_floor, result), price_floor, price_cap);
 }
 double decay_market_price(double price, double input_units, double input_price,
-                          double output_units, bool abundance) {
-    double cost = 1;
-    if (input_units > 0 && output_units > 0) cost = (input_units * input_price) / output_units;
-    if (abundance) cost = .1;
+                          double output_units, bool abundance, bool low_floor) {
+    double cost = low_floor ? 0.01 : 1.0;
+    if (input_units > 0 && output_units > 0) cost = std::max(low_floor ? 0.01 : 0.0, (input_units * input_price) / output_units);
+    if (abundance) cost = low_floor ? 0.01 : 0.1;
     if (price > cost * 1.05) price = std::max(cost, price * .95);
     return std::max(cost, price);
 }

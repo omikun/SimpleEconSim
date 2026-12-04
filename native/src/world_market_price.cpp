@@ -93,6 +93,7 @@ double WorldMarketPrice::update(int64_t turn, double demand_ratio, double max_af
     input.input_units = input_units; input.input_price = input_price(); input.output_units = output_units;
     input.half_life = half_life; input.turn = turn; input.window = window;
     input.max_affordable_bid = max_affordable_bid;
+    input.low_floor = world.flag(world.regions.objects[region], "era1_2_tech_enabled");
     Row bank_row = world.regions.banks[region];
     if (bank_row != missing && bank_row < world.bank_objects.size()) {
         Row bank_obj = world.bank_objects[bank_row];
@@ -110,7 +111,8 @@ double WorldMarketPrice::update(int64_t turn, double demand_ratio, double max_af
     return reference_value;
 }
 double WorldMarketPrice::decay() {
-    displayed_value = decay_market_price(displayed_value, input_units, input_price(), output_units, false);
+    const bool low_floor = world.flag(world.regions.objects[region], "era1_2_tech_enabled");
+    displayed_value = decay_market_price(displayed_value, input_units, input_price(), output_units, false, low_floor);
     reference_value = displayed_value;
     if (reference_cell != missing) world.source.set_number(reference_cell, reference_value);
     world.source.set_number(displayed_cell, displayed_value);

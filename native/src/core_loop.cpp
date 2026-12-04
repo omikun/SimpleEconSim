@@ -702,10 +702,12 @@ void CoreLoop::step_settled_region(Row region, bool provincial, uint64_t turn, b
                         double cap = 1.0;
                         if (gn == "wood") cap += 0.5 * (double(unlocked_set.count("fluvial_watermills")) + double(unlocked_set.count("bloomery_iron")));
                         else if ((gn == "iron" || gn == "tools") && unlocked_set.count("bloomery_iron")) cap += 0.5;
-                        else if (gn == "cloth" && unlocked_set.count("mechanized_textiles")) cap += 0.5;
+                        else if ((gn == "cloth" || gn == "fine_textiles") && unlocked_set.count("mechanized_textiles")) cap += 0.5;
                         else if (gn == "porcelain" && unlocked_set.count("pottery_wheels_kilns")) cap += 0.5;
                         else if (gn == "furniture" && (unlocked_set.count("fluvial_watermills") || unlocked_set.count("bloomery_iron"))) cap += 0.5;
-                        return std::min(2.5, cap);
+                        if (unlocked_set.count("steam_engines") && gn != "food" && gn != "gov" && gn != "none")
+                            cap += 1.0;
+                        return std::min(3.5, cap);
                     };
                     int adopted_cnt = 0;
                     for (Row pos = world.regions.actor_offsets[region]; pos < world.regions.actor_offsets[region + 1] && adopted_cnt < 3; ++pos) {

@@ -727,13 +727,14 @@ def update_price_ref(region, good, demand_ratio, *, local_asks=None,
     after_vwap = ref
     r = region.recipes.get(good, {})
     from abundance import enabled as abundance_enabled
-    market_floor = 0.1 if abundance_enabled(region) else None
-    cost_floor = 1.0
+    low_floor = bool(getattr(region, 'era1_2_tech_enabled', False))
+    market_floor = (0.01 if low_floor else 0.1) if abundance_enabled(region) else None
+    cost_floor = 0.01 if low_floor else 1.0
     input_good = r.get('input') if r.get('numInput', 0) > 0 else None
     input_price = (region.recipes[input_good]['price'] if input_good is not None
                    and r.get('production', 0) > 0 else None)
     if r.get('numInput', 0) > 0 and r.get('production', 0) > 0:
-        cost_floor = max(0.1, (r['numInput'] * input_price)
+        cost_floor = max(0.01 if low_floor else 0.1, (r['numInput'] * input_price)
                          / r['production'])
     if market_floor is not None:
         cost_floor = market_floor
@@ -743,7 +744,8 @@ def update_price_ref(region, good, demand_ratio, *, local_asks=None,
     ppi = float(getattr(bank_ref, 'prev_price_index', 0.0) or 0.0) if bank_ref is not None else 0.0
     cpi_scale = max(1.0, ppi / bpi) if (bpi > 0.0 and ppi > 0.0) else 1.0
     price_cap = 100.0 * cpi_scale
-    price_floor = max(1e-4, 0.1 * min(1.0, ppi / bpi)) if (bpi > 0.0 and ppi > 0.0) else 0.1
+    base_floor = 0.01 if low_floor else 0.1
+    price_floor = max(1e-4, base_floor * min(1.0, ppi / bpi)) if (bpi > 0.0 and ppi > 0.0) else base_floor
     ref = max(price_floor, min(price_cap, ref))
     region._price_ref[good] = ref
     if good in region.recipes:
@@ -1405,14 +1407,15 @@ def price_decay(region, good, *, cause_event_ids=None):
     from run_trace import emit
     r = region.recipes[good]
     before = r['price']
-    cost_to_make = 1.0
+    low_floor = bool(getattr(region, 'era1_2_tech_enabled', False))
+    cost_to_make = 0.01 if low_floor else 1.0
     input_good = r.get('input') if r.get('numInput', 0) > 0 else None
     input_price = (region.recipes[input_good]['price'] if input_good is not None
                    and r.get('production', 0) > 0 else None)
     if r.get('numInput', 0) > 0 and r.get('production', 0) > 0:
-        cost_to_make = (r['numInput'] * input_price) / r['production']
+        cost_to_make = max(0.01 if low_floor else 0.0, (r['numInput'] * input_price) / r['production'])
     from abundance import enabled
-    market_floor = 0.1 if enabled(region) else None
+    market_floor = (0.01 if low_floor else 0.1) if enabled(region) else None
     if market_floor is not None:
         cost_to_make = market_floor
     prior_ref = region._price_ref.get(good)
@@ -1463,10 +1466,11 @@ def set_price(region, demand_ratio, good):
         price *= lerp(0.90, 0.95, demand_ratio / 0.2)
     elif demand_ratio < 0.5:
         price *= lerp(0.95, 1.0, (demand_ratio - 0.2) / 0.3)
-    min_price_floor = fundamental_cost * 1.10 if r.get('numInput', 0) > 0 else max(living_cost_floor, 0.10)
-    price = max(min_price_floor, price, 0.1)
+    low_floor = bool(getattr(region, 'era1_2_tech_enabled', False))
+    min_price_floor = (max(0.01, fundamental_cost * 1.10) if r.get('numInput', 0) > 0 else 0.01) if low_floor else (fundamental_cost * 1.10 if r.get('numInput', 0) > 0 else max(living_cost_floor, 0.10))
+    price = max(min_price_floor, price, 0.01 if low_floor else 0.1)
     if good == Goods.transport:
-        price = min(price, max(min_price_floor, 25.0 * max(1.0, float(food_price))))
+        price = min(price, max(min_price_floor, (50.0 if low_floor else 25.0) * max(1.0, float(food_price))))
     r['price'] = price
     emit(region, kind='transport_price_update', record_class='calculation',
          subject={'type': 'tile', 'id': region.name, 'good': good.name},

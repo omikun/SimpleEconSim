@@ -488,7 +488,7 @@ void OccupationEntry::incorporate_firms(World& world, BankSettlement& banks, Fun
         const Row out_cid = world.actors.outputs[founder_row];
         if (out_cid == missing || out_cid == food_good) continue;
         const std::string_view gname = world.commodity_name(out_cid);
-        if (gname == "food" || gname == "gov" || gname == "none" || gname == "transport") continue;
+        if (gname == "food" || gname == "gov" || gname == "none") continue;
         if (corps_by_good[out_cid] >= 4) continue;
         const double equity = std::round(std::min(cash * 0.30, cash - 60.0) * 100.0) / 100.0;
         if (equity < 20.0) continue;
@@ -580,7 +580,9 @@ void OccupationEntry::adjust_wages_and_hire(World& world, Row region, uint64_t t
             if (max_emp == 0) continue;
             firms.push_back(row);
             size_t cur = world.employee_count(row);
-            if (cur < max_emp) total_vacancies += (max_emp - cur);
+            double fw = world.actor_wage(row, 1.0);
+            if (cur < max_emp && world.actors.cash[row] > double(cur + 1) * fw * 2.0)
+                total_vacancies += (max_emp - cur);
         } else if (!world.has_actor_role(row, GovernmentRole)
                 && !world.has_actor_role(row, TraderRole)
                 && !world.has_actor_role(row, LordRole)
@@ -634,12 +636,14 @@ void OccupationEntry::adjust_wages_and_hire(World& world, Row region, uint64_t t
         const double base_prod = std::max(1.0, recipe_num(out_cid, "production", 1.0));
         const double mach = std::max(1.0, number(world, fobj, "machinery_level", 1.0));
         const double mrpl = std::max(1.0, (out_p - in_cost) * base_prod * mach * 0.90);
-        if (tightness > 1.0) {
-            if ((wage < res_wage || has_vac) && cash > std::max(10.0, payroll * 1.1) && wage < mrpl) {
-                double inc = std::max(0.10, wage * 0.10 * std::min(3.0, tightness - 1.0));
+        if (cur_w == 0 && wage > res_wage * 1.05 && cash < wage * 6.0) {
+            wage = std::max(res_wage, wage * 0.90);
+        } else if (tightness > 1.0) {
+            if ((wage < res_wage || has_vac) && cash > std::max(10.0, payroll * 2.0) && wage < mrpl) {
+                double inc = std::max(0.10, wage * 0.05 * std::min(1.5, tightness - 1.0));
                 wage = std::min(mrpl, wage + inc);
             }
-        } else if (cash > payroll * 5.0 && has_vac && wage < mrpl) {
+        } else if (cash > std::max(40.0, payroll * 5.0) && has_vac && wage < mrpl) {
             wage = std::min(mrpl, wage * 1.02);
         } else if (tightness < 0.8 && cash < payroll * 2.5 && cur_w > 0) {
             wage = std::max(food_price, wage * 0.96);

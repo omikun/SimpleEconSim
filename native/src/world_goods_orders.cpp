@@ -52,8 +52,10 @@ GoodsOrderInputs WorldGoodsOrders::inputs(const World& world, const Consumption&
     // Household fuel substitution: skip household coal demand when wood is already
     // stocked or locally cheaper than coal — UNLESS Era 3 industrial coal/steam
     // techs (coal_coking / steam_engines) have unlocked on this tile.
+    bool steam_fuel_demand = false;
     if (good == "coal") {
         bool industrial_coal = false;
+        bool has_steam = false;
         Row ul = world.attribute(world.regions.objects[region], "unlocked_techs");
         if (ul != missing && !world.source.is_null(ul)) {
             Row uobj = world.resolve(ul);
@@ -62,8 +64,17 @@ GoodsOrderInputs WorldGoodsOrders::inputs(const World& world, const Consumption&
                 Row r = world.resolve(world.source.child(uitems, k));
                 if (world.source.nodes[r].tag == 's') {
                     auto ts = world.source.string(r);
-                    if (ts == "coal_coking" || ts == "steam_engines") { industrial_coal = true; break; }
+                    if (ts == "coal_coking" || ts == "steam_engines") industrial_coal = true;
+                    if (ts == "steam_engines") has_steam = true;
                 }
+            }
+        }
+        if (has_steam && output != "coal" && output != "food" && output != "gov" && output != "none") {
+            Row mn = world.attribute(object, "machinery_level");
+            const double mach = (mn != missing && !world.source.is_null(mn)) ? world.source.numeric(mn) : 1.0;
+            if (mach > 1.01 || world.flag(object, "is_corporation")) {
+                steam_fuel_demand = true;
+                desired = std::max(desired, std::ceil(mach * (1.0 + 0.25 * double(world.employee_count(actor)))));
             }
         }
         Row wood_id = world.commodity_id("wood");
@@ -81,7 +92,8 @@ GoodsOrderInputs WorldGoodsOrders::inputs(const World& world, const Consumption&
             recipe_number(world, recipe, "setup_units", 1), world.actor_wage(actor),
             int(world.employee_count(actor)), world.flag(object, "is_corporation"),
             world.flag(object, "is_government"), world.actors.employers[actor] != missing,
-            world.flag(object, "is_lord"), output == good, output == "gov", input_name == good,
+            world.flag(object, "is_lord"), output == good, output == "gov",
+            input_name == good || steam_fuel_demand,
             name_of(world, setup) == good, world.flag(object, "business_closed")};
 }
 }

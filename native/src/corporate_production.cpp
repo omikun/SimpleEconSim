@@ -158,8 +158,33 @@ void produce_corporation_actor(World& world, RandomCache& random, const WorkAllo
             if (draw < chance) ++successful_slots;
         }
         if (!successful_slots) return;
+        double steam_bonus = 1.0;
+        if (output != "coal") {
+            const uint32_t coal_good = enum_id(world, "coal");
+            if (coal_good != missing && coal_good < end - begin && world.actors.inventory[begin + coal_good] >= 1.0) {
+                Row ul = world.attribute(world.regions.objects[region], "unlocked_techs");
+                bool has_steam = false;
+                if (ul != missing && !world.source.is_null(ul)) {
+                    Row uobj = world.resolve(ul);
+                    Row uitems = world.source.nodes[uobj].tag == 'l' ? uobj : world.source.field(uobj, "items");
+                    for (uint32_t k = 0; k < world.source.nodes[uitems].count; ++k) {
+                        Row r = world.resolve(world.source.child(uitems, k));
+                        if (world.source.nodes[r].tag == 's' && world.source.string(r) == "steam_engines") {
+                            has_steam = true;
+                            break;
+                        }
+                    }
+                }
+                if (has_steam) {
+                    const double coal_burn = std::min(world.actors.inventory[begin + coal_good],
+                                                      std::max(1.0, std::ceil(0.25 * double(successful_slots))));
+                    world.actors.inventory[begin + coal_good] -= coal_burn;
+                    steam_bonus = 1.25;
+                }
+            }
+        }
         const double inputs_used = input_count * successful_slots;
-        double units = static_cast<int64_t>(successful_slots * per_slot);
+        double units = static_cast<int64_t>(successful_slots * per_slot * steam_bonus);
         if (output == "prepared_food" && input_count > 0) units = std::min(units, inputs_used);
         if (units <= 0) {
             evidence << "{\"turn\":" << turn << ",\"kind\":\"corporation_production_zero\",\"actor_id\":"

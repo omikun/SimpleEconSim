@@ -167,12 +167,15 @@ void clear_transport(World& world, MarketResults& results, const ActorOrder& ord
         Row input = recipe_for(world, region, input_name);
         if (input != missing) fundamental = input_units * dict_number(world, input, "price") / output_units;
     }
-    double floor = input_units > 0 ? fundamental * 1.10 : std::max(4 * food_price / std::max(1.0, output_units), .10);
+    const bool low_floor = world.flag(tile, "era1_2_tech_enabled");
+    double floor = low_floor
+        ? (input_units > 0 ? std::max(0.01, fundamental * 1.10) : 0.01)
+        : (input_units > 0 ? fundamental * 1.10 : std::max(4 * food_price / std::max(1.0, output_units), .10));
     if (ratio >= 1) price *= 1.01 + .19 * std::min(1.0, (ratio - 1) / 5);
     else if (ratio < .2) price *= .90 + .05 * ratio / .2;
     else if (ratio < .5) price *= .95 + .05 * (ratio - .2) / .3;
-    price = std::max({floor, price, .1});
-    const double transport_cap = std::max(floor, 25.0 * std::max(1.0, food_price));
+    price = std::max({floor, price, low_floor ? 0.01 : 0.1});
+    const double transport_cap = std::max(floor, (low_floor ? 50.0 : 25.0) * std::max(1.0, food_price));
     price = std::min(price, transport_cap);
     world.source.set_number(world.dictionary(recipe, "price"), price);
     for (auto& order : buyers) order.limit = price;
