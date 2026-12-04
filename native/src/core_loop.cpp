@@ -862,6 +862,7 @@ void CoreLoop::step_settled_region(Row region, bool provincial, uint64_t turn, b
         trade_routes->post_exports(region, turn, &market_results);
     }
     obligations.settle_region(world, region, turn, &evidence);
+    occupation.pay_wages_and_dividends(world, banks, funds, region, turn, evidence);
     if (meal_market_preview) {
         // The meal auction happens after income and dispatch, before residents eat.
         auto orders = generate_meal_orders(world, order, households, nutrition, *market_farms,
@@ -1105,6 +1106,8 @@ void CoreLoop::step(RecordWriter& evidence) {
             occupation.fund_opening_payroll(world, banks, market_results, work, market_sales,
                                             funds, region, turn, evidence);
             occupation.evaluate_firm_contracts(world, region, turn);
+            occupation.incorporate_firms(world, banks, funds, order, reproduction, region, turn, evidence);
+            occupation.adjust_wages_and_hire(world, region, turn, evidence);
             if (world.food_spoilage_enabled) crops.spoil_region(world, region, turn);
             if (!settled[region])
                 step_wilderness_region(region, turn, rng_audit, evidence);

@@ -19,6 +19,7 @@ public:
     Row create_frontier_institution_agent(Row region, Row bank_object, Row nation,
                                           uint64_t turn, bool government,
                                           ActorOrder& order);
+    Row clone_agent_template(uint64_t& out_id);
 private:
     World& world;
     Random& random;

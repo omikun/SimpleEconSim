@@ -8,6 +8,8 @@ namespace coc {
 class WorkAllocation;
 class MarketSales;
 class Funds;
+class ActorOrder;
+class Reproduction;
 class OccupationEntry {
 public:
     explicit OccupationEntry(World& world);
@@ -16,6 +18,12 @@ public:
     void fund_opening_payroll(World& world, BankSettlement& banks, MarketResults& results,
                               const WorkAllocation& work, const MarketSales& sales,
                               Funds& funds, Row region, uint64_t turn, RecordWriter& evidence);
+    void incorporate_firms(World& world, BankSettlement& banks, Funds& funds,
+                           ActorOrder& order, Reproduction& reproduction,
+                           Row region, uint64_t turn, RecordWriter& evidence);
+    void adjust_wages_and_hire(World& world, Row region, uint64_t turn, RecordWriter& evidence);
+    void pay_wages_and_dividends(World& world, BankSettlement& banks, Funds& funds,
+                                 Row region, uint64_t turn, RecordWriter& evidence);
     void enter(World& world, Row actor, uint64_t turn, RecordWriter& evidence);
     void save(World& world);
     bool entered_primary(Row actor) const { return entered.at(actor); }

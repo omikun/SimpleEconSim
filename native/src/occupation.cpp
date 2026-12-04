@@ -2,10 +2,14 @@
 #include "gameplay_schema.hpp"
 #include "market_credit.hpp"
 #include "market_outlook.hpp"
+#include "ordering.hpp"
+#include "reproduction.hpp"
 #include "wage_claims.hpp"
 #include "work_allocation.hpp"
 #include "funds.hpp"
 #include <algorithm>
+#include <cmath>
+#include <unordered_set>
 
 namespace coc {
 namespace {
@@ -433,6 +437,331 @@ void OccupationEntry::fund_opening_payroll(World& world, BankSettlement& banks, 
                  << ",\"demand_ratio\":" << last_ds << ",\"workers_absorbed\":" << absorbed_w
                  << ",\"workers_released\":" << released_w
                  << ",\"machinery_mothballed\":" << mothballed_mach << "}\n";
+    }
+}
+void OccupationEntry::incorporate_firms(World& world, BankSettlement& banks, Funds& funds,
+                                        ActorOrder& order, Reproduction& reproduction,
+                                        Row region, uint64_t turn, RecordWriter& evidence) {
+    (void)banks;
+    Row tile = world.regions.objects.at(region);
+    if (!world.flag(tile, "era1_2_tech_enabled") || turn < 5) return;
+    const Row begin = world.regions.actor_offsets.at(region);
+    const Row end = world.regions.actor_offsets.at(region + 1);
+    const Row food_good = world.commodity_id("food");
+    auto recipe_price = [&](Row cid, double fallback) -> double {
+        if (cid == missing) return fallback;
+        Row rec = world.region_recipe(region, cid);
+        Row pn = rec != missing ? world.dictionary_find(rec, "price") : missing;
+        return (pn != missing && !world.source.is_null(pn)) ? std::max(0.1, world.source.numeric(pn)) : fallback;
+    };
+    const double food_price = recipe_price(food_good, 1.0);
+    const double safety_mandate = number(world, tile, "safety_mandate", 0.0);
+    std::unordered_map<Row, size_t> corps_by_good;
+    std::unordered_map<Row, double> max_wage_by_good;
+    for (Row pos = begin; pos < end; ++pos) {
+        const Row row = world.regions.actor_roster[pos];
+        if (!world.actors.alive[row] || world.actors.business_closed[row]
+                || !world.has_actor_role(row, CorporationRole)) continue;
+        Row out_cid = world.actors.outputs[row];
+        ++corps_by_good[out_cid];
+        double w = world.actor_wage(row, 0.0);
+        if (w > max_wage_by_good[out_cid]) max_wage_by_good[out_cid] = w;
+    }
+    const Row bank = world.regions.banks[region];
+    Row currency_node = world.attribute(tile, "home_currency");
+    std::string currency_str = (currency_node != missing && !world.source.is_null(currency_node))
+        ? std::string(world.source.string(currency_node)) : std::string("LOCAL");
+    for (Row pos = begin; pos < end; ++pos) {
+        const Row founder_row = world.regions.actor_roster[pos];
+        if (!world.actors.alive[founder_row]
+                || world.has_actor_role(founder_row, CorporationRole)
+                || world.has_actor_role(founder_row, GovernmentRole)
+                || world.has_actor_role(founder_row, TraderRole)
+                || world.has_actor_role(founder_row, LordRole)
+                || world.actors.employers[founder_row] != missing
+                || world.actors.company_owned[founder_row]
+                || world.actors.company_owner_slots[founder_row] != missing) continue;
+        Row founder_obj = world.actors.objects[founder_row];
+        if (world.flag(founder_obj, "military_unit_id")) continue;
+        const double cash = world.actors.cash[founder_row];
+        if (cash <= 400.0) continue;
+        const Row out_cid = world.actors.outputs[founder_row];
+        if (out_cid == missing || out_cid == food_good) continue;
+        const std::string_view gname = world.commodity_name(out_cid);
+        if (gname == "food" || gname == "gov" || gname == "none" || gname == "transport") continue;
+        if (corps_by_good[out_cid] >= 4) continue;
+        const double equity = std::round(std::min(cash * 0.30, cash - 60.0) * 100.0) / 100.0;
+        if (equity < 20.0) continue;
+        const double wage = max_wage_by_good[out_cid] > 0.0
+            ? max_wage_by_good[out_cid] * 1.05 : std::max(1.0, food_price * 1.5);
+        uint64_t h = world.actors.ids[founder_row] * 0x9E3779B97F4A7C15ULL ^ (turn * 0xBF58476D1CE4E5B9ULL) ^ 0xC099ULL;
+        h ^= h >> 30; h *= 0xBF58476D1CE4E5B9ULL; h ^= h >> 27; h *= 0x94D049BB133111EBULL; h ^= h >> 31;
+        const int64_t capacity = 10 + int64_t(h % 16);
+        uint64_t comp_id = 0;
+        Row comp_ref = reproduction.clone_agent_template(comp_id);
+        Row comp_obj = world.resolve(comp_ref);
+        world.set_attribute(comp_obj, "id", world.source.add_integer(int64_t(comp_id)));
+        world.set_attribute(comp_obj, "birth_round", world.source.add_integer(int64_t(turn)));
+        world.set_attribute(comp_obj, "is_corporation", world.source.add_boolean(true));
+        world.set_attribute(comp_obj, "alive", world.source.add_boolean(true));
+        world.set_attribute(comp_obj, "business_closed", world.source.add_boolean(false));
+        world.set_attribute(comp_obj, "is_native_child", world.source.add_boolean(false));
+        world.set_attribute(comp_obj, "is_trader", world.source.add_boolean(false));
+        world.set_attribute(comp_obj, "is_government", world.source.add_boolean(false));
+        world.set_attribute(comp_obj, "is_lord", world.source.add_boolean(false));
+        world.set_attribute(comp_obj, "owner", world.reference(founder_obj));
+        world.set_attribute(comp_obj, "employer", world.source.add_null());
+        world.set_attribute(comp_obj, "company_owned", world.source.add_null());
+        world.set_attribute(comp_obj, "parent", world.source.add_null());
+        world.set_attribute(comp_obj, "employees", world.new_list({}));
+        world.set_attribute(comp_obj, "output", world.field(founder_obj, "output"));
+        world.set_attribute(comp_obj, "wage", world.source.add_number(wage));
+        world.set_attribute(comp_obj, "max_employees", world.source.add_integer(capacity));
+        world.set_attribute(comp_obj, "shift_hours", world.source.add_number(8.0));
+        world.set_attribute(comp_obj, "safety_investment", world.source.add_number(safety_mandate));
+        const double founder_mach = std::max(1.0, number(world, founder_obj, "machinery_level", 1.0));
+        world.set_attribute(comp_obj, "machinery_level", world.source.add_number(founder_mach));
+        world.set_attribute(comp_obj, "broken_machinery", world.source.add_number(0.0));
+        if (founder_mach > 1.0)
+            world.set_attribute(founder_obj, "machinery_level", world.source.add_number(1.0));
+        world.set_attribute(comp_obj, "region", world.source.add_text(world.regions.names[region]));
+        world.set_attribute(comp_obj, "home_currency", world.source.add_text(currency_str));
+        world.set_attribute(comp_obj, "_bank_ref", bank == missing ? world.source.add_null()
+            : world.reference(world.bank_objects[bank]));
+        world.set_attribute(comp_obj, "primary_livelihood", world.source.add_null());
+        world.set_attribute(comp_obj, "livelihood_started_turn", world.source.add_integer(int64_t(turn)));
+        // Strict cash conservation: founder -> company equity
+        funds.change(funds.bind(founder_obj), -equity);
+        world.set_attribute(comp_obj, "cash", world.source.add_number(equity));
+        // Zero company inventory and transfer founder's non-food inventory
+        Row comp_inv = world.source.field(world.resolve(world.attribute(comp_obj, "inventory")), "items");
+        const uint32_t gcount = world.source.nodes[comp_inv].count;
+        const Row f_inv_begin = world.actors.inventory_offsets[founder_row];
+        for (uint32_t cid = 0; cid < gcount; ++cid) {
+            double qty = 0.0;
+            if (cid != food_good && cid < (world.actors.inventory_offsets[founder_row + 1] - f_inv_begin)) {
+                qty = std::max(0.0, world.actors.inventory[f_inv_begin + cid]);
+                if (qty > 0.0) {
+                    world.actors.inventory[f_inv_begin + cid] = 0.0;
+                    world.set_actor_inventory_graph_number(founder_row, cid, 0.0);
+                }
+            }
+            world.source.edges[world.source.nodes[comp_inv].start + cid] = world.source.add_number(qty);
+        }
+        world.set_attribute(founder_obj, "company_owned", comp_ref);
+        world.actors.company_owned[founder_row] = 1;
+        order.record_appended(world, region, comp_ref);
+        ++corps_by_good[out_cid];
+        if (wage > max_wage_by_good[out_cid]) max_wage_by_good[out_cid] = wage;
+        evidence << "{\"turn\":" << turn << ",\"kind\":\"corporate_incorporation\",\"firm_id\":"
+                 << comp_id << ",\"founder_id\":" << world.actors.ids[founder_row]
+                 << ",\"good\":\"" << gname << "\",\"equity\":" << equity
+                 << ",\"wage\":" << wage << ",\"max_employees\":" << capacity
+                 << ",\"machinery_level\":" << founder_mach << "}\n";
+    }
+}
+void OccupationEntry::adjust_wages_and_hire(World& world, Row region, uint64_t turn,
+                                            RecordWriter& evidence) {
+    Row tile = world.regions.objects.at(region);
+    if (!world.flag(tile, "era1_2_tech_enabled")) return;
+    const Row begin = world.regions.actor_offsets.at(region);
+    const Row end = world.regions.actor_offsets.at(region + 1);
+    std::vector<Row> firms;
+    size_t total_vacancies = 0, job_seekers = 0;
+    std::unordered_set<uint64_t> farm_operators;
+    for (Row f : world.farms.region_rows[region])
+        if (world.farms.area[f] > 0.0) farm_operators.insert(world.farms.operator_ids[f]);
+    for (Row pos = begin; pos < end; ++pos) {
+        const Row row = world.regions.actor_roster[pos];
+        if (!world.actors.alive[row]) continue;
+        if (world.has_actor_role(row, CorporationRole)) {
+            if (world.actors.business_closed[row]) continue;
+            size_t max_emp = size_t(std::max(0.0, number(world, world.actors.objects[row], "max_employees", 10.0)));
+            if (max_emp == 0) continue;
+            firms.push_back(row);
+            size_t cur = world.employee_count(row);
+            if (cur < max_emp) total_vacancies += (max_emp - cur);
+        } else if (!world.has_actor_role(row, GovernmentRole)
+                && !world.has_actor_role(row, TraderRole)
+                && !world.has_actor_role(row, LordRole)
+                && world.actors.employers[row] == missing
+                && !world.actors.company_owned[row]
+                && !farm_operators.count(world.actors.ids[row])) {
+            const double born = world.actors.birth_round[row];
+            const double elapsed = std::max(0.0, double(turn) - born);
+            const double age = world.has_actor_role(row, NativeChildRole) ? elapsed
+                : born < 0 ? double(turn) - born : (world.actors.founding_age_offset[row] > 0
+                    ? world.actors.founding_age_offset[row] : 22.0) + elapsed;
+            if (age >= 16.0) ++job_seekers;
+        }
+    }
+    if (firms.empty()) return;
+    const Row food_good = world.commodity_id("food");
+    auto recipe_num = [&](Row cid, std::string_view key, double fallback) -> double {
+        if (cid == missing) return fallback;
+        Row rec = world.region_recipe(region, cid);
+        Row node = rec != missing ? world.dictionary_find(rec, key) : missing;
+        return (node != missing && !world.source.is_null(node)) ? world.source.numeric(node) : fallback;
+    };
+    const double food_price = std::max(0.1, recipe_num(food_good, "price", 1.0));
+    const double tightness = double(total_vacancies) / double(std::max<size_t>(1, job_seekers));
+    const double base_sub = food_price * 1.25;
+    const double res_wage = (tightness > 1.0)
+        ? base_sub * (1.0 + std::min(2.0, 0.40 * (tightness - 1.0)))
+        : base_sub * 0.85;
+    // 1. Dynamic wage adjustment
+    for (Row frow : firms) {
+        Row fobj = world.actors.objects[frow];
+        const size_t cur_w = world.employee_count(frow);
+        const size_t max_w = size_t(std::max(0.0, number(world, fobj, "max_employees", 10.0)));
+        const bool has_vac = cur_w < max_w;
+        double wage = world.actor_wage(frow, std::max(1.0, food_price * 1.5));
+        const double payroll = double(cur_w) * wage;
+        const double cash = world.actors.cash[frow];
+        const Row out_cid = world.actors.outputs[frow];
+        const double out_p = recipe_num(out_cid, "price", 1.0);
+        double in_cost = 0.0;
+        Row rec = out_cid != missing ? world.region_recipe(region, out_cid) : missing;
+        Row in_node = rec != missing ? world.dictionary_find(rec, "input") : missing;
+        if (in_node != missing && !world.source.is_null(in_node)) {
+            Row in_obj = world.resolve(in_node);
+            Row in_name = world.source.nodes[in_obj].tag == 'o' ? world.source.find(in_obj, "name") : missing;
+            if (in_name != missing) {
+                Row in_cid = world.commodity_id(world.source.string(in_name));
+                in_cost = recipe_num(in_cid, "price", 0.0) * recipe_num(out_cid, "input_units", 1.0);
+            }
+        }
+        const double base_prod = std::max(1.0, recipe_num(out_cid, "production", 1.0));
+        const double mach = std::max(1.0, number(world, fobj, "machinery_level", 1.0));
+        const double mrpl = std::max(1.0, (out_p - in_cost) * base_prod * mach * 0.90);
+        if (tightness > 1.0) {
+            if ((wage < res_wage || has_vac) && cash > std::max(10.0, payroll * 1.1) && wage < mrpl) {
+                double inc = std::max(0.10, wage * 0.10 * std::min(3.0, tightness - 1.0));
+                wage = std::min(mrpl, wage + inc);
+            }
+        } else if (cash > payroll * 5.0 && has_vac && wage < mrpl) {
+            wage = std::min(mrpl, wage * 1.02);
+        } else if (tightness < 0.8 && cash < payroll * 2.5 && cur_w > 0) {
+            wage = std::max(food_price, wage * 0.96);
+        }
+        wage = std::round(wage * 100.0) / 100.0;
+        world.actors.wage[frow] = wage;
+        world.actors.wage_present[frow] = 1;
+        world.set_attribute(fobj, "wage", world.source.add_number(wage));
+    }
+    // 2. Sort hiring firms by offered wage descending
+    struct HiringFirm { Row row; double wage; size_t cur; size_t max_w; };
+    std::vector<HiringFirm> hiring;
+    for (Row frow : firms) {
+        size_t cur = world.employee_count(frow);
+        size_t max_w = size_t(std::max(0.0, number(world, world.actors.objects[frow], "max_employees", 10.0)));
+        double wage = world.actor_wage(frow, 1.0);
+        if (cur < max_w && wage >= res_wage && world.actors.cash[frow] > double(cur + 1) * wage * 2.0)
+            hiring.push_back({frow, wage, cur, max_w});
+    }
+    if (hiring.empty()) return;
+    std::sort(hiring.begin(), hiring.end(), [&](const HiringFirm& a, const HiringFirm& b) {
+        if (a.wage != b.wage) return a.wage > b.wage;
+        return world.actors.ids[a.row] < world.actors.ids[b.row];
+    });
+    bool any_hired = false;
+    for (Row pos = begin; pos < end; ++pos) {
+        const Row wrow = world.regions.actor_roster[pos];
+        if (!world.actors.alive[wrow]
+                || world.has_actor_role(wrow, CorporationRole)
+                || world.has_actor_role(wrow, GovernmentRole)
+                || world.has_actor_role(wrow, TraderRole)
+                || world.has_actor_role(wrow, LordRole)
+                || world.actors.employers[wrow] != missing
+                || world.actors.company_owned[wrow]
+                || farm_operators.count(world.actors.ids[wrow])) continue;
+        Row wobj = world.actors.objects[wrow];
+        if (world.flag(wobj, "military_unit_id")) continue;
+        const double born = world.actors.birth_round[wrow];
+        const double elapsed = std::max(0.0, double(turn) - born);
+        const double age = world.has_actor_role(wrow, NativeChildRole) ? elapsed
+            : born < 0 ? double(turn) - born : (world.actors.founding_age_offset[wrow] > 0
+                ? world.actors.founding_age_offset[wrow] : 22.0) + elapsed;
+        if (age < 16.0) continue;
+        // Wealthy independent artisans stay solo unless cash-strapped or out-earned
+        const double wcash = world.actors.cash[wrow];
+        if (wcash > food_price * 80.0) continue;
+        const Row w_out = world.actors.outputs[wrow];
+        const double solo_est = (w_out == food_good) ? food_price * 0.8
+            : recipe_num(w_out, "price", 1.0) * recipe_num(w_out, "production", 1.0) * 0.5;
+        for (auto& hf : hiring) {
+            if (hf.cur >= hf.max_w) continue;
+            if (world.actors.cash[hf.row] <= double(hf.cur + 1) * hf.wage * 2.0) continue;
+            if (hf.wage < solo_est * 0.85 && wcash > food_price * 15.0) continue;
+            Row fobj = world.actors.objects[hf.row];
+            world.set_attribute(wobj, "employer", world.reference(fobj));
+            world.actors.employers[wrow] = hf.row;
+            world.actors.employee_index_dirty = true;
+            const double shift = world.actors.shift_hours[hf.row];
+            world.actors.shift_hours[wrow] = shift;
+            world.set_attribute(wobj, "shift_hours", world.source.add_number(shift));
+            agreement(world, wobj, fobj, turn, shift);
+            ++hf.cur;
+            any_hired = true;
+            evidence << "{\"turn\":" << turn << ",\"kind\":\"corporate_hire\",\"firm_id\":"
+                     << world.actors.ids[hf.row] << ",\"worker_id\":" << world.actors.ids[wrow]
+                     << ",\"wage\":" << hf.wage << "}\n";
+            break;
+        }
+    }
+    if (any_hired) world.rebuild_employee_index();
+}
+void OccupationEntry::pay_wages_and_dividends(World& world, BankSettlement& banks, Funds& funds,
+                                              Row region, uint64_t turn, RecordWriter& evidence) {
+    Row tile = world.regions.objects.at(region);
+    if (!world.flag(tile, "era1_2_tech_enabled")) return;
+    const Row begin = world.regions.actor_offsets.at(region);
+    const Row end = world.regions.actor_offsets.at(region + 1);
+    const Row bank = world.regions.banks.at(region);
+    for (Row pos = begin; pos < end; ++pos) {
+        const Row frow = world.regions.actor_roster[pos];
+        if (!world.actors.alive[frow] || world.actors.business_closed[frow]
+                || !world.has_actor_role(frow, CorporationRole)) continue;
+        Row fobj = world.actors.objects[frow];
+        const size_t n_emp = world.employee_count(frow);
+        double total_paid = 0.0;
+        for (size_t i = 0; i < n_emp; ++i) {
+            const Row wrow = world.employee_at(frow, i);
+            if (!world.actors.alive[wrow] || world.actors.employers[wrow] != frow) continue;
+            Row wobj = world.actors.objects[wrow];
+            const double due = contracted_pay(world, fobj, wobj);
+            if (due <= 0.0) continue;
+            if (world.actors.cash[frow] < due && bank != missing && !banks.is_frozen(bank)) {
+                const double dep = std::min(banks.accessible_deposits(bank, fobj), due - world.actors.cash[frow]);
+                if (dep > 0.0) banks.withdraw(world, bank, fobj, dep, {region, turn, "payroll_payment"});
+            }
+            const double paid = std::min(std::max(0.0, world.actors.cash[frow]), due);
+            if (paid > 0.0) {
+                funds.change(funds.bind(fobj), -paid);
+                funds.change(funds.bind(wobj), paid);
+                total_paid += paid;
+            }
+        }
+        // Distribute excess profits (30% above working capital reserve) to living owner
+        const double payroll = contractual_payroll(world, frow);
+        const double reserve = std::max(200.0, payroll * 4.0);
+        if (world.actors.cash[frow] > reserve) {
+            Row owner_node = world.attribute(fobj, "owner");
+            if (owner_node != missing && !world.source.is_null(owner_node)) {
+                const Row orow = world.actor_row(world.resolve(owner_node));
+                if (orow != missing && world.actors.alive[orow] && world.actors.regions[orow] == region) {
+                    const double div = std::round((world.actors.cash[frow] - reserve) * 0.30 * 100.0) / 100.0;
+                    if (div >= 1.0) {
+                        funds.change(funds.bind(fobj), -div);
+                        funds.change(funds.bind(world.actors.objects[orow]), div);
+                        evidence << "{\"turn\":" << turn << ",\"kind\":\"corporate_dividend\",\"firm_id\":"
+                                 << world.actors.ids[frow] << ",\"owner_id\":" << world.actors.ids[orow]
+                                 << ",\"amount\":" << div << "}\n";
+                    }
+                }
+            }
+        }
+        (void)total_paid;
     }
 }
 void OccupationEntry::enter(World& world, Row actor, uint64_t turn, RecordWriter& evidence) {

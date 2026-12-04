@@ -727,6 +727,16 @@ void World::finalize_actor_appends(const std::vector<Row>& appended) {
         const Row company = attribute(actors.objects.at(actor), "company_owned");
         actors.company_owner_slots[actor] = company == missing || source.is_null(company)
             ? missing : actor_row(resolve(company));
+        if (has_actor_role(actor, CorporationRole)) {
+            const Row owner = attribute(actors.objects.at(actor), "owner");
+            if (owner != missing && !source.is_null(owner)) {
+                const Row owner_row = actor_row(resolve(owner));
+                if (owner_row != missing) {
+                    actors.company_owner_slots[owner_row] = actor;
+                    actors.company_owned[owner_row] = 1;
+                }
+            }
+        }
         const uint64_t id = actors.ids[actor];
         for (Row farm = 0; farm < farms.objects.size(); ++farm) {
             if (farms.operator_ids[farm] == id) farms.operators[farm] = actor;

@@ -82,8 +82,10 @@ MarketOutlook corporate_credit_outlook(World& world, const BankSettlement& banks
     const double input_count = production_detail::recipe_number(world, recipe, "numInput");
     const double base = production_detail::recipe_number(world, recipe, "production");
     const double max_inventory = production_detail::recipe_number(world, recipe, "maxinv");
-    const std::string_view input_name = production_detail::enum_name(
-        world, world.dictionary_find(recipe, "input"));
+    const Row input_node = world.dictionary_find(recipe, "input");
+    if (input_count <= 0 || input_node == missing || world.source.is_null(input_node))
+        return {false, false, 0};
+    const std::string_view input_name = production_detail::enum_name(world, input_node);
     const Row input_good = world.commodity_id(input_name);
     const Row output_good = world.commodity_id(output);
     const Row input_recipe = input_good == missing ? missing : world.region_recipe(region, input_good);

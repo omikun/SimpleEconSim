@@ -52,6 +52,7 @@ bool contains_text(const World& world, Row list, std::string_view wanted) {
     return false;
 }
 Row good_property(const World& world, Row good, std::string_view key) {
+    if (good == missing || world.source.is_null(good)) return missing;
     Row object = world.resolve(good);
     if (world.source.nodes[object].tag != 'o') return missing;
     Row value = world.source.find(object, key);

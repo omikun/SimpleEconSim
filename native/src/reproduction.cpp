@@ -195,6 +195,15 @@ void Reproduction::seed_traits(Row child, Row parent) {
     }
 }
 
+Row Reproduction::clone_agent_template(uint64_t& out_id) {
+    if (template_agent == missing || world.source.is_null(template_agent))
+        throw std::runtime_error("Native corporation founding requires native_agent_template in graph extra");
+    Row ref = world.clone_instance(template_agent);
+    out_id = next_id++;
+    if (id_counter != missing) world.source.set_integer(id_counter, int64_t(next_id));
+    return ref;
+}
+
 Row Reproduction::create_displaced_resident(Row region, Row nation, uint64_t turn, ActorOrder& order) {
     if (template_agent == missing)
         throw std::runtime_error("Native frontier displacement requires native_agent_template in graph extra");

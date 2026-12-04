@@ -4,6 +4,7 @@
 
 namespace coc::production_detail {
 inline std::string_view enum_name(World& world, Row value) {
+    if (value == missing || world.source.is_null(value)) return {};
     value = world.resolve(value);
     if (world.source.nodes[value].tag != 'o') return {};
     Row name = world.source.find(value, "name");

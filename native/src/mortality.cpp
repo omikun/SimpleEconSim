@@ -409,8 +409,17 @@ double settle_estate(World& world, BankSettlement& banks, InstitutionFood& insti
             }
             world.actors.employee_index_dirty = true;
             world.set_attribute(company, "owner", source.add_null());
-            world.set_attribute(company, "is_corporation", source.add_boolean(false));
-            world.actors.role_flags[company_row] &= ~uint8_t(CorporationRole);
+            const Row comp_reg = world.actors.regions[company_row];
+            if (world.flag(world.regions.objects[region], "era1_2_tech_enabled")
+                    || (comp_reg < world.regions.objects.size()
+                        && world.flag(world.regions.objects[comp_reg], "era1_2_tech_enabled"))) {
+                world.set_attribute(company, "business_closed", source.add_boolean(true));
+                world.actors.business_closed[company_row] = 1;
+                world.set_attribute(company, "max_employees", source.add_integer(0));
+            } else {
+                world.set_attribute(company, "is_corporation", source.add_boolean(false));
+                world.actors.role_flags[company_row] &= ~uint8_t(CorporationRole);
+            }
             world.actors.actor_state_dirty[company_row] = 1;
         }
     }
