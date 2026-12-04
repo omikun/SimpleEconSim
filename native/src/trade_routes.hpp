@@ -55,6 +55,9 @@ private:
     int64_t funded_input_demand(Row region, std::string_view good, uint32_t commodity, double price) const;
     Row indexed_route(Row region, Row destination) const;
     Row route_to(Row region, Row destination) const;
+    int max_trade_hops_for(Row region_index) const;
+    Row shortest_next_hop(Row from_index, Row to_index, int max_hops) const;
+    double currency_fx_rate(Row source, Row destination) const;
     void collect_routes();
     void advance(Row route);
     void load_pending(Row route);

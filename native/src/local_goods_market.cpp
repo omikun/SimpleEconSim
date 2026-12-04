@@ -51,6 +51,18 @@ double destination_fx_rate(const World& world, Row source, Row destination, doub
     auto destination_name = name_of(world, world.field(destination, "name"));
     Row desk = desks == missing || world.source.is_null(desks)
         ? missing : world.dictionary_find(desks, destination_name);
+    if (desk == missing || world.source.is_null(desk)) {
+        auto src_cur = name_of(world, world.attribute(source, "home_currency"));
+        auto dst_cur = name_of(world, world.attribute(destination, "home_currency"));
+        if (!src_cur.empty() && src_cur == dst_cur) return 1.0;
+        if (desks != missing && !world.source.is_null(desks) && !dst_cur.empty()) {
+            Row items = world.source.field(world.resolve(desks), "items");
+            for (uint32_t k = 0; k < world.source.nodes[items].count; ++k) {
+                Row d = world.resolve(world.source.child(world.source.child(items, k), 1));
+                if (name_of(world, world.attribute(d, "other")) == dst_cur) { desk = d; break; }
+            }
+        }
+    }
     if (desk == missing || world.source.is_null(desk)) desk = world.attribute(source, "forex");
     if (desk == missing || world.source.is_null(desk)) return fallback;
     double mid = number(world, desk, "mid", fallback);

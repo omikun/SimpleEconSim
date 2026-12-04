@@ -6,6 +6,7 @@
 #include <algorithm>
 #include <cmath>
 #include <limits>
+#include <queue>
 #include <stdexcept>
 #include <string>
 #include <unordered_set>
@@ -209,6 +210,97 @@ int64_t TradeRoutes::funded_input_demand(Row region, std::string_view good, uint
     return requested;
 }
 
+int TradeRoutes::max_trade_hops_for(Row region_index) const {
+    Row region = world.regions.objects.at(region_index);
+    int hops = int(numeric_or(world, region, "max_trade_hops", 1.0));
+    Row nat_ref = field_or_attribute(world, region, "owner_nation");
+    if (nat_ref != missing && !world.source.is_null(nat_ref)) {
+        Row nat = world.resolve(nat_ref);
+        Row techs = world.attribute(nat, "unlocked_techs");
+        if (techs != missing && !world.source.is_null(techs)) {
+            Row tobj = world.resolve(techs);
+            Row titems = world.source.find(tobj, "items");
+            if (titems != missing) {
+                for (uint32_t k = 0; k < world.source.nodes[titems].count; ++k) {
+                    Row tn = world.resolve(world.source.child(titems, k));
+                    if (world.source.nodes[tn].tag != 's') continue;
+                    auto ts = world.source.string(tn);
+                    if (ts == "railroads" || ts == "steam_transport") hops = std::max(hops, 5);
+                    else if (ts == "canals" || ts == "paved_roads" || ts == "turnpikes") hops = std::max(hops, 3);
+                }
+            }
+        }
+    }
+    return std::max(1, hops);
+}
+
+double TradeRoutes::currency_fx_rate(Row source, Row destination) const {
+    const auto dest_name = text_or_empty(world, world.attribute(destination, "name"));
+    Row desks = field_or_attribute(world, source, "forex_desks");
+    Row desk = (desks == missing || world.source.is_null(desks)) ? missing
+        : world.dictionary_find(desks, dest_name);
+    const auto src_cur = text_or_empty(world, field_or_attribute(world, source, "home_currency"));
+    const auto dst_cur = text_or_empty(world, field_or_attribute(world, destination, "home_currency"));
+    if (desk == missing || world.source.is_null(desk)) {
+        if (!src_cur.empty() && src_cur == dst_cur) return 1.0;
+        if (desks != missing && !world.source.is_null(desks) && !dst_cur.empty()) {
+            Row pairs = world.source.field(world.resolve(desks), "items");
+            for (uint32_t k = 0; k < world.source.nodes[pairs].count; ++k) {
+                Row d = world.resolve(world.source.child(world.source.child(pairs, k), 1));
+                if (text_or_empty(world, field_or_attribute(world, d, "other")) == dst_cur) { desk = d; break; }
+            }
+        }
+    }
+    if (desk == missing || world.source.is_null(desk)) {
+        Row legacy = field_or_attribute(world, source, "forex");
+        if (legacy != missing && !world.source.is_null(legacy)
+                && text_or_empty(world, field_or_attribute(world, legacy, "other")) == dst_cur)
+            desk = world.resolve(legacy);
+    }
+    if (desk == missing || world.source.is_null(desk)) return 0.0;
+    return numeric_or(world, desk, "mid", 1.0) * (1.0 - numeric_or(world, desk, "spread", .02) / 2.0);
+}
+
+Row TradeRoutes::shortest_next_hop(Row from_index, Row to_index, int max_hops) const {
+    if (from_index == to_index || from_index >= world.regions.objects.size()
+            || to_index >= world.regions.objects.size()) return missing;
+    Row direct = route_to(world.regions.objects[from_index], world.regions.objects[to_index]);
+    if (direct != missing) return world.regions.objects[to_index];
+    if (max_hops <= 1) return missing;
+    struct Node { Row idx; Row first_hop; int dist; };
+    std::queue<Node> q;
+    std::vector<uint8_t> visited(world.regions.objects.size(), 0);
+    visited[from_index] = 1;
+    const uint32_t nb0 = world.regions.neighbor_offsets[from_index];
+    const uint32_t nb1 = world.regions.neighbor_offsets[from_index + 1];
+    for (uint32_t ni = nb0; ni < nb1; ++ni) {
+        Row nbr = world.regions.neighbor_regions[ni];
+        if (nbr >= world.regions.objects.size() || visited[nbr] || world.regions.wilderness[nbr]) continue;
+        Row r = route_to(world.regions.objects[from_index], world.regions.objects[nbr]);
+        if (r == missing || !std::isfinite(edge_friction(world.regions.objects[from_index], world.regions.objects[nbr], r))) continue;
+        visited[nbr] = 1;
+        if (nbr == to_index) return world.regions.objects[nbr];
+        q.push({nbr, nbr, 1});
+    }
+    while (!q.empty()) {
+        auto cur = q.front();
+        q.pop();
+        if (cur.dist >= max_hops) continue;
+        const uint32_t c0 = world.regions.neighbor_offsets[cur.idx];
+        const uint32_t c1 = world.regions.neighbor_offsets[cur.idx + 1];
+        for (uint32_t ni = c0; ni < c1; ++ni) {
+            Row nbr = world.regions.neighbor_regions[ni];
+            if (nbr >= world.regions.objects.size() || visited[nbr] || world.regions.wilderness[nbr]) continue;
+            Row r = route_to(world.regions.objects[cur.idx], world.regions.objects[nbr]);
+            if (r == missing || !std::isfinite(edge_friction(world.regions.objects[cur.idx], world.regions.objects[nbr], r))) continue;
+            visited[nbr] = 1;
+            if (nbr == to_index) return world.regions.objects[cur.first_hop];
+            q.push({nbr, cur.first_hop, cur.dist + 1});
+        }
+    }
+    return missing;
+}
+
 void TradeRoutes::repoint_traders(Row source_index) {
     Row source = world.regions.objects[source_index];
     Row neighbors = field_or_attribute(world, source, "neighbors");
@@ -259,26 +351,75 @@ void TradeRoutes::repoint_traders(Row source_index) {
             }
         }
     }
-    for (uint32_t i = 0; i < world.source.nodes[neighbor_names].count; ++i) {
-        const auto destination_name = text_or_empty(world, world.source.child(neighbor_names, i));
-        Row destination_ref = world.dictionary_find(neighbors, destination_name);
-        if (destination_ref == missing || world.source.is_null(destination_ref)) continue;
-        Row destination = world.resolve(destination_ref);
-        auto dest_index = region_by_object.find(destination);
-        if (dest_index == region_by_object.end()) continue;
-        Row route = indexed_route(source, destination);
-        if (route == missing) {
-            Row route_ref = world.dictionary_find(routes_map, destination_name);
-            if (route_ref == missing || world.source.is_null(route_ref)) continue;
-            route = world.resolve(route_ref);
+    const int max_hops = max_trade_hops_for(source_index);
+    struct DestScan {
+        Row object;
+        Row index;
+        int hops;
+        double total_friction;
+        double fx_rate;
+    };
+    std::vector<DestScan> dest_scans;
+    if (max_hops <= 1) {
+        // Legacy 1-hop path: preserves exact neighbor insertion order & T12 parity
+        for (uint32_t i = 0; i < world.source.nodes[neighbor_names].count; ++i) {
+            const auto destination_name = text_or_empty(world, world.source.child(neighbor_names, i));
+            Row destination_ref = world.dictionary_find(neighbors, destination_name);
+            if (destination_ref == missing || world.source.is_null(destination_ref)) continue;
+            Row destination = world.resolve(destination_ref);
+            auto dest_index = region_by_object.find(destination);
+            if (dest_index == region_by_object.end()) continue;
+            Row route = indexed_route(source, destination);
+            if (route == missing) {
+                Row route_ref = world.dictionary_find(routes_map, destination_name);
+                if (route_ref == missing || world.source.is_null(route_ref)) continue;
+                route = world.resolve(route_ref);
+            }
+            double friction = edge_friction(source, destination, route);
+            if (!std::isfinite(friction)) continue;
+            Row desk = desk_map == missing || world.source.is_null(desk_map) ? missing :
+                world.dictionary_find(desk_map, destination_name);
+            const double fx_rate = desk == missing ? 1 : numeric_or(world, desk, "mid", 1) *
+                (1 - numeric_or(world, desk, "spread", .02) / 2);
+            dest_scans.push_back({destination, dest_index->second, 1, friction, fx_rate});
         }
-        double friction = edge_friction(source, destination, route);
-        if (!std::isfinite(friction)) continue;
-        const double freight = freight_base * std::max(.2, friction);
-        Row desk = desk_map == missing || world.source.is_null(desk_map) ? missing :
-            world.dictionary_find(desk_map, destination_name);
-        const double fx_rate = desk == missing ? 1 : numeric_or(world, desk, "mid", 1) *
-            (1 - numeric_or(world, desk, "spread", .02) / 2);
+    } else {
+        // Stage M1: Bounded-radius multi-hop BFS price discovery (1..max_hops)
+        struct BfsNode { Row idx; int hops; double fric; };
+        std::queue<BfsNode> q;
+        std::vector<uint8_t> visited(world.regions.objects.size(), 0);
+        visited[source_index] = 1;
+        q.push({source_index, 0, 0.0});
+        while (!q.empty()) {
+            auto cur = q.front();
+            q.pop();
+            if (cur.hops >= max_hops) continue;
+            Row cur_obj = world.regions.objects[cur.idx];
+            const uint32_t nb0 = world.regions.neighbor_offsets[cur.idx];
+            const uint32_t nb1 = world.regions.neighbor_offsets[cur.idx + 1];
+            for (uint32_t ni = nb0; ni < nb1; ++ni) {
+                Row nbr = world.regions.neighbor_regions[ni];
+                if (nbr >= world.regions.objects.size() || visited[nbr] || world.regions.wilderness[nbr]) continue;
+                Row nbr_obj = world.regions.objects[nbr];
+                Row route = route_to(cur_obj, nbr_obj);
+                if (route == missing) continue;
+                double ef = edge_friction(cur_obj, nbr_obj, route);
+                if (!std::isfinite(ef)) continue;
+                visited[nbr] = 1;
+                const int nhops = cur.hops + 1;
+                const double nfric = cur.fric + ef;
+                const double fx = currency_fx_rate(source, nbr_obj);
+                if (fx > 0.0) {
+                    dest_scans.push_back({nbr_obj, nbr, nhops, nfric, fx});
+                }
+                q.push({nbr, nhops, nfric});
+            }
+        }
+    }
+    for (const auto& ds : dest_scans) {
+        Row destination = ds.object;
+        const double freight = freight_base * std::max(.2, ds.total_friction);
+        const double fx_rate = ds.fx_rate;
         Row gov = field_or_attribute(world, destination, "gov");
         if (gov == missing) {
             Row institutions = field_or_attribute(world, destination, "_institutions");
@@ -316,10 +457,10 @@ void TradeRoutes::repoint_traders(Row source_index) {
             const double unit_margin = net_receipt - local_price - freight;
             const double threshold = local_price * required_margin;
             if (unit_margin <= threshold) continue;
-            int64_t requested = funded_input_demand(dest_index->second, name, commodity, destination_price);
+            int64_t requested = funded_input_demand(ds.index, name, commodity, destination_price);
             const double demand_bonus = std::min(local_price * .20, local_price * .05 * requested);
             const double net_edge = unit_margin - threshold + demand_bonus;
-            const double score = net_edge / local_price;
+            const double score = (net_edge / local_price) / double(std::max(1, ds.hops));
             if (score > 0) {
                 double base_maxinv = numeric_or(world, source_recipe, "maxinv", 10.0);
                 if (name == "wood") base_maxinv = std::max(base_maxinv, 25.0);
@@ -686,18 +827,7 @@ double TradeRoutes::home_value(Row trader, Row region, Row good) const {
     auto home_index = region_by_name.find(std::string(trader_home));
     if (home_index == region_by_name.end()) return 0;
     Row home = world.regions.objects[home_index->second];
-    const auto region_name = text_or_empty(world, world.attribute(region, "name"));
-    Row desks = field_or_attribute(world, home, "forex_desks");
-    Row desk = desks == missing ? missing : world.dictionary_find(desks, region_name);
-    if (desk == missing) {
-        Row legacy = field_or_attribute(world, home, "forex");
-        if (legacy != missing && text_or_empty(world,
-                field_or_attribute(world, legacy, "other")) == text_or_empty(world,
-                field_or_attribute(world, region, "home_currency"))) desk = legacy;
-    }
-    if (desk == missing) return 0;
-    const double rate = numeric_or(world, desk, "mid", 1) *
-                        (1 - numeric_or(world, desk, "spread", .02) / 2);
+    const double rate = currency_fx_rate(home, region);
     return rate > 0 ? price * rate : 0;
 }
 
@@ -913,14 +1043,15 @@ void TradeRoutes::resolve_parked(uint64_t turn) {
         if (routes_map == missing || world.source.is_null(routes_map) ||
             neighbors == missing || world.source.is_null(neighbors)) continue;
         for (const auto& [trader, source, target] : cargo_by_region[i]) {
-            const auto target_name = text_or_empty(world, world.attribute(target, "name"));
-            if (world.dictionary_find(neighbors, target_name) == missing) continue;
-            Row route = indexed_route(destination, target);
+            Row route = route_to(destination, target);
             if (route == missing) {
-                Row route_ref = world.dictionary_find(routes_map, target_name);
-                if (route_ref == missing || world.source.is_null(route_ref)) continue;
-                route = world.resolve(route_ref);
+                auto target_it = region_by_object.find(target);
+                if (target_it != region_by_object.end()) {
+                    Row next_obj = shortest_next_hop(i, target_it->second, max_trade_hops_for(i));
+                    if (next_obj != missing) route = route_to(destination, next_obj);
+                }
             }
+            if (route == missing) continue;
             Row actor = world.actor_row(trader);
             for (Row good : goods) {
                 const auto name = text_or_empty(world, good_property(world, good, "name"));
@@ -1158,6 +1289,10 @@ void TradeRoutes::post_exports(Row region_index, uint64_t turn, MarketResults* r
             if (destination_row != missing) {
                 Row destination = world.regions.objects[destination_row];
                 route = route_to(region, destination);
+                if (route == missing) {
+                    Row next_obj = shortest_next_hop(region_index, destination_row, max_trade_hops_for(region_index));
+                    if (next_obj != missing) route = route_to(region, next_obj);
+                }
             } else {
                 Row legacy = field_or_attribute(world, region, "route");
                 if (legacy != missing && !world.source.is_null(legacy)) route = world.resolve(legacy);

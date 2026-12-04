@@ -242,6 +242,7 @@ def build_world_voronoi(
     for c in gen.centers:
         name = f"c{c.index}"
         tile = Region(name, t=0, wilderness=True, terrain=_terrain_for_voronoi_center(c))
+        tile.max_trade_hops = 3
 
         tile.center = c
         tile.centroid = (float(c.x), float(c.y))
@@ -409,6 +410,7 @@ def build_world_voronoi(
                 claimed.is_ocean = old_tile.is_ocean
                 claimed.is_coast = old_tile.is_coast
                 claimed.is_river_corridor = old_tile.is_river_corridor
+                claimed.max_trade_hops = 3
                 if hasattr(old_tile, "scenario_location"):
                     claimed.scenario_location = old_tile.scenario_location
 
