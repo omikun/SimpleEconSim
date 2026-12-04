@@ -286,7 +286,7 @@ void BankSettlement::settle_interest(World& world, Row row, const std::vector<Ro
             }
             const double price_scale = food_px > 0.0 ? std::max(1e-4, food_px) : 1.0;
             const double excess_cap_target = 25000.0 * price_scale;
-            const double capital_floor = std::max(2000.0 * price_scale, std::min(excess_cap_target, bank.liabilities * car * 1.10));
+            const double capital_floor = std::max(2000.0 * price_scale, bank.liabilities * car * 1.25);
             if (bank.central_bank != missing && bank.capital < capital_floor && bank.cb_reserves > 0.0) {
                 const double release = std::min(bank.cb_reserves, capital_floor - bank.capital);
                 bank.cb_reserves -= release;

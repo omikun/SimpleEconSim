@@ -697,7 +697,7 @@ size_t Reproduction::spawn_immigrants(Row region, uint64_t turn, ActorOrder& ord
         // same-turn shuffle; they are not inserted beside their sponsor like
         // newborns are.
         order.record_appended(world, region, immigrant_ref);
-        world.actors.actor_state_dirty[parent_row] = 1;
+        world.actors.actor_state_dirty[parent_row] |= 1;
         if (id_counter != missing) world.source.set_integer(id_counter, int64_t(next_id));
         evidence << "{\"turn\":" << turn << ",\"kind\":\"chain_immigration\",\"actor_id\":"
                  << id << ",\"parent_id\":" << world.actors.ids[parent_row]

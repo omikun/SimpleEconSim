@@ -388,7 +388,7 @@ double settle_estate(World& world, BankSettlement& banks, InstitutionFood& insti
         world.set_attribute(deceased, "company_owned", source.add_null());
         world.actors.company_owned[actor_row] = 0;
         world.actors.company_owner_slots[actor_row] = missing;
-        world.actors.actor_state_dirty[actor_row] = 1;
+        world.actors.actor_state_dirty[actor_row] |= 1;
         if (successor != missing) {
             Row successor_row = world.actor_row(successor);
             world.set_attribute(company, "owner", world.reference(successor));
@@ -396,7 +396,7 @@ double settle_estate(World& world, BankSettlement& banks, InstitutionFood& insti
             if (successor_row != missing) {
                 world.actors.company_owned[successor_row] = 1;
                 world.actors.company_owner_slots[successor_row] = company_row;
-                world.actors.actor_state_dirty[successor_row] = 1;
+                world.actors.actor_state_dirty[successor_row] |= 1;
             }
         } else if (world.actors.alive[company_row]
                 && world.has_actor_role(company_row, CorporationRole)) {
@@ -420,7 +420,7 @@ double settle_estate(World& world, BankSettlement& banks, InstitutionFood& insti
                 world.set_attribute(company, "is_corporation", source.add_boolean(false));
                 world.actors.role_flags[company_row] &= ~uint8_t(CorporationRole);
             }
-            world.actors.actor_state_dirty[company_row] = 1;
+            world.actors.actor_state_dirty[company_row] |= 1;
         }
     }
 

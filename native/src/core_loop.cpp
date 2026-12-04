@@ -82,7 +82,8 @@ double CoreLoop::buy_public_food(Row region, double price, const FarmMarketView&
         }
         if (auto bid = institutions.food_market_order(world, banks, region, desired, price, charity, turn)) {
             double remaining = bid->quantity;
-            double cash = banks.liquid_cash(world, bank, bid->object);
+            double cash = std::min(banks.liquid_cash(world, bank, bid->object),
+                                   std::max(0.0, funds.cash(bid->account)));
             for (Row seller : sellers) {
                 if (remaining <= 0 || cash < price) break;
                 double available = public_food_surplus(world, households, nutrition, market_farms, seller, emergency);
@@ -1109,7 +1110,7 @@ void CoreLoop::step(RecordWriter& evidence) {
                                             funds, region, turn, evidence);
             occupation.evaluate_firm_contracts(world, region, turn);
             occupation.incorporate_firms(world, banks, funds, order, reproduction, region, turn, evidence);
-            occupation.adjust_wages_and_hire(world, region, turn, evidence);
+            occupation.adjust_wages_and_hire(world, banks, region, turn, evidence);
             if (world.food_spoilage_enabled) crops.spoil_region(world, region, turn);
             if (!settled[region])
                 step_wilderness_region(region, turn, rng_audit, evidence);

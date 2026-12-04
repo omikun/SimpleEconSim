@@ -21,7 +21,7 @@ public:
     void incorporate_firms(World& world, BankSettlement& banks, Funds& funds,
                            ActorOrder& order, Reproduction& reproduction,
                            Row region, uint64_t turn, RecordWriter& evidence);
-    void adjust_wages_and_hire(World& world, Row region, uint64_t turn, RecordWriter& evidence);
+    void adjust_wages_and_hire(World& world, BankSettlement& banks, Row region, uint64_t turn, RecordWriter& evidence);
     void pay_wages_and_dividends(World& world, BankSettlement& banks, Funds& funds,
                                  Row region, uint64_t turn, RecordWriter& evidence);
     void enter(World& world, Row actor, uint64_t turn, RecordWriter& evidence);
