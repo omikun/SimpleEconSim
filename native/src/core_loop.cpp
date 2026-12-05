@@ -992,6 +992,55 @@ void CoreLoop::step_world_trade_and_fx(uint64_t turn, RecordWriter& evidence) {
     if (meal_market_preview) market_results.save(world);
     if (world.regional_trade_enabled) trade_market_sales.seal(world, histories);
     if (forex_cycle) forex_cycle->update_quotes(opening.costs);
+    // Tier 1 & 2 Macro Telemetry (bank rates/CAR, FX quotes, FX reserves) gated on era1_2_tech_enabled
+    std::unordered_set<Row> sampled_banks;
+    for (Row r = 0; r < settled.size(); ++r) {
+        if (!settled[r]) continue;
+        Row tile = world.regions.objects[r];
+        if (!world.flag(tile, "era1_2_tech_enabled")) continue;
+        Row b = world.regions.banks[r];
+        if (b != missing && sampled_banks.insert(b).second) {
+            double cap = 0.0, liab = 0.0, dep = 0.0;
+            banks.macro_snapshot(b, cap, liab, dep);
+            Row bobj = world.bank_objects[b];
+            Row fxp_n = world.attribute(bobj, "fx_pool");
+            double fxp = (fxp_n != missing && !world.source.is_null(fxp_n)) ? world.source.numeric(fxp_n) : 0.0;
+            double fres = 0.0;
+            Row fr_n = world.attribute(bobj, "foreign_reserves");
+            if (fr_n != missing && !world.source.is_null(fr_n)) {
+                Row fitems = world.source.field(world.resolve(fr_n), "items");
+                if (fitems != missing) {
+                    for (uint32_t fi = 0; fi < world.source.nodes[fitems].count; ++fi)
+                        fres += world.source.numeric(world.source.child(world.source.child(fitems, fi), 1));
+                }
+            }
+            evidence << "{\"turn\":" << turn << ",\"kind\":\"bank_macro_sample\",\"region\":" << r
+                     << ",\"rate\":" << banks.loan_rate(b) << ",\"capital\":" << cap
+                     << ",\"liabilities\":" << liab << ",\"deposits\":" << dep
+                     << ",\"fx_pool\":" << fxp << ",\"foreign_reserves\":" << fres << "}\n";
+        }
+        Row desks = world.attribute(tile, "forex_desks");
+        if (desks != missing && !world.source.is_null(desks)) {
+            Row src_c_n = world.attribute(tile, "home_currency");
+            std::string_view src_c = (src_c_n != missing && !world.source.is_null(src_c_n)) ? world.source.string(src_c_n) : "";
+            Row items = world.source.field(world.resolve(desks), "items");
+            if (items != missing) {
+                for (uint32_t i = 0; i < world.source.nodes[items].count; ++i) {
+                    Row desk = world.resolve(world.source.child(world.source.child(items, i), 1));
+                    Row oth_n = world.attribute(desk, "other");
+                    Row mid_n = world.attribute(desk, "mid");
+                    if (oth_n != missing && !world.source.is_null(oth_n) && mid_n != missing && !world.source.is_null(mid_n)) {
+                        std::string_view dst_c = world.source.string(oth_n);
+                        if (!src_c.empty() && !dst_c.empty() && dst_c != src_c) {
+                            evidence << "{\"turn\":" << turn << ",\"kind\":\"fx_quote_sample\",\"region\":" << r
+                                     << ",\"pair\":\"" << src_c << "/" << dst_c << "\",\"mid\":"
+                                     << world.source.numeric(mid_n) << "}\n";
+                        }
+                    }
+                }
+            }
+        }
+    }
 }
 
 void CoreLoop::step_world_closeout(uint64_t turn, RecordWriter& evidence) {

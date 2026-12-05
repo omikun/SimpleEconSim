@@ -736,6 +736,8 @@ void OccupationEntry::pay_wages_and_dividends(World& world, BankSettlement& bank
     const Row begin = world.regions.actor_offsets.at(region);
     const Row end = world.regions.actor_offsets.at(region + 1);
     const Row bank = world.regions.banks.at(region);
+    double region_wages = 0.0, region_divs = 0.0;
+    size_t region_employed = 0;
     for (Row pos = begin; pos < end; ++pos) {
         const Row frow = world.regions.actor_roster[pos];
         if (!world.actors.alive[frow] || world.actors.business_closed[frow]
@@ -764,8 +766,10 @@ void OccupationEntry::pay_wages_and_dividends(World& world, BankSettlement& bank
                 funds.change(funds.bind(fobj), -paid);
                 funds.change(funds.bind(wobj), paid);
                 total_paid += paid;
+                ++region_employed;
             }
         }
+        region_wages += total_paid;
         // Distribute excess profits (30% above working capital reserve) to living owner
         const double payroll = contractual_payroll(world, frow);
         Row food_rec = world.region_recipe(region, world.commodity_id("food"));
@@ -781,6 +785,7 @@ void OccupationEntry::pay_wages_and_dividends(World& world, BankSettlement& bank
                     if (div >= 1.0) {
                         funds.change(funds.bind(fobj), -div);
                         funds.change(funds.bind(world.actors.objects[orow]), div);
+                        region_divs += div;
                         evidence << "{\"turn\":" << turn << ",\"kind\":\"corporate_dividend\",\"firm_id\":"
                                  << world.actors.ids[frow] << ",\"owner_id\":" << world.actors.ids[orow]
                                  << ",\"amount\":" << div << "}\n";
@@ -788,7 +793,12 @@ void OccupationEntry::pay_wages_and_dividends(World& world, BankSettlement& bank
                 }
             }
         }
-        (void)total_paid;
+    }
+    if (region_wages > 0.0 || region_divs > 0.0) {
+        evidence << "{\"turn\":" << turn << ",\"kind\":\"factor_income_sample\",\"region\":" << region
+                 << ",\"wages\":" << region_wages << ",\"dividends\":" << region_divs
+                 << ",\"employed\":" << region_employed
+                 << ",\"avg_wage\":" << (region_employed > 0 ? region_wages / double(region_employed) : 0.0) << "}\n";
     }
 }
 void OccupationEntry::enter(World& world, Row actor, uint64_t turn, RecordWriter& evidence) {

@@ -639,4 +639,10 @@ double BankSettlement::loan_rate(Row row) const {
 bool BankSettlement::is_frozen(Row row) const {
     return banks.at(row).frozen;
 }
+void BankSettlement::macro_snapshot(Row row, double& capital, double& liabilities, double& deposits) const {
+    const auto& bank = banks.at(row);
+    capital = bank.capital;
+    liabilities = bank.liabilities;
+    deposits = bank.total_deposits;
+}
 }
