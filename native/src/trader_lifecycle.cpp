@@ -305,7 +305,8 @@ std::vector<Row> process_trader_conversions(World& world, const std::vector<Row>
             || world.source.nodes[world.source.field(world.resolve(neighbors), "items")].count == 0)
             && (destination == missing || world.source.is_null(destination))) return converted;
 
-    const size_t max_traders = size_t(double(living_count) * .2);
+    const bool tech_enabled = world.flag(region_object, "era1_2_tech_enabled");
+    const size_t max_traders = size_t(double(living_count) * (tech_enabled ? .10 : .2));
     size_t trader_count = 0;
     const auto begin = world.regions.actor_offsets[region];
     const auto end = world.regions.actor_offsets[region + 1];
@@ -324,8 +325,10 @@ std::vector<Row> process_trader_conversions(World& world, const std::vector<Row>
             && world.flag(world.resolve(parent), "is_trader");
         const bool child = world.flag(object, "is_native_child")
             && double(turn) - world.actors.birth_round[actor] < 14;
-        if (parent_trader && !is_trader && !child && trader_count < max_traders
-                && random.uniform() < .5) {
+        const bool hereditary_gate = !tech_enabled || arbitrage;
+        const double hereditary_prob = tech_enabled ? .10 : .5;
+        if (parent_trader && !is_trader && !child && hereditary_gate && trader_count < max_traders
+                && random.uniform() < hereditary_prob) {
             if (permit_voluntary_departure(world, actor, region, turn)) {
                 make_trader(world, region_object, object);
                 converted.push_back(actor);

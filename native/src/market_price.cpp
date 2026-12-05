@@ -30,7 +30,8 @@ double update_market_reference(const PriceInputs& input) {
         double blend = .3 * max_weight;
         result = (1.0 - blend) * result + blend * (weighted.value() / total_weight.value());
     }
-    result = std::max(input.reference * .9125, std::min(input.reference * 1.125, result));
+    const double down_clamp = input.low_floor ? 0.88 : 0.9125;
+    result = std::max(input.reference * down_clamp, std::min(input.reference * 1.125, result));
     if (input.max_affordable_bid > 0.0 && result > input.max_affordable_bid) {
         const double cap = std::max(input.max_affordable_bid, input.reference * 0.95);
         result = std::min(result, cap);

@@ -736,6 +736,13 @@ void OccupationEntry::pay_wages_and_dividends(World& world, BankSettlement& bank
     const Row begin = world.regions.actor_offsets.at(region);
     const Row end = world.regions.actor_offsets.at(region + 1);
     const Row bank = world.regions.banks.at(region);
+    Row food_rec = world.region_recipe(region, world.commodity_id("food"));
+    Row fp_n = food_rec != missing ? world.dictionary_find(food_rec, "price") : missing;
+    const double fp = (fp_n != missing && !world.source.is_null(fp_n)) ? std::max(0.01, world.source.numeric(fp_n)) : 1.0;
+    Row inst = world.field(tile, "_institutions");
+    Row gov = (inst != missing && !world.source.is_null(inst)) ? world.field(inst, "gov") : missing;
+    Row gov_agent = (gov != missing && !world.source.is_null(gov))
+        ? world.resolve(world.field(world.resolve(gov), "agent")) : missing;
     double region_wages = 0.0, region_divs = 0.0;
     size_t region_employed = 0;
     for (Row pos = begin; pos < end; ++pos) {
@@ -763,8 +770,14 @@ void OccupationEntry::pay_wages_and_dividends(World& world, BankSettlement& bank
             }
             const double paid = std::min(std::max(0.0, world.actors.cash[frow]), due);
             if (paid > 0.0) {
+                double wage_tax = 0.0;
+                if (gov_agent != missing && paid > 10.0 * fp) {
+                    wage_tax = std::round((paid - 10.0 * fp) * 0.10 * 100.0) / 100.0;
+                    wage_tax = std::min(wage_tax, paid);
+                }
                 funds.change(funds.bind(fobj), -paid);
-                funds.change(funds.bind(wobj), paid);
+                funds.change(funds.bind(wobj), paid - wage_tax);
+                if (wage_tax > 0.0) funds.change(funds.bind(gov_agent), wage_tax);
                 total_paid += paid;
                 ++region_employed;
             }
@@ -772,9 +785,6 @@ void OccupationEntry::pay_wages_and_dividends(World& world, BankSettlement& bank
         region_wages += total_paid;
         // Distribute excess profits (30% above working capital reserve) to living owner
         const double payroll = contractual_payroll(world, frow);
-        Row food_rec = world.region_recipe(region, world.commodity_id("food"));
-        Row fp_n = food_rec != missing ? world.dictionary_find(food_rec, "price") : missing;
-        const double fp = (fp_n != missing && !world.source.is_null(fp_n)) ? std::max(0.01, world.source.numeric(fp_n)) : 1.0;
         const double reserve = std::max(fp * 20.0, payroll * 2.0);
         if (world.actors.cash[frow] > reserve) {
             Row owner_node = world.attribute(fobj, "owner");
@@ -783,12 +793,20 @@ void OccupationEntry::pay_wages_and_dividends(World& world, BankSettlement& bank
                 if (orow != missing && world.actors.alive[orow] && world.actors.regions[orow] == region) {
                     const double div = std::round((world.actors.cash[frow] - reserve) * 0.30 * 100.0) / 100.0;
                     if (div >= 1.0) {
+                        double div_tax = 0.0;
+                        if (gov_agent != missing && div > 5.0 * fp) {
+                            const double b1 = std::min(div, 50.0 * fp) - 5.0 * fp;
+                            const double b2 = std::max(0.0, div - 50.0 * fp);
+                            div_tax = std::round((b1 * 0.20 + b2 * 0.35) * 100.0) / 100.0;
+                            div_tax = std::min(div_tax, div);
+                        }
                         funds.change(funds.bind(fobj), -div);
-                        funds.change(funds.bind(world.actors.objects[orow]), div);
+                        funds.change(funds.bind(world.actors.objects[orow]), div - div_tax);
+                        if (div_tax > 0.0) funds.change(funds.bind(gov_agent), div_tax);
                         region_divs += div;
                         evidence << "{\"turn\":" << turn << ",\"kind\":\"corporate_dividend\",\"firm_id\":"
                                  << world.actors.ids[frow] << ",\"owner_id\":" << world.actors.ids[orow]
-                                 << ",\"amount\":" << div << "}\n";
+                                 << ",\"amount\":" << div << ",\"tax\":" << div_tax << "}\n";
                     }
                 }
             }

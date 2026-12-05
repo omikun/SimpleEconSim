@@ -469,6 +469,27 @@ double settle_estate(World& world, BankSettlement& banks, InstitutionFood& insti
     estate_cash += settle_deposit_estate(world, banks, region, actor_row, turn, heirs,
                                          &government_receipt);
     if (!heirs.empty()) {
+        if (world.flag(world.regions.objects[region], "era1_2_tech_enabled")) {
+            Row food_rec = world.region_recipe(region, world.commodity_id("food"));
+            Row fp_n = food_rec != missing ? world.dictionary_find(food_rec, "price") : missing;
+            const double fp = (fp_n != missing && !source.is_null(fp_n)) ? std::max(0.01, source.numeric(fp_n)) : 1.0;
+            const double exemption = std::max(50.0, 50.0 * fp);
+            if (estate_cash > exemption) {
+                Row inst = world.field(world.regions.objects[region], "_institutions");
+                Row gov = (inst != missing && !source.is_null(inst)) ? world.field(inst, "gov") : missing;
+                if (gov != missing && !source.is_null(gov)) {
+                    Row gov_agent = world.resolve(world.field(world.resolve(gov), "agent"));
+                    const double b1 = std::min(estate_cash, 5.0 * exemption) - exemption;
+                    const double b2 = std::max(0.0, estate_cash - 5.0 * exemption);
+                    const double estate_tax = std::min(estate_cash, std::round((b1 * 0.20 + b2 * 0.35) * 100.0) / 100.0);
+                    if (estate_tax > 0.0) {
+                        banks.change_cash(world, bank, gov_agent, estate_tax);
+                        estate_cash -= estate_tax;
+                        government_receipt += estate_tax;
+                    }
+                }
+            }
+        }
         const double share = std::floor(estate_cash / heirs.size());
         const double remainder = estate_cash - share * heirs.size();
         for (size_t i = 0; i < heirs.size(); ++i) {

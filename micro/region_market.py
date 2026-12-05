@@ -721,7 +721,8 @@ def update_price_ref(region, good, demand_ratio, *, local_asks=None,
     if recent:
         sample_mean = sum(price * weight for price, weight in zip(recent, weights)) / sum(weights)
         ref = (1 - sample_blend) * ref + sample_blend * sample_mean
-    ref = max(old_ref * .9125, min(old_ref * 1.125, ref))
+    down_clamp = 0.88 if bool(getattr(region, 'era1_2_tech_enabled', False)) else 0.9125
+    ref = max(old_ref * down_clamp, min(old_ref * 1.125, ref))
     if max_affordable_bid is not None and max_affordable_bid > 0.0 and ref > max_affordable_bid:
         ref = min(ref, max(max_affordable_bid, old_ref * 0.95))
     after_vwap = ref

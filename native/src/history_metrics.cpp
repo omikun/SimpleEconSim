@@ -209,7 +209,9 @@ void CoreHistories::sample_goods(World& world, Nutrition& nutrition, const Actor
             append(world, good.inventory, inventory);
             append(world, good.per_capita, per_capita.value());
         }
-        double inequality = region.active && turn % 10 != 0 ? last(world, good.gini) : gini(world, scratch);
+        const bool gini_due = (turn % 10 == 0)
+            || (turn == 1 && world.flag(world.regions.objects[row], "era1_2_tech_enabled"));
+        double inequality = region.active && !gini_due ? last(world, good.gini) : gini(world, scratch);
         append(world, good.gini, inequality);
         const double price = good.recipe == missing ? 0 :
             world.source.numeric(world.dictionary(good.recipe, "price"));

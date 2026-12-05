@@ -87,7 +87,26 @@ void produce_independent_goods(World& world, RandomCache& random, const ActorOrd
                 }
             }
         }
-        double units = std::nearbyint(base_output * terrain * tenure * mach_mult * steam_bonus);
+        double blast_bonus = 1.0;
+        if (output == "iron_ore" || output == "coal") {
+            const uint32_t nit_good = enum_id(world, "nitrates");
+            if (nit_good != missing && nit_good < end - begin && world.actors.inventory[begin + nit_good] >= 1.0) {
+                Row ul = world.attribute(world.regions.objects[region], "unlocked_techs");
+                if (ul != missing && !world.source.is_null(ul)) {
+                    Row uobj = world.resolve(ul);
+                    Row uitems = world.source.nodes[uobj].tag == 'l' ? uobj : world.source.field(uobj, "items");
+                    for (uint32_t k = 0; k < world.source.nodes[uitems].count; ++k) {
+                        Row r = world.resolve(world.source.child(uitems, k));
+                        if (world.source.nodes[r].tag == 's' && world.source.string(r) == "gunpowder_blasting") {
+                            world.actors.inventory[begin + nit_good] -= 1.0;
+                            blast_bonus = 1.25;
+                            break;
+                        }
+                    }
+                }
+            }
+        }
+        double units = std::nearbyint(base_output * terrain * tenure * mach_mult * steam_bonus * blast_bonus);
         if (output == "prepared_food" && input_count > 0) units = std::min(units, input_count);
         if (units <= 0) continue;
         world.actors.inventory[output_cell] += units;

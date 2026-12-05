@@ -53,6 +53,26 @@ GoodsOrderInputs WorldGoodsOrders::inputs(const World& world, const Consumption&
     // stocked or locally cheaper than coal — UNLESS Era 3 industrial coal/steam
     // techs (coal_coking / steam_engines) have unlocked on this tile.
     bool steam_fuel_demand = false;
+    bool nitrate_input_demand = false;
+    if (good == "nitrates" && (output == "food" || output == "iron_ore" || output == "coal")
+            && world.actors.employers[actor] == missing) {
+        Row ul = world.attribute(world.regions.objects[region], "unlocked_techs");
+        if (ul != missing && !world.source.is_null(ul)) {
+            Row uobj = world.resolve(ul);
+            Row uitems = world.source.nodes[uobj].tag == 'l' ? uobj : world.source.field(uobj, "items");
+            for (uint32_t k = 0; k < world.source.nodes[uitems].count; ++k) {
+                Row r = world.resolve(world.source.child(uitems, k));
+                if (world.source.nodes[r].tag != 's') continue;
+                auto ts = world.source.string(r);
+                if ((output == "food" && ts == "guano_nitrate_fertilizer")
+                        || ((output == "iron_ore" || output == "coal") && ts == "gunpowder_blasting")) {
+                    nitrate_input_demand = true;
+                    desired = std::max(desired, 2.0 * (1.0 + 0.25 * double(world.employee_count(actor))));
+                    break;
+                }
+            }
+        }
+    }
     if (good == "coal") {
         bool industrial_coal = false;
         bool has_steam = false;
@@ -93,7 +113,7 @@ GoodsOrderInputs WorldGoodsOrders::inputs(const World& world, const Consumption&
             int(world.employee_count(actor)), world.flag(object, "is_corporation"),
             world.flag(object, "is_government"), world.actors.employers[actor] != missing,
             world.flag(object, "is_lord"), output == good, output == "gov",
-            input_name == good || steam_fuel_demand,
+            input_name == good || steam_fuel_demand || nitrate_input_demand,
             name_of(world, setup) == good, world.flag(object, "business_closed")};
 }
 }
