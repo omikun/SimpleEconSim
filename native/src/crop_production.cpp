@@ -534,25 +534,36 @@ void CropProduction::produce_region(World& world, const Water& water,
                 potential = area * crop_yield * growth * establishment * (.65 + .35 * tending + intensive_bonus);
                 if (operator_row != missing) {
                     const Row nit_id = world.commodity_id("nitrates");
-                    if (nit_id != missing) {
-                        const Row inv_beg = world.actors.inventory_offsets[operator_row];
-                        const Row inv_end = world.actors.inventory_offsets[operator_row + 1];
-                        if (nit_id < inv_end - inv_beg && world.actors.inventory[inv_beg + nit_id] >= 1.0) {
-                            Row ul = world.attribute(world.regions.objects[region], "unlocked_techs");
-                            if (ul != missing && !world.source.is_null(ul)) {
-                                Row uobj = world.resolve(ul);
-                                Row uitems = world.source.nodes[uobj].tag == 'l' ? uobj : world.source.field(uobj, "items");
-                                for (uint32_t k = 0; k < world.source.nodes[uitems].count; ++k) {
-                                    Row r = world.resolve(world.source.child(uitems, k));
-                                    if (world.source.nodes[r].tag == 's' && world.source.string(r) == "guano_nitrate_fertilizer") {
-                                        world.actors.inventory[inv_beg + nit_id] -= 1.0;
-                                        world.set_actor_inventory_graph_number(operator_row, uint32_t(nit_id),
-                                            world.actors.inventory[inv_beg + nit_id]);
-                                        potential *= 1.20;
-                                        break;
-                                    }
-                                }
+                    const Row coal_id = world.commodity_id("coal");
+                    const Row inv_beg = world.actors.inventory_offsets[operator_row];
+                    const Row inv_end = world.actors.inventory_offsets[operator_row + 1];
+                    const bool has_nit = nit_id != missing && nit_id < inv_end - inv_beg && world.actors.inventory[inv_beg + nit_id] >= 1.0;
+                    const bool has_coal = coal_id != missing && coal_id < inv_end - inv_beg && world.actors.inventory[inv_beg + coal_id] >= 1.0;
+                    if (has_nit || has_coal) {
+                        Row ul = world.attribute(world.regions.objects[region], "unlocked_techs");
+                        bool has_guano = false, has_haber = false;
+                        if (ul != missing && !world.source.is_null(ul)) {
+                            Row uobj = world.resolve(ul);
+                            Row uitems = world.source.nodes[uobj].tag == 'l' ? uobj : world.source.field(uobj, "items");
+                            for (uint32_t k = 0; k < world.source.nodes[uitems].count; ++k) {
+                                Row r = world.resolve(world.source.child(uitems, k));
+                                if (world.source.nodes[r].tag != 's') continue;
+                                auto ts = world.source.string(r);
+                                if (ts == "guano_nitrate_fertilizer") has_guano = true;
+                                if (ts == "haber_bosch_nitrogen") has_haber = true;
                             }
+                        }
+                        if (has_haber && (has_nit || has_coal)) {
+                            const Row use_id = has_nit ? nit_id : coal_id;
+                            world.actors.inventory[inv_beg + use_id] -= 1.0;
+                            world.set_actor_inventory_graph_number(operator_row, uint32_t(use_id),
+                                world.actors.inventory[inv_beg + use_id]);
+                            potential *= 1.30;
+                        } else if (has_guano && has_nit) {
+                            world.actors.inventory[inv_beg + nit_id] -= 1.0;
+                            world.set_actor_inventory_graph_number(operator_row, uint32_t(nit_id),
+                                world.actors.inventory[inv_beg + nit_id]);
+                            potential *= 1.20;
                         }
                     }
                 }

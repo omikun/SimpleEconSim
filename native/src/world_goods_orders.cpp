@@ -76,6 +76,8 @@ GoodsOrderInputs WorldGoodsOrders::inputs(const World& world, const Consumption&
     if (good == "coal") {
         bool industrial_coal = false;
         bool has_steam = false;
+        bool has_haber = false;
+        bool has_dynamo = false;
         Row ul = world.attribute(world.regions.objects[region], "unlocked_techs");
         if (ul != missing && !world.source.is_null(ul)) {
             Row uobj = world.resolve(ul);
@@ -84,18 +86,23 @@ GoodsOrderInputs WorldGoodsOrders::inputs(const World& world, const Consumption&
                 Row r = world.resolve(world.source.child(uitems, k));
                 if (world.source.nodes[r].tag == 's') {
                     auto ts = world.source.string(r);
-                    if (ts == "coal_coking" || ts == "steam_engines") industrial_coal = true;
+                    if (ts == "coal_coking" || ts == "steam_engines" || ts == "dynamo_electrification") industrial_coal = true;
                     if (ts == "steam_engines") has_steam = true;
+                    if (ts == "haber_bosch_nitrogen") has_haber = true;
+                    if (ts == "dynamo_electrification") has_dynamo = true;
                 }
             }
         }
-        if (has_steam && output != "coal" && output != "food" && output != "gov" && output != "none") {
+        if ((has_steam || has_dynamo) && output != "coal" && output != "food" && output != "gov" && output != "none") {
             Row mn = world.attribute(object, "machinery_level");
             const double mach = (mn != missing && !world.source.is_null(mn)) ? world.source.numeric(mn) : 1.0;
-            if (mach > 1.01 || world.flag(object, "is_corporation")) {
+            if (mach > 1.01 || has_dynamo || world.flag(object, "is_corporation")) {
                 steam_fuel_demand = true;
                 desired = std::max(desired, std::ceil(mach * (1.0 + 0.25 * double(world.employee_count(actor)))));
             }
+        } else if (has_haber && output == "food" && world.actors.employers[actor] == missing) {
+            steam_fuel_demand = true;
+            desired = std::max(desired, 2.0);
         }
         Row wood_id = world.commodity_id("wood");
         if (!industrial_coal && wood_id != missing) {

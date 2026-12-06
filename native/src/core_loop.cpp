@@ -878,6 +878,13 @@ void CoreLoop::step_settled_region(Row region, bool provincial, uint64_t turn, b
                 {"guano_nitrate_fertilizer", 3, "legume_nitrogen_fixation", "food", "nitrates", nullptr, 24000.0, true},
                 {"plantation_processing", 3, nullptr, "sugar", "tea", "tobacco", 500.0, plant_ok},
                 {"railroads", 3, "steam_engines", "trade", nullptr, nullptr, 28000.0, has_nbrs},
+                // Phase 5: Era 4 Modern Mechanization, Synthetic Nitrogen & Electrification
+                {"haber_bosch_nitrogen", 4, "guano_nitrate_fertilizer", "food", "coal", "nitrates", 45000.0, true},
+                {"mechanized_harvesting", 4, "steam_engines", "food", "tools", "iron", 38000.0, true},
+                {"mechanized_forestry", 4, "steam_engines", "wood", "tools", nullptr, 14000.0, true},
+                {"mechanized_mining", 4, "gunpowder_blasting", "iron_ore", "coal", "nitrates", 4500.0, true},
+                {"dynamo_electrification", 4, "bessemer_steel", "iron", "coal", "tools", 6000.0, true},
+                {"continuous_ceramic_kilns", 4, "pottery_wheels_kilns", "porcelain", "coal", nullptr, 1800.0, true},
             };
             std::vector<std::pair<const char*, int>> newly;
             // Phase 3: Trade-route tech diffusion (+2.5% threshold XP per turn per
@@ -965,6 +972,15 @@ void CoreLoop::step_settled_region(Row region, bool provincial, uint64_t turn, b
                 if (unlocked_set.count("cotton_ginning")) { mults["cotton"] *= 1.40; mults["fine_textiles"] *= 1.35; }
                 if (unlocked_set.count("guano_nitrate_fertilizer")) mults["food"] *= 1.35;
                 if (unlocked_set.count("plantation_processing")) { mults["sugar"] *= 1.35; mults["rum"] *= 1.35; mults["tea"] *= 1.35; mults["tobacco"] *= 1.35; }
+                if (unlocked_set.count("haber_bosch_nitrogen")) { mults["food"] *= 1.40; mults["cotton"] *= 1.25; mults["sugar"] *= 1.25; mults["tobacco"] *= 1.25; }
+                if (unlocked_set.count("mechanized_harvesting")) { mults["food"] *= 1.40; mults["cotton"] *= 1.35; mults["sugar"] *= 1.30; mults["tea"] *= 1.25; mults["tobacco"] *= 1.30; }
+                if (unlocked_set.count("mechanized_forestry")) { mults["wood"] *= 1.50; mults["furniture"] *= 1.20; }
+                if (unlocked_set.count("mechanized_mining")) { mults["iron_ore"] *= 1.60; mults["coal"] *= 1.60; mults["nitrates"] *= 1.60; }
+                if (unlocked_set.count("dynamo_electrification")) {
+                    for (const char* eg : {"furniture", "cloth", "fine_textiles", "iron", "tools", "rum", "porcelain"})
+                        mults[eg] *= 1.35;
+                }
+                if (unlocked_set.count("continuous_ceramic_kilns")) mults["porcelain"] *= 1.50;
                 for (const auto& [gn, mv] : mults)
                     world.dictionary_put(dict, gn, world.source.add_number(std::round(mv * 10000.0) / 10000.0));
                 // Upgrade transport capacity & max_trade_hops
@@ -973,6 +989,10 @@ void CoreLoop::step_settled_region(Row region, bool provincial, uint64_t turn, b
                 if (unlocked_set.count("turnpikes")) { best_cap = std::max(best_cap, 18.0); best_hops = std::max<int64_t>(best_hops, 3); }
                 if (unlocked_set.count("canals")) { best_cap = std::max(best_cap, 30.0); best_hops = std::max<int64_t>(best_hops, 4); }
                 if (unlocked_set.count("railroads")) { best_cap = std::max(best_cap, 80.0); best_hops = std::max<int64_t>(best_hops, 5); }
+                if (unlocked_set.count("railroads") && unlocked_set.count("dynamo_electrification")) {
+                    best_cap = std::max(best_cap, 120.0);
+                    best_hops = std::max<int64_t>(best_hops, 6);
+                }
                 if (best_cap > 0.0) {
                     Row trec = world.region_recipe(region, world.commodity_id("transport"));
                     if (trec != missing) {
@@ -993,7 +1013,8 @@ void CoreLoop::step_settled_region(Row region, bool provincial, uint64_t turn, b
             }
             // Soil fertility replenishment from unlocked agronomy techs
             double regen_rate = 0.0, regen_cap = 0.0;
-            if (unlocked_set.count("guano_nitrate_fertilizer")) { regen_rate = 0.040; regen_cap = 1.35; }
+            if (unlocked_set.count("haber_bosch_nitrogen")) { regen_rate = 0.060; regen_cap = 1.60; }
+            else if (unlocked_set.count("guano_nitrate_fertilizer")) { regen_rate = 0.040; regen_cap = 1.35; }
             else if (unlocked_set.count("legume_nitrogen_fixation")) { regen_rate = 0.030; regen_cap = 1.20; }
             else if (unlocked_set.count("crop_rotation")) { regen_rate = 0.015; regen_cap = 1.05; }
             if (regen_rate > 0.0 && world.regions.soil_fertility[region] < regen_cap) {
@@ -1011,7 +1032,7 @@ void CoreLoop::step_settled_region(Row region, bool provincial, uint64_t turn, b
                 };
                 const double wood_p = std::max(0.5, rec_p("wood", 1.0));
                 const double tools_p = std::max(1.0, rec_p("tools", 14.0));
-                const double food_p = std::max(0.5, rec_p("food", 1.0));
+                const double cpi_p = world.region_cpi(region);
                 const double capital_cost = std::round((6.0 * wood_p + 2.0 * tools_p) * 100.0) / 100.0;
                 const Row bank_row = world.regions.banks[region];
                 const double rate = bank_row != missing ? std::max(0.01, banks.loan_rate(bank_row)) : 0.05;
@@ -1031,7 +1052,13 @@ void CoreLoop::step_settled_region(Row region, bool provincial, uint64_t turn, b
                         else if (gn == "furniture" && (unlocked_set.count("fluvial_watermills") || unlocked_set.count("bloomery_iron"))) cap += 0.5;
                         if (unlocked_set.count("steam_engines") && gn != "food" && gn != "gov" && gn != "none")
                             cap += 1.0;
-                        return std::min(3.5, cap);
+                        if (gn == "food" && unlocked_set.count("mechanized_harvesting")) cap += 1.5;
+                        if (gn == "wood" && unlocked_set.count("mechanized_forestry")) cap += 1.0;
+                        if ((gn == "iron_ore" || gn == "coal" || gn == "nitrates") && unlocked_set.count("mechanized_mining")) cap += 1.0;
+                        if (gn == "porcelain" && unlocked_set.count("continuous_ceramic_kilns")) cap += 1.0;
+                        if (unlocked_set.count("dynamo_electrification") && gn != "food" && gn != "gov" && gn != "none")
+                            cap += 1.0;
+                        return std::min(4.5, cap);
                     };
                     int adopted_cnt = 0;
                     for (Row pos = world.regions.actor_offsets[region]; pos < world.regions.actor_offsets[region + 1] && adopted_cnt < 3; ++pos) {
@@ -1052,7 +1079,7 @@ void CoreLoop::step_settled_region(Row region, bool provincial, uint64_t turn, b
                         const double price = rec_p(gname, 1.0);
                         const double scale = double(1 + world.employee_count(a));
                         const double extra_rev = price * prod * scale * 0.25 * 0.65;
-                        const double reserve = std::max(6.0 * food_p, 2.0 * world.actor_wage(a, 0.0) * double(world.employee_count(a)));
+                        const double reserve = std::max(6.0 * cpi_p, 2.0 * world.actor_wage(a, 0.0) * double(world.employee_count(a)));
                         if (world.actors.cash[a] - reserve < capital_cost) continue;
                         const double npv = extra_rev * annuity - capital_cost;
                         if (npv <= 0.0) continue;

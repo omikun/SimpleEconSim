@@ -182,6 +182,65 @@ ERA1_2_TECHS = (
         'transport_capacity': 80.0,
         'max_trade_hops': 5,
     },
+    # Phase 5: Era 4 Modern Mechanization, Synthetic Nitrogen & Electrification
+    {
+        'id': 'haber_bosch_nitrogen',
+        'era': 4,
+        'prereq': 'guano_nitrate_fertilizer',
+        'xp_keys': ('food', 'coal', 'nitrates'),
+        'xp_threshold': 45000.0,
+        'geo_req': None,
+        'multipliers': {'food': 1.40, 'cotton': 1.25, 'sugar': 1.25, 'tobacco': 1.25},
+        'soil_regen': (0.060, 1.60),
+    },
+    {
+        'id': 'mechanized_harvesting',
+        'era': 4,
+        'prereq': 'steam_engines',
+        'xp_keys': ('food', 'tools', 'iron'),
+        'xp_threshold': 38000.0,
+        'geo_req': None,
+        'multipliers': {'food': 1.40, 'cotton': 1.35, 'sugar': 1.30, 'tea': 1.25, 'tobacco': 1.30},
+    },
+    {
+        'id': 'mechanized_forestry',
+        'era': 4,
+        'prereq': 'steam_engines',
+        'xp_keys': ('wood', 'tools'),
+        'xp_threshold': 14000.0,
+        'geo_req': None,
+        'multipliers': {'wood': 1.50, 'furniture': 1.20},
+    },
+    {
+        'id': 'mechanized_mining',
+        'era': 4,
+        'prereq': 'gunpowder_blasting',
+        'xp_keys': ('iron_ore', 'coal', 'nitrates'),
+        'xp_threshold': 4500.0,
+        'geo_req': None,
+        'multipliers': {'iron_ore': 1.60, 'coal': 1.60, 'nitrates': 1.60},
+    },
+    {
+        'id': 'dynamo_electrification',
+        'era': 4,
+        'prereq': 'bessemer_steel',
+        'xp_keys': ('iron', 'coal', 'tools'),
+        'xp_threshold': 6000.0,
+        'geo_req': None,
+        'multipliers': {
+            'furniture': 1.35, 'cloth': 1.35, 'fine_textiles': 1.35,
+            'iron': 1.35, 'tools': 1.35, 'rum': 1.35, 'porcelain': 1.35,
+        },
+    },
+    {
+        'id': 'continuous_ceramic_kilns',
+        'era': 4,
+        'prereq': 'pottery_wheels_kilns',
+        'xp_keys': ('porcelain', 'coal'),
+        'xp_threshold': 1800.0,
+        'geo_req': None,
+        'multipliers': {'porcelain': 1.50},
+    },
 )
 
 _PHASE1_GOOD_ENUMS = (
@@ -322,6 +381,9 @@ def step_region_era1_2_tech(region, t: int) -> list[str]:
         for gk, mv in mults.items():
             tmap[gk] = round(mv, 4)
         region.tech_level = len(unlocked)
+        if 'railroads' in unlocked_set and 'dynamo_electrification' in unlocked_set:
+            best_cap = max(best_cap or 0.0, 120.0)
+            best_hops = max(best_hops, 6)
         if best_cap is not None and Goods.transport in getattr(region, 'recipes', {}):
             cur_cap = float(region.recipes[Goods.transport].get('capacity', 10.0))
             if best_cap > cur_cap:
@@ -331,7 +393,9 @@ def step_region_era1_2_tech(region, t: int) -> list[str]:
 
     # Soil fertility replenishment from unlocked agronomy techs
     regen_rate, regen_cap = 0.0, 0.0
-    if 'guano_nitrate_fertilizer' in unlocked_set:
+    if 'haber_bosch_nitrogen' in unlocked_set:
+        regen_rate, regen_cap = 0.060, 1.60
+    elif 'guano_nitrate_fertilizer' in unlocked_set:
         regen_rate, regen_cap = 0.040, 1.35
     elif 'legume_nitrogen_fixation' in unlocked_set:
         regen_rate, regen_cap = 0.030, 1.20
@@ -350,19 +414,31 @@ def step_region_era1_2_tech(region, t: int) -> list[str]:
 
 
 def _capital_tech_cap_for_good(good_name: str, unlocked_set: set[str]) -> float:
-    """Maximum machinery_level supported by unlocked Era 1-2 capital techs for *good_name*."""
+    """Maximum machinery_level supported by unlocked Era 1-4 capital techs for *good_name*."""
     cap = 1.0
     if good_name == 'wood' and ('fluvial_watermills' in unlocked_set or 'bloomery_iron' in unlocked_set):
         cap += 0.5 * (int('fluvial_watermills' in unlocked_set) + int('bloomery_iron' in unlocked_set))
     elif good_name in ('iron', 'tools') and 'bloomery_iron' in unlocked_set:
         cap += 0.5
-    elif good_name == 'cloth' and 'mechanized_textiles' in unlocked_set:
+    elif good_name in ('cloth', 'fine_textiles') and 'mechanized_textiles' in unlocked_set:
         cap += 0.5
     elif good_name == 'porcelain' and 'pottery_wheels_kilns' in unlocked_set:
         cap += 0.5
     elif good_name == 'furniture' and ('fluvial_watermills' in unlocked_set or 'bloomery_iron' in unlocked_set):
         cap += 0.5
-    return min(2.5, cap)
+    if 'steam_engines' in unlocked_set and good_name not in ('food', 'gov', 'none'):
+        cap += 1.0
+    if good_name == 'food' and 'mechanized_harvesting' in unlocked_set:
+        cap += 1.5
+    if good_name == 'wood' and 'mechanized_forestry' in unlocked_set:
+        cap += 1.0
+    if good_name in ('iron_ore', 'coal', 'nitrates') and 'mechanized_mining' in unlocked_set:
+        cap += 1.0
+    if good_name == 'porcelain' and 'continuous_ceramic_kilns' in unlocked_set:
+        cap += 1.0
+    if 'dynamo_electrification' in unlocked_set and good_name not in ('food', 'gov', 'none'):
+        cap += 1.0
+    return min(4.5, cap)
 
 
 def step_region_npv_capital_adoption(region, t: int, unlocked_set: set[str] | None = None) -> list[dict]:
