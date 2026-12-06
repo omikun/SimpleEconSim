@@ -450,6 +450,15 @@ void CropProduction::begin_region(World& world, const FarmOpening& opening, cons
         double commercial_desired = std::max(0.0, commercial_cap - stock_at_harvest);
         double desired = std::max(subsistence_desired, commercial_desired);
         double planned_area = std::min(item.area, desired / net_yield);
+        if (world.flag(world.regions.objects[region], "era1_2_tech_enabled") && stock_at_harvest > 18.0) {
+            Row frec = world.region_recipe(region, food);
+            Row fpn = frec != missing ? world.dictionary_find(frec, "price") : missing;
+            const double fp = (fpn != missing && !world.source.is_null(fpn)) ? world.source.numeric(fpn) : 1.0;
+            if (fp < 0.50) {
+                const double cut = 0.35 * std::clamp((0.50 - fp) / 0.45, 0.0, 1.0);
+                planned_area *= (1.0 - cut);
+            }
+        }
         world.set_farm_planting_plan(item.record, turn, planned_area, share, stock_at_harvest);
 
         release_seed(world, region, item.record);
@@ -580,6 +589,24 @@ void CropProduction::produce_region(World& world, const Water& water,
                          << ",\"harvest_work\":" << world.farms.crop_harvest_work[record] << "}\n";
             }
             if (phase == 7) world.set_crop_closed(record, true);
+        }
+    }
+    // Private farm surplus spoilage (5%/turn on surplus above 12.0 subsistence reserve when stock > 24.0 cap)
+    if (world.flag(world.regions.objects[region], "era1_2_tech_enabled")) {
+        for (Row pos = world.regions.actor_offsets[region]; pos < world.regions.actor_offsets[region + 1]; ++pos) {
+            Row a = world.regions.actor_roster[pos];
+            if (!world.actors.alive[a] || world.has_actor_role(a, GovernmentRole)
+                    || world.has_actor_role(a, TraderRole)) continue;
+            if (world.actors.outputs[a] != food) continue;
+            const Row beg = world.actors.inventory_offsets[a];
+            const Row end = world.actors.inventory_offsets[a + 1];
+            if (food < end - beg && world.actors.inventory[beg + food] > 24.0) {
+                const double spoil = (world.actors.inventory[beg + food] - 12.0) * 0.05;
+                if (spoil > 0.0) {
+                    world.actors.inventory[beg + food] = std::max(12.0, world.actors.inventory[beg + food] - spoil);
+                    world.set_actor_inventory_graph_number(a, uint32_t(food), world.actors.inventory[beg + food]);
+                }
+            }
         }
     }
 }

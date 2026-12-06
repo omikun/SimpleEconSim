@@ -324,6 +324,328 @@ void CoreLoop::pay_parental_leave(Row region, uint64_t turn, RecordWriter& evide
     }
 }
 
+void CoreLoop::step_agricultural_policy(Row region, uint64_t turn, RecordWriter& evidence) {
+    Row tile = world.regions.objects[region];
+    if (!world.flag(tile, "era1_2_tech_enabled")) return;
+    Row inst = world.field(tile, "_institutions");
+    Row gov = (inst != missing && !world.source.is_null(inst)) ? world.field(inst, "gov") : missing;
+    if (gov == missing || world.source.is_null(gov)) return;
+    Row gov_agent = world.resolve(world.field(world.resolve(gov), "agent"));
+    if (gov_agent == missing || world.source.is_null(gov_agent)) return;
+
+    auto attr_num = [&](Row obj, std::string_view key, double def = 0.0) -> double {
+        Row v = world.attribute(obj, key);
+        return (v == missing || world.source.is_null(v)) ? def : world.source.numeric(v);
+    };
+    const uint32_t wood_id = world.commodity_id("wood");
+    Row food_rec = world.region_recipe(region, food_good);
+    Row fp_n = food_rec != missing ? world.dictionary_find(food_rec, "price") : missing;
+    const double fp = (fp_n != missing && !world.source.is_null(fp_n)) ? std::max(0.01, world.source.numeric(fp_n)) : 1.0;
+    Row wood_rec = wood_id != missing ? world.region_recipe(region, wood_id) : missing;
+    Row wp_n = wood_rec != missing ? world.dictionary_find(wood_rec, "price") : missing;
+    const double wp = (wp_n != missing && !world.source.is_null(wp_n)) ? std::max(0.01, world.source.numeric(wp_n)) : 1.0;
+
+    const Row bank = world.regions.banks[region];
+    const Row begin = world.regions.actor_offsets[region];
+    const Row end = world.regions.actor_offsets[region + 1];
+    size_t living_pop = 0;
+    double corp_wage_sum = 0.0;
+    size_t corp_wage_cnt = 0;
+    bool any_hungry = false;
+    for (Row pos = begin; pos < end; ++pos) {
+        Row a = world.regions.actor_roster[pos];
+        if (!world.actors.alive[a]) continue;
+        if (world.has_actor_role(a, CorporationRole)) {
+            if (!world.actors.business_closed[a]) {
+                const double w = world.actor_wage(a, 0.0);
+                if (w > 0.0) { corp_wage_sum += w; ++corp_wage_cnt; }
+            }
+            continue;
+        }
+        if (world.has_actor_role(a, GovernmentRole)) continue;
+        ++living_pop;
+        if (world.actors.hungry_steps[a] > 0) any_hungry = true;
+    }
+    if (living_pop == 0) return;
+
+    const double col_turn = std::max(fp, opening.costs[region] / 5.0);
+    const double avg_corp_w = corp_wage_cnt > 0 ? (corp_wage_sum / double(corp_wage_cnt)) : col_turn;
+    const double construction_wage = std::max({fp, 1.1 * col_turn, avg_corp_w});
+    Row gov_acct = funds.bind(gov_agent);
+
+    double project_borrowed = attr_num(tile, "_granary_project_borrowed", 0.0);
+    const double project_borrow_cap = attr_num(tile, "_granary_project_borrow_cap", 0.0);
+
+    auto gov_pay = [&](Row recipient_obj, double amount, const char* withdraw_reason, bool allow_borrow) -> double {
+        if (amount <= 0.0) return 0.0;
+        const double buffer = 5.0 * fp;
+        double avail = std::max(0.0, funds.cash(gov_acct) - buffer);
+        if (avail < amount && bank != missing && !banks.is_frozen(bank)) {
+            const double dep = std::min(banks.accessible_deposits(bank, gov_agent), amount - avail);
+            if (dep > 0.0) banks.withdraw(world, bank, gov_agent, dep, {region, turn, withdraw_reason});
+            avail = std::max(0.0, funds.cash(gov_acct) - buffer);
+        }
+        if (allow_borrow && avail + 1e-9 < amount && bank != missing && !banks.is_frozen(bank)
+                && banks.lending_capacity(bank) > 0.0 && project_borrowed < project_borrow_cap) {
+            const double need = amount - avail;
+            const double headroom = std::max(0.0, project_borrow_cap - project_borrowed);
+            const double allowed = std::min({need, headroom, banks.lending_capacity(bank)});
+            if (allowed > 0.0) {
+                banks.issue_loan(world, bank, gov_agent, allowed, allowed, turn, region);
+                project_borrowed += allowed;
+                world.set_attribute(tile, "_granary_project_borrowed", world.source.add_number(project_borrowed));
+            }
+            avail = std::max(0.0, funds.cash(gov_acct) - buffer);
+        }
+        const double paid = std::min(amount, avail);
+        if (paid > 0.0) {
+            funds.change(gov_acct, -paid);
+            funds.change(funds.bind(recipient_obj), paid);
+        }
+        return paid;
+    };
+
+    // 1. Progress active public granary construction (wood procurement + labor hiring, hungry/poorest first)
+    if (world.flag(tile, "_granary_project_active")) {
+        double wood_needed = attr_num(tile, "_granary_wood_needed", 20.0);
+        double wood_procured = attr_num(tile, "_granary_wood_procured", 0.0);
+        double labor_days = attr_num(tile, "_granary_labor_days", 10.0);
+        double labor_done = attr_num(tile, "_granary_labor_done", 0.0);
+
+        if (wood_id != missing && wood_procured + 1e-6 < wood_needed) {
+            double to_buy = std::min(wood_needed - wood_procured, std::max(5.0, std::ceil(wood_needed / 4.0)));
+            for (Row pos = begin; pos < end && to_buy > 1e-6; ++pos) {
+                Row a = world.regions.actor_roster[pos];
+                if (!world.actors.alive[a] || world.has_actor_role(a, GovernmentRole)
+                        || world.has_actor_role(a, TraderRole)) continue;
+                const Row ibeg = world.actors.inventory_offsets[a];
+                const Row iend = world.actors.inventory_offsets[a + 1];
+                if (wood_id >= iend - ibeg) continue;
+                const double seller_wood = world.actors.inventory[ibeg + wood_id];
+                if (seller_wood < 1.0) continue;
+                const double qty = std::min(to_buy, std::floor(seller_wood));
+                if (qty < 1.0) continue;
+                const double cost = std::round(qty * wp * 100.0) / 100.0;
+                const double paid = gov_pay(world.actors.objects[a], cost, "granary_wood_purchase", true);
+                if (paid + 1e-6 >= cost) {
+                    world.actors.inventory[ibeg + wood_id] -= qty;
+                    world.set_actor_inventory_graph_number(a, wood_id, world.actors.inventory[ibeg + wood_id]);
+                    wood_procured += qty;
+                    to_buy -= qty;
+                } else if (paid > 0.0) {
+                    const double actual_qty = std::min(qty, paid / std::max(0.01, wp));
+                    world.actors.inventory[ibeg + wood_id] -= actual_qty;
+                    world.set_actor_inventory_graph_number(a, wood_id, world.actors.inventory[ibeg + wood_id]);
+                    wood_procured += actual_qty;
+                    break;
+                } else {
+                    break;
+                }
+            }
+            world.set_attribute(tile, "_granary_wood_procured", world.source.add_number(wood_procured));
+        }
+
+        if (wood_procured >= 0.25 * wood_needed && labor_done + 1e-6 < labor_days) {
+            std::vector<Row> candidates;
+            for (Row pos = begin; pos < end; ++pos) {
+                Row a = world.regions.actor_roster[pos];
+                if (!world.actors.alive[a] || world.has_actor_role(a, CorporationRole)
+                        || world.has_actor_role(a, GovernmentRole) || world.has_actor_role(a, TraderRole)
+                        || world.has_actor_role(a, LordRole) || world.actors.employers[a] != missing) continue;
+                Row obj = world.actors.objects[a];
+                if (world.flag(obj, "military_unit_id")) continue;
+                const double age = double(turn) - world.actors.birth_round[a];
+                if (world.has_actor_role(a, NativeChildRole) && age < 16.0) continue;
+                candidates.push_back(a);
+            }
+            // Prioritize hungry workers first, then poorest cash balance (public-works relief)
+            std::sort(candidates.begin(), candidates.end(), [&](Row a, Row b) {
+                if (world.actors.hungry_steps[a] != world.actors.hungry_steps[b])
+                    return world.actors.hungry_steps[a] > world.actors.hungry_steps[b];
+                if (world.actors.cash[a] != world.actors.cash[b])
+                    return world.actors.cash[a] < world.actors.cash[b];
+                return world.actors.ids[a] < world.actors.ids[b];
+            });
+            const size_t max_hire = size_t(std::min(labor_days - labor_done, std::max(2.0, std::ceil(labor_days / 6.0))));
+            size_t hired = 0;
+            for (Row w : candidates) {
+                if (hired >= max_hire) break;
+                const double paid = gov_pay(world.actors.objects[w], construction_wage, "granary_construction_wage", true);
+                if (paid + 1e-6 < construction_wage * 0.5) break;
+                labor_done += 1.0;
+                ++hired;
+            }
+            world.set_attribute(tile, "_granary_labor_done", world.source.add_number(labor_done));
+        }
+
+        if (wood_procured + 1e-6 >= wood_needed && labor_done + 1e-6 >= labor_days) {
+            const double target_cap = attr_num(tile, "_granary_target_cap", 15.0 * double(living_pop));
+            const double new_cap = attr_num(tile, "_granary_capacity", 0.0) + target_cap;
+            world.set_attribute(tile, "_granary_capacity", world.source.add_number(new_cap));
+            world.set_attribute(tile, "_granary_project_active", world.source.add_boolean(false));
+            evidence << "{\"turn\":" << turn << ",\"kind\":\"granary_completed\",\"region\":" << region
+                     << ",\"capacity\":" << new_cap << ",\"wood\":" << wood_procured
+                     << ",\"labor_days\":" << labor_done << "}\n";
+        }
+    }
+
+    // 2. Public granary 1%/turn spoilage & AAA <-> Ever-Normal Granary Handoff
+    double granary_cap = attr_num(tile, "_granary_capacity", 0.0);
+    double granary_stock = attr_num(tile, "_granary_stock", 0.0);
+    if (granary_stock > 0.0) {
+        granary_stock *= 0.99;
+        if (granary_stock < 0.01) granary_stock = 0.0;
+    }
+
+    const double support_floor = 0.35;
+    const double release_ceiling = 2.00;
+    double aaa_recent = attr_num(tile, "_aaa_recent_count", 0.0);
+    const double aaa_last = attr_num(tile, "_aaa_last_turn", -100.0);
+    if (double(turn) - aaa_last > 10.0) aaa_recent = 0.0;
+
+    if (fp < support_floor) {
+        // Ongoing price-support funded strictly from tax cash/deposits (no borrowing), capped at 15%/turn
+        const double gov_liquid = std::max(0.0, funds.cash(gov_acct) - 5.0 * fp)
+            + (bank != missing && !banks.is_frozen(bank) ? banks.accessible_deposits(bank, gov_agent) : 0.0);
+        double support_budget = gov_liquid * 0.15;
+        double bought_total = 0.0;
+        double aaa_disposed = 0.0;
+        for (Row pos = begin; pos < end && support_budget > 0.05; ++pos) {
+            Row a = world.regions.actor_roster[pos];
+            if (!world.actors.alive[a] || world.has_actor_role(a, GovernmentRole)
+                    || world.has_actor_role(a, TraderRole) || world.actors.outputs[a] != food_good) continue;
+            const Row ibeg = world.actors.inventory_offsets[a];
+            const Row iend = world.actors.inventory_offsets[a + 1];
+            if (food_good >= iend - ibeg) continue;
+            double stock = world.actors.inventory[ibeg + food_good];
+            if (granary_cap > 0.0 && granary_stock + 1.0 < granary_cap && stock > 18.0 && support_budget > 0.05) {
+                // Ever-Normal Granary buffer-stock purchase at support_floor
+                const double free_space = granary_cap - granary_stock;
+                const double qty = std::min({stock - 18.0, free_space, support_budget / support_floor});
+                const double cost = std::round(qty * support_floor * 100.0) / 100.0;
+                const double paid = gov_pay(world.actors.objects[a], cost, "granary_food_purchase", false);
+                if (paid > 0.0) {
+                    const double actual_qty = std::min(qty, paid / support_floor);
+                    stock -= actual_qty;
+                    world.actors.inventory[ibeg + food_good] = stock;
+                    world.set_actor_inventory_graph_number(a, food_good, stock);
+                    granary_stock += actual_qty;
+                    bought_total += actual_qty;
+                    support_budget = std::max(0.0, support_budget - paid);
+                }
+            }
+            // New Deal AAA disposal stipend if no granary yet OR granary is full
+            if ((granary_cap <= 0.0 || granary_stock + 1.0 >= granary_cap) && stock > 24.0 && support_budget > 0.05) {
+                const double excess = std::min(stock - 24.0, support_budget / (0.60 * support_floor));
+                const double stipend = std::round(excess * 0.60 * support_floor * 100.0) / 100.0;
+                const double paid = gov_pay(world.actors.objects[a], stipend, "aaa_surplus_stipend", false);
+                if (paid > 0.0) {
+                    const double disposed = std::min(excess, paid / (0.60 * support_floor));
+                    stock -= disposed;
+                    world.actors.inventory[ibeg + food_good] = stock;
+                    world.set_actor_inventory_graph_number(a, food_good, stock);
+                    aaa_disposed += disposed;
+                    support_budget = std::max(0.0, support_budget - paid);
+                }
+            }
+        }
+        if (aaa_disposed > 0.0) {
+            aaa_recent = std::min(10.0, aaa_recent + 1.0);
+            world.set_attribute(tile, "_aaa_recent_count", world.source.add_number(aaa_recent));
+            world.set_attribute(tile, "_aaa_last_turn", world.source.add_number(double(turn)));
+            evidence << "{\"turn\":" << turn << ",\"kind\":\"aaa_surplus_disposal\",\"region\":" << region
+                     << ",\"units\":" << aaa_disposed << ",\"food_price\":" << fp << "}\n";
+        }
+        if (bought_total > 0.0) {
+            evidence << "{\"turn\":" << turn << ",\"kind\":\"granary_purchase\",\"region\":" << region
+                     << ",\"units\":" << bought_total << ",\"stock\":" << granary_stock
+                     << ",\"capacity\":" << granary_cap << "}\n";
+        }
+    } else if ((fp > release_ceiling || any_hungry) && granary_stock > 0.5) {
+        double release_budget = std::min(granary_stock, std::max(5.0, granary_stock * 0.25));
+        double released_free = 0.0, released_sold = 0.0;
+        const double sale_price = std::min(fp, release_ceiling);
+        for (Row pos = begin; pos < end && release_budget > 0.5; ++pos) {
+            Row a = world.regions.actor_roster[pos];
+            if (!world.actors.alive[a] || world.has_actor_role(a, CorporationRole)
+                    || world.has_actor_role(a, GovernmentRole)) continue;
+            const Row ibeg = world.actors.inventory_offsets[a];
+            const Row iend = world.actors.inventory_offsets[a + 1];
+            if (food_good >= iend - ibeg) continue;
+            if (world.actors.hungry_steps[a] > 0) {
+                const double ration = std::min(2.0, release_budget);
+                world.actors.inventory[ibeg + food_good] += ration;
+                world.set_actor_inventory_graph_number(a, food_good, world.actors.inventory[ibeg + food_good]);
+                granary_stock -= ration;
+                release_budget -= ration;
+                released_free += ration;
+            }
+        }
+        if (fp > release_ceiling && release_budget > 0.5) {
+            for (Row pos = begin; pos < end && release_budget > 0.5; ++pos) {
+                Row a = world.regions.actor_roster[pos];
+                if (!world.actors.alive[a] || world.has_actor_role(a, CorporationRole)
+                        || world.has_actor_role(a, GovernmentRole)) continue;
+                const Row ibeg = world.actors.inventory_offsets[a];
+                const Row iend = world.actors.inventory_offsets[a + 1];
+                if (food_good >= iend - ibeg) continue;
+                const double cur_f = world.actors.inventory[ibeg + food_good];
+                if (cur_f >= 6.0 || world.actors.cash[a] < sale_price) continue;
+                const double want = std::min({6.0 - cur_f, release_budget, std::floor(world.actors.cash[a] / sale_price)});
+                if (want < 1.0) continue;
+                const double cost = std::round(want * sale_price * 100.0) / 100.0;
+                if (world.actors.cash[a] + 1e-9 >= cost) {
+                    funds.change(funds.bind(world.actors.objects[a]), -cost);
+                    funds.change(gov_acct, cost);
+                    world.actors.inventory[ibeg + food_good] += want;
+                    world.set_actor_inventory_graph_number(a, food_good, world.actors.inventory[ibeg + food_good]);
+                    granary_stock -= want;
+                    release_budget -= want;
+                    released_sold += want;
+                }
+            }
+        }
+        if (released_free > 0.0 || released_sold > 0.0) {
+            evidence << "{\"turn\":" << turn << ",\"kind\":\"granary_release\",\"region\":" << region
+                     << ",\"free_rations\":" << released_free << ",\"sold_units\":" << released_sold
+                     << ",\"stock_after\":" << granary_stock << "}\n";
+        }
+    }
+    world.set_attribute(tile, "_granary_stock", world.source.add_number(granary_stock));
+
+    // 3. Decide whether to start or expand a public granary (every 5 turns, capped at 15x living_pop)
+    if (turn > 0 && turn % 5 == 0 && !world.flag(tile, "_granary_project_active")
+            && granary_cap < 15.0 * double(living_pop)) {
+        const bool trigger_aaa = (aaa_recent >= 3.0);
+        const bool trigger_famine = (fp > 2.5 || any_hungry) && (granary_cap < 10.0 * double(living_pop));
+        if (trigger_aaa || trigger_famine) {
+            const double wood_needed = std::max(20.0, std::ceil(0.25 * double(living_pop)));
+            const double labor_days = std::max(10.0, std::ceil(0.15 * double(living_pop)));
+            const double est_cost = wood_needed * wp + labor_days * construction_wage;
+            const double gov_liquid = std::max(0.0, funds.cash(gov_acct))
+                + (bank != missing && !banks.is_frozen(bank) ? banks.accessible_deposits(bank, gov_agent) : 0.0);
+            const double max_loan = std::min(est_cost * 0.80, std::max(100.0 * fp, gov_liquid * 1.5));
+            const double borrow_cap = (bank != missing && !banks.is_frozen(bank))
+                ? std::min(max_loan, banks.lending_capacity(bank)) : 0.0;
+            if (gov_liquid + borrow_cap >= 1.15 * est_cost) {
+                const double target_cap = std::max(100.0, 15.0 * double(living_pop) - granary_cap);
+                world.set_attribute(tile, "_granary_project_active", world.source.add_boolean(true));
+                world.set_attribute(tile, "_granary_wood_needed", world.source.add_number(wood_needed));
+                world.set_attribute(tile, "_granary_wood_procured", world.source.add_number(0.0));
+                world.set_attribute(tile, "_granary_labor_days", world.source.add_number(labor_days));
+                world.set_attribute(tile, "_granary_labor_done", world.source.add_number(0.0));
+                world.set_attribute(tile, "_granary_target_cap", world.source.add_number(target_cap));
+                world.set_attribute(tile, "_granary_project_borrowed", world.source.add_number(0.0));
+                world.set_attribute(tile, "_granary_project_borrow_cap", world.source.add_number(borrow_cap));
+                evidence << "{\"turn\":" << turn << ",\"kind\":\"granary_project_started\",\"region\":" << region
+                         << ",\"wood_needed\":" << wood_needed << ",\"labor_days\":" << labor_days
+                         << ",\"est_cost\":" << est_cost << ",\"borrow_cap\":" << borrow_cap
+                         << ",\"trigger\":\"" << (trigger_aaa ? "aaa_drain" : "famine_risk") << "\"}\n";
+            }
+        }
+    }
+}
+
 size_t CoreLoop::step_region_demographics(Row region, uint64_t turn, bool rng_audit, RecordWriter& evidence) {
     const uint64_t shuffle_words_before = random.words_used;
     const uint64_t shuffle_state_before = rng_audit ? random.state_signature() : 0;
@@ -917,6 +1239,7 @@ void CoreLoop::step_settled_region(Row region, bool provincial, uint64_t turn, b
         world.set_attribute(world.regions.objects[region], "_food_after_payroll_turn", world.source.add_integer(turn));
         world.set_attribute(world.regions.objects[region], "food_after_payroll_units", world.source.add_integer(sale.units));
     }
+    step_agricultural_policy(region, turn, evidence);
     institutions.release_emergency_food(world, nutrition, region, turn);
     histories.capture_deltas(world, banks, region);
     institutions.settle_fiscal_reserve(

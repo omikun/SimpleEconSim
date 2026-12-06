@@ -91,6 +91,7 @@ private:
     void step_settled_region(Row region, bool provincial, uint64_t turn, bool rng_audit,
                              FarmMarketView* market_farms, RecordWriter& evidence);
     void pay_parental_leave(Row region, uint64_t turn, RecordWriter& evidence);
+    void step_agricultural_policy(Row region, uint64_t turn, RecordWriter& evidence);
     size_t step_region_demographics(Row region, uint64_t turn, bool rng_audit, RecordWriter& evidence);
     void step_world_trade_and_fx(uint64_t turn, RecordWriter& evidence);
     void step_world_closeout(uint64_t turn, RecordWriter& evidence);
