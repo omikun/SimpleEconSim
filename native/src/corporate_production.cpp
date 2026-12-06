@@ -62,7 +62,8 @@ void produce_corporation_actor(World& world, RandomCache& random, const WorkAllo
     const Row firm = world.actors.objects[firm_row];
     if (!world.actors.alive[firm_row] || !world.flag(firm, "is_corporation")
             || world.flag(firm, "business_closed") || world.flag(firm, "is_government")
-            || world.flag(firm, "is_trader") || world.flag(firm, "military_unit_id")) return;
+            || world.flag(firm, "is_trader") || world.flag(firm, "military_unit_id")
+            || world.flag(firm, "_on_strike")) return;
     const auto output = world.actor_output_name(firm_row);
     if (output.empty() || output == "food" || output == "gov" || output == "none") return;
     const Row recipe = recipe_for(world, region, output);

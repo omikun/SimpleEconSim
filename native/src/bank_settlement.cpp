@@ -261,14 +261,30 @@ void BankSettlement::settle_interest(World& world, Row row, const std::vector<Ro
             world.set_attribute(bank.object, "prev_price_index", world.source.add_number(bank.prev_price_index));
         }
         const bool policy_active = bank.anti_inflation_policy_enabled;
+        double credit_ccyb = 0.0;
+        if (posting.region != missing && world.flag(world.regions.objects[posting.region], "era1_2_tech_enabled")) {
+            double region_gdp = 0.0;
+            Row gdpl = world.attribute(world.regions.objects[posting.region], "gdp_log");
+            if (gdpl != missing && !world.source.is_null(gdpl)) {
+                Row items = world.source.field(world.resolve(gdpl), "items");
+                if (items != missing && world.source.nodes[items].count > 0) {
+                    region_gdp = std::max(0.0, world.source.numeric(
+                        world.source.child(items, world.source.nodes[items].count - 1)));
+                }
+            }
+            const double credit_to_annual_gdp = bank.liabilities / std::max(1.0, region_gdp * 10.0);
+            credit_ccyb = std::clamp((credit_to_annual_gdp - 1.5) * 0.05, 0.0, 0.10);
+        }
         if (policy_active) {
             if (price_index > 0.0 && prev_p > 0.0) {
                 bank.policy_rate = std::clamp(0.005 + 0.25 * std::max(0.0, infl - 0.01) + 0.02 * cum_infl, 0.002, 0.08);
-                bank.ccyb = std::clamp(std::max(0.0, infl - 0.01) * 1.5 + 0.05 * cum_infl, 0.0, 0.18);
+                bank.ccyb = std::clamp(std::max(0.0, infl - 0.01) * 1.5 + 0.05 * cum_infl + credit_ccyb, 0.0, 0.18);
+            } else {
+                bank.ccyb = std::clamp(credit_ccyb, 0.0, 0.18);
             }
         } else {
             bank.policy_rate = 0.005;
-            bank.ccyb = 0.0;
+            bank.ccyb = std::clamp(credit_ccyb, 0.0, 0.18);
         }
         if (bank.banking_regime == "endogenous_capital") {
             const double car = std::max(0.02, bank.capital_adequacy_ratio + bank.ccyb);

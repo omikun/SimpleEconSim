@@ -743,6 +743,56 @@ void OccupationEntry::pay_wages_and_dividends(World& world, BankSettlement& bank
     Row gov = (inst != missing && !world.source.is_null(inst)) ? world.field(inst, "gov") : missing;
     Row gov_agent = (gov != missing && !world.source.is_null(gov))
         ? world.resolve(world.field(world.resolve(gov), "agent")) : missing;
+    // Compute regional union_strength once factory_system unlocks or >= 15 corporate employees exist
+    size_t living_adults = 0, total_corp_emp = 0;
+    for (Row pos = begin; pos < end; ++pos) {
+        const Row a = world.regions.actor_roster[pos];
+        if (!world.actors.alive[a]) continue;
+        if (world.has_actor_role(a, CorporationRole)) {
+            if (!world.actors.business_closed[a]) total_corp_emp += world.employee_count(a);
+        } else if (!world.has_actor_role(a, GovernmentRole)) {
+            ++living_adults;
+        }
+    }
+    bool has_factory_system = false;
+    {
+        Row ul = world.attribute(tile, "unlocked_techs");
+        if (ul != missing && !world.source.is_null(ul)) {
+            Row uobj = world.resolve(ul);
+            Row uitems = world.source.nodes[uobj].tag == 'l' ? uobj : world.source.field(uobj, "items");
+            for (uint32_t k = 0; k < world.source.nodes[uitems].count; ++k) {
+                Row r = world.resolve(world.source.child(uitems, k));
+                if (world.source.nodes[r].tag == 's' && world.source.string(r) == "factory_system") {
+                    has_factory_system = true;
+                    break;
+                }
+            }
+        }
+    }
+    const double union_strength = (has_factory_system || total_corp_emp >= 15)
+        ? std::clamp(0.15 + 1.5 * (double(total_corp_emp) / std::max(1.0, double(living_adults))), 0.15, 0.85)
+        : 0.0;
+    const double col_turn = std::max(fp, number(world, tile, "cost_of_living", 11.25) / 5.0);
+    auto set_firm_and_contract_wages = [&](Row frow, Row fobj, double new_wage) {
+        new_wage = std::max(0.05, std::round(new_wage * 100.0) / 100.0);
+        world.actors.wage[frow] = new_wage;
+        world.actors.wage_present[frow] = 1;
+        world.set_attribute(fobj, "wage", world.source.add_number(new_wage));
+        const size_t ne = world.employee_count(frow);
+        for (size_t i = 0; i < ne; ++i) {
+            const Row wrow = world.employee_at(frow, i);
+            if (!world.actors.alive[wrow] || world.actors.employers[wrow] != frow) continue;
+            Row wobj = world.actors.objects[wrow];
+            Row contract = world.attribute(wobj, "labor_agreement");
+            if (contract != missing && !world.source.is_null(contract)) {
+                contract = world.resolve(contract);
+                if (world.flag(contract, "active") && number(world, contract, "firm_id", -1)
+                        == double(world.source.integer(world.field(fobj, "id")))) {
+                    world.set_attribute(contract, "pay_rate", world.source.add_number(new_wage));
+                }
+            }
+        }
+    };
     double region_wages = 0.0, region_divs = 0.0;
     size_t region_employed = 0;
     for (Row pos = begin; pos < end; ++pos) {
@@ -751,6 +801,72 @@ void OccupationEntry::pay_wages_and_dividends(World& world, BankSettlement& bank
                 || !world.has_actor_role(frow, CorporationRole)) continue;
         Row fobj = world.actors.objects[frow];
         const size_t n_emp = world.employee_count(frow);
+        // Clear previous turn's strike flag before evaluating bargaining / strikes
+        if (world.flag(fobj, "_on_strike"))
+            world.set_attribute(fobj, "_on_strike", world.source.add_boolean(false));
+        if (union_strength > 0.0 && n_emp > 0) {
+            const uint32_t out_g = world.actors.outputs[frow];
+            Row orec = out_g != missing ? world.region_recipe(region, out_g) : missing;
+            double out_p = 1.0, base_p = 1.0, in_cost = 0.0;
+            if (orec != missing) {
+                Row pn = world.dictionary_find(orec, "price");
+                if (pn != missing && !world.source.is_null(pn)) out_p = std::max(0.01, world.source.numeric(pn));
+                Row prn = world.dictionary_find(orec, "production");
+                if (prn != missing && !world.source.is_null(prn)) base_p = std::max(0.0, world.source.numeric(prn));
+                Row nin = world.dictionary_find(orec, "numInput");
+                double num_in = (nin != missing && !world.source.is_null(nin)) ? world.source.numeric(nin) : 0.0;
+                if (num_in > 0.0) {
+                    Row in_n = world.dictionary_find(orec, "input");
+                    if (in_n != missing && !world.source.is_null(in_n)) {
+                        Row in_r = world.resolve(in_n);
+                        Row in_name = world.source.nodes[in_r].tag == 's' ? in_r : world.source.field(in_r, "name");
+                        if (in_name != missing && !world.source.is_null(in_name)) {
+                            const uint32_t ig = world.commodity_id(world.source.string(in_name));
+                            Row irec = ig != missing ? world.region_recipe(region, ig) : missing;
+                            Row ipn = irec != missing ? world.dictionary_find(irec, "price") : missing;
+                            if (ipn != missing && !world.source.is_null(ipn))
+                                in_cost = num_in * std::max(0.01, world.source.numeric(ipn));
+                        }
+                    }
+                }
+            }
+            const double mach = std::max(0.0, number(world, fobj, "machinery_level", 1.0) - number(world, fobj, "broken_machinery", 0.0));
+            const double mach_mult = mach < 1.0 ? 0.5 : (1.0 + 0.4 * std::min(3.0, mach - 1.0));
+            const double mrpl = std::max(0.0, base_p * mach_mult * out_p - in_cost);
+            const double alpha = 0.25 + 0.45 * union_strength;
+            const double target_w = std::max(col_turn, (1.0 - alpha) * col_turn + alpha * mrpl);
+            const double bargained_w = std::clamp(target_w, col_turn, std::max(col_turn, mrpl * 0.85));
+            const double cur_w = world.actor_wage(frow, col_turn);
+            if (turn % 10 == 0 && bargained_w > cur_w * 1.02) {
+                const double step_w = std::min(cur_w * 1.25, cur_w + (bargained_w - cur_w) * (0.30 + 0.40 * union_strength));
+                set_firm_and_contract_wages(frow, fobj, step_w);
+                evidence << "{\"turn\":" << turn << ",\"kind\":\"labor_bargaining\",\"firm_id\":"
+                         << world.actors.ids[frow] << ",\"old_wage\":" << cur_w
+                         << ",\"new_wage\":" << world.actors.wage[frow]
+                         << ",\"union_strength\":" << union_strength << "}\n";
+            }
+            const double cur_payroll = contractual_payroll(world, frow);
+            const double firm_res = std::max(fp * 20.0, cur_payroll * 2.0);
+            if (world.actors.cash[frow] > firm_res && world.actor_wage(frow, col_turn) < 0.75 * bargained_w) {
+                const double lag = number(world, fobj, "_wage_lag_turns", 0.0) + 1.0;
+                world.set_attribute(fobj, "_wage_lag_turns", world.source.add_number(lag));
+                if (lag >= 3.0) {
+                    const uint64_t h = (world.actors.ids[frow] * 11400714819323198485ULL) ^ (turn * 2654435761ULL);
+                    const double roll = double(h % 10000ULL) / 10000.0;
+                    if (roll < union_strength * 0.20) {
+                        world.set_attribute(fobj, "_on_strike", world.source.add_boolean(true));
+                        world.set_attribute(fobj, "_wage_lag_turns", world.source.add_number(0.0));
+                        const double settled_w = std::min(bargained_w, world.actor_wage(frow, col_turn) * 1.15);
+                        set_firm_and_contract_wages(frow, fobj, settled_w);
+                        evidence << "{\"turn\":" << turn << ",\"kind\":\"labor_strike\",\"firm_id\":"
+                                 << world.actors.ids[frow] << ",\"settled_wage\":" << world.actors.wage[frow]
+                                 << ",\"union_strength\":" << union_strength << "}\n";
+                    }
+                }
+            } else if (number(world, fobj, "_wage_lag_turns", 0.0) > 0.0) {
+                world.set_attribute(fobj, "_wage_lag_turns", world.source.add_number(0.0));
+            }
+        }
         double total_paid = 0.0;
         for (size_t i = 0; i < n_emp; ++i) {
             const Row wrow = world.employee_at(frow, i);
