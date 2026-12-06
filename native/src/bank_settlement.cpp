@@ -273,7 +273,7 @@ void BankSettlement::settle_interest(World& world, Row row, const std::vector<Ro
                 }
             }
             const double credit_to_annual_gdp = bank.liabilities / std::max(1.0, region_gdp * 10.0);
-            credit_ccyb = std::clamp((credit_to_annual_gdp - 1.5) * 0.05, 0.0, 0.10);
+            credit_ccyb = std::clamp((credit_to_annual_gdp - 1.2) * 0.10, 0.0, 0.18);
         }
         if (policy_active) {
             if (price_index > 0.0 && prev_p > 0.0) {
@@ -290,7 +290,7 @@ void BankSettlement::settle_interest(World& world, Row row, const std::vector<Ro
             const double car = std::max(0.02, bank.capital_adequacy_ratio + bank.ccyb);
             const double max_loans = std::max(1.0, std::max(0.0, bank.capital) / car);
             const double utilization = std::clamp(bank.liabilities / max_loans, 0.0, 1.0);
-            bank.loan_rate = std::clamp(bank.policy_rate + 0.015 * utilization, 0.002, 0.10);
+            bank.loan_rate = std::clamp(bank.policy_rate + 0.015 * utilization + 0.15 * credit_ccyb, 0.002, 0.12);
             const double collected = std::max(0.0, bank.turn_loan_interest);
             double food_px = 0.0;
             if (posting.region != missing) {

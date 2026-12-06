@@ -868,6 +868,22 @@ void OccupationEntry::pay_wages_and_dividends(World& world, BankSettlement& bank
             }
         }
         double total_paid = 0.0;
+        // Cap corporate payroll borrowing at 2x estimated per-turn revenue (prevents credit-wage spiral)
+        double firm_debt_cap = std::max(25.0 * fp, 2.0 * contractual_payroll(world, frow));
+        {
+            const uint32_t out_g = world.actors.outputs[frow];
+            Row orec = out_g != missing ? world.region_recipe(region, out_g) : missing;
+            if (orec != missing) {
+                Row pn = world.dictionary_find(orec, "price");
+                Row prn = world.dictionary_find(orec, "production");
+                const double op = (pn != missing && !world.source.is_null(pn)) ? std::max(0.01, world.source.numeric(pn)) : 1.0;
+                const double bp = (prn != missing && !world.source.is_null(prn)) ? std::max(0.0, world.source.numeric(prn)) : 1.0;
+                const double mach = std::max(0.0, number(world, fobj, "machinery_level", 1.0) - number(world, fobj, "broken_machinery", 0.0));
+                const double mm = mach < 1.0 ? 0.5 : (1.0 + 0.4 * std::min(3.0, mach - 1.0));
+                const double est_rev = bp * mm * op * double(std::max<size_t>(1, n_emp));
+                firm_debt_cap = std::max(25.0 * fp, 2.0 * est_rev);
+            }
+        }
         for (size_t i = 0; i < n_emp; ++i) {
             const Row wrow = world.employee_at(frow, i);
             if (!world.actors.alive[wrow] || world.actors.employers[wrow] != frow) continue;
@@ -880,9 +896,11 @@ void OccupationEntry::pay_wages_and_dividends(World& world, BankSettlement& bank
             }
             if (world.actors.cash[frow] + 1e-9 < due && bank != missing && !banks.is_frozen(bank)
                     && banks.lending_capacity(bank) > 0.0) {
+                const double cur_debt = banks.loan_principal(fobj);
+                const double debt_room = std::max(0.0, firm_debt_cap - cur_debt);
                 const double need = due - std::max(0.0, world.actors.cash[frow]);
-                const double allowed = std::min(need, banks.lending_capacity(bank));
-                if (allowed > 0.0) banks.issue_loan(world, bank, fobj, need, allowed, turn, region);
+                const double allowed = std::min({need, debt_room, banks.lending_capacity(bank)});
+                if (allowed > 0.0) banks.issue_loan(world, bank, fobj, allowed, allowed, turn, region);
             }
             const double paid = std::min(std::max(0.0, world.actors.cash[frow]), due);
             if (paid > 0.0) {

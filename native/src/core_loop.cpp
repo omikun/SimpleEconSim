@@ -1246,12 +1246,24 @@ void CoreLoop::step_settled_region(Row region, bool provincial, uint64_t turn, b
         world, banks, region, turn, histories, wealth, closeout, evidence);
     if (turn % 10 == 0) {
         wealth.refresh_loan_principles(world, region);
+        const bool tech_en = world.flag(world.regions.objects[region], "era1_2_tech_enabled");
+        double real_cost = opening.costs[region];
+        if (tech_en) {
+            auto rprice = [&](std::string_view gname, double fallback) -> double {
+                const uint32_t gid = world.commodity_id(gname);
+                Row rec = gid != missing ? world.region_recipe(region, gid) : missing;
+                Row pn = rec != missing ? world.dictionary_find(rec, "price") : missing;
+                return (pn != missing && !world.source.is_null(pn)) ? std::max(0.01, world.source.numeric(pn)) : fallback;
+            };
+            const double basket = rprice("food", 1.0) * 5.0 + rprice("wood", 1.0) * 2.0 + rprice("furniture", 10.0) * 0.5;
+            real_cost = std::max(real_cost, basket);
+        }
+        const double max_mult = tech_en ? 4.0 : 10.0;
         for (auto i = world.regions.actor_offsets[region]; i < world.regions.actor_offsets[region + 1]; ++i) {
             Row actor = order.rows[i];
             if (!update_multiplier[actor]) continue;
             double funds_val = wealth.value(world, banks, actor);
-            double cost = opening.costs[region];
-            consumption.set_multiplier(actor, funds_val > cost ? std::clamp(std::sqrt(funds_val / cost), 1.0, 10.0) : 1.0);
+            consumption.set_multiplier(actor, funds_val > real_cost ? std::clamp(std::sqrt(funds_val / real_cost), 1.0, max_mult) : 1.0);
         }
     }
     if (world.chain_immigration_enabled
