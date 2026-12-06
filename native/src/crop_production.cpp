@@ -430,6 +430,22 @@ void CropProduction::begin_region(World& world, const FarmOpening& opening, cons
     const double ordinary_need = ordinary_need_sum.value();
     const double yield_per_area = std::max(.001, attribute(world, tile, "crop_yield_per_area", 120));
     const double until_harvest = phase == 6 ? 1 : ((6 + 10 - phase) % 10 ? (6 + 10 - phase) % 10 : 10);
+    bool tile_has_seed_drills = false;
+    if (world.flag(tile, "era1_2_tech_enabled")) {
+        Row ul = world.attribute(tile, "unlocked_techs");
+        if (ul != missing && !world.source.is_null(ul)) {
+            Row uobj = world.resolve(ul);
+            Row uitems = world.source.nodes[uobj].tag == 'l' ? uobj : world.source.field(uobj, "items");
+            for (uint32_t k = 0; k < world.source.nodes[uitems].count; ++k) {
+                Row r = world.resolve(world.source.child(uitems, k));
+                if (world.source.nodes[r].tag == 's' && world.source.string(r) == "seed_drills") {
+                    tile_has_seed_drills = true;
+                    break;
+                }
+            }
+        }
+    }
+    const double eff_seed_per_area = tile_has_seed_drills ? seed_per_area * 0.75 : seed_per_area;
     for (const auto& item : operations) {
         context = "plan farm " + item.id;
         if (world.farms.crop_present[item.record] && world.farms.crop_epoch_present[item.record]
@@ -444,7 +460,7 @@ void CropProduction::begin_region(World& world, const FarmOpening& opening, cons
         double factor = crop_yield_factor(world, water, region,
                     item.company == missing ? item.actor : actor_rows.at(world.source.integer(world.field(item.company, "id"))),
                     item.plot, turn);
-        double net_yield = std::max(.001, yield_per_area * std::max(.001, factor) - seed_per_area);
+        double net_yield = std::max(.001, yield_per_area * std::max(.001, factor) - eff_seed_per_area);
         double subsistence_desired = std::max(0.0, share * 11 - stock_at_harvest);
         double commercial_cap = std::max(share * 22.0, item.area * net_yield * 1.25);
         double commercial_desired = std::max(0.0, commercial_cap - stock_at_harvest);
@@ -462,7 +478,7 @@ void CropProduction::begin_region(World& world, const FarmOpening& opening, cons
         world.set_farm_planting_plan(item.record, turn, planned_area, share, stock_at_harvest);
 
         release_seed(world, region, item.record);
-        const double seed_need = planned_area * seed_per_area;
+        const double seed_need = planned_area * eff_seed_per_area;
         const double missing_seed = std::max(0.0, seed_need - world.farms.food_milli[item.record] / 1000.0);
         Account farm_account{missing, item.record, item.id};
         Account operator_account{item.actor, missing, std::to_string(world.actors.ids[item.actor])};
@@ -475,10 +491,10 @@ void CropProduction::begin_region(World& world, const FarmOpening& opening, cons
         } else {
             transfer(world, region, turn, food, operator_account, farm_account, missing_seed, "seed_purchase_from_owned_stock");
         }
-        const double planted = std::min(planned_area, world.farms.food_milli[item.record] / 1000.0 / seed_per_area);
+        const double planted = std::min(planned_area, world.farms.food_milli[item.record] / 1000.0 / eff_seed_per_area);
         if (planted <= 0) continue;
         const double seed_used = consume_food(world, region, turn, food, farm_account,
-                                              planted * seed_per_area, "seed_use");
+                                              planted * eff_seed_per_area, "seed_use");
         world.start_crop(item.record, epoch, planted, seed_used);
     }
     } catch (const std::exception& error) {
@@ -523,11 +539,36 @@ void CropProduction::produce_region(World& world, const Water& water,
             world.set_crop_integer(record, "growth_count", world.farms.crop_growth_counts[record] + 1);
         }
         if (label == "harvest") {
+            bool tile_has_seed_drills = false, tile_has_guano = false, tile_has_haber = false, tile_has_mech_harv = false;
+            Row htile = world.regions.objects[region];
+            if (world.flag(htile, "era1_2_tech_enabled")) {
+                Row ul = world.attribute(htile, "unlocked_techs");
+                if (ul != missing && !world.source.is_null(ul)) {
+                    Row uobj = world.resolve(ul);
+                    Row uitems = world.source.nodes[uobj].tag == 'l' ? uobj : world.source.field(uobj, "items");
+                    for (uint32_t k = 0; k < world.source.nodes[uitems].count; ++k) {
+                        Row r = world.resolve(world.source.child(uitems, k));
+                        if (world.source.nodes[r].tag != 's') continue;
+                        auto ts = world.source.string(r);
+                        if (ts == "seed_drills") tile_has_seed_drills = true;
+                        else if (ts == "guano_nitrate_fertilizer") tile_has_guano = true;
+                        else if (ts == "haber_bosch_nitrogen") tile_has_haber = true;
+                        else if (ts == "mechanized_harvesting") tile_has_mech_harv = true;
+                    }
+                }
+            }
             double potential = world.farms.crop_potential[record];
+            bool farm_mechanized = false;
+            if (operator_row != missing && tile_has_mech_harv) {
+                Row mn = world.attribute(world.actors.objects[operator_row], "machinery_level");
+                if (mn != missing && !world.source.is_null(mn) && world.source.numeric(mn) > 1.01)
+                    farm_mechanized = true;
+            }
             if (potential < 0) {
                 const double growth = world.farms.crop_growth_sum[record] /
                     std::max(1.0, double(world.farms.crop_growth_counts[record]));
-                const double establishment = std::min(1.0, world.farms.crop_sow_work[record] / std::max(.001, area));
+                const double sow_mult = tile_has_seed_drills ? 1.30 : 1.0;
+                const double establishment = std::min(1.0, (world.farms.crop_sow_work[record] * sow_mult) / std::max(.001, area));
                 const double tending_ratio = world.farms.crop_tend_work[record] / std::max(.001, area * 2);
                 const double tending = std::min(1.0, tending_ratio);
                 const double intensive_bonus = std::min(0.20, 0.15 * std::log1p(std::max(0.0, tending_ratio - 1.0)));
@@ -539,37 +580,31 @@ void CropProduction::produce_region(World& world, const Water& water,
                     const Row inv_end = world.actors.inventory_offsets[operator_row + 1];
                     const bool has_nit = nit_id != missing && nit_id < inv_end - inv_beg && world.actors.inventory[inv_beg + nit_id] >= 1.0;
                     const bool has_coal = coal_id != missing && coal_id < inv_end - inv_beg && world.actors.inventory[inv_beg + coal_id] >= 1.0;
-                    if (has_nit || has_coal) {
-                        Row ul = world.attribute(world.regions.objects[region], "unlocked_techs");
-                        bool has_guano = false, has_haber = false;
-                        if (ul != missing && !world.source.is_null(ul)) {
-                            Row uobj = world.resolve(ul);
-                            Row uitems = world.source.nodes[uobj].tag == 'l' ? uobj : world.source.field(uobj, "items");
-                            for (uint32_t k = 0; k < world.source.nodes[uitems].count; ++k) {
-                                Row r = world.resolve(world.source.child(uitems, k));
-                                if (world.source.nodes[r].tag != 's') continue;
-                                auto ts = world.source.string(r);
-                                if (ts == "guano_nitrate_fertilizer") has_guano = true;
-                                if (ts == "haber_bosch_nitrogen") has_haber = true;
-                            }
-                        }
-                        if (has_haber && (has_nit || has_coal)) {
-                            const Row use_id = has_nit ? nit_id : coal_id;
-                            world.actors.inventory[inv_beg + use_id] -= 1.0;
-                            world.set_actor_inventory_graph_number(operator_row, uint32_t(use_id),
-                                world.actors.inventory[inv_beg + use_id]);
-                            potential *= 1.30;
-                        } else if (has_guano && has_nit) {
-                            world.actors.inventory[inv_beg + nit_id] -= 1.0;
-                            world.set_actor_inventory_graph_number(operator_row, uint32_t(nit_id),
-                                world.actors.inventory[inv_beg + nit_id]);
-                            potential *= 1.20;
-                        }
+                    if (tile_has_haber && (has_nit || has_coal)) {
+                        const Row use_id = has_nit ? nit_id : coal_id;
+                        world.actors.inventory[inv_beg + use_id] -= 1.0;
+                        world.set_actor_inventory_graph_number(operator_row, uint32_t(use_id),
+                            world.actors.inventory[inv_beg + use_id]);
+                        potential *= 1.45;
+                    } else if (tile_has_guano && has_nit) {
+                        world.actors.inventory[inv_beg + nit_id] -= 1.0;
+                        world.set_actor_inventory_graph_number(operator_row, uint32_t(nit_id),
+                            world.actors.inventory[inv_beg + nit_id]);
+                        potential *= 1.35;
+                    }
+                    // Mechanized harvesting: requires farm machinery_level > 1.0 + coal fuel burn
+                    if (farm_mechanized && coal_id != missing && coal_id < inv_end - inv_beg
+                            && world.actors.inventory[inv_beg + coal_id] >= 1.0) {
+                        world.actors.inventory[inv_beg + coal_id] -= 1.0;
+                        world.set_actor_inventory_graph_number(operator_row, uint32_t(coal_id),
+                            world.actors.inventory[inv_beg + coal_id]);
+                        potential *= 1.25;
                     }
                 }
                 world.set_crop_number(record, "potential", potential);
             }
-            const double fraction = std::min(1.0, world.farms.crop_harvest_work[record] / std::max(.001, area * 1.5));
+            const double harv_eff = farm_mechanized ? 1.40 : 1.0;
+            const double fraction = std::min(1.0, (world.farms.crop_harvest_work[record] * harv_eff) / std::max(.001, area * 1.5));
             const double before_harvested = world.farms.crop_harvested[record];
             const double units = std::max(0.0, potential * fraction - before_harvested);
             if (units > 0) {

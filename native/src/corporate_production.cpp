@@ -112,7 +112,7 @@ void produce_corporation_actor(World& world, RandomCache& random, const WorkAllo
         const double broken = scalar(world, firm, "broken_machinery");
         const double working_machinery = std::max(0.0, machinery - broken);
         if (working_machinery < 1) per_slot *= .5;
-        else if (working_machinery > 1) per_slot *= 1 + .4 * std::min(3.0, working_machinery - 1);
+        else if (working_machinery > 1) per_slot *= 1 + .45 * std::min(3.5, working_machinery - 1);
 
         // Corporate output discipline (MR = MC): dominant firms (>=25% local sector share)
         // throttle utilization when local demand/supply < 1.0 to hold supply slightly below
@@ -160,11 +160,11 @@ void produce_corporation_actor(World& world, RandomCache& random, const WorkAllo
         }
         if (!successful_slots) return;
         double steam_bonus = 1.0;
-        if (output != "coal") {
+        {
             const uint32_t coal_good = enum_id(world, "coal");
             if (coal_good != missing && coal_good < end - begin && world.actors.inventory[begin + coal_good] >= 1.0) {
                 Row ul = world.attribute(world.regions.objects[region], "unlocked_techs");
-                bool has_steam = false, has_dynamo = false;
+                bool has_steam = false, has_dynamo = false, has_coking = false, has_bessemer = false, has_kilns = false;
                 if (ul != missing && !world.source.is_null(ul)) {
                     Row uobj = world.resolve(ul);
                     Row uitems = world.source.nodes[uobj].tag == 'l' ? uobj : world.source.field(uobj, "items");
@@ -173,14 +173,26 @@ void produce_corporation_actor(World& world, RandomCache& random, const WorkAllo
                         if (world.source.nodes[r].tag != 's') continue;
                         auto ts = world.source.string(r);
                         if (ts == "steam_engines") has_steam = true;
-                        if (ts == "dynamo_electrification") has_dynamo = true;
+                        else if (ts == "dynamo_electrification") has_dynamo = true;
+                        else if (ts == "coal_coking") has_coking = true;
+                        else if (ts == "bessemer_steel") has_bessemer = true;
+                        else if (ts == "continuous_ceramic_kilns") has_kilns = true;
                     }
                 }
-                if (has_dynamo || has_steam) {
-                    const double coal_burn = std::min(world.actors.inventory[begin + coal_good],
-                                                      std::max(1.0, std::ceil(0.25 * double(successful_slots))));
+                const double coal_burn = std::min(world.actors.inventory[begin + coal_good],
+                                                  std::max(1.0, std::ceil(0.25 * double(successful_slots))));
+                if ((output == "iron" || output == "tools") && (has_bessemer || has_coking)) {
                     world.actors.inventory[begin + coal_good] -= coal_burn;
-                    steam_bonus = has_dynamo ? 1.35 : 1.25;
+                    steam_bonus = (has_bessemer && working_machinery > 1.01) ? 1.65 : 1.40;
+                } else if (output == "porcelain" && has_kilns) {
+                    world.actors.inventory[begin + coal_good] -= coal_burn;
+                    steam_bonus = 1.40;
+                } else if ((output == "iron_ore" || output == "coal") && (has_steam || has_dynamo)) {
+                    world.actors.inventory[begin + coal_good] -= coal_burn;
+                    steam_bonus = has_dynamo ? 1.40 : 1.25;
+                } else if (output != "coal" && (has_dynamo || has_steam)) {
+                    world.actors.inventory[begin + coal_good] -= coal_burn;
+                    steam_bonus = has_dynamo ? 1.45 : 1.25;
                 }
             }
         }
@@ -198,7 +210,7 @@ void produce_corporation_actor(World& world, RandomCache& random, const WorkAllo
                             const double nit_burn = std::min(world.actors.inventory[begin + nit_good],
                                                              std::max(1.0, std::ceil(0.25 * double(successful_slots))));
                             world.actors.inventory[begin + nit_good] -= nit_burn;
-                            blast_bonus = 1.25;
+                            blast_bonus = 1.40;
                             break;
                         }
                     }

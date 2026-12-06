@@ -76,8 +76,11 @@ GoodsOrderInputs WorldGoodsOrders::inputs(const World& world, const Consumption&
     if (good == "coal") {
         bool industrial_coal = false;
         bool has_steam = false;
+        bool has_coking = false;
         bool has_haber = false;
         bool has_dynamo = false;
+        bool has_kilns = false;
+        bool has_mech_harv = false;
         Row ul = world.attribute(world.regions.objects[region], "unlocked_techs");
         if (ul != missing && !world.source.is_null(ul)) {
             Row uobj = world.resolve(ul);
@@ -87,20 +90,29 @@ GoodsOrderInputs WorldGoodsOrders::inputs(const World& world, const Consumption&
                 if (world.source.nodes[r].tag == 's') {
                     auto ts = world.source.string(r);
                     if (ts == "coal_coking" || ts == "steam_engines" || ts == "dynamo_electrification") industrial_coal = true;
+                    if (ts == "coal_coking") has_coking = true;
                     if (ts == "steam_engines") has_steam = true;
                     if (ts == "haber_bosch_nitrogen") has_haber = true;
                     if (ts == "dynamo_electrification") has_dynamo = true;
+                    if (ts == "continuous_ceramic_kilns") has_kilns = true;
+                    if (ts == "mechanized_harvesting") has_mech_harv = true;
                 }
             }
         }
+        Row mn = world.attribute(object, "machinery_level");
+        const double mach = (mn != missing && !world.source.is_null(mn)) ? world.source.numeric(mn) : 1.0;
         if ((has_steam || has_dynamo) && output != "coal" && output != "food" && output != "gov" && output != "none") {
-            Row mn = world.attribute(object, "machinery_level");
-            const double mach = (mn != missing && !world.source.is_null(mn)) ? world.source.numeric(mn) : 1.0;
-            if (mach > 1.01 || has_dynamo || world.flag(object, "is_corporation")) {
+            if (mach > 1.01 || has_dynamo || world.flag(object, "is_corporation") || output == "iron_ore") {
                 steam_fuel_demand = true;
                 desired = std::max(desired, std::ceil(mach * (1.0 + 0.25 * double(world.employee_count(actor)))));
             }
-        } else if (has_haber && output == "food" && world.actors.employers[actor] == missing) {
+        } else if (has_coking && (output == "iron" || output == "tools") && world.actors.employers[actor] == missing) {
+            steam_fuel_demand = true;
+            desired = std::max(desired, std::ceil(1.5 * (1.0 + 0.25 * double(world.employee_count(actor)))));
+        } else if (has_kilns && output == "porcelain" && world.actors.employers[actor] == missing) {
+            steam_fuel_demand = true;
+            desired = std::max(desired, 2.0);
+        } else if ((has_haber || (has_mech_harv && mach > 1.01)) && output == "food" && world.actors.employers[actor] == missing) {
             steam_fuel_demand = true;
             desired = std::max(desired, 2.0);
         }

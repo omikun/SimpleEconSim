@@ -27,7 +27,7 @@ ERA1_2_TECHS = (
         'xp_keys': ('iron_ore', 'iron'),
         'xp_threshold': 250.0,
         'geo_req': 'iron_access',
-        'multipliers': {'iron': 1.25, 'tools': 1.25, 'wood': 1.20},
+        'multipliers': {'iron': 1.15},
     },
     {
         'id': 'fluvial_watermills',
@@ -36,7 +36,7 @@ ERA1_2_TECHS = (
         'xp_keys': ('food', 'wood'),
         'xp_threshold': 4000.0,
         'geo_req': 'river',
-        'multipliers': {'food': 1.20, 'wood': 1.35},
+        'multipliers': {},
     },
     {
         'id': 'selective_livestock_breeding',
@@ -54,7 +54,7 @@ ERA1_2_TECHS = (
         'xp_keys': ('porcelain',),
         'xp_threshold': 120.0,
         'geo_req': 'porcelain_access',
-        'multipliers': {'porcelain': 1.30},
+        'multipliers': {},
     },
     {
         'id': 'legume_nitrogen_fixation',
@@ -73,7 +73,7 @@ ERA1_2_TECHS = (
         'xp_keys': ('food', 'tools'),
         'xp_threshold': 14000.0,
         'geo_req': None,
-        'multipliers': {'food': 1.25},
+        'multipliers': {},
     },
     {
         'id': 'mechanized_textiles',
@@ -82,7 +82,7 @@ ERA1_2_TECHS = (
         'xp_keys': ('cloth',),
         'xp_threshold': 400.0,
         'geo_req': None,
-        'multipliers': {'cloth': 1.40},
+        'multipliers': {},
     },
     {
         'id': 'turnpikes',
@@ -114,7 +114,7 @@ ERA1_2_TECHS = (
         'xp_keys': ('iron', 'coal'),
         'xp_threshold': 500.0,
         'geo_req': None,
-        'multipliers': {'iron': 1.45},
+        'multipliers': {},
     },
     {
         'id': 'steam_engines',
@@ -123,7 +123,7 @@ ERA1_2_TECHS = (
         'xp_keys': ('iron', 'tools'),
         'xp_threshold': 900.0,
         'geo_req': None,
-        'multipliers': {'furniture': 1.45, 'tools': 1.35, 'cloth': 1.30},
+        'multipliers': {},
     },
     {
         'id': 'bessemer_steel',
@@ -132,7 +132,7 @@ ERA1_2_TECHS = (
         'xp_keys': ('iron',),
         'xp_threshold': 1200.0,
         'geo_req': None,
-        'multipliers': {'iron': 1.50, 'tools': 1.35},
+        'multipliers': {},
     },
     {
         'id': 'gunpowder_blasting',
@@ -141,7 +141,7 @@ ERA1_2_TECHS = (
         'xp_keys': ('iron_ore', 'coal', 'nitrates'),
         'xp_threshold': 1000.0,
         'geo_req': None,
-        'multipliers': {'iron_ore': 1.40, 'coal': 1.40, 'nitrates': 1.40},
+        'multipliers': {},
     },
     {
         'id': 'cotton_ginning',
@@ -150,7 +150,7 @@ ERA1_2_TECHS = (
         'xp_keys': ('cotton',),
         'xp_threshold': 350.0,
         'geo_req': 'cotton_access',
-        'multipliers': {'cotton': 1.40, 'fine_textiles': 1.35},
+        'multipliers': {},
     },
     {
         'id': 'guano_nitrate_fertilizer',
@@ -159,7 +159,7 @@ ERA1_2_TECHS = (
         'xp_keys': ('food', 'nitrates'),
         'xp_threshold': 24000.0,
         'geo_req': None,
-        'multipliers': {'food': 1.35},
+        'multipliers': {},
         'soil_regen': (0.040, 1.35),
     },
     {
@@ -169,7 +169,7 @@ ERA1_2_TECHS = (
         'xp_keys': ('sugar', 'tea', 'tobacco'),
         'xp_threshold': 500.0,
         'geo_req': 'plantation_access',
-        'multipliers': {'sugar': 1.35, 'rum': 1.35, 'tea': 1.35, 'tobacco': 1.35},
+        'multipliers': {},
     },
     {
         'id': 'railroads',
@@ -190,7 +190,7 @@ ERA1_2_TECHS = (
         'xp_keys': ('food', 'coal', 'nitrates'),
         'xp_threshold': 45000.0,
         'geo_req': None,
-        'multipliers': {'food': 1.40, 'cotton': 1.25, 'sugar': 1.25, 'tobacco': 1.25},
+        'multipliers': {},
         'soil_regen': (0.060, 1.60),
     },
     {
@@ -200,7 +200,7 @@ ERA1_2_TECHS = (
         'xp_keys': ('food', 'tools', 'iron'),
         'xp_threshold': 38000.0,
         'geo_req': None,
-        'multipliers': {'food': 1.40, 'cotton': 1.35, 'sugar': 1.30, 'tea': 1.25, 'tobacco': 1.30},
+        'multipliers': {},
     },
     {
         'id': 'mechanized_forestry',
@@ -209,7 +209,7 @@ ERA1_2_TECHS = (
         'xp_keys': ('wood', 'tools'),
         'xp_threshold': 14000.0,
         'geo_req': None,
-        'multipliers': {'wood': 1.50, 'furniture': 1.20},
+        'multipliers': {},
     },
     {
         'id': 'mechanized_mining',
@@ -218,19 +218,16 @@ ERA1_2_TECHS = (
         'xp_keys': ('iron_ore', 'coal', 'nitrates'),
         'xp_threshold': 4500.0,
         'geo_req': None,
-        'multipliers': {'iron_ore': 1.60, 'coal': 1.60, 'nitrates': 1.60},
+        'multipliers': {},
     },
     {
         'id': 'dynamo_electrification',
         'era': 4,
         'prereq': 'bessemer_steel',
         'xp_keys': ('iron', 'coal', 'tools'),
-        'xp_threshold': 6000.0,
+        'xp_threshold': 3500.0,
         'geo_req': None,
-        'multipliers': {
-            'furniture': 1.35, 'cloth': 1.35, 'fine_textiles': 1.35,
-            'iron': 1.35, 'tools': 1.35, 'rum': 1.35, 'porcelain': 1.35,
-        },
+        'multipliers': {},
     },
     {
         'id': 'continuous_ceramic_kilns',
@@ -239,7 +236,7 @@ ERA1_2_TECHS = (
         'xp_keys': ('porcelain', 'coal'),
         'xp_threshold': 1800.0,
         'geo_req': None,
-        'multipliers': {'porcelain': 1.50},
+        'multipliers': {},
     },
 )
 

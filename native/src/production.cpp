@@ -67,13 +67,13 @@ void produce_independent_goods(World& world, RandomCache& random, const ActorOrd
         const double tenure = tenure_factor(world, object, output, turn);
         Row mach_n = world.attribute(object, "machinery_level");
         const double mach = (mach_n != missing && !world.source.is_null(mach_n)) ? world.source.numeric(mach_n) : 1.0;
-        const double mach_mult = mach > 1.0 ? 1.0 + 0.35 * std::min(3.0, mach - 1.0) : 1.0;
+        const double mach_mult = mach > 1.0 ? 1.0 + 0.40 * std::min(3.5, mach - 1.0) : 1.0;
         double steam_bonus = 1.0;
-        if (mach > 1.01 && output != "coal") {
+        {
             const uint32_t coal_good = enum_id(world, "coal");
             if (coal_good != missing && coal_good < end - begin && world.actors.inventory[begin + coal_good] >= 1.0) {
                 Row ul = world.attribute(world.regions.objects[region], "unlocked_techs");
-                bool has_steam = false, has_dynamo = false;
+                bool has_steam = false, has_dynamo = false, has_coking = false, has_bessemer = false, has_kilns = false;
                 if (ul != missing && !world.source.is_null(ul)) {
                     Row uobj = world.resolve(ul);
                     Row uitems = world.source.nodes[uobj].tag == 'l' ? uobj : world.source.field(uobj, "items");
@@ -82,12 +82,25 @@ void produce_independent_goods(World& world, RandomCache& random, const ActorOrd
                         if (world.source.nodes[r].tag != 's') continue;
                         auto ts = world.source.string(r);
                         if (ts == "steam_engines") has_steam = true;
-                        if (ts == "dynamo_electrification") has_dynamo = true;
+                        else if (ts == "dynamo_electrification") has_dynamo = true;
+                        else if (ts == "coal_coking") has_coking = true;
+                        else if (ts == "bessemer_steel") has_bessemer = true;
+                        else if (ts == "continuous_ceramic_kilns") has_kilns = true;
                     }
                 }
-                if (has_dynamo || has_steam) {
+                if ((output == "iron" || output == "tools") && (has_bessemer || has_coking)) {
                     world.actors.inventory[begin + coal_good] -= 1.0;
-                    steam_bonus = has_dynamo ? 1.35 : 1.25;
+                    steam_bonus = (has_bessemer && mach > 1.01) ? 1.65 : 1.40;
+                } else if (output == "porcelain" && has_kilns) {
+                    world.actors.inventory[begin + coal_good] -= 1.0;
+                    steam_bonus = 1.40;
+                } else if ((output == "iron_ore" || output == "coal") && (has_steam || has_dynamo)) {
+                    // Steam/electric mine drainage pumping flooded shafts
+                    world.actors.inventory[begin + coal_good] -= 1.0;
+                    steam_bonus = has_dynamo ? 1.40 : 1.25;
+                } else if (mach > 1.01 && output != "coal" && (has_dynamo || has_steam)) {
+                    world.actors.inventory[begin + coal_good] -= 1.0;
+                    steam_bonus = has_dynamo ? 1.45 : 1.25;
                 }
             }
         }
@@ -103,7 +116,7 @@ void produce_independent_goods(World& world, RandomCache& random, const ActorOrd
                         Row r = world.resolve(world.source.child(uitems, k));
                         if (world.source.nodes[r].tag == 's' && world.source.string(r) == "gunpowder_blasting") {
                             world.actors.inventory[begin + nit_good] -= 1.0;
-                            blast_bonus = 1.25;
+                            blast_bonus = 1.40;
                             break;
                         }
                     }

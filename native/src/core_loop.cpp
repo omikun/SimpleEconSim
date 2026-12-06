@@ -883,7 +883,7 @@ void CoreLoop::step_settled_region(Row region, bool provincial, uint64_t turn, b
                 {"mechanized_harvesting", 4, "steam_engines", "food", "tools", "iron", 38000.0, true},
                 {"mechanized_forestry", 4, "steam_engines", "wood", "tools", nullptr, 14000.0, true},
                 {"mechanized_mining", 4, "gunpowder_blasting", "iron_ore", "coal", "nitrates", 4500.0, true},
-                {"dynamo_electrification", 4, "bessemer_steel", "iron", "coal", "tools", 6000.0, true},
+                {"dynamo_electrification", 4, "bessemer_steel", "iron", "coal", "tools", 3500.0, true},
                 {"continuous_ceramic_kilns", 4, "pottery_wheels_kilns", "porcelain", "coal", nullptr, 1800.0, true},
             };
             std::vector<std::pair<const char*, int>> newly;
@@ -957,30 +957,13 @@ void CoreLoop::step_settled_region(Row region, bool provincial, uint64_t turn, b
                 Row dict = world.resolve(tmap);
                 std::unordered_map<std::string, double> mults;
                 for (const char* gn : p1_goods) mults[gn] = 1.0;
+                // Mechanistic multipliers: only biological/knowledge diffusion techs give passive
+                // tile-wide yields; all capital/fuel/input techs work via NPV machinery, coal/nitrate burn,
+                // seed-drill savings, or transport capacity.
                 if (unlocked_set.count("crop_rotation")) mults["food"] *= 1.10;
-                if (unlocked_set.count("bloomery_iron")) { mults["iron"] *= 1.25; mults["tools"] *= 1.25; mults["wood"] *= 1.20; }
-                if (unlocked_set.count("fluvial_watermills")) { mults["food"] *= 1.20; mults["wood"] *= 1.35; }
+                if (unlocked_set.count("bloomery_iron")) mults["iron"] *= 1.15;
                 if (unlocked_set.count("selective_livestock_breeding")) mults["wool"] *= 1.25;
-                if (unlocked_set.count("pottery_wheels_kilns")) mults["porcelain"] *= 1.30;
                 if (unlocked_set.count("legume_nitrogen_fixation")) mults["food"] *= 1.15;
-                if (unlocked_set.count("seed_drills")) mults["food"] *= 1.25;
-                if (unlocked_set.count("mechanized_textiles")) mults["cloth"] *= 1.40;
-                if (unlocked_set.count("coal_coking")) mults["iron"] *= 1.45;
-                if (unlocked_set.count("steam_engines")) { mults["furniture"] *= 1.45; mults["tools"] *= 1.35; mults["cloth"] *= 1.30; }
-                if (unlocked_set.count("bessemer_steel")) { mults["iron"] *= 1.50; mults["tools"] *= 1.35; }
-                if (unlocked_set.count("gunpowder_blasting")) { mults["iron_ore"] *= 1.40; mults["coal"] *= 1.40; mults["nitrates"] *= 1.40; }
-                if (unlocked_set.count("cotton_ginning")) { mults["cotton"] *= 1.40; mults["fine_textiles"] *= 1.35; }
-                if (unlocked_set.count("guano_nitrate_fertilizer")) mults["food"] *= 1.35;
-                if (unlocked_set.count("plantation_processing")) { mults["sugar"] *= 1.35; mults["rum"] *= 1.35; mults["tea"] *= 1.35; mults["tobacco"] *= 1.35; }
-                if (unlocked_set.count("haber_bosch_nitrogen")) { mults["food"] *= 1.40; mults["cotton"] *= 1.25; mults["sugar"] *= 1.25; mults["tobacco"] *= 1.25; }
-                if (unlocked_set.count("mechanized_harvesting")) { mults["food"] *= 1.40; mults["cotton"] *= 1.35; mults["sugar"] *= 1.30; mults["tea"] *= 1.25; mults["tobacco"] *= 1.30; }
-                if (unlocked_set.count("mechanized_forestry")) { mults["wood"] *= 1.50; mults["furniture"] *= 1.20; }
-                if (unlocked_set.count("mechanized_mining")) { mults["iron_ore"] *= 1.60; mults["coal"] *= 1.60; mults["nitrates"] *= 1.60; }
-                if (unlocked_set.count("dynamo_electrification")) {
-                    for (const char* eg : {"furniture", "cloth", "fine_textiles", "iron", "tools", "rum", "porcelain"})
-                        mults[eg] *= 1.35;
-                }
-                if (unlocked_set.count("continuous_ceramic_kilns")) mults["porcelain"] *= 1.50;
                 for (const auto& [gn, mv] : mults)
                     world.dictionary_put(dict, gn, world.source.add_number(std::round(mv * 10000.0) / 10000.0));
                 // Upgrade transport capacity & max_trade_hops
@@ -1033,7 +1016,8 @@ void CoreLoop::step_settled_region(Row region, bool provincial, uint64_t turn, b
                 const double wood_p = std::max(0.5, rec_p("wood", 1.0));
                 const double tools_p = std::max(1.0, rec_p("tools", 14.0));
                 const double cpi_p = world.region_cpi(region);
-                const double capital_cost = std::round((6.0 * wood_p + 2.0 * tools_p) * 100.0) / 100.0;
+                const double steel_disc = unlocked_set.count("bessemer_steel") ? 0.80 : 1.0;
+                const double capital_cost = std::round((6.0 * wood_p + 2.0 * tools_p) * steel_disc * 100.0) / 100.0;
                 const Row bank_row = world.regions.banks[region];
                 const double rate = bank_row != missing ? std::max(0.01, banks.loan_rate(bank_row)) : 0.05;
                 const double discount = rate + 0.02;
@@ -1050,9 +1034,12 @@ void CoreLoop::step_settled_region(Row region, bool provincial, uint64_t turn, b
                         else if ((gn == "cloth" || gn == "fine_textiles") && unlocked_set.count("mechanized_textiles")) cap += 0.5;
                         else if (gn == "porcelain" && unlocked_set.count("pottery_wheels_kilns")) cap += 0.5;
                         else if (gn == "furniture" && (unlocked_set.count("fluvial_watermills") || unlocked_set.count("bloomery_iron"))) cap += 0.5;
+                        if ((gn == "cotton" || gn == "fine_textiles") && unlocked_set.count("cotton_ginning")) cap += 0.5;
+                        if ((gn == "sugar" || gn == "rum" || gn == "tea" || gn == "tobacco") && unlocked_set.count("plantation_processing")) cap += 0.5;
                         if (unlocked_set.count("steam_engines") && gn != "food" && gn != "gov" && gn != "none")
                             cap += 1.0;
-                        if (gn == "food" && unlocked_set.count("mechanized_harvesting")) cap += 1.5;
+                        if ((gn == "food" || gn == "cotton" || gn == "sugar" || gn == "tea" || gn == "tobacco")
+                                && unlocked_set.count("mechanized_harvesting")) cap += 1.5;
                         if (gn == "wood" && unlocked_set.count("mechanized_forestry")) cap += 1.0;
                         if ((gn == "iron_ore" || gn == "coal" || gn == "nitrates") && unlocked_set.count("mechanized_mining")) cap += 1.0;
                         if (gn == "porcelain" && unlocked_set.count("continuous_ceramic_kilns")) cap += 1.0;
@@ -1061,7 +1048,7 @@ void CoreLoop::step_settled_region(Row region, bool provincial, uint64_t turn, b
                         return std::min(4.5, cap);
                     };
                     int adopted_cnt = 0;
-                    for (Row pos = world.regions.actor_offsets[region]; pos < world.regions.actor_offsets[region + 1] && adopted_cnt < 3; ++pos) {
+                    for (Row pos = world.regions.actor_offsets[region]; pos < world.regions.actor_offsets[region + 1] && adopted_cnt < 5; ++pos) {
                         Row a = world.regions.actor_roster[pos];
                         if (!world.actors.alive[a] || world.has_actor_role(a, GovernmentRole)
                                 || world.has_actor_role(a, TraderRole) || world.actors.employers[a] != missing) continue;
