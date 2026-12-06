@@ -379,6 +379,7 @@ public:
     void set_actor_cash(Row actor, double value, bool floating = true);
     void change_actor_cash(Row actor, double amount);
     double region_opening_value(Row region, RegionOpeningValue field) const;
+    double region_cpi(Row region) const;
     void set_region_opening_value(Row region, RegionOpeningValue field, double value);
     void flush_region_opening_values_to_graph();
     void set_region_food_economy_version(Row region, bool initialized);

@@ -453,13 +453,7 @@ void OccupationEntry::incorporate_firms(World& world, BankSettlement& banks, Fun
     const Row begin = world.regions.actor_offsets.at(region);
     const Row end = world.regions.actor_offsets.at(region + 1);
     const Row food_good = world.commodity_id("food");
-    auto recipe_price = [&](Row cid, double fallback) -> double {
-        if (cid == missing) return fallback;
-        Row rec = world.region_recipe(region, cid);
-        Row pn = rec != missing ? world.dictionary_find(rec, "price") : missing;
-        return (pn != missing && !world.source.is_null(pn)) ? std::max(0.1, world.source.numeric(pn)) : fallback;
-    };
-    const double food_price = recipe_price(food_good, 1.0);
+    const double cpi = world.region_cpi(region);
     const double safety_mandate = number(world, tile, "safety_mandate", 0.0);
     std::unordered_map<Row, size_t> corps_by_good;
     std::unordered_map<Row, double> max_wage_by_good;
@@ -498,7 +492,7 @@ void OccupationEntry::incorporate_firms(World& world, BankSettlement& banks, Fun
         const double equity = std::round(std::min(cash * 0.30, cash - 60.0) * 100.0) / 100.0;
         if (equity < 20.0) continue;
         const double wage = max_wage_by_good[out_cid] > 0.0
-            ? max_wage_by_good[out_cid] * 1.05 : std::max(1.0, food_price * 1.5);
+            ? max_wage_by_good[out_cid] * 1.05 : std::max(1.0, cpi * 1.5);
         uint64_t h = world.actors.ids[founder_row] * 0x9E3779B97F4A7C15ULL ^ (turn * 0xBF58476D1CE4E5B9ULL) ^ 0xC099ULL;
         h ^= h >> 30; h *= 0xBF58476D1CE4E5B9ULL; h ^= h >> 27; h *= 0x94D049BB133111EBULL; h ^= h >> 31;
         const int64_t capacity = 10 + int64_t(h % 16);
@@ -618,8 +612,9 @@ void OccupationEntry::adjust_wages_and_hire(World& world, BankSettlement& banks,
         return (node != missing && !world.source.is_null(node)) ? world.source.numeric(node) : fallback;
     };
     const double food_price = std::max(0.1, recipe_num(food_good, "price", 1.0));
+    const double cpi = world.region_cpi(region);
     const double tightness = double(total_vacancies) / double(std::max<size_t>(1, job_seekers));
-    const double base_sub = food_price * 1.25;
+    const double base_sub = cpi * 1.25;
     const double res_wage = (tightness > 1.0)
         ? base_sub * (1.0 + std::min(2.0, 0.40 * (tightness - 1.0)))
         : base_sub * 0.85;
@@ -629,7 +624,7 @@ void OccupationEntry::adjust_wages_and_hire(World& world, BankSettlement& banks,
         const size_t cur_w = world.employee_count(frow);
         const size_t max_w = size_t(std::max(0.0, number(world, fobj, "max_employees", 10.0)));
         const bool has_vac = cur_w < max_w;
-        double wage = world.actor_wage(frow, std::max(1.0, food_price * 1.5));
+        double wage = world.actor_wage(frow, std::max(1.0, cpi * 1.5));
         const double payroll = double(cur_w) * wage;
         const double cash = world.actors.cash[frow];
         const Row out_cid = world.actors.outputs[frow];
@@ -647,7 +642,7 @@ void OccupationEntry::adjust_wages_and_hire(World& world, BankSettlement& banks,
         }
         const double base_prod = std::max(1.0, recipe_num(out_cid, "production", 1.0));
         const double mach = std::max(1.0, number(world, fobj, "machinery_level", 1.0));
-        const double mrpl = std::max(food_price * 0.5, (out_p - in_cost) * base_prod * mach * 0.90);
+        const double mrpl = std::max(cpi * 0.5, (out_p - in_cost) * base_prod * mach * 0.90);
         const double liquid = firm_funding(frow);
         if (cur_w == 0 && wage > res_wage * 1.05) {
             wage = std::max(res_wage, wage * 0.90);
@@ -659,7 +654,7 @@ void OccupationEntry::adjust_wages_and_hire(World& world, BankSettlement& banks,
         } else if (liquid > payroll * 2.0 && has_vac && wage < mrpl) {
             wage = std::min(mrpl, wage * 1.02);
         } else if (tightness < 0.8 && cash < payroll && cur_w > 0) {
-            wage = std::max(food_price * 0.85, wage * 0.96);
+            wage = std::max(cpi * 0.85, wage * 0.96);
         }
         wage = std::max(0.05, std::round(wage * 100.0) / 100.0);
         world.actors.wage[frow] = wage;
@@ -703,14 +698,14 @@ void OccupationEntry::adjust_wages_and_hire(World& world, BankSettlement& banks,
         if (age < 16.0) continue;
         // Wealthy independent artisans stay solo unless cash-strapped or out-earned
         const double wcash = world.actors.cash[wrow];
-        if (wcash > food_price * 80.0) continue;
+        if (wcash > cpi * 80.0) continue;
         const Row w_out = world.actors.outputs[wrow];
         const double solo_est = (w_out == food_good) ? food_price * 0.8
             : recipe_num(w_out, "price", 1.0) * recipe_num(w_out, "production", 1.0) * 0.5;
         for (auto& hf : hiring) {
             if (hf.cur >= hf.max_w) continue;
             if (hf.funding < double(hf.cur + 1) * hf.wage) continue;
-            if (hf.wage < solo_est * 0.85 && wcash > food_price * 15.0) continue;
+            if (hf.wage < solo_est * 0.85 && wcash > cpi * 15.0) continue;
             Row fobj = world.actors.objects[hf.row];
             world.set_attribute(wobj, "employer", world.reference(fobj));
             world.actors.employers[wrow] = hf.row;
@@ -736,9 +731,7 @@ void OccupationEntry::pay_wages_and_dividends(World& world, BankSettlement& bank
     const Row begin = world.regions.actor_offsets.at(region);
     const Row end = world.regions.actor_offsets.at(region + 1);
     const Row bank = world.regions.banks.at(region);
-    Row food_rec = world.region_recipe(region, world.commodity_id("food"));
-    Row fp_n = food_rec != missing ? world.dictionary_find(food_rec, "price") : missing;
-    const double fp = (fp_n != missing && !world.source.is_null(fp_n)) ? std::max(0.01, world.source.numeric(fp_n)) : 1.0;
+    const double fp = world.region_cpi(region);
     Row inst = world.field(tile, "_institutions");
     Row gov = (inst != missing && !world.source.is_null(inst)) ? world.field(inst, "gov") : missing;
     Row gov_agent = (gov != missing && !world.source.is_null(gov))

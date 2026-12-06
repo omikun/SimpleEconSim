@@ -368,9 +368,10 @@ void CoreLoop::step_agricultural_policy(Row region, uint64_t turn, RecordWriter&
     }
     if (living_pop == 0) return;
 
-    const double col_turn = std::max(fp, opening.costs[region] / 5.0);
+    const double cpi = world.region_cpi(region);
+    const double col_turn = std::max(cpi, opening.costs[region] / 5.0);
     const double avg_corp_w = corp_wage_cnt > 0 ? (corp_wage_sum / double(corp_wage_cnt)) : col_turn;
-    const double construction_wage = std::max({fp, 1.1 * col_turn, avg_corp_w});
+    const double construction_wage = std::max({cpi, 1.1 * col_turn, avg_corp_w});
     Row gov_acct = funds.bind(gov_agent);
 
     double project_borrowed = attr_num(tile, "_granary_project_borrowed", 0.0);
@@ -378,7 +379,7 @@ void CoreLoop::step_agricultural_policy(Row region, uint64_t turn, RecordWriter&
 
     auto gov_pay = [&](Row recipient_obj, double amount, const char* withdraw_reason, bool allow_borrow) -> double {
         if (amount <= 0.0) return 0.0;
-        const double buffer = 5.0 * fp;
+        const double buffer = 5.0 * cpi;
         double avail = std::max(0.0, funds.cash(gov_acct) - buffer);
         if (avail < amount && bank != missing && !banks.is_frozen(bank)) {
             const double dep = std::min(banks.accessible_deposits(bank, gov_agent), amount - avail);
@@ -505,7 +506,7 @@ void CoreLoop::step_agricultural_policy(Row region, uint64_t turn, RecordWriter&
 
     if (fp < support_floor) {
         // Ongoing price-support funded strictly from tax cash/deposits (no borrowing), capped at 15%/turn
-        const double gov_liquid = std::max(0.0, funds.cash(gov_acct) - 5.0 * fp)
+        const double gov_liquid = std::max(0.0, funds.cash(gov_acct) - 5.0 * cpi)
             + (bank != missing && !banks.is_frozen(bank) ? banks.accessible_deposits(bank, gov_agent) : 0.0);
         double support_budget = gov_liquid * 0.15;
         double bought_total = 0.0;
@@ -624,7 +625,7 @@ void CoreLoop::step_agricultural_policy(Row region, uint64_t turn, RecordWriter&
             const double est_cost = wood_needed * wp + labor_days * construction_wage;
             const double gov_liquid = std::max(0.0, funds.cash(gov_acct))
                 + (bank != missing && !banks.is_frozen(bank) ? banks.accessible_deposits(bank, gov_agent) : 0.0);
-            const double max_loan = std::min(est_cost * 0.80, std::max(100.0 * fp, gov_liquid * 1.5));
+            const double max_loan = std::min(est_cost * 0.80, std::max(100.0 * cpi, gov_liquid * 1.5));
             const double borrow_cap = (bank != missing && !banks.is_frozen(bank))
                 ? std::min(max_loan, banks.lending_capacity(bank)) : 0.0;
             if (gov_liquid + borrow_cap >= 1.15 * est_cost) {
@@ -1249,14 +1250,7 @@ void CoreLoop::step_settled_region(Row region, bool provincial, uint64_t turn, b
         const bool tech_en = world.flag(world.regions.objects[region], "era1_2_tech_enabled");
         double real_cost = opening.costs[region];
         if (tech_en) {
-            auto rprice = [&](std::string_view gname, double fallback) -> double {
-                const uint32_t gid = world.commodity_id(gname);
-                Row rec = gid != missing ? world.region_recipe(region, gid) : missing;
-                Row pn = rec != missing ? world.dictionary_find(rec, "price") : missing;
-                return (pn != missing && !world.source.is_null(pn)) ? std::max(0.01, world.source.numeric(pn)) : fallback;
-            };
-            const double basket = rprice("food", 1.0) * 5.0 + rprice("wood", 1.0) * 2.0 + rprice("furniture", 10.0) * 0.5;
-            real_cost = std::max(real_cost, basket);
+            real_cost = std::max(real_cost, 12.68 * world.region_cpi(region));
         }
         const double max_mult = tech_en ? 4.0 : 10.0;
         for (auto i = world.regions.actor_offsets[region]; i < world.regions.actor_offsets[region + 1]; ++i) {

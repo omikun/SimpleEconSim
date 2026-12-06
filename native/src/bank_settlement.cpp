@@ -292,15 +292,20 @@ void BankSettlement::settle_interest(World& world, Row row, const std::vector<Ro
             const double utilization = std::clamp(bank.liabilities / max_loans, 0.0, 1.0);
             bank.loan_rate = std::clamp(bank.policy_rate + 0.015 * utilization + 0.15 * credit_ccyb, 0.002, 0.12);
             const double collected = std::max(0.0, bank.turn_loan_interest);
-            double food_px = 0.0;
-            if (posting.region != missing) {
-                Row frec = world.region_recipe(posting.region, world.commodity_id("food"));
-                if (frec != missing) {
-                    Row fp = world.dictionary_find(frec, "price");
-                    if (fp != missing && !world.source.is_null(fp)) food_px = world.source.numeric(fp);
+            double price_scale = 1.0;
+            if (posting.region != missing && world.flag(world.regions.objects[posting.region], "era1_2_tech_enabled")) {
+                price_scale = world.region_cpi(posting.region);
+            } else {
+                double food_px = 0.0;
+                if (posting.region != missing) {
+                    Row frec = world.region_recipe(posting.region, world.commodity_id("food"));
+                    if (frec != missing) {
+                        Row fp = world.dictionary_find(frec, "price");
+                        if (fp != missing && !world.source.is_null(fp)) food_px = world.source.numeric(fp);
+                    }
                 }
+                price_scale = food_px > 0.0 ? std::max(1e-4, food_px) : 1.0;
             }
-            const double price_scale = food_px > 0.0 ? std::max(1e-4, food_px) : 1.0;
             const double excess_cap_target = 25000.0 * price_scale;
             const double capital_floor = std::max(2000.0 * price_scale, bank.liabilities * car * 1.25);
             if (bank.central_bank != missing && bank.capital < capital_floor && bank.cb_reserves > 0.0) {

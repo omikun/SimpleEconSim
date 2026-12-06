@@ -470,10 +470,8 @@ double settle_estate(World& world, BankSettlement& banks, InstitutionFood& insti
                                          &government_receipt);
     if (!heirs.empty()) {
         if (world.flag(world.regions.objects[region], "era1_2_tech_enabled")) {
-            Row food_rec = world.region_recipe(region, world.commodity_id("food"));
-            Row fp_n = food_rec != missing ? world.dictionary_find(food_rec, "price") : missing;
-            const double fp = (fp_n != missing && !source.is_null(fp_n)) ? std::max(0.01, source.numeric(fp_n)) : 1.0;
-            const double exemption = std::max(50.0, 50.0 * fp);
+            const double cpi = world.region_cpi(region);
+            const double exemption = std::max(50.0, 50.0 * cpi);
             if (estate_cash > exemption) {
                 Row inst = world.field(world.regions.objects[region], "_institutions");
                 Row gov = (inst != missing && !source.is_null(inst)) ? world.field(inst, "gov") : missing;

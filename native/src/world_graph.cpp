@@ -1300,6 +1300,32 @@ double World::region_opening_value(Row region, RegionOpeningValue field) const {
     throw std::out_of_range("Invalid region opening value");
 }
 
+double World::region_cpi(Row region) const {
+    if (region == missing || region >= regions.objects.size()) return 1.0;
+    auto price_of = [&](std::string_view name, double fallback) -> double {
+        const Row gid = commodity_id(name);
+        if (gid == missing) return fallback;
+        const Row rec = region_recipe(region, gid);
+        if (rec == missing) return fallback;
+        const Row pn = dictionary_find(rec, "price");
+        return (pn != missing && !source.is_null(pn)) ? std::max(0.01, source.numeric(pn)) : fallback;
+    };
+    // Geometric-mean (Cobb-Douglas) CPI: 1.0 at baseline, immune to single-luxury-shortage hijacking
+    // Weights: 50% food, 25% wood, 15% furniture, 10% cloth (or 55/28/17 without cloth)
+    const double rf = price_of("food", 1.0) / 1.0;
+    const double rw = price_of("wood", 1.12) / 1.12;
+    const double rfu = price_of("furniture", 28.0) / 28.0;
+    const Row cloth_id = commodity_id("cloth");
+    double cpi = 1.0;
+    if (cloth_id != missing && region_recipe(region, cloth_id) != missing) {
+        const double rc = price_of("cloth", 20.0) / 20.0;
+        cpi = std::pow(rf, 0.50) * std::pow(rw, 0.25) * std::pow(rfu, 0.15) * std::pow(rc, 0.10);
+    } else {
+        cpi = std::pow(rf, 0.55) * std::pow(rw, 0.28) * std::pow(rfu, 0.17);
+    }
+    return std::max(0.05, cpi);
+}
+
 void World::set_region_opening_value(Row region, RegionOpeningValue field, double value) {
     switch (field) {
         case RegionOpeningValue::CostOfLiving:

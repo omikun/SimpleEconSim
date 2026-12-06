@@ -283,8 +283,8 @@ std::vector<Row> process_trader_exits(World& world, Row region, uint64_t turn) {
             if (w > 0.0) { wage_sum += w; ++wage_cnt; }
         }
         if (wage_cnt > 0) local_alt_wage = std::max(local_alt_wage, wage_sum / double(wage_cnt));
-        const double fp = std::max(0.01, recipe_price(world, region_object, "food"));
-        local_alt_wage = std::max(local_alt_wage, 0.5 * fp);
+        const double cpi = world.region_cpi(region);
+        local_alt_wage = std::max(local_alt_wage, 0.5 * cpi);
     }
     for (Row position = world.regions.actor_offsets[region]; position < world.regions.actor_offsets[region + 1]; ++position) {
         Row actor = world.regions.actor_roster[position];
@@ -365,15 +365,15 @@ std::vector<Row> process_trader_conversions(World& world, const std::vector<Row>
     const bool arbitrage = has_arbitrage_neighbor(world, region_object);
     if (tech_enabled) {
         if (!arbitrage) return converted;
-        const double fp = std::max(0.01, recipe_price(world, region_object, "food"));
+        const double cpi = world.region_cpi(region);
         const double col = number(world, region_object, "cost_of_living", 11.25) / 5.0;
-        const double w_local = std::max({0.5 * fp, col, corp_wage_cnt > 0 ? corp_wage_sum / double(corp_wage_cnt) : 0.0});
+        const double w_local = std::max({0.5 * cpi, col, corp_wage_cnt > 0 ? corp_wage_sum / double(corp_wage_cnt) : 0.0});
         // Expected per-turn trader earnings vs local alternative earnings
         const double avg_trader_rev = trader_rev_cnt > 0 ? (trader_rev_sum / double(trader_rev_cnt)) : (1.5 * w_local);
         const double premium = (avg_trader_rev - w_local) / std::max(0.1, w_local);
         if (premium <= 0.05) return converted;
         const double base_prob = std::clamp(0.002 + 0.015 * premium, 0.0, 0.025);
-        const double min_capital = std::max(5.0, 20.0 * fp);
+        const double min_capital = std::max(5.0, 20.0 * cpi);
         for (Row index = begin; index < end; ++index) {
             Row actor = actor_order[index];
             Row object = world.actors.objects[actor];

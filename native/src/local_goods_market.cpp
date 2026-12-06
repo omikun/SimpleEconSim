@@ -175,7 +175,8 @@ void clear_transport(World& world, MarketResults& results, const ActorOrder& ord
     else if (ratio < .2) price *= .90 + .05 * ratio / .2;
     else if (ratio < .5) price *= .95 + .05 * (ratio - .2) / .3;
     price = std::max({floor, price, low_floor ? 0.01 : 0.1});
-    const double transport_cap = std::max(floor, (low_floor ? 50.0 : 25.0) * std::max(1.0, food_price));
+    const double cap_scale = low_floor ? world.region_cpi(region) : std::max(1.0, food_price);
+    const double transport_cap = std::max(floor, (low_floor ? 50.0 : 25.0) * std::max(1.0, cap_scale));
     price = std::min(price, transport_cap);
     world.source.set_number(world.dictionary(recipe, "price"), price);
     for (auto& order : buyers) order.limit = price;
@@ -299,7 +300,8 @@ std::vector<LocalGoodsOrders> prepare_local_goods(World& world, BankSettlement& 
                 double base_maxinv = dict_number(world, current_recipe, "maxinv", 10);
                 if (good == "wood") base_maxinv = std::max(base_maxinv, 25.0);
                 else if (good == "furniture") base_maxinv = std::max(base_maxinv, 12.0);
-                int cap_mult = std::clamp(1 + int(std::floor(std::max(0.0, cash_left) / std::max(20.0 * std::max(0.01, food_price), 5.0 * std::max(0.01, reference)))), 1, 5);
+                const double cpi_scale = world.flag(tile, "era1_2_tech_enabled") ? world.region_cpi(region) : std::max(0.01, food_price);
+                int cap_mult = std::clamp(1 + int(std::floor(std::max(0.0, cash_left) / std::max(20.0 * cpi_scale, 5.0 * std::max(0.01, reference)))), 1, 5);
                 double max_inventory = base_maxinv * cap_mult;
                 auto stock_cell = world.actors.inventory_offsets[actor] + commodity;
                 double holding = world.actors.inventory[stock_cell] +
