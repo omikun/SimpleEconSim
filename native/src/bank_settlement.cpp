@@ -306,14 +306,20 @@ void BankSettlement::settle_interest(World& world, Row row, const std::vector<Ro
                 }
                 price_scale = food_px > 0.0 ? std::max(1e-4, food_px) : 1.0;
             }
+            const bool tech_en = posting.region != missing
+                && world.flag(world.regions.objects[posting.region], "era1_2_tech_enabled");
             const double excess_cap_target = 25000.0 * price_scale;
-            const double capital_floor = std::max(2000.0 * price_scale, bank.liabilities * car * 1.25);
-            if (bank.central_bank != missing && bank.capital < capital_floor && bank.cb_reserves > 0.0) {
+            const double capital_floor = tech_en
+                ? std::max(2000.0 * price_scale, bank.liabilities * car * (policy_active || credit_ccyb > 0.05 ? 1.0 : 1.25))
+                : std::max(2000.0 * price_scale, bank.liabilities * car * 1.25);
+            // Only release CB reserves during a credit crunch, never during an inflation/credit boom
+            const bool allow_cb_release = !tech_en || (!policy_active && credit_ccyb < 0.02);
+            if (allow_cb_release && bank.central_bank != missing && bank.capital < capital_floor && bank.cb_reserves > 0.0) {
                 const double release = std::min(bank.cb_reserves, capital_floor - bank.capital);
                 bank.cb_reserves -= release;
                 bank.capital += release;
             }
-            if (policy_active) {
+            if (policy_active || (tech_en && credit_ccyb > 0.05)) {
                 double deployable = 0.0;
                 if (collected > 0.0) {
                     const double net_margin_keep = std::min(bank.liabilities * 0.001, collected * 0.15);
@@ -322,7 +328,8 @@ void BankSettlement::settle_interest(World& world, Row row, const std::vector<Ro
                 }
                 if (cum_infl > 0.5 && bank.capital > excess_cap_target)
                     deployable += (bank.capital - excess_cap_target) * 0.03;
-                deployable = std::min(deployable, std::max(0.0, bank.capital - capital_floor));
+                const double sweep_floor = tech_en ? std::max(2000.0 * price_scale, bank.liabilities * car * 0.98) : capital_floor;
+                deployable = std::min(deployable, std::max(0.0, bank.capital - sweep_floor));
                 if (deployable > 0.0) {
                     if (bank.central_bank != missing) {
                         const double to_reserves = deployable * 0.70;
