@@ -94,14 +94,18 @@ double WorldMarketPrice::update(int64_t turn, double demand_ratio, double max_af
     input.half_life = half_life; input.turn = turn; input.window = window;
     input.max_affordable_bid = max_affordable_bid;
     input.low_floor = world.flag(world.regions.objects[region], "era1_2_tech_enabled");
-    Row bank_row = world.regions.banks[region];
-    if (bank_row != missing && bank_row < world.bank_objects.size()) {
-        Row bank_obj = world.bank_objects[bank_row];
-        Row bpi_n = world.attribute(bank_obj, "base_price_index");
-        Row ppi_n = world.attribute(bank_obj, "prev_price_index");
-        double bpi = (bpi_n != missing && !world.source.is_null(bpi_n)) ? world.source.numeric(bpi_n) : 0.0;
-        double ppi = (ppi_n != missing && !world.source.is_null(ppi_n)) ? world.source.numeric(ppi_n) : 0.0;
-        if (bpi > 0.0 && ppi > 0.0) input.cpi_scale = ppi / bpi;
+    if (input.low_floor) {
+        input.cpi_scale = world.region_cpi(region);
+    } else {
+        Row bank_row = world.regions.banks[region];
+        if (bank_row != missing && bank_row < world.bank_objects.size()) {
+            Row bank_obj = world.bank_objects[bank_row];
+            Row bpi_n = world.attribute(bank_obj, "base_price_index");
+            Row ppi_n = world.attribute(bank_obj, "prev_price_index");
+            double bpi = (bpi_n != missing && !world.source.is_null(bpi_n)) ? world.source.numeric(bpi_n) : 0.0;
+            double ppi = (ppi_n != missing && !world.source.is_null(ppi_n)) ? world.source.numeric(ppi_n) : 0.0;
+            if (bpi > 0.0 && ppi > 0.0) input.cpi_scale = ppi / bpi;
+        }
     }
     for (const auto& sample : samples) input.observations.push_back(sample.price);
     reference_value = displayed_value = update_market_reference(input);

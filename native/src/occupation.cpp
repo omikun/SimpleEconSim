@@ -954,11 +954,48 @@ void OccupationEntry::enter(World& world, Row actor, uint64_t turn, RecordWriter
         : born < 0 ? double(turn) - born : (world.actors.founding_age_offset[actor] > 0
             ? world.actors.founding_age_offset[actor] : 22) + elapsed;
     if (age < 14) return;
-    // 1A: Redirect landless food-livelihood adults (who own no farm and are not
-    // working as unpaid family labor on a living parent's farm) to wood or furniture.
+    // Coming-of-age parental endowment: when a native child first reaches adulthood (age 14),
+    // a living parent in the same region shares 15% of excess cash + starter household inventory.
     const Row region = world.actors.regions[actor];
     const Row food_good = world.commodity_id("food");
     Row actor_obj = world.actors.objects[actor];
+    if (world.actors.alive[actor] && world.has_actor_role(actor, NativeChildRole)
+            && !world.flag(actor_obj, "_adulthood_endowed")
+            && world.flag(world.regions.objects[region], "era1_2_tech_enabled")) {
+        world.set_attribute(actor_obj, "_adulthood_endowed", world.source.add_boolean(true));
+        Row parent = world.actors.parent_slots[actor];
+        if (parent != missing && world.actors.alive[parent] && world.actors.regions[parent] == region
+                && !world.has_actor_role(parent, CorporationRole) && !world.has_actor_role(parent, GovernmentRole)) {
+            const double cpi = world.region_cpi(region);
+            const double p_excess = std::max(0.0, world.actors.cash[parent] - 10.0 * cpi);
+            const double gift = std::round(p_excess * 0.15 * 100.0) / 100.0;
+            if (gift >= 0.5) {
+                world.change_actor_cash(parent, -gift);
+                world.change_actor_cash(actor, gift);
+            }
+            const Row pbeg = world.actors.inventory_offsets[parent];
+            const Row pend = world.actors.inventory_offsets[parent + 1];
+            const Row cbeg = world.actors.inventory_offsets[actor];
+            const Row cend = world.actors.inventory_offsets[actor + 1];
+            for (const char* gn : {"wood", "cloth", "furniture", "tools", "food"}) {
+                const Row gid = world.commodity_id(gn);
+                if (gid == missing || gid >= pend - pbeg || gid >= cend - cbeg) continue;
+                const double pstock = world.actors.inventory[pbeg + gid];
+                double share = 0.0;
+                if (gid == food_good) {
+                    if (pstock > 8.0) share = std::min(4.0, std::floor((pstock - 6.0) * 0.25));
+                } else if (pstock >= 2.0) {
+                    share = 1.0;
+                }
+                if (share >= 1.0) {
+                    world.actors.inventory[pbeg + gid] -= share;
+                    world.actors.inventory[cbeg + gid] += share;
+                    world.set_actor_inventory_graph_number(parent, uint32_t(gid), world.actors.inventory[pbeg + gid]);
+                    world.set_actor_inventory_graph_number(actor, uint32_t(gid), world.actors.inventory[cbeg + gid]);
+                }
+            }
+        }
+    }
     if (world.actors.alive[actor]
             && !world.has_actor_role(actor, CorporationRole)
             && !world.has_actor_role(actor, GovernmentRole)

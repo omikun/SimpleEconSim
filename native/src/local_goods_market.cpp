@@ -267,10 +267,14 @@ std::vector<LocalGoodsOrders> prepare_local_goods(World& world, BankSettlement& 
             ? std::max<int64_t>(1, int64_t(16 / std::max(1.0, reference)))
             : std::max<int64_t>(1, int64_t(12 / std::max(1.0, reference)));
         auto& market = markets.emplace_back(LocalGoodsOrders{name, commodity, reference, 0, 0, {}, {}});
+        const bool tech_en = world.flag(tile, "era1_2_tech_enabled");
         for (Row member = world.regions.actor_offsets[region]; member < world.regions.actor_offsets[region + 1]; ++member) {
             Row actor = order.rows[member];
             Row object = world.actors.objects[actor];
             if (!world.actors.alive[actor] || world.flag(object, "military_unit_id")) continue;
+            // Dependent children (< 14) live in their parents' households and do not bid in non-food auctions
+            if (tech_en && world.has_actor_role(actor, NativeChildRole)
+                    && double(turn) - world.actors.birth_round[actor] < 14.0) continue;
             double cash_left = world.actor_remaining_cash(actor, world.actors.cash[actor]);
             double deposit = banks.deposit_balance(bank, object);
             if (deposit > 0 && cash_left < reference * desired) {
@@ -360,6 +364,7 @@ void clear_local_goods(World& world, BankSettlement& banks, const ActorOrder& or
         int64_t total_bids = market.bids, total_asks = market.asks;
         WorldMarketPrice price(world, region, good);
         double ratio = total_asks > 0 ? double(total_bids) / total_asks : total_bids > 0 ? 5.0 : 1.0;
+        const bool tech_en = world.flag(world.regions.objects[region], "era1_2_tech_enabled");
         auto compute_afford_cap = [&]() -> double {
             if (ratio <= 1.0 || total_bids <= 0) return 0.0;
             const bool is_consumer = (good == "wood" || good == "coal" || good == "furniture"
@@ -368,6 +373,8 @@ void clear_local_goods(World& world, BankSettlement& banks, const ActorOrder& or
                                         || good == "cotton" || good == "nitrates");
             Row food_rec = recipe_for(world, region, "food");
             const double food_p = food_rec != missing ? std::max(0.01, dict_number(world, food_rec, "price", 1.0)) : 1.0;
+            const double consumer_share = tech_en ? (good == "furniture" ? 0.25 : 0.15) : 1.0;
+            const double luxury_share = tech_en ? 0.25 : 1.0;
             std::vector<double> caps;
             const Row rbegin = world.regions.actor_offsets[region];
             const Row rend = world.regions.actor_offsets[region + 1];
@@ -376,7 +383,9 @@ void clear_local_goods(World& world, BankSettlement& banks, const ActorOrder& or
                     Row a = world.regions.actor_roster[pos];
                     if (!world.actors.alive[a] || world.has_actor_role(a, GovernmentRole)
                         || world.has_actor_role(a, CorporationRole) || world.has_actor_role(a, TraderRole)) continue;
-                    caps.push_back(std::max(0.0, world.actors.cash[a] - 2.0 * food_p));
+                    if (tech_en && world.has_actor_role(a, NativeChildRole)
+                        && double(turn) - world.actors.birth_round[a] < 14.0) continue;
+                    caps.push_back(std::max(0.0, world.actors.cash[a] - 2.0 * food_p) * consumer_share);
                 }
             } else if (is_industrial) {
                 for (Row pos = rbegin; pos < rend; ++pos) {
@@ -398,7 +407,7 @@ void clear_local_goods(World& world, BankSettlement& banks, const ActorOrder& or
                 }
                 if (caps.empty()) {
                     for (const auto& buyer : market.buyers)
-                        caps.push_back(std::max(0.0, world.actors.cash[buyer.actor]));
+                        caps.push_back(std::max(0.0, world.actors.cash[buyer.actor]) * consumer_share);
                 }
             } else {
                 // Luxury consumer goods: affluent households & lords on the tile
@@ -406,8 +415,10 @@ void clear_local_goods(World& world, BankSettlement& banks, const ActorOrder& or
                     Row a = world.regions.actor_roster[pos];
                     if (!world.actors.alive[a] || world.has_actor_role(a, GovernmentRole)
                         || world.has_actor_role(a, CorporationRole) || world.has_actor_role(a, TraderRole)) continue;
+                    if (tech_en && world.has_actor_role(a, NativeChildRole)
+                        && double(turn) - world.actors.birth_round[a] < 14.0) continue;
                     if (world.actors.consumption_multiplier[a] <= 1.05 && !world.has_actor_role(a, LordRole)) continue;
-                    caps.push_back(std::max(0.0, world.actors.cash[a] - 2.0 * food_p));
+                    caps.push_back(std::max(0.0, world.actors.cash[a] - 2.0 * food_p) * luxury_share);
                 }
             }
             if (caps.empty()) return 0.0;
@@ -421,7 +432,15 @@ void clear_local_goods(World& world, BankSettlement& banks, const ActorOrder& or
                 price.decay();
                 record_market_chart_ratio(world, region, good, turn, ratio);
             } else {
-                price.update(turn, ratio, compute_afford_cap());
+                const double acap = compute_afford_cap();
+                if (tech_en && total_asks == 0 && total_bids > 0) {
+                    const double empty_cap = acap > 0.0
+                        ? std::min(reference * 1.03, std::max(reference, acap * 0.85))
+                        : reference * 1.03;
+                    price.update(turn, std::min(ratio, 1.5), empty_cap);
+                } else {
+                    price.update(turn, ratio, acap);
+                }
                 record_market_metrics(world, region, good, turn, total_bids, total_asks, 0, reference,
                                       MarketSamples::None);
             }

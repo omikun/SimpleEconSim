@@ -751,6 +751,40 @@ void CoreLoop::step_settled_region(Row region, bool provincial, uint64_t turn, b
     wealth.clear_region(world, region);
     {
         Row tile = world.regions.objects[region];
+        if (world.flag(tile, "era1_2_tech_enabled") && turn == 1 && !world.regions.wilderness[region]
+                && !world.flag(tile, "_starter_inv_seeded")) {
+            world.set_attribute(tile, "_starter_inv_seeded", world.source.add_boolean(true));
+            const uint32_t wood_id = world.commodity_id("wood");
+            const uint32_t cloth_id = world.commodity_id("cloth");
+            const uint32_t furn_id = world.commodity_id("furniture");
+            const uint32_t tools_id = world.commodity_id("tools");
+            const uint32_t porc_id = world.commodity_id("porcelain");
+            for (Row pos = world.regions.actor_offsets[region]; pos < world.regions.actor_offsets[region + 1]; ++pos) {
+                Row a = world.regions.actor_roster[pos];
+                if (!world.actors.alive[a] || world.has_actor_role(a, CorporationRole)
+                        || world.has_actor_role(a, GovernmentRole)) continue;
+                if (world.has_actor_role(a, NativeChildRole) && double(turn) - world.actors.birth_round[a] < 14.0) continue;
+                const Row ibeg = world.actors.inventory_offsets[a];
+                const Row iend = world.actors.inventory_offsets[a + 1];
+                uint64_t h = world.actors.ids[a] * 11400714819323198485ULL ^ (uint64_t(region) * 2654435761ULL);
+                auto seed_good = [&](uint32_t gid, double qty) {
+                    if (gid == missing || gid >= iend - ibeg || qty <= 0.0) return;
+                    if (world.actors.inventory[ibeg + gid] < qty) {
+                        world.actors.inventory[ibeg + gid] = qty;
+                        world.set_actor_inventory_graph_number(a, gid, qty);
+                    }
+                };
+                seed_good(wood_id, double(1 + (h % 4)));
+                h = (h >> 17) ^ (h * 0x9e3779b97f4a7c15ULL);
+                if ((h % 100) < 75) seed_good(cloth_id, double(1 + ((h / 100) % 2)));
+                h = (h >> 17) ^ (h * 0x9e3779b97f4a7c15ULL);
+                if ((h % 100) < 65) seed_good(furn_id, 1.0);
+                h = (h >> 17) ^ (h * 0x9e3779b97f4a7c15ULL);
+                if ((h % 100) < 45) seed_good(tools_id, 1.0);
+                h = (h >> 17) ^ (h * 0x9e3779b97f4a7c15ULL);
+                if ((h % 100) < 30) seed_good(porc_id, 1.0);
+            }
+        }
         if (world.flag(tile, "era1_2_tech_enabled") && turn > 0 && !world.regions.wilderness[region]) {
             auto last_log_val = [&](std::string_view log_attr, std::string_view gname) -> double {
                 Row lg = world.attribute(tile, log_attr);
