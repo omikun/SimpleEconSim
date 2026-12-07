@@ -723,6 +723,129 @@ void OccupationEntry::adjust_wages_and_hire(World& world, BankSettlement& banks,
         }
     }
     if (any_hired) world.rebuild_employee_index();
+
+    // Micro-founded agricultural exit (every 5 turns, zero hardcoded % gates):
+    // Adults stuck in food who cannot cover living cost/debt service or are persistently
+    // out-earned by profitable non-food professions leave farming for profitable sectors.
+    if (turn > 0 && turn % 5 == 0) {
+        const double col_turn = std::max(cpi, number(world, tile, "cost_of_living", 11.25) / 5.0);
+        const double yield_per_area = std::max(1.0, number(world, tile, "crop_yield_per_area", 120.0));
+        const double soil_fert = std::max(0.2, world.regions.soil_fertility[region]);
+        // Find profitable local non-food alternatives (with available local inputs / terrain)
+        struct AltSector { Row cid; std::string name; double margin; };
+        std::vector<AltSector> alts;
+        Row terrain_attr = world.attribute(tile, "terrain");
+        Row terrain_dict = (terrain_attr != missing && !world.source.is_null(terrain_attr)) ? world.resolve(terrain_attr) : missing;
+        auto terrain_val = [&](std::string_view gn) -> double {
+            if (terrain_dict == missing) return 0.0;
+            Row items = world.source.field(terrain_dict, "items");
+            for (uint32_t k = 0; k < world.source.nodes[items].count; ++k) {
+                Row pair = world.source.child(items, k);
+                Row kobj = world.resolve(world.source.child(pair, 0));
+                std::string_view kn;
+                if (world.source.nodes[kobj].tag == 's') kn = world.source.string(kobj);
+                else if (world.source.nodes[kobj].tag == 'o') {
+                    Row n = world.source.find(kobj, "name");
+                    if (n != missing) kn = world.source.string(n);
+                }
+                if (kn == gn) return world.source.numeric(world.source.child(pair, 1));
+            }
+            return 0.0;
+        };
+        for (const char* gn : {"wood", "furniture", "cloth", "tools", "iron", "porcelain", "wool",
+                               "cotton", "sugar", "rum", "tea", "tobacco", "iron_ore", "coal",
+                               "nitrates", "fine_textiles", "transport"}) {
+            Row cid = world.commodity_id(gn);
+            if (cid == missing) continue;
+            Row rec = world.region_recipe(region, cid);
+            if (rec == missing) continue;
+            // Skip raw-extraction goods with zero terrain suitability on this tile
+            const double num_in = recipe_num(cid, "numInput", 0.0);
+            if (num_in <= 0.0 && std::string_view(gn) != "transport" && terrain_val(gn) <= 0.0) continue;
+            const double op = recipe_num(cid, "price", 0.0);
+            const double prod = std::max(0.5, recipe_num(cid, "production", 1.0));
+            double in_cost = 0.0;
+            if (num_in > 0.0) {
+                Row in_n = world.dictionary_find(rec, "input");
+                if (in_n != missing && !world.source.is_null(in_n)) {
+                    Row in_o = world.resolve(in_n);
+                    Row in_nm = world.source.nodes[in_o].tag == 's' ? in_o : world.source.field(in_o, "name");
+                    if (in_nm != missing && !world.source.is_null(in_nm)) {
+                        Row icid = world.commodity_id(world.source.string(in_nm));
+                        in_cost = recipe_num(icid, "price", 0.0) * num_in;
+                    }
+                }
+            }
+            const double margin = op * prod * 0.50 - in_cost;
+            if (margin > 0.25 * cpi) alts.push_back({cid, gn, margin});
+        }
+        std::sort(alts.begin(), alts.end(), [](const AltSector& a, const AltSector& b) {
+            return a.margin > b.margin;
+        });
+        double best_corp_w = 0.0;
+        for (const auto& hf : hiring) if (hf.cur < hf.max_w && hf.wage > best_corp_w) best_corp_w = hf.wage;
+        const double best_alt_inc = std::max(best_corp_w, alts.empty() ? 0.0 : alts[0].margin);
+        if (!alts.empty() && best_alt_inc > 0.0) {
+            // Map each farm operator's total area and whether they have an active growing crop
+            std::unordered_map<uint64_t, double> op_area;
+            std::unordered_set<uint64_t> active_crop_ops;
+            for (Row f : world.farms.region_rows[region]) {
+                if (world.farms.area[f] <= 0.0) continue;
+                const uint64_t oid = world.farms.operator_ids[f];
+                op_area[oid] += world.farms.area[f];
+                if (world.farms.crop_present[f] && !world.farms.crop_closed[f])
+                    active_crop_ops.insert(oid);
+            }
+            const size_t top_n = std::min<size_t>(alts.size(), 4);
+            for (Row pos = begin; pos < end; ++pos) {
+                const Row wrow = world.regions.actor_roster[pos];
+                if (!world.actors.alive[wrow] || world.actors.outputs[wrow] != food_good
+                        || world.has_actor_role(wrow, CorporationRole)
+                        || world.has_actor_role(wrow, GovernmentRole)
+                        || world.has_actor_role(wrow, TraderRole)
+                        || world.has_actor_role(wrow, LordRole)
+                        || world.actors.employers[wrow] != missing
+                        || world.actors.company_owned[wrow]) continue;
+                Row wobj = world.actors.objects[wrow];
+                if (world.flag(wobj, "military_unit_id")) continue;
+                const double born = world.actors.birth_round[wrow];
+                const double elapsed = std::max(0.0, double(turn) - born);
+                const double age = world.has_actor_role(wrow, NativeChildRole) ? elapsed
+                    : born < 0 ? double(turn) - born : (world.actors.founding_age_offset[wrow] > 0
+                        ? world.actors.founding_age_offset[wrow] : 22.0) + elapsed;
+                if (age < 14.0) continue;
+                const uint64_t aid = world.actors.ids[wrow];
+                const double area = op_area.count(aid) ? op_area[aid] : 0.0;
+                const double debt_due = bank != missing ? banks.loan_due(world, wobj) : 0.0;
+                const double debt_prin = bank != missing ? banks.loan_principal(wobj) : 0.0;
+                const double est_farm_net = (area > 0.0
+                    ? (area * yield_per_area * soil_fert / 10.0) * food_price
+                    : 0.50 * food_price) - debt_due;
+                const bool unprofitable = est_farm_net < col_turn;
+                const bool debt_trapped = debt_prin > std::max(10.0 * cpi, std::max(0.0, est_farm_net) * 12.0);
+                const bool out_earned = est_farm_net < 0.65 * best_alt_inc;
+                if (unprofitable || debt_trapped || out_earned) {
+                    const double d = number(world, wobj, "_farm_distress_turns", 0.0) + 1.0;
+                    if (d >= 2.0 && !active_crop_ops.count(aid)) {
+                        const uint64_t h = (aid * 11400714819323198485ULL) ^ (turn * 2654435761ULL);
+                        const auto& chosen = alts[h % top_n];
+                        world.actors.outputs[wrow] = chosen.cid;
+                        world.actors.actor_state_dirty[wrow] |= 1;
+                        Row gobj = world.region_recipe_key(region, chosen.cid);
+                        if (gobj != missing) world.set_attribute(wobj, "output", gobj);
+                        world.set_attribute(wobj, "_farm_distress_turns", world.source.add_number(0.0));
+                        evidence << "{\"turn\":" << turn << ",\"kind\":\"farm_profit_exit\",\"actor_id\":"
+                                 << aid << ",\"new_good\":\"" << chosen.name << "\",\"est_farm_net\":"
+                                 << est_farm_net << ",\"best_alt\":" << best_alt_inc << "}\n";
+                    } else {
+                        world.set_attribute(wobj, "_farm_distress_turns", world.source.add_number(d));
+                    }
+                } else if (number(world, wobj, "_farm_distress_turns", 0.0) > 0.0) {
+                    world.set_attribute(wobj, "_farm_distress_turns", world.source.add_number(0.0));
+                }
+            }
+        }
+    }
 }
 void OccupationEntry::pay_wages_and_dividends(World& world, BankSettlement& banks, Funds& funds,
                                               Row region, uint64_t turn, RecordWriter& evidence) {
