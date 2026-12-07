@@ -304,8 +304,24 @@ std::vector<LocalGoodsOrders> prepare_local_goods(World& world, BankSettlement& 
                 double base_maxinv = dict_number(world, current_recipe, "maxinv", 10);
                 if (good == "wood") base_maxinv = std::max(base_maxinv, 25.0);
                 else if (good == "furniture") base_maxinv = std::max(base_maxinv, 12.0);
-                const double cpi_scale = world.flag(tile, "era1_2_tech_enabled") ? world.region_cpi(region) : std::max(0.01, food_price);
-                int cap_mult = std::clamp(1 + int(std::floor(std::max(0.0, cash_left) / std::max(20.0 * cpi_scale, 5.0 * std::max(0.01, reference)))), 1, 5);
+                const double cpi_scale = tech_en ? world.region_cpi(region) : std::max(0.01, food_price);
+                int max_cap_mult = 5;
+                if (tech_en) {
+                    Row ul = world.attribute(tile, "unlocked_techs");
+                    if (ul != missing && !world.source.is_null(ul)) {
+                        Row uobj = world.resolve(ul);
+                        Row uitems = world.source.nodes[uobj].tag == 'l' ? uobj : world.source.field(uobj, "items");
+                        for (uint32_t k = 0; k < world.source.nodes[uitems].count; ++k) {
+                            Row r = world.resolve(world.source.child(uitems, k));
+                            if (world.source.nodes[r].tag != 's') continue;
+                            auto ts = world.source.string(r);
+                            if (ts == "railroads") max_cap_mult = std::max(max_cap_mult, 20);
+                            else if (ts == "canals") max_cap_mult = std::max(max_cap_mult, 12);
+                            else if (ts == "turnpikes") max_cap_mult = std::max(max_cap_mult, 8);
+                        }
+                    }
+                }
+                int cap_mult = std::clamp(1 + int(std::floor(std::max(0.0, cash_left) / std::max(20.0 * cpi_scale, 5.0 * std::max(0.01, reference)))), 1, max_cap_mult);
                 double max_inventory = base_maxinv * cap_mult;
                 auto stock_cell = world.actors.inventory_offsets[actor] + commodity;
                 double holding = world.actors.inventory[stock_cell] +
@@ -319,6 +335,38 @@ std::vector<LocalGoodsOrders> prepare_local_goods(World& world, BankSettlement& 
                 double spendable = std::max(0.0, cash_left - meal_reserve);
                 double margin = number(world, tile, "IMPORT_MARGIN_MIN", .05);
                 double max_fill_price = reference * 1.25;
+                // Short-term trade credit (Bills of Exchange): borrowing cap doubles every 4 turns of clean payment (1x -> 2x -> 4x -> 8x)
+                if (tech_en && bank != missing && !banks.is_frozen(bank) && space >= 1.0
+                        && foreign_net > max_fill_price * (1.0 + margin) + freight) {
+                    const double cur_rev = number(world, object, "_trader_revenue", 0.0);
+                    const double prev_rev = number(world, object, "_trade_credit_prev_rev", 0.0);
+                    int streak = int(number(world, object, "_trade_credit_streak", 0.0));
+                    const double cur_debt = banks.loan_principal(object);
+                    if (cur_rev > prev_rev + 1e-6) {
+                        streak = std::min(12, streak + 1);
+                    } else if (cur_debt > 0.0) {
+                        streak = 0;
+                    }
+                    world.set_attribute(object, "_trade_credit_prev_rev", world.source.add_number(cur_rev));
+                    world.set_attribute(object, "_trade_credit_streak", world.source.add_number(double(streak)));
+                    const double credit_mult = std::pow(2.0, std::min(3, streak / 4));
+                    const double equity_base = std::max(10.0 * cpi_scale, std::max(0.0, world.actors.cash[actor]) + banks.deposit_balance(bank, object));
+                    const double max_credit = equity_base * credit_mult;
+                    const double target_spend = space * max_fill_price;
+                    if (spendable + 1e-6 < target_spend && cur_debt < max_credit && banks.lending_capacity(bank) > 0.0) {
+                        const double need = target_spend - spendable;
+                        const double allowed = std::min({need, max_credit - cur_debt, banks.lending_capacity(bank)});
+                        if (allowed >= max_fill_price) {
+                            const double borrowed = banks.issue_loan(world, bank, object, allowed, allowed, turn, region);
+                            if (borrowed > 0.0) {
+                                cash_left += borrowed;
+                                spendable = std::max(0.0, cash_left - meal_reserve);
+                                cap_mult = std::clamp(1 + int(std::floor(std::max(0.0, cash_left) / std::max(20.0 * cpi_scale, 5.0 * std::max(0.01, reference)))), 1, max_cap_mult);
+                                space = std::max(0.0, base_maxinv * cap_mult - holding);
+                            }
+                        }
+                    }
+                }
                 if (space > 0 && spendable >= max_fill_price && max_fill_price > 0 &&
                     (destination == missing || foreign_net > (reference + freight) * (1 + margin))) {
                     bid = integer_quantity(std::min(space, python_floor_divide(spendable, max_fill_price)));

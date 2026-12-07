@@ -476,13 +476,19 @@ void TradeRoutes::repoint_traders(Row source_index) {
     std::sort(candidates.begin(), candidates.end(), [](const RouteCandidate& a, const RouteCandidate& b) {
         return a.score != b.score ? a.score > b.score : a.order < b.order;
     });
+    const bool tech_en = world.flag(source, "era1_2_tech_enabled");
+    const size_t top_k_limit = tech_en ? 12 : 6;
+    const size_t per_good_dests = tech_en ? 3 : 1;
     std::vector<RouteCandidate> top_k;
-    std::unordered_set<uint32_t> seen_goods;
+    std::unordered_map<uint32_t, size_t> seen_goods;
     for (const auto& c : candidates) {
-        if (seen_goods.insert(c.good_id).second && top_k.size() < 6) top_k.push_back(c);
+        if (seen_goods[c.good_id] < per_good_dests && top_k.size() < top_k_limit) {
+            ++seen_goods[c.good_id];
+            top_k.push_back(c);
+        }
     }
     for (const auto& c : candidates) {
-        if (top_k.size() >= 6) break;
+        if (top_k.size() >= top_k_limit) break;
         bool already = false;
         for (const auto& k : top_k) if (k.order == c.order) { already = true; break; }
         if (!already) top_k.push_back(c);
@@ -793,6 +799,33 @@ void TradeRoutes::load_pending(Row route) {
     int64_t base = static_cast<int64_t>(numeric_or(world, route, "base_delay", 1));
     int64_t capacity = std::max<int64_t>(1, static_cast<int64_t>(numeric_or(world, route, "capacity_per_unit", 10)));
     Row source = world.resolve(field_or_attribute(world, route, "src"));
+    if (world.flag(source, "era1_2_tech_enabled")) {
+        // Transport tech speeds up physical transit: roads faster than none, canals faster, railroads fastest
+        Row ul = field_or_attribute(world, source, "unlocked_techs");
+        bool has_roads = false, has_canals = false, has_rail = false, has_elec = false;
+        if (ul != missing && !world.source.is_null(ul)) {
+            Row uitems = items(world, ul);
+            if (uitems != missing) {
+                for (uint32_t k = 0; k < world.source.nodes[uitems].count; ++k) {
+                    const auto ts = text_or_empty(world, world.source.child(uitems, k));
+                    if (ts == "turnpikes" || ts == "paved_roads") has_roads = true;
+                    else if (ts == "canals") has_canals = true;
+                    else if (ts == "railroads") has_rail = true;
+                    else if (ts == "dynamo_electrification") has_elec = true;
+                }
+            }
+        }
+        if (has_rail) {
+            base = 1;
+            capacity = std::max<int64_t>(capacity, has_elec ? 120 : 80);
+        } else if (has_canals) {
+            base = std::max<int64_t>(1, (base + 1) / 2);
+            capacity = std::max<int64_t>(capacity, 35);
+        } else if (has_roads) {
+            base = std::max<int64_t>(1, base - 1);
+            capacity = std::max<int64_t>(capacity, 20);
+        }
+    }
     for (uint32_t i = 0; i < world.source.nodes[pending].count; ++i) {
         Row posted = world.resolve(world.source.child(pending, i));
         Row values = world.source.field(posted, "items");
