@@ -359,8 +359,15 @@ void FarmOpening::ensure_frontier_farms(World& world, Row region, uint64_t turn)
     double existing_area = 0.0;
     for (Row f : world.farms.region_rows[region]) existing_area += world.farms.area[f];
     if (existing_area > 0.001) return;
-    const double ag_area = world.regions.agricultural_area[region];
-    if (ag_area <= 0.001) return;
+    double ag_area = world.regions.agricultural_area[region];
+    const bool tech_en = world.flag(world.regions.objects[region], "era1_2_tech_enabled");
+    if (ag_area <= 0.001) {
+        if (!tech_en) return;
+        // Seed arable frontier land on newly settled wilderness tiles (fixes 0-farm frontier famine traps)
+        ag_area = 6.0;
+        world.regions.agricultural_area[region] = ag_area;
+        world.set_attribute(world.regions.objects[region], "agricultural_area", world.source.add_number(ag_area));
+    }
     append_actor_state(world);
     std::vector<Row> adults;
     std::vector<Row> farmers;
@@ -427,7 +434,10 @@ void FarmOpening::ensure_frontier_farms(World& world, Row region, uint64_t turn)
             world.set_farm_number(existing, "storage_capacity", each_storage);
         } else {
             const std::string fid = "farm:" + plot_id + ":" + std::to_string(aid);
-            world.create_farm_record(region, fid, plot_id, aid, each_area, turn, each_storage);
+            Row new_f = world.create_farm_record(region, fid, plot_id, aid, each_area, turn, each_storage);
+            if (tech_en && new_f != missing && world.farms.food_milli[new_f] < 3000) {
+                world.set_farm_food(new_f, 3000.0);
+            }
         }
         world.set_attribute(world.actors.objects[actor], "assigned_plot_id", world.source.add_text(plot_id));
     }

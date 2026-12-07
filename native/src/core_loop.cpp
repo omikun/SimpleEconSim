@@ -1237,6 +1237,7 @@ void CoreLoop::step_settled_region(Row region, bool provincial, uint64_t turn, b
     }
     obligations.settle_region(world, region, turn, &evidence);
     occupation.pay_wages_and_dividends(world, banks, funds, region, turn, evidence);
+    occupation.step_corporate_ma_and_antitrust(world, banks, funds, region, turn, evidence);
     if (meal_market_preview) {
         // The meal auction happens after income and dispatch, before residents eat.
         auto orders = generate_meal_orders(world, order, households, nutrition, *market_farms,

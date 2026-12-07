@@ -399,6 +399,38 @@ void CropProduction::begin_region(World& world, const FarmOpening& opening, cons
                 }
             }
         }
+        // Progressive Land Tax on consolidated estates (> 3.0 acres) once per crop cycle (phase == 0)
+        // Small family farms (<= 3.0) are exempt; revenue goes to local gov_agent (100% cash-conserving).
+        if (phase == 0 && world.flag(tile, "era1_2_tech_enabled") && gov_agent != missing) {
+            const double cpi = world.region_cpi(region);
+            std::unordered_map<Row, double> owner_area;
+            for (Row record : world.farms.region_rows[region]) {
+                const double a = world.farms.area[record];
+                if (a <= 0.001) continue;
+                Row op = world.farms.operators[record];
+                if (op == missing || !world.actors.alive[op] || world.actors.regions[op] != region) continue;
+                Row comp = operating_company(world, op);
+                Row payer = comp != missing ? world.resolve(comp) : world.actors.objects[op];
+                owner_area[payer] += a;
+            }
+            for (const auto& [payer, tot_area] : owner_area) {
+                if (tot_area <= 3.0) continue;
+                const double b1 = std::min(tot_area, 10.0) - 3.0;
+                const double b2 = std::max(0.0, tot_area - 10.0);
+                const double due = std::round((b1 * 0.50 + b2 * 1.25) * cpi * 100.0) / 100.0;
+                if (due < 0.50) continue;
+                Row pacct = funds.bind(payer);
+                if (funds.cash(pacct) < due && bank != missing && banks != nullptr && !banks->is_frozen(bank)) {
+                    const double dep = std::min(banks->accessible_deposits(bank, payer), due - funds.cash(pacct));
+                    if (dep > 0.0) banks->withdraw(world, bank, payer, dep, {region, turn, "progressive_land_tax"});
+                }
+                const double paid = std::min(due, std::max(0.0, funds.cash(pacct) - cpi));
+                if (paid >= 0.25) {
+                    funds.change(pacct, -paid);
+                    funds.change(funds.bind(gov_agent), paid);
+                }
+            }
+        }
     }
     struct FarmRow { Row record, actor, company; double area; std::string id, plot; };
     std::vector<FarmRow> operations;

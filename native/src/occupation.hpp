@@ -24,6 +24,8 @@ public:
     void adjust_wages_and_hire(World& world, BankSettlement& banks, Row region, uint64_t turn, RecordWriter& evidence);
     void pay_wages_and_dividends(World& world, BankSettlement& banks, Funds& funds,
                                  Row region, uint64_t turn, RecordWriter& evidence);
+    void step_corporate_ma_and_antitrust(World& world, BankSettlement& banks, Funds& funds,
+                                         Row region, uint64_t turn, RecordWriter& evidence);
     void enter(World& world, Row actor, uint64_t turn, RecordWriter& evidence);
     void save(World& world);
     bool entered_primary(Row actor) const { return entered.at(actor); }
