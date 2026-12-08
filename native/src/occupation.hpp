@@ -25,6 +25,7 @@ public:
     void pay_wages_and_dividends(World& world, BankSettlement& banks, Funds& funds,
                                  Row region, uint64_t turn, RecordWriter& evidence);
     void step_corporate_ma_and_antitrust(World& world, BankSettlement& banks, Funds& funds,
+                                         ActorOrder& order, Reproduction& reproduction,
                                          Row region, uint64_t turn, RecordWriter& evidence);
     void enter(World& world, Row actor, uint64_t turn, RecordWriter& evidence);
     void save(World& world);

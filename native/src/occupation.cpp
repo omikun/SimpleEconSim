@@ -1033,15 +1033,27 @@ void OccupationEntry::pay_wages_and_dividends(World& world, BankSettlement& bank
             }
         }
         region_wages += total_paid;
-        // Distribute excess profits (30% above working capital reserve) to living owner
+        // Distribute excess profits to living owner, retaining a war-chest (5% token dividend)
+        // whenever acquirable competitors exist in the same sector until cash reaches war_chest.
         const double payroll = contractual_payroll(world, frow);
         const double reserve = std::max(fp * 20.0, payroll * 2.0);
+        size_t sector_rivals = 0;
+        const Row f_out = world.actors.outputs[frow];
+        for (Row p2 = begin; p2 < end; ++p2) {
+            const Row other = world.regions.actor_roster[p2];
+            if (other != frow && world.actors.alive[other] && !world.actors.business_closed[other]
+                    && world.has_actor_role(other, CorporationRole) && world.actors.outputs[other] == f_out) {
+                ++sector_rivals;
+            }
+        }
+        const double war_chest = std::max(reserve, fp * 80.0);
+        const double div_rate = (sector_rivals > 0 && world.actors.cash[frow] < war_chest) ? 0.05 : 0.30;
         if (world.actors.cash[frow] > reserve) {
             Row owner_node = world.attribute(fobj, "owner");
             if (owner_node != missing && !world.source.is_null(owner_node)) {
                 const Row orow = world.actor_row(world.resolve(owner_node));
                 if (orow != missing && world.actors.alive[orow] && world.actors.regions[orow] == region) {
-                    const double div = std::round((world.actors.cash[frow] - reserve) * 0.30 * 100.0) / 100.0;
+                    const double div = std::round((world.actors.cash[frow] - reserve) * div_rate * 100.0) / 100.0;
                     if (div >= 1.0) {
                         double div_tax = 0.0;
                         if (gov_agent != missing && div > 5.0 * fp) {
@@ -1070,6 +1082,7 @@ void OccupationEntry::pay_wages_and_dividends(World& world, BankSettlement& bank
     }
 }
 void OccupationEntry::step_corporate_ma_and_antitrust(World& world, BankSettlement& banks, Funds& funds,
+                                                      ActorOrder& order, Reproduction& reproduction,
                                                       Row region, uint64_t turn, RecordWriter& evidence) {
     Row tile = world.regions.objects.at(region);
     if (!world.flag(tile, "era1_2_tech_enabled") || turn == 0 || turn % 10 != 0) return;
@@ -1265,12 +1278,83 @@ void OccupationEntry::step_corporate_ma_and_antitrust(World& world, BankSettleme
                     if (world.actors.alive[wrow] && world.actors.employers[wrow] == dom_firm)
                         dom_workers.push_back(wrow);
                 }
+                // Standard-Oil-style Antitrust Spin-Off: spawn a brand-new rival corporation
+                // seeded with 50% of hand cash, 50% of output inventory, matching machinery_level,
+                // and 50% of the workforce (owned by the senior transferred employee).
+                uint64_t spin_id = 0;
+                Row spin_ref = missing;
+                Row spin_obj = missing;
+                Row spin_owner = missing;
+                if (!dom_workers.empty()) {
+                    spin_owner = dom_workers.front();
+                    spin_ref = reproduction.clone_agent_template(spin_id);
+                    spin_obj = world.resolve(spin_ref);
+                    const double half_cash = std::round(std::max(0.0, world.actors.cash[dom_firm]) * 0.50 * 100.0) / 100.0;
+                    const double dom_mach = std::max(1.0, number(world, dobj, "machinery_level", 1.0));
+                    const double cur_maxe = number(world, dobj, "max_employees", 10.0);
+                    const double spin_cap = std::max(8.0, std::floor(cur_maxe * 0.55));
+                    Row hc = world.attribute(tile, "home_currency");
+                    std::string currency_str = (hc != missing && !world.source.is_null(hc))
+                        ? std::string(world.source.string(hc)) : std::string("USD");
+                    world.set_attribute(spin_obj, "id", world.source.add_integer(int64_t(spin_id)));
+                    world.set_attribute(spin_obj, "birth_round", world.source.add_integer(int64_t(turn)));
+                    world.set_attribute(spin_obj, "is_corporation", world.source.add_boolean(true));
+                    world.set_attribute(spin_obj, "alive", world.source.add_boolean(true));
+                    world.set_attribute(spin_obj, "business_closed", world.source.add_boolean(false));
+                    world.set_attribute(spin_obj, "is_native_child", world.source.add_boolean(false));
+                    world.set_attribute(spin_obj, "is_trader", world.source.add_boolean(false));
+                    world.set_attribute(spin_obj, "is_government", world.source.add_boolean(false));
+                    world.set_attribute(spin_obj, "is_lord", world.source.add_boolean(false));
+                    world.set_attribute(spin_obj, "owner", world.reference(world.actors.objects[spin_owner]));
+                    world.set_attribute(spin_obj, "employer", world.source.add_null());
+                    world.set_attribute(spin_obj, "company_owned", world.source.add_null());
+                    world.set_attribute(spin_obj, "parent", world.source.add_null());
+                    world.set_attribute(spin_obj, "employees", world.new_list({}));
+                    world.set_attribute(spin_obj, "output", world.field(dobj, "output"));
+                    world.set_attribute(spin_obj, "wage", world.source.add_number(world.actor_wage(dom_firm, cpi * 1.5)));
+                    world.set_attribute(spin_obj, "max_employees", world.source.add_integer(int64_t(spin_cap)));
+                    world.set_attribute(spin_obj, "shift_hours", world.source.add_number(world.actors.shift_hours[dom_firm]));
+                    world.set_attribute(spin_obj, "machinery_level", world.source.add_number(dom_mach));
+                    world.set_attribute(spin_obj, "broken_machinery", world.source.add_number(0.0));
+                    world.set_attribute(spin_obj, "region", world.source.add_text(world.regions.names[region]));
+                    world.set_attribute(spin_obj, "home_currency", world.source.add_text(currency_str));
+                    world.set_attribute(spin_obj, "_bank_ref", bank == missing ? world.source.add_null()
+                        : world.reference(world.bank_objects[bank]));
+                    // 100% cash-conserving split: dom_firm -> spin_off
+                    if (half_cash > 0.0) funds.change(funds.bind(dobj), -half_cash);
+                    world.set_attribute(spin_obj, "cash", world.source.add_number(half_cash));
+                    // 100% inventory-conserving split of output good
+                    Row spin_inv = world.source.field(world.resolve(world.attribute(spin_obj, "inventory")), "items");
+                    const uint32_t gcount = world.source.nodes[spin_inv].count;
+                    const Row dib = world.actors.inventory_offsets[dom_firm];
+                    const Row die = world.actors.inventory_offsets[dom_firm + 1];
+                    for (uint32_t cid = 0; cid < gcount; ++cid) {
+                        double qty = 0.0;
+                        if (cid == sec_g && cid < die - dib) {
+                            qty = std::floor(std::max(0.0, world.actors.inventory[dib + cid]) * 0.50);
+                            if (qty > 0.0) {
+                                world.actors.inventory[dib + cid] -= qty;
+                                world.set_actor_inventory_graph_number(dom_firm, cid, world.actors.inventory[dib + cid]);
+                            }
+                        }
+                        world.source.edges[world.source.nodes[spin_inv].start + cid] = world.source.add_number(qty);
+                    }
+                    world.set_attribute(world.actors.objects[spin_owner], "company_owned", spin_ref);
+                    world.actors.company_owned[spin_owner] = 1;
+                    order.record_appended(world, region, spin_ref);
+                }
                 size_t released = 0;
                 for (Row wrow : dom_workers) {
                     if (released >= release_n) break;
                     Row wobj = world.actors.objects[wrow];
-                    world.set_attribute(wobj, "employer", world.source.add_null());
-                    world.actors.employers[wrow] = missing;
+                    if (spin_obj != missing && wrow != spin_owner) {
+                        world.set_attribute(wobj, "employer", world.source.add_null());
+                        world.set_attribute(wobj, "_pending_employer", spin_ref);
+                        agreement(world, wobj, spin_obj, turn, world.actors.shift_hours[dom_firm]);
+                    } else {
+                        world.set_attribute(wobj, "employer", world.source.add_null());
+                        world.actors.employers[wrow] = missing;
+                    }
                     world.actors.actor_state_dirty[wrow] |= 1;
                     ++released;
                     employees_changed = true;
@@ -1281,7 +1365,7 @@ void OccupationEntry::step_corporate_ma_and_antitrust(World& world, BankSettleme
                     employees_changed = false;
                 }
                 const double cur_maxe = number(world, dobj, "max_employees", 10.0);
-                world.set_attribute(dobj, "max_employees", world.source.add_number(std::max(8.0, std::floor(cur_maxe * 0.65))));
+                world.set_attribute(dobj, "max_employees", world.source.add_number(std::max(8.0, std::floor(cur_maxe * 0.55))));
                 const double fine_thresh = std::max(20.0 * cpi, 2.0 * d_payroll);
                 double fine = 0.0;
                 if (world.actors.cash[dom_firm] > fine_thresh) {
@@ -1292,8 +1376,9 @@ void OccupationEntry::step_corporate_ma_and_antitrust(World& world, BankSettleme
                     }
                 }
                 evidence << "{\"turn\":" << turn << ",\"kind\":\"antitrust_breakup\",\"firm_id\":"
-                         << world.actors.ids[dom_firm] << ",\"hhi\":" << std::round(hhi)
-                         << ",\"released_workers\":" << released << ",\"fine\":" << fine << "}\n";
+                         << world.actors.ids[dom_firm] << ",\"spinoff_id\":" << spin_id
+                         << ",\"hhi\":" << std::round(hhi)
+                         << ",\"transferred_workers\":" << released << ",\"fine\":" << fine << "}\n";
             }
         }
     }

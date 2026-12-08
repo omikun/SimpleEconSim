@@ -318,7 +318,7 @@ double settle_deposit_estate(World& world, BankSettlement& banks, Row region, Ro
     return collected;
 }
 double settle_estate(World& world, BankSettlement& banks, InstitutionFood& institutions,
-                     Row region, Row actor_row, uint64_t turn) {
+                     Row region, Row actor_row, uint64_t turn, RecordWriter* evidence = nullptr) {
     auto& source = world.source;
     Row deceased = world.actors.objects[actor_row];
     const Row bank = world.regions.banks[region];
@@ -357,6 +357,70 @@ double settle_estate(World& world, BankSettlement& banks, InstitutionFood& insti
                 heirs.push_back({missing, person});
         }
         append_descendants(person);
+    }
+
+    // Whale extended line of succession (under era1_2_tech_enabled):
+    // Any wealthy operation (whale cash/deposits > 100*cpi, corp owner, or >2 acres farm)
+    // with no direct descendants searches: (1) living siblings on tile, (2) same-profession
+    // apprentice/protegee on tile. If still heirless, emits a whale_heirless_death red-flag warning.
+    if (heirs.empty() && world.flag(world.regions.objects[region], "era1_2_tech_enabled")) {
+        const double cpi = world.region_cpi(region);
+        const double dep_bal = bank != missing ? banks.deposit_balance(bank, deceased) : 0.0;
+        const double total_w = std::max(0.0, world.actors.cash[actor_row]) + dep_bal;
+        double owned_farm_area = 0.0;
+        const uint64_t dec_id = world.actors.ids[actor_row];
+        for (Row fr : world.farms.region_rows[region]) {
+            if (world.farms.operator_ids[fr] == dec_id) owned_farm_area += world.farms.area[fr];
+        }
+        const bool is_whale = (total_w > std::max(100.0, 100.0 * cpi))
+            || (world.actors.company_owner_slots[actor_row] != missing)
+            || (owned_farm_area > 2.0);
+        if (is_whale) {
+            const Row rbeg = world.regions.actor_offsets[region];
+            const Row rend = world.regions.actor_offsets[region + 1];
+            // 1. Living siblings sharing the same parent
+            const Row par = world.actors.parent_slots[actor_row];
+            if (par != missing) {
+                for (Row pos = rbeg; pos < rend; ++pos) {
+                    Row cand = world.regions.actor_roster[pos];
+                    if (cand == actor_row || !world.actors.alive[cand]) continue;
+                    if (world.has_actor_role(cand, CorporationRole) || world.has_actor_role(cand, GovernmentRole)) continue;
+                    if (world.actors.parent_slots[cand] == par) {
+                        heirs.push_back({cand, world.actors.objects[cand]});
+                    }
+                }
+            }
+            // 2. Chosen apprentice / protegee in the same profession on the same tile
+            if (heirs.empty()) {
+                const bool dec_trader = world.has_actor_role(actor_row, TraderRole);
+                const Row dec_out = world.actors.outputs[actor_row];
+                Row best_apprentice = missing;
+                double best_score = -1.0;
+                for (Row pos = rbeg; pos < rend; ++pos) {
+                    Row cand = world.regions.actor_roster[pos];
+                    if (cand == actor_row || !world.actors.alive[cand]) continue;
+                    if (world.has_actor_role(cand, CorporationRole) || world.has_actor_role(cand, GovernmentRole)) continue;
+                    if (world.has_actor_role(cand, NativeChildRole)
+                            && double(turn) - world.actors.birth_round[cand] < 14.0) continue;
+                    bool match = dec_trader ? world.has_actor_role(cand, TraderRole)
+                        : (!world.has_actor_role(cand, TraderRole) && world.actors.outputs[cand] == dec_out);
+                    if (!match) continue;
+                    // Prefer an active adult with working experience (not already a mega-whale)
+                    const double sc = 1.0 / (1.0 + std::max(0.0, world.actors.cash[cand]) / std::max(1.0, 20.0 * cpi));
+                    if (best_apprentice == missing || sc > best_score) {
+                        best_apprentice = cand;
+                        best_score = sc;
+                    }
+                }
+                if (best_apprentice != missing) {
+                    heirs.push_back({best_apprentice, world.actors.objects[best_apprentice]});
+                } else if (evidence != nullptr) {
+                    *evidence << "{\"turn\":" << turn << ",\"kind\":\"whale_heirless_death\",\"actor_id\":"
+                              << dec_id << ",\"region\":" << region << ",\"wealth\":" << total_w
+                              << ",\"farm_area\":" << owned_farm_area << "}\n";
+                }
+            }
+        }
     }
 
     const Row company_row = world.actors.company_owner_slots[actor_row];
@@ -729,7 +793,7 @@ bool Mortality::attempt(Row region, Row actor_row, uint64_t turn,
     // returns from handle_death before route reclamation in that case.
     if (trade_routes && world.regions.banks[region] != missing)
         trade_routes->reclaim_actor_cargo(object);
-    double receipt = settle_estate(world, banks, institutions, region, actor_row, turn);
+    double receipt = settle_estate(world, banks, institutions, region, actor_row, turn, evidence);
     if (world.regions.banks[region] != missing) banks.forget_depositor(world, object);
     if (government_inheritance) *government_inheritance = receipt;
     return true;

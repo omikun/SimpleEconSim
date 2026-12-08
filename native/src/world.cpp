@@ -736,6 +736,18 @@ void World::finalize_actor_appends(const std::vector<Row>& appended) {
                     actors.company_owned[owner_row] = 1;
                 }
             }
+            // Re-bind any existing workers whose _pending_employer points to this newly appended corp (e.g. spin-offs)
+            const Row corp_obj = actors.objects.at(actor);
+            const Row r = actors.regions.at(actor);
+            for (Row pos = regions.actor_offsets[r]; pos < regions.actor_offsets[r + 1]; ++pos) {
+                const Row w = regions.actor_roster[pos];
+                if (w == actor || !actors.alive[w]) continue;
+                const Row pemp = attribute(actors.objects[w], "_pending_employer");
+                if (pemp != missing && !source.is_null(pemp) && resolve(pemp) == corp_obj) {
+                    set_attribute(actors.objects[w], "employer", pemp);
+                    set_attribute(actors.objects[w], "_pending_employer", source.add_null());
+                }
+            }
         }
         const uint64_t id = actors.ids[actor];
         for (Row farm = 0; farm < farms.objects.size(); ++farm) {
