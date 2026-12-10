@@ -1042,12 +1042,14 @@ void OccupationEntry::pay_wages_and_dividends(World& world, BankSettlement& bank
         for (Row p2 = begin; p2 < end; ++p2) {
             const Row other = world.regions.actor_roster[p2];
             if (other != frow && world.actors.alive[other] && !world.actors.business_closed[other]
-                    && world.has_actor_role(other, CorporationRole) && world.actors.outputs[other] == f_out) {
+                    && world.has_actor_role(other, CorporationRole) && world.actors.outputs[other] == f_out
+                    && world.employee_count(other) > 0) {
                 ++sector_rivals;
             }
         }
-        const double war_chest = std::max(reserve, fp * 80.0);
-        const double div_rate = (sector_rivals > 0 && world.actors.cash[frow] < war_chest) ? 0.05 : 0.30;
+        const double firm_dep = (bank != missing) ? banks.deposit_balance(bank, fobj) : 0.0;
+        const double war_chest = std::max(reserve, fp * 120.0);
+        const double div_rate = (sector_rivals > 0 && (world.actors.cash[frow] + firm_dep) < war_chest) ? 0.05 : 0.30;
         if (world.actors.cash[frow] > reserve) {
             Row owner_node = world.attribute(fobj, "owner");
             if (owner_node != missing && !world.source.is_null(owner_node)) {
@@ -1105,53 +1107,151 @@ void OccupationEntry::step_corporate_ma_and_antitrust(World& world, BankSettleme
     const double tools_p = rec_p(world.commodity_id("tools"), 14.0);
     const double equip_unit_val = std::max(10.0 * cpi, 6.0 * wood_p + 2.0 * tools_p);
 
-    // Group active corporations by output commodity
+    // 0. Dissolve idle 0-employee "zombie shell" corporations & group active firms + solo producers by sector
     std::unordered_map<Row, std::vector<Row>> by_sector;
+    std::unordered_map<Row, size_t> solo_by_sector;
     for (Row pos = begin; pos < end; ++pos) {
-        const Row frow = world.regions.actor_roster[pos];
-        if (!world.actors.alive[frow] || world.actors.business_closed[frow]
-                || !world.has_actor_role(frow, CorporationRole)) continue;
-        const Row out_g = world.actors.outputs[frow];
-        if (out_g != missing) by_sector[out_g].push_back(frow);
+        const Row arow = world.regions.actor_roster[pos];
+        if (!world.actors.alive[arow]) continue;
+        if (world.has_actor_role(arow, CorporationRole)) {
+            if (world.actors.business_closed[arow]) continue;
+            Row aobj = world.actors.objects[arow];
+            const size_t ne = world.employee_count(arow);
+            if (ne == 0) {
+                const double age = double(turn) - world.actors.birth_round[arow];
+                if (age >= 10.0) {
+                    const double idle = number(world, aobj, "_zero_emp_checks", 0.0) + 1.0;
+                    world.set_attribute(aobj, "_zero_emp_checks", world.source.add_number(idle));
+                    if (idle >= 2.0) {
+                        if (bank != missing && !banks.is_frozen(bank)) {
+                            banks.repay_loans(world, bank, aobj, nullptr, region, turn);
+                        }
+                        Row recip = missing;
+                        Row own = world.attribute(aobj, "owner");
+                        if (own != missing && !world.source.is_null(own)) {
+                            const Row orow = world.actor_row(world.resolve(own));
+                            if (orow != missing && world.actors.alive[orow]) recip = world.actors.objects[orow];
+                        }
+                        if (recip == missing) recip = gov_agent;
+                        if (recip != missing) {
+                            const double rem_c = std::max(0.0, world.actors.cash[arow]);
+                            if (rem_c > 0.0) {
+                                funds.change(funds.bind(aobj), -rem_c);
+                                funds.change(funds.bind(recip), rem_c);
+                            }
+                            if (bank != missing) {
+                                const double rem_d = banks.deposit_balance(bank, aobj);
+                                if (rem_d > 0.0) {
+                                    banks.transfer_deposit(world, bank, aobj, recip, rem_d,
+                                                           {region, turn, "corporate_dissolution"});
+                                }
+                            }
+                        }
+                        world.actors.business_closed[arow] = 1;
+                        world.actors.actor_state_dirty[arow] |= 1;
+                        world.set_attribute(aobj, "business_closed", world.source.add_boolean(true));
+                        world.set_attribute(aobj, "max_employees", world.source.add_number(0.0));
+                        evidence << "{\"turn\":" << turn << ",\"kind\":\"corporate_dissolution\",\"firm_id\":"
+                                 << world.actors.ids[arow] << "}\n";
+                    }
+                }
+                continue;
+            }
+            if (number(world, aobj, "_zero_emp_checks", 0.0) > 0.0) {
+                world.set_attribute(aobj, "_zero_emp_checks", world.source.add_number(0.0));
+            }
+            const Row out_g = world.actors.outputs[arow];
+            if (out_g != missing) by_sector[out_g].push_back(arow);
+        } else if (!world.has_actor_role(arow, GovernmentRole)
+                && !world.has_actor_role(arow, TraderRole)
+                && !world.has_actor_role(arow, LordRole)
+                && world.actors.employers[arow] == missing) {
+            const Row out_g = world.actors.outputs[arow];
+            if (out_g != missing) ++solo_by_sector[out_g];
+        }
     }
     bool employees_changed = false;
+    const double bank_loan_rate = (bank != missing) ? banks.loan_rate(bank) : 0.05;
+    const double pe_mult = std::clamp(8.0 - 40.0 * bank_loan_rate, 3.0, 8.0);
 
     for (auto& [sec_g, firms] : by_sector) {
         if (firms.empty()) continue;
         const double out_p = rec_p(sec_g, 1.0);
+        double sec_base_prod = 1.0, sec_in_cost = 0.0;
+        if (Row orec = world.region_recipe(region, sec_g); orec != missing) {
+            Row prn = world.dictionary_find(orec, "production");
+            if (prn != missing && !world.source.is_null(prn)) sec_base_prod = std::max(0.1, world.source.numeric(prn));
+            Row nin = world.dictionary_find(orec, "numInput");
+            const double num_in = (nin != missing && !world.source.is_null(nin)) ? world.source.numeric(nin) : 0.0;
+            if (num_in > 0.0) {
+                Row in_n = world.dictionary_find(orec, "input");
+                if (in_n != missing && !world.source.is_null(in_n)) {
+                    Row in_r = world.resolve(in_n);
+                    Row in_name = world.source.nodes[in_r].tag == 's' ? in_r : world.source.field(in_r, "name");
+                    if (in_name != missing && !world.source.is_null(in_name)) {
+                        sec_in_cost = num_in * rec_p(world.commodity_id(world.source.string(in_name)), 0.0);
+                    }
+                }
+            }
+        }
+        auto firm_liq = [&](Row f) -> double {
+            const double c = std::max(0.0, world.actors.cash[f]);
+            const double d = (bank != missing) ? banks.deposit_balance(bank, world.actors.objects[f]) : 0.0;
+            return c + d;
+        };
 
-        // 1. Horizontal Buyouts (Anti-Involution M&A) when >= 2 active firms exist in sector
+        // 1. Horizontal Buyouts (3-Component Valuation: NAV + EarningsValue + Synergy) when >= 2 active firms exist
         if (firms.size() >= 2) {
             std::sort(firms.begin(), firms.end(), [&](Row a, Row b) {
-                const double sa = std::max(0.0, world.actors.cash[a]) + double(world.employee_count(a)) * 20.0 * cpi;
-                const double sb = std::max(0.0, world.actors.cash[b]) + double(world.employee_count(b)) * 20.0 * cpi;
+                const double sa = firm_liq(a) + double(world.employee_count(a)) * 20.0 * cpi;
+                const double sb = firm_liq(b) + double(world.employee_count(b)) * 20.0 * cpi;
                 return sa != sb ? sa > sb : world.actors.ids[a] < world.actors.ids[b];
             });
             const Row buyer = firms.front();
             const Row target = firms.back();
             Row bobj = world.actors.objects[buyer];
             Row tobj = world.actors.objects[target];
+            const size_t t_emp = world.employee_count(target);
+            const size_t b_emp = world.employee_count(buyer);
             const double t_payroll = contractual_payroll(world, target);
             const double t_cash = std::max(0.0, world.actors.cash[target]);
+            const double t_dep = (bank != missing) ? banks.deposit_balance(bank, tobj) : 0.0;
+            const double t_debt = (bank != missing) ? banks.loan_principal(tobj) : 0.0;
+            const double t_liq = t_cash + t_dep;
             const double b_cash = std::max(0.0, world.actors.cash[buyer]);
-            const bool target_distressed = (t_cash < std::max(5.0 * cpi, t_payroll * 1.5))
-                || (world.employee_count(target) <= 1 && b_cash > std::max(25.0 * cpi, t_cash * 3.0));
-            if (buyer != target && target_distressed) {
-                const double t_mach = std::max(1.0, number(world, tobj, "machinery_level", 1.0));
+            const double b_dep = (bank != missing) ? banks.deposit_balance(bank, bobj) : 0.0;
+            const double b_liq = b_cash + b_dep;
+            const double t_mach = std::max(1.0, number(world, tobj, "machinery_level", 1.0));
+            const double t_mm = t_mach < 1.0 ? 0.5 : (1.0 + 0.4 * std::min(3.0, t_mach - 1.0));
+            const double t_est_profit = std::max(0.0, sec_base_prod * t_mm * out_p * double(t_emp) - t_payroll - sec_in_cost * double(t_emp));
+            const bool target_distressed = (t_liq < std::max(5.0 * cpi, t_payroll * 1.5)) || (t_est_profit <= 0.0);
+            const bool friendly_eligible = (!target_distressed)
+                && (b_liq + double(b_emp) * 20.0 * cpi >= 2.0 * (t_liq + double(t_emp) * 20.0 * cpi))
+                && (b_liq > std::max(40.0 * cpi, contractual_payroll(world, buyer) * 3.0));
+            if (buyer != target && t_emp > 0 && (target_distressed || friendly_eligible)) {
                 const Row tib = world.actors.inventory_offsets[target];
                 const Row tie = world.actors.inventory_offsets[target + 1];
                 const double t_inv = (sec_g < tie - tib) ? std::max(0.0, world.actors.inventory[tib + sec_g]) : 0.0;
-                const double book_val = std::round((t_cash + t_mach * equip_unit_val * 0.50 + t_inv * out_p * 0.50) * 100.0) / 100.0;
+                const double nav = std::max(0.0, t_cash + t_dep - t_debt)
+                    + t_mach * equip_unit_val * 0.55 + t_inv * out_p * 0.60;
+                const double earn_val = target_distressed ? 0.0 : (t_est_profit * pe_mult);
+                double sec_tot = double(solo_by_sector[sec_g]);
+                for (Row f : firms) sec_tot += double(1 + world.employee_count(f));
+                const double comb_share = double(2 + b_emp + t_emp) / std::max(1.0, sec_tot);
+                const double synergy = (comb_share >= 0.35) ? 0.20 : 0.0;
+                const double raw_offer = target_distressed
+                    ? std::max(std::max(5.0 * cpi, t_liq * 0.50), nav * 0.70)
+                    : (nav + earn_val) * (1.25 + synergy);
+                const double offer_price = std::round(raw_offer * 100.0) / 100.0;
                 const double b_reserve = std::max(15.0 * cpi, contractual_payroll(world, buyer) * 2.0);
                 double b_avail = std::max(0.0, b_cash - b_reserve);
-                if (b_avail < book_val && bank != missing && !banks.is_frozen(bank)) {
+                if (b_avail < offer_price && bank != missing && !banks.is_frozen(bank)) {
                     b_avail += banks.accessible_deposits(bank, bobj);
                 }
-                const double max_loan = std::max(25.0 * cpi, book_val * 0.60);
+                const double max_loan = std::max(25.0 * cpi, offer_price * 0.60);
                 const double b_loan_room = (bank != missing && !banks.is_frozen(bank))
                     ? std::min(banks.lending_capacity(bank), std::max(0.0, max_loan - banks.loan_principal(bobj))) : 0.0;
-                if (book_val >= 1.0 && b_avail + b_loan_room >= book_val) {
-                    // Resolve payout recipient: target's living owner, or gov_agent if heirless
+                if (offer_price >= 5.0 * cpi && b_avail + b_loan_room >= offer_price) {
                     Row recipient = missing;
                     Row town = world.attribute(tobj, "owner");
                     if (town != missing && !world.source.is_null(town)) {
@@ -1160,8 +1260,7 @@ void OccupationEntry::step_corporate_ma_and_antitrust(World& world, BankSettleme
                     }
                     if (recipient == missing) recipient = gov_agent;
                     if (recipient != missing) {
-                        // Fund buyout from buyer cash -> deposits -> bank loan
-                        double need = std::max(0.0, book_val - std::max(0.0, world.actors.cash[buyer] - b_reserve));
+                        double need = std::max(0.0, offer_price - std::max(0.0, world.actors.cash[buyer] - b_reserve));
                         if (need > 0.0 && bank != missing && !banks.is_frozen(bank)) {
                             const double dep = std::min(banks.accessible_deposits(bank, bobj), need);
                             if (dep > 0.0) { banks.withdraw(world, bank, bobj, dep, {region, turn, "corporate_buyout"}); need -= dep; }
@@ -1170,15 +1269,19 @@ void OccupationEntry::step_corporate_ma_and_antitrust(World& world, BankSettleme
                             const double loan_amt = std::min(need, b_loan_room);
                             if (loan_amt > 0.0) banks.issue_loan(world, bank, bobj, loan_amt, loan_amt, turn, region);
                         }
-                        const double paid = std::min(book_val, std::max(0.0, world.actors.cash[buyer]));
-                        if (paid + 1e-6 >= book_val * 0.90) {
+                        const double paid = std::min(offer_price, std::max(0.0, world.actors.cash[buyer]));
+                        if (paid + 1e-6 >= offer_price * 0.90) {
                             funds.change(funds.bind(bobj), -paid);
                             funds.change(funds.bind(recipient), paid);
-                            // Absorb target's remaining hand cash & output inventory (100% conserved)
+                            // Absorb target's hand cash, bank deposits & output inventory (100% conserved)
                             const double rem_tcash = std::max(0.0, world.actors.cash[target]);
                             if (rem_tcash > 0.0) {
                                 funds.change(funds.bind(tobj), -rem_tcash);
                                 funds.change(funds.bind(bobj), rem_tcash);
+                            }
+                            if (bank != missing && t_dep > 0.0) {
+                                banks.transfer_deposit(world, bank, tobj, bobj, t_dep,
+                                                       {region, turn, "corporate_buyout_assets"});
                             }
                             const Row bib = world.actors.inventory_offsets[buyer];
                             const Row bie = world.actors.inventory_offsets[buyer + 1];
@@ -1188,20 +1291,17 @@ void OccupationEntry::step_corporate_ma_and_antitrust(World& world, BankSettleme
                                 world.set_actor_inventory_graph_number(target, uint32_t(sec_g), 0.0);
                                 world.set_actor_inventory_graph_number(buyer, uint32_t(sec_g), world.actors.inventory[bib + sec_g]);
                             }
-                            // Absorb best machinery & expand capacity partially (mothball redundant capacity)
                             const double b_mach = std::max(1.0, number(world, bobj, "machinery_level", 1.0));
                             const double new_mach = std::min(4.5, std::max(b_mach, t_mach) + 0.25);
                             world.set_attribute(bobj, "machinery_level", world.source.add_number(new_mach));
                             const double b_maxe = number(world, bobj, "max_employees", 10.0);
                             const double t_maxe = number(world, tobj, "max_employees", 10.0);
-                            const double new_maxe = std::min(60.0, b_maxe + std::min(10.0, std::floor(t_maxe * 0.5)));
+                            const double new_maxe = std::min(80.0, b_maxe + std::min(15.0, std::floor(t_maxe * 0.5)));
                             world.set_attribute(bobj, "max_employees", world.source.add_number(new_maxe));
-                            // Transfer target employees up to buyer capacity, release excess
                             size_t b_cur = world.employee_count(buyer);
                             std::vector<Row> target_workers;
-                            const size_t t_ne = world.employee_count(target);
-                            target_workers.reserve(t_ne);
-                            for (size_t i = 0; i < t_ne; ++i) {
+                            target_workers.reserve(t_emp);
+                            for (size_t i = 0; i < t_emp; ++i) {
                                 const Row wrow = world.employee_at(target, i);
                                 if (world.actors.alive[wrow] && world.actors.employers[wrow] == target)
                                     target_workers.push_back(wrow);
@@ -1233,18 +1333,19 @@ void OccupationEntry::step_corporate_ma_and_antitrust(World& world, BankSettleme
                             }
                             evidence << "{\"turn\":" << turn << ",\"kind\":\"corporate_buyout\",\"buyer_id\":"
                                      << world.actors.ids[buyer] << ",\"target_id\":" << world.actors.ids[target]
-                                     << ",\"price\":" << paid << "}\n";
+                                     << ",\"price\":" << paid << ",\"distressed\":" << (target_distressed ? "true" : "false") << "}\n";
                         }
                     }
                 }
             }
         }
 
-        // 2. Compute Sector HHI, Excess-Profits Tax & Antitrust Breakup Decree
-        double total_cap = 0.0;
+        // 2. Compute True Sector HHI (including solo independent producers), Deposit-Aware Excess-Profits Tax & Antitrust Spin-Off
+        const size_t solo_n = solo_by_sector[sec_g];
+        double total_cap = double(solo_n);
         for (Row f : firms) total_cap += double(1 + world.employee_count(f));
         if (total_cap <= 0.0 || gov_agent == missing) continue;
-        double hhi = 0.0;
+        double hhi = double(solo_n) * (100.0 / total_cap) * (100.0 / total_cap);
         Row dom_firm = missing;
         double dom_share = 0.0;
         for (Row f : firms) {
@@ -1256,11 +1357,22 @@ void OccupationEntry::step_corporate_ma_and_antitrust(World& world, BankSettleme
             Row dobj = world.actors.objects[dom_firm];
             const double d_payroll = contractual_payroll(world, dom_firm);
             const double excess_thresh = std::max(40.0 * cpi, 4.0 * d_payroll);
-            if (world.actors.cash[dom_firm] > excess_thresh) {
-                const double surtax = std::round((world.actors.cash[dom_firm] - excess_thresh) * 0.15 * 100.0) / 100.0;
+            const double d_cash_now = std::max(0.0, world.actors.cash[dom_firm]);
+            const double d_dep_now = (bank != missing) ? banks.deposit_balance(bank, dobj) : 0.0;
+            const double d_tot_liq = d_cash_now + d_dep_now;
+            if (d_tot_liq > excess_thresh) {
+                const double surtax = std::round((d_tot_liq - excess_thresh) * 0.15 * 100.0) / 100.0;
                 if (surtax >= 1.0) {
-                    funds.change(funds.bind(dobj), -surtax);
-                    funds.change(funds.bind(gov_agent), surtax);
+                    const double from_cash = std::min(d_cash_now, surtax);
+                    const double from_dep = surtax - from_cash;
+                    if (from_cash > 0.0) {
+                        funds.change(funds.bind(dobj), -from_cash);
+                        funds.change(funds.bind(gov_agent), from_cash);
+                    }
+                    if (from_dep > 0.0 && bank != missing) {
+                        banks.transfer_deposit(world, bank, dobj, gov_agent, from_dep,
+                                               {region, turn, "excess_profits_tax"});
+                    }
                     evidence << "{\"turn\":" << turn << ",\"kind\":\"excess_profits_tax\",\"firm_id\":"
                              << world.actors.ids[dom_firm] << ",\"hhi\":" << std::round(hhi)
                              << ",\"amount\":" << surtax << "}\n";
@@ -1268,7 +1380,7 @@ void OccupationEntry::step_corporate_ma_and_antitrust(World& world, BankSettleme
             }
             const double last_breakup = number(world, tile, "_last_antitrust_turn", -100.0);
             const size_t d_emp = world.employee_count(dom_firm);
-            if (hhi > 3500.0 && dom_share >= 0.60 && d_emp >= 12 && double(turn) - last_breakup >= 30.0) {
+            if (hhi > 3500.0 && dom_share >= 0.60 && d_emp >= 20 && double(turn) - last_breakup >= 40.0) {
                 world.set_attribute(tile, "_last_antitrust_turn", world.source.add_number(double(turn)));
                 const size_t release_n = d_emp / 2;
                 std::vector<Row> dom_workers;
@@ -1279,8 +1391,8 @@ void OccupationEntry::step_corporate_ma_and_antitrust(World& world, BankSettleme
                         dom_workers.push_back(wrow);
                 }
                 // Standard-Oil-style Antitrust Spin-Off: spawn a brand-new rival corporation
-                // seeded with 50% of hand cash, 50% of output inventory, matching machinery_level,
-                // and 50% of the workforce (owned by the senior transferred employee).
+                // seeded with 50% of hand cash, 50% of bank deposits, 50% of output inventory,
+                // matching machinery_level, and 50% of the workforce.
                 uint64_t spin_id = 0;
                 Row spin_ref = missing;
                 Row spin_obj = missing;
@@ -1289,10 +1401,19 @@ void OccupationEntry::step_corporate_ma_and_antitrust(World& world, BankSettleme
                     spin_owner = dom_workers.front();
                     spin_ref = reproduction.clone_agent_template(spin_id);
                     spin_obj = world.resolve(spin_ref);
-                    const double half_cash = std::round(std::max(0.0, world.actors.cash[dom_firm]) * 0.50 * 100.0) / 100.0;
+                    const double orig_cash = std::max(0.0, world.actors.cash[dom_firm]);
+                    double withdrawn_dep = 0.0;
+                    if (bank != missing && !banks.is_frozen(bank)) {
+                        const double target_dep = std::round(banks.accessible_deposits(bank, dobj) * 0.50 * 100.0) / 100.0;
+                        if (target_dep > 0.0) {
+                            withdrawn_dep = banks.withdraw(world, bank, dobj, target_dep,
+                                                           {region, turn, "antitrust_spinoff"});
+                        }
+                    }
+                    const double spin_cash = std::round((orig_cash * 0.50 + withdrawn_dep) * 100.0) / 100.0;
                     const double dom_mach = std::max(1.0, number(world, dobj, "machinery_level", 1.0));
                     const double cur_maxe = number(world, dobj, "max_employees", 10.0);
-                    const double spin_cap = std::max(8.0, std::floor(cur_maxe * 0.55));
+                    const double spin_cap = std::max(10.0, std::floor(cur_maxe * 0.55));
                     Row hc = world.attribute(tile, "home_currency");
                     std::string currency_str = (hc != missing && !world.source.is_null(hc))
                         ? std::string(world.source.string(hc)) : std::string("USD");
@@ -1320,9 +1441,10 @@ void OccupationEntry::step_corporate_ma_and_antitrust(World& world, BankSettleme
                     world.set_attribute(spin_obj, "home_currency", world.source.add_text(currency_str));
                     world.set_attribute(spin_obj, "_bank_ref", bank == missing ? world.source.add_null()
                         : world.reference(world.bank_objects[bank]));
-                    // 100% cash-conserving split: dom_firm -> spin_off
-                    if (half_cash > 0.0) funds.change(funds.bind(dobj), -half_cash);
-                    world.set_attribute(spin_obj, "cash", world.source.add_number(half_cash));
+                    // 100% cash- & deposit-conserving split: dom_firm -> spin_off
+                    const double actual_xfer = std::min(spin_cash, std::max(0.0, world.actors.cash[dom_firm]));
+                    if (actual_xfer > 0.0) funds.change(funds.bind(dobj), -actual_xfer);
+                    world.set_attribute(spin_obj, "cash", world.source.add_number(actual_xfer));
                     // 100% inventory-conserving split of output good
                     Row spin_inv = world.source.field(world.resolve(world.attribute(spin_obj, "inventory")), "items");
                     const uint32_t gcount = world.source.nodes[spin_inv].count;
@@ -1365,19 +1487,33 @@ void OccupationEntry::step_corporate_ma_and_antitrust(World& world, BankSettleme
                     employees_changed = false;
                 }
                 const double cur_maxe = number(world, dobj, "max_employees", 10.0);
-                world.set_attribute(dobj, "max_employees", world.source.add_number(std::max(8.0, std::floor(cur_maxe * 0.55))));
+                world.set_attribute(dobj, "max_employees", world.source.add_number(std::max(10.0, std::floor(cur_maxe * 0.55))));
                 const double fine_thresh = std::max(20.0 * cpi, 2.0 * d_payroll);
+                const double rem_c = std::max(0.0, world.actors.cash[dom_firm]);
+                const double rem_d = (bank != missing) ? banks.deposit_balance(bank, dobj) : 0.0;
+                const double rem_liq = rem_c + rem_d;
                 double fine = 0.0;
-                if (world.actors.cash[dom_firm] > fine_thresh) {
-                    fine = std::round((world.actors.cash[dom_firm] - fine_thresh) * 0.10 * 100.0) / 100.0;
+                if (rem_liq > fine_thresh) {
+                    fine = std::round((rem_liq - fine_thresh) * 0.10 * 100.0) / 100.0;
                     if (fine >= 1.0) {
-                        funds.change(funds.bind(dobj), -fine);
-                        funds.change(funds.bind(gov_agent), fine);
+                        const double f_cash = std::min(rem_c, fine);
+                        const double f_dep = fine - f_cash;
+                        if (f_cash > 0.0) {
+                            funds.change(funds.bind(dobj), -f_cash);
+                            funds.change(funds.bind(gov_agent), f_cash);
+                        }
+                        if (f_dep > 0.0 && bank != missing) {
+                            banks.transfer_deposit(world, bank, dobj, gov_agent, f_dep,
+                                                   {region, turn, "antitrust_fine"});
+                        }
+                    } else {
+                        fine = 0.0;
                     }
                 }
                 evidence << "{\"turn\":" << turn << ",\"kind\":\"antitrust_breakup\",\"firm_id\":"
                          << world.actors.ids[dom_firm] << ",\"spinoff_id\":" << spin_id
                          << ",\"hhi\":" << std::round(hhi)
+                         << ",\"share_pct\":" << std::round(dom_share * 100.0)
                          << ",\"transferred_workers\":" << released << ",\"fine\":" << fine << "}\n";
             }
         }
