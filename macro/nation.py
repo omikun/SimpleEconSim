@@ -92,11 +92,15 @@ class Nation:
         self.construction_projects: list = []  # active construction projects
         self.military_units: list = []   # active military units
         self.ai = None                   # NationPolicyAI instance if AI-controlled
-        # Phase 2: Labor legislation state
+        # Phase 2: Labor & Competition legislation state
         self.ten_hour_act = False
         self.max_workday_hours = 16.0
         self.factory_safety_act = False
         self.truck_act_enacted = False
+        self.antitrust_hhi_threshold = 3500.0
+        # National Parliament & persistent Shadow Eminence (lazy-initialized)
+        self.parliament = None
+        self.shadow_eminence = None
 
         # One sovereign Government per Nation.  The Government class already
         # owns `regions` + `citizen_ids`; add_tile wires them.
@@ -384,6 +388,30 @@ class Nation:
     def intent_queue(self) -> list:
         """Alias for intents queue."""
         return self.intents
+
+    # ------------------------------------------------------------------
+    # National Parliament & Shadow Eminence
+    # ------------------------------------------------------------------
+
+    def ensure_parliament(self, seed: int | None = None,
+                          use_preset_seat_ratios: bool = True):
+        """Lazily attach a NationalParliament and persistent ShadowEminence."""
+        from parliament import NationalParliament, ShadowEminence
+        if self.shadow_eminence is None:
+            self.shadow_eminence = ShadowEminence()
+        if self.parliament is None:
+            self.parliament = NationalParliament(
+                self, shadow=self.shadow_eminence, seed=seed,
+                use_preset_seat_ratios=use_preset_seat_ratios,
+            )
+        return self.parliament
+
+    def notify_regime_change(self, new_regime: str, turn: int = 0) -> None:
+        """Record regime turnover while keeping the player's Shadow Eminence intact."""
+        old_regime = self.regime_type
+        self.regime_type = new_regime
+        if self.shadow_eminence is not None:
+            self.shadow_eminence.on_regime_change(old_regime, new_regime, turn)
 
     # ------------------------------------------------------------------
     # Introspection
