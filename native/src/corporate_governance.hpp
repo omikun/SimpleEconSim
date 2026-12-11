@@ -1,0 +1,33 @@
+#pragma once
+#include "bank_settlement.hpp"
+#include "funds.hpp"
+#include "ordering.hpp"
+#include "trace_writer.hpp"
+#include "reproduction.hpp"
+#include "world.hpp"
+
+namespace coc::corporate_governance {
+
+// Tech- and institution-driven Coasean organizational span of control (L_span).
+// Replaces hardcoded max_employees caps with natural managerial/tech scaling.
+double span_of_control(const World& world, Row region);
+
+// Smooth marginal efficiency multiplier for the (current_workers + 1)-th worker,
+// combining Coasean span-of-control drag and Cobb-Douglas capital crowding.
+double org_marginal_efficiency(size_t current_workers, double machinery_level, double base_span);
+
+// Natural scale-invariant desired headcount bounded by MRPL >= wage,
+// working-capital/credit funding, machinery crowding, Coasean span of control,
+// and the city's living adult labor pool (no arbitrary hardcoded ceiling).
+size_t desired_headcount(const World& world, Row region, Row firm_row,
+                         double wage, double base_mrpl, double liquid_funding,
+                         size_t city_adults);
+
+// Dissolves idle 0-employee shells, executes 3-component deposit-aware M&A
+// buyouts, and enforces materiality + conduct-based Standard-Oil antitrust
+// spin-offs (with no hardcoded employee count cutoff).
+void step_corporate_ma_and_antitrust(World& world, BankSettlement& banks, Funds& funds,
+                                     ActorOrder& order, Reproduction& reproduction,
+                                     Row region, uint64_t turn, RecordWriter& evidence);
+
+} // namespace coc::corporate_governance
