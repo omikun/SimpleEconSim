@@ -1,4 +1,5 @@
 #include "production.hpp"
+#include "tool_durability.hpp"
 #include "corporate_production.hpp"
 #include "production_helpers.hpp"
 #include <algorithm>
@@ -60,6 +61,8 @@ void produce_independent_goods(World& world, RandomCache& random, const ActorOrd
         if (output == "wood" && good < producer_count.size() && producer_count[good] > 0)
             chance *= std::min(1.0, recipe_number(world, recipe, "maxtotalprod")
                     / producer_count[good] / base_output);
+        if (output == "wood")
+            chance *= tool_durability::ensure_and_efficiency(world, region, actor, true);
         const double draw = random.uniform();
         if (draw >= chance) continue;
         if (input_count > 0) world.actors.inventory[begin + input_good] -= input_count;
@@ -127,6 +130,8 @@ void produce_independent_goods(World& world, RandomCache& random, const ActorOrd
         if (output == "prepared_food" && input_count > 0) units = std::min(units, input_count);
         if (units <= 0) continue;
         world.actors.inventory[output_cell] += units;
+        if (output == "wood")
+            tool_durability::degrade_logger_on_output(world, region, actor, units);
         histories.set_production(region, good, units);
         evidence << "{\"turn\":" << turn << ",\"kind\":\"independent_production\",\"actor_id\":"
                  << world.actors.ids[actor] << ",\"good\":\"" << output << "\",\"units\":" << units

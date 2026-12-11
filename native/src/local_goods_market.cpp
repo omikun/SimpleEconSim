@@ -1,4 +1,5 @@
 #include "local_goods_market.hpp"
+#include "tool_durability.hpp"
 #include "graph_helpers.hpp"
 #include "market_clearing.hpp"
 #include "market_goods_orders.hpp"
@@ -376,6 +377,10 @@ std::vector<LocalGoodsOrders> prepare_local_goods(World& world, BankSettlement& 
                                       cash_left, desired);
                 bid = integer_quantity(goods_bid(inputs));
                 offer = integer_quantity(goods_offer(inputs));
+                if (tech_en && good == "tools" && bid == 0 && cash_left >= reference
+                        && tool_durability::needs_tool_purchase(world, region, actor)) {
+                    bid = 1;
+                }
             }
             if (bid > 0 && !world.flag(object, "business_closed")) {
                 double reserved = std::max(0.0, cash_left - bid * reference);

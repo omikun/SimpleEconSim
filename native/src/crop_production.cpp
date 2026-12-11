@@ -1,4 +1,5 @@
 #include "crop_production.hpp"
+#include "tool_durability.hpp"
 #include "economic_ledger.hpp"
 #include "ordered_arithmetic.hpp"
 #include "production_helpers.hpp"
@@ -555,7 +556,10 @@ void CropProduction::produce_region(World& world, const Water& water,
         Row producer = operator_row;
         if (world.farms.employer_present[record] && !world.farms.employer_is_null[record])
             producer = world.farms.employers[record];
-        const double productivity = crop_work_productivity(world, region, producer, phase, area);
+        double productivity = crop_work_productivity(world, region, producer, phase, area);
+        productivity *= tool_durability::ensure_and_efficiency(world, region, producer, false);
+        if (supplied > 0.0)
+            tool_durability::degrade_farmer_over_time(world, region, producer);
         if (label != "fallow") {
             std::string field = label + "_work";
             const double worked = label == "sow" ? world.farms.crop_sow_work[record]
