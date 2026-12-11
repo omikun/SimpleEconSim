@@ -29,7 +29,8 @@ public:
                      Random& random, const Households& households,
                      const FarmMarketView* market_farms, Row region, uint64_t turn);
     bool any_emergency_policy() const;
-    void distribute_welfare(World& world, Nutrition& nutrition, const ActorOrder& order, Row region, uint64_t turn);
+    void distribute_welfare(World& world, Nutrition& nutrition, const ActorOrder& order, Row region, uint64_t turn,
+                            BankSettlement* banks = nullptr);
     std::optional<PublicFoodOrder> food_market_order(World& world, BankSettlement& banks, Row region,
                                                      double desired, double price, bool charity, uint64_t turn);
     bool emergency_policy(Row region) const { return regions.at(region).emergency; }

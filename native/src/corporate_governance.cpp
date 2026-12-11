@@ -578,4 +578,107 @@ void step_corporate_ma_and_antitrust(World& world, BankSettlement& banks, Funds&
     }
 }
 
+void issue_artisan_working_capital_loans(World& world, BankSettlement& banks,
+                                         Row region, uint64_t turn, RecordWriter& evidence) {
+    Row tile = world.regions.objects.at(region);
+    if (!world.flag(tile, "era1_2_tech_enabled")) return;
+    const Row bank = world.regions.banks.at(region);
+    if (bank == missing || banks.is_frozen(bank)) return;
+
+    const Row begin = world.regions.actor_offsets.at(region);
+    const Row end = world.regions.actor_offsets.at(region + 1);
+    const double cpi = world.region_cpi(region);
+    const double lrate = banks.loan_rate(bank);
+
+    auto rec_p = [&](Row cid, double fb) -> double {
+        if (cid == missing) return fb;
+        Row rec = world.region_recipe(region, cid);
+        Row pn = rec != missing ? world.dictionary_find(rec, "price") : missing;
+        return (pn != missing && !world.source.is_null(pn)) ? std::max(0.01, world.source.numeric(pn)) : fb;
+    };
+
+    // Cache last-turn demand/supply ratio per commodity on this tile
+    Row dem_log = world.attribute(tile, "demand_log");
+    Row sup_log = world.attribute(tile, "supply_log");
+    auto last_log_val = [&](Row log_node, Row cid) -> double {
+        if (log_node == missing || world.source.is_null(log_node) || cid == missing) return -1.0;
+        const std::string_view gname = world.commodity_name(cid);
+        Row series = world.dictionary_find(world.resolve(log_node), gname);
+        if (series == missing || world.source.is_null(series)) return -1.0;
+        Row items = world.source.field(world.resolve(series), "items");
+        if (items == missing || world.source.nodes[items].count == 0) return -1.0;
+        Row last = world.source.child(items, world.source.nodes[items].count - 1);
+        return world.source.is_null(last) ? -1.0 : std::max(0.0, world.source.numeric(last));
+    };
+
+    for (Row pos = begin; pos < end; ++pos) {
+        const Row arow = world.regions.actor_roster[pos];
+        if (!world.actors.alive[arow]) continue;
+        if (world.has_actor_role(arow, CorporationRole)
+                || world.has_actor_role(arow, GovernmentRole)
+                || world.has_actor_role(arow, TraderRole)
+                || world.has_actor_role(arow, LordRole)
+                || world.actors.employers[arow] != missing
+                || world.actors.company_owned[arow]) continue;
+        const Row out_g = world.actors.outputs[arow];
+        if (out_g == missing) continue;
+        Row orec = world.region_recipe(region, out_g);
+        if (orec == missing) continue;
+        Row nin = world.dictionary_find(orec, "numInput");
+        const double num_in = (nin != missing && !world.source.is_null(nin)) ? world.source.numeric(nin) : 0.0;
+        if (num_in <= 0.0) continue; // Only input-dependent artisans need input working capital
+        Row in_n = world.dictionary_find(orec, "input");
+        if (in_n == missing || world.source.is_null(in_n)) continue;
+        Row in_r = world.resolve(in_n);
+        Row in_name = world.source.nodes[in_r].tag == 's' ? in_r : world.source.field(in_r, "name");
+        if (in_name == missing || world.source.is_null(in_name)) continue;
+        const Row in_g = world.commodity_id(world.source.string(in_name));
+        if (in_g == missing) continue;
+
+        const Row ib = world.actors.inventory_offsets[arow];
+        const Row ie = world.actors.inventory_offsets[arow + 1];
+        const double have_in = (in_g < ie - ib) ? std::max(0.0, world.actors.inventory[ib + in_g]) : 0.0;
+        if (have_in >= num_in) continue; // Already holds enough input
+
+        const double in_p = rec_p(in_g, 1.0);
+        const double in_cost = (num_in - have_in) * in_p * 1.05; // 5% auction clearing buffer
+        Row aobj = world.actors.objects[arow];
+        const double cash_now = std::max(0.0, world.actors.cash[arow]);
+        const double dep_now = banks.accessible_deposits(bank, aobj);
+        if (cash_now + dep_now >= in_cost) continue; // Can self-finance
+
+        const double out_p = rec_p(out_g, 1.0);
+        Row prn = world.dictionary_find(orec, "production");
+        const double base_prod = (prn != missing && !world.source.is_null(prn)) ? std::max(0.1, world.source.numeric(prn)) : 1.0;
+        const double mach = std::max(1.0, number(world, aobj, "machinery_level", 1.0)
+            - number(world, aobj, "broken_machinery", 0.0));
+        const double mach_mult = mach < 1.0 ? 0.5 : (1.0 + 0.4 * std::min(3.0, mach - 1.0));
+        const double expected_rev = out_p * base_prod * mach_mult;
+        const double loan_need = std::round((in_cost - cash_now) * 100.0) / 100.0;
+        if (loan_need < 0.25) continue;
+
+        const double expected_net_profit = expected_rev - in_cost * (1.0 + lrate);
+        if (expected_net_profit <= std::max(0.10 * in_cost, 0.25 * cpi)) continue;
+
+        // Require sufficient local demand (or high profit margin when demand log is empty)
+        const double last_dem = last_log_val(dem_log, out_g);
+        const double last_sup = last_log_val(sup_log, out_g);
+        const bool demand_ok = (last_dem < 0.0)
+            ? (expected_net_profit >= 0.25 * in_cost)
+            : (last_dem >= 0.50 * std::max(1.0, last_sup) || expected_net_profit >= 0.35 * in_cost);
+        if (!demand_ok) continue;
+
+        const double cur_debt = banks.loan_principal(aobj);
+        if (cur_debt + loan_need > 2.5 * expected_rev) continue;
+        if (banks.lending_capacity(bank) < loan_need) continue;
+
+        const double issued = banks.issue_loan(world, bank, aobj, loan_need, loan_need, turn, region);
+        if (issued > 0.0) {
+            evidence << "{\"turn\":" << turn << ",\"kind\":\"artisan_working_capital_loan\",\"actor_id\":"
+                     << world.actors.ids[arow] << ",\"amount\":" << issued
+                     << ",\"expected_profit\":" << std::round(expected_net_profit * 100.0) / 100.0 << "}\n";
+        }
+    }
+}
+
 } // namespace coc::corporate_governance

@@ -30,4 +30,10 @@ void step_corporate_ma_and_antitrust(World& world, BankSettlement& banks, Funds&
                                      ActorOrder& order, Reproduction& reproduction,
                                      Row region, uint64_t turn, RecordWriter& evidence);
 
+// Issues working-capital microloans to solo input-dependent artisans when
+// expected output revenue comfortably covers input cost + loan interest
+// and local demand is sufficient (prevents cash-trap starvation spirals).
+void issue_artisan_working_capital_loans(World& world, BankSettlement& banks,
+                                         Row region, uint64_t turn, RecordWriter& evidence);
+
 } // namespace coc::corporate_governance

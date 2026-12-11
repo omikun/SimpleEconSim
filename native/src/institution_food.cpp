@@ -674,23 +674,68 @@ void InstitutionFood::provide_aid(World& world, Nutrition& nutrition, const Acto
     }
 }
 void InstitutionFood::distribute_welfare(World& world, Nutrition& nutrition, const ActorOrder& order,
-                                         Row row, uint64_t turn) {
+                                         Row row, uint64_t turn, BankSettlement* banks) {
     auto& region = regions[row];
     if (region.government == missing) return;
     Row tile = world.regions.objects[row];
     auto& source = world.source;
     double price = world.region_opening_value(row, RegionOpeningValue::FoodPrice);
     double reserve = region.reserve_target * price * 2;
-    double excess = std::max(0.0, funds.cash(region.treasury) - reserve);
-    if (excess <= 0) return;
+    const bool policy_mode = world.flag(tile, "era1_2_tech_enabled");
+
     selected.clear();
+    size_t living_pop = 0;
     for (auto i = world.regions.actor_offsets[row]; i < world.regions.actor_offsets[row + 1]; ++i) {
         Row actor = order.rows[i];
-        if (world.actors.alive[actor] && nutrition.hunger(actor) > 0
-            && !world.has_actor_role(actor, CorporationRole))
+        if (!world.actors.alive[actor] || world.has_actor_role(actor, CorporationRole)
+            || world.has_actor_role(actor, GovernmentRole)) continue;
+        ++living_pop;
+        if (nutrition.hunger(actor) > 0)
             selected.push_back(actor);
     }
     if (selected.empty()) return;
+
+    double excess = std::max(0.0, funds.cash(region.treasury) - reserve);
+    if (policy_mode) {
+        // Policy-driven welfare trigger: activate deposit-backed relief when hungry share >= 5%
+        // (configurable by Parliament via welfare_hunger_trigger_pct) or unrest is elevated.
+        double hunger_trigger = 0.05;
+        if (Row ht = world.attribute(tile, "welfare_hunger_trigger_pct"); ht != missing && !source.is_null(ht))
+            hunger_trigger = std::clamp(source.numeric(ht), 0.0, 1.0);
+        if (Row nat = world.attribute(tile, "owner_nation"); nat != missing && !source.is_null(nat)) {
+            if (Row nht = world.attribute(world.resolve(nat), "welfare_hunger_trigger_pct");
+                nht != missing && !source.is_null(nht))
+                hunger_trigger = std::clamp(source.numeric(nht), 0.0, 1.0);
+        }
+        double unrest_trigger = 0.40;
+        double unrest = 0.0;
+        if (Row ur = world.attribute(tile, "unrest_level"); ur != missing && !source.is_null(ur))
+            unrest = std::max(0.0, source.numeric(ur));
+        const double hunger_pct = double(selected.size()) / double(std::max<size_t>(1, living_pop));
+        const bool revolt_active = !world.regions.pollution_revolt_ids[row].empty();
+        const bool policy_triggered = (hunger_pct >= hunger_trigger) || (unrest >= unrest_trigger) || revolt_active;
+        if (!policy_triggered && excess <= 0.0) return;
+
+        const double per_person_cap = std::max(1.0, 3.5 * std::max(0.25, price));
+        const double target_payout = double(selected.size()) * per_person_cap;
+        if (policy_triggered && excess < target_payout && banks != nullptr) {
+            const Row bank = world.regions.banks[row];
+            if (bank != missing && !banks->is_frozen(bank)) {
+                const double dep_avail = std::max(0.0, banks->accessible_deposits(bank, region.treasury_object) - reserve);
+                const double need = std::min(dep_avail, target_payout - excess);
+                if (need > 0.0) {
+                    const double drawn = banks->withdraw(world, bank, region.treasury_object, need,
+                                                         {row, turn, "policy_welfare_relief"});
+                    excess += drawn;
+                }
+            }
+        }
+        if (excess <= 0.0) return;
+        excess = std::min(excess, target_payout);
+    } else {
+        if (excess <= 0) return;
+    }
+
     double amount = excess / selected.size(), total = 0;
     for (Row actor : selected) {
         world.change_actor_cash(actor, amount);

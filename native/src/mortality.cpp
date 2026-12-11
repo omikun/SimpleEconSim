@@ -677,8 +677,22 @@ bool Mortality::attempt(Row region, Row actor_row, uint64_t turn,
     const double deficit = std::max(0.0, nutrition.deficit(actor_row));
     const double baseline = std::max(1.0, nutrition.baseline_need(actor_row));
     const double reserve = std::max(0.0, nutrition.reserve(actor_row));
-    const double hazard = std::min(.8, (1.0 - std::exp(-.7 * deficit / baseline))
-                                           * std::exp(-reserve / 5000.0));
+    double hazard = 0.0;
+    if (world.flag(world.regions.objects[region], "era1_2_tech_enabled")) {
+        // Realistic starvation biology: a single mild meal shortfall with healthy body energy
+        // reserves drains energy and increments hungry_steps, but does NOT cause instant death.
+        // Starvation hazard only activates when reserves are depleted (<2500 kcal) OR after
+        // sustained severe multi-turn hunger (hungry_steps >= 3 and deficit >= 50% of need).
+        const bool severe_starving = (deficit > 0.0)
+            && (reserve < 2500.0 || (world.actors.hungry_steps[actor_row] >= 3 && deficit / baseline >= 0.50));
+        if (severe_starving) {
+            hazard = std::min(.8, (1.0 - std::exp(-.7 * deficit / baseline))
+                                      * std::exp(-reserve / 1500.0));
+        }
+    } else {
+        hazard = std::min(.8, (1.0 - std::exp(-.7 * deficit / baseline))
+                                  * std::exp(-reserve / 5000.0));
+    }
     const double starvation_draw = hazard > 0 ? random.uniform() : 1.0;
     std::vector<double> audit_draws;
     if (hazard > 0) audit_draws.push_back(starvation_draw);

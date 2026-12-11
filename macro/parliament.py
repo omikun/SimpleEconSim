@@ -332,6 +332,10 @@ def preset_bill_catalog() -> dict[str, dict[str, Any]]:
             "title": "Family & Child Tax Deduction Act",
             "clauses": [PolicyClause("child_tax_deduction", True, label="Enable Child Tax Deduction")],
         },
+        "famine_relief_charter": {
+            "title": "National Famine Relief Charter (2% Hunger Trigger)",
+            "clauses": [PolicyClause("welfare_hunger_trigger_pct", 0.02, label="Welfare Trigger -> 2% Hungry")],
+        },
     }
 
 
@@ -666,6 +670,16 @@ class NationalParliament:
             elif k == "child_tax_deduction":
                 constituent += 12.0
                 reasons.append("Popular family tax relief (+12.0)")
+            elif k == "welfare_hunger_trigger_pct":
+                more_generous = float(v) < float(getattr(self.nation, "welfare_hunger_trigger_pct", 0.05) or 0.05)
+                if seat.bloc in ("labor", "artisan"):
+                    hit = 20.0 if more_generous else -18.0
+                    constituent += hit
+                    reasons.append(f"Famine relief safety net ({hit:+.1f})")
+                elif seat.bloc in ("capitalist", "landed"):
+                    hit = -12.0 if more_generous else 10.0
+                    self_interest += hit
+                    reasons.append(f"Treasury welfare spending ({hit:+.1f})")
             elif k == "pork_barrel_grant":
                 if clause.target_city == seat.home_city:
                     boost = min(35.0, 12.0 + 0.15 * float(v) / max(1.0, cpi))
@@ -869,6 +883,8 @@ class NationalParliament:
                 self.nation.truck_act_enacted = bool(v)
             elif k == "child_tax_deduction" and gov is not None:
                 gov.child_tax_deduction_enabled = bool(v)
+            elif k == "welfare_hunger_trigger_pct":
+                self.nation.welfare_hunger_trigger_pct = _clamp(float(v), 0.0, 1.0)
             elif k == "anti_inflation_mandate":
                 for t in tiles:
                     b = getattr(t, "bank", None)

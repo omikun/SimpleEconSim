@@ -1,4 +1,5 @@
 #include "core_loop.hpp"
+#include "corporate_governance.hpp"
 #include "frontier_claims.hpp"
 #include "market_finance.hpp"
 #include "market_concessions.hpp"
@@ -1149,6 +1150,7 @@ void CoreLoop::step_settled_region(Row region, bool provincial, uint64_t turn, b
         if (!provincial) pay_deposit_interest(region, turn, evidence);
         prepare_market_finance(world, banks, order, obligations, households, nutrition, consumption, work, region, turn,
                                opening.costs[region], &evidence, &market_results, &market_sales);
+        corporate_governance::issue_artisan_working_capital_loans(world, banks, region, turn, evidence);
         wealth.refresh_loan_principles(world, region);
         market_price = std::make_unique<WorldMarketPrice>(world, region, "food");
         food_market_reference = market_price->displayed();
@@ -1320,7 +1322,7 @@ void CoreLoop::step_settled_region(Row region, bool provincial, uint64_t turn, b
     const size_t next_agents_count = step_region_demographics(region, turn, rng_audit, evidence);
     if (world.actor_roster_dirty) sync_actor_changes();
     if (household_lifecycle_enabled) farms.settle_succession(world, order, turn, region);
-    institutions.distribute_welfare(world, nutrition, order, region, turn);
+    institutions.distribute_welfare(world, nutrition, order, region, turn, &banks);
     emit_flows(evidence);
     const auto exited_traders = process_trader_exits(world, region, turn);
     for (Row actor : exited_traders) {
