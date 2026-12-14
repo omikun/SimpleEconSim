@@ -1,9 +1,10 @@
 #pragma once
 #include "bank_settlement.hpp"
+#include "core_histories.hpp"
 #include "funds.hpp"
 #include "ordering.hpp"
-#include "trace_writer.hpp"
 #include "reproduction.hpp"
+#include "trace_writer.hpp"
 #include "world.hpp"
 
 namespace coc::corporate_governance {
@@ -35,5 +36,12 @@ void step_corporate_ma_and_antitrust(World& world, BankSettlement& banks, Funds&
 // and local demand is sufficient (prevents cash-trap starvation spirals).
 void issue_artisan_working_capital_loans(World& world, BankSettlement& banks,
                                          Row region, uint64_t turn, RecordWriter& evidence);
+
+// Runs internal upstream production (e.g. iron_ore -> iron inside a tools corp)
+// for vertically integrated firms before their main downstream stage.
+// Returns the number of worker slots consumed by upstream divisions (100% labor-conserving).
+size_t produce_vertical_inputs(World& world, CoreHistories& histories, Row region,
+                               Row firm_row, size_t available_workers,
+                               uint64_t turn, RecordWriter& evidence);
 
 } // namespace coc::corporate_governance

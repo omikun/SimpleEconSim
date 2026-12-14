@@ -32,6 +32,56 @@ void bind_employment_agreement(World& world, Row worker, Row firm, uint64_t turn
     }
 }
 
+std::vector<std::string> get_vertical_inputs(const World& world, Row firm_obj) {
+    std::vector<std::string> out;
+    Row node = world.attribute(firm_obj, "_vertical_inputs");
+    if (node == missing || world.source.is_null(node)) return out;
+    Row resolved = world.resolve(node);
+    if (world.source.nodes[resolved].tag != 's') return out;
+    const std::string_view sv = world.source.string(resolved);
+    size_t start = 0;
+    while (start < sv.size()) {
+        size_t comma = sv.find(',', start);
+        if (comma == std::string_view::npos) comma = sv.size();
+        if (comma > start) out.emplace_back(sv.substr(start, comma - start));
+        start = comma + 1;
+    }
+    return out;
+}
+
+void set_vertical_inputs(World& world, Row firm_obj, const std::vector<std::string>& goods) {
+    std::string joined;
+    for (size_t i = 0; i < goods.size(); ++i) {
+        if (i) joined += ',';
+        joined += goods[i];
+    }
+    world.set_attribute(firm_obj, "_vertical_inputs",
+                        joined.empty() ? world.source.add_null() : world.source.add_text(joined));
+}
+
+bool has_vertical_input(const std::vector<std::string>& goods, std::string_view name) {
+    for (const auto& g : goods) if (g == name) return true;
+    return false;
+}
+
+double recipe_input_for(const World& world, Row region, Row cid, Row& in_cid_out, std::string& in_name_out) {
+    in_cid_out = missing;
+    in_name_out.clear();
+    Row rec = world.region_recipe(region, cid);
+    if (rec == missing) return 0.0;
+    Row nin = world.dictionary_find(rec, "numInput");
+    const double n = (nin != missing && !world.source.is_null(nin)) ? world.source.numeric(nin) : 0.0;
+    if (n <= 0.0) return 0.0;
+    Row in_n = world.dictionary_find(rec, "input");
+    if (in_n == missing || world.source.is_null(in_n)) return 0.0;
+    Row in_r = world.resolve(in_n);
+    Row nm = world.source.nodes[in_r].tag == 's' ? in_r : world.source.field(in_r, "name");
+    if (nm == missing || world.source.is_null(nm)) return 0.0;
+    in_name_out = std::string(world.source.string(nm));
+    in_cid_out = world.commodity_id(in_name_out);
+    return n;
+}
+
 } // namespace
 
 double span_of_control(const World& world, Row region) {
@@ -564,19 +614,292 @@ void step_corporate_ma_and_antitrust(World& world, BankSettlement& banks, Funds&
                         fine = 0.0;
                     }
                 }
+                // Vertical Antitrust Divestiture: if the broken-up monopoly was vertically
+                // integrated, strip its upstream divisions so competition is restored across stages.
+                const bool had_vertical = !get_vertical_inputs(world, dobj).empty();
+                if (had_vertical) {
+                    set_vertical_inputs(world, dobj, {});
+                }
                 evidence << "{\"turn\":" << turn << ",\"kind\":\"antitrust_breakup\",\"firm_id\":"
                          << world.actors.ids[dom_firm] << ",\"spinoff_id\":" << spin_id
                          << ",\"hhi\":" << std::round(hhi)
                          << ",\"share_pct\":" << std::round(dom_share * 100.0)
                          << ",\"markup_pct\":" << std::round(price_markup * 100.0)
+                         << ",\"vertical_divested\":" << (had_vertical ? "true" : "false")
                          << ",\"transferred_workers\":" << released << ",\"fine\":" << fine << "}\n";
             }
         }
     }
+
+    // 3. Vertical Integration (Carnegie Steel / Krupp style):
+    // Downstream corporations acquire upstream suppliers (e.g. tools -> iron -> iron_ore,
+    // furniture -> wood, rum -> sugar) or organically open an internal upstream division
+    // when their required input is chronically scarce on the local market.
+    Row v_dem_log = world.attribute(tile, "demand_log");
+    Row v_sup_log = world.attribute(tile, "supply_log");
+    auto last_tile_log = [&](Row log_n, std::string_view gname) -> double {
+        if (log_n == missing || world.source.is_null(log_n)) return 0.0;
+        Row ser = world.dictionary_find(world.resolve(log_n), gname);
+        if (ser == missing || world.source.is_null(ser)) return 0.0;
+        Row items = world.source.field(world.resolve(ser), "items");
+        if (items == missing || world.source.nodes[items].count == 0) return 0.0;
+        Row last = world.source.child(items, world.source.nodes[items].count - 1);
+        return world.source.is_null(last) ? 0.0 : std::max(0.0, world.source.numeric(last));
+    };
+    auto tile_terrain_ok = [&](std::string_view gname) -> bool {
+        Row tb = world.attribute(tile, "terrain_bonuses");
+        if (tb == missing || world.source.is_null(tb)) return true;
+        Row items = world.source.field(world.resolve(tb), "items");
+        if (items == missing) return true;
+        for (uint32_t k = 0; k < world.source.nodes[items].count; ++k) {
+            Row pair = world.source.child(items, k);
+            Row kobj = world.resolve(world.source.child(pair, 0));
+            std::string_view kn;
+            if (world.source.nodes[kobj].tag == 's') kn = world.source.string(kobj);
+            else if (world.source.nodes[kobj].tag == 'o') {
+                Row n = world.source.find(kobj, "name");
+                if (n != missing) kn = world.source.string(n);
+            }
+            if (kn == gname) return world.source.numeric(world.source.child(pair, 1)) > 0.0;
+        }
+        return false;
+    };
+    for (auto& [sec_g, firms] : by_sector) {
+        if (firms.empty()) continue;
+        Row in_cid = missing;
+        std::string in_name;
+        const double num_in = recipe_input_for(world, region, sec_g, in_cid, in_name);
+        if (num_in <= 0.0 || in_cid == missing || in_name.empty() || in_name == "food") continue;
+        const double in_dem = last_tile_log(v_dem_log, in_name);
+        const double in_sup = last_tile_log(v_sup_log, in_name);
+        const bool input_scarce = (in_dem > 0.0 && in_dem > in_sup * 1.25) || (in_sup < 5.0);
+
+        // Pick largest living downstream firm in this sector
+        Row buyer = missing;
+        size_t best_emp = 0;
+        for (Row f : firms) {
+            if (!world.actors.alive[f] || world.actors.business_closed[f]) continue;
+            const size_t ne = world.employee_count(f);
+            if (ne >= 3 && ne > best_emp) { best_emp = ne; buyer = f; }
+        }
+        if (buyer == missing) continue;
+        Row bobj = world.actors.objects[buyer];
+        auto v_list = get_vertical_inputs(world, bobj);
+        if (has_vertical_input(v_list, in_name)) {
+            // Already integrated 1 stage up; check if we can integrate 2nd stage (e.g. iron -> iron_ore)
+            Row in2_cid = missing;
+            std::string in2_name;
+            const double num_in2 = recipe_input_for(world, region, in_cid, in2_cid, in2_name);
+            if (num_in2 > 0.0 && in2_cid != missing && !in2_name.empty() && !has_vertical_input(v_list, in2_name)) {
+                const double in2_dem = last_tile_log(v_dem_log, in2_name);
+                const double in2_sup = last_tile_log(v_sup_log, in2_name);
+                const bool in2_scarce = (in2_dem > in2_sup * 1.25) || (in2_sup < 5.0);
+                const double b_cash = std::max(0.0, world.actors.cash[buyer]);
+                const double b_dep = (bank != missing) ? banks.deposit_balance(bank, bobj) : 0.0;
+                const double charter_fee = std::round(10.0 * cpi * 100.0) / 100.0;
+                if (in2_scarce && tile_terrain_ok(in2_name) && gov_agent != missing
+                        && b_cash + b_dep >= std::max(25.0 * cpi, charter_fee * 2.0)) {
+                    const double from_c = std::min(b_cash, charter_fee);
+                    const double from_d = charter_fee - from_c;
+                    if (from_c > 0.0) { funds.change(funds.bind(bobj), -from_c); funds.change(funds.bind(gov_agent), from_c); }
+                    if (from_d > 0.0 && bank != missing) banks.transfer_deposit(world, bank, bobj, gov_agent, from_d, {region, turn, "vertical_expansion"});
+                    v_list.insert(v_list.begin(), in2_name); // upstream-first order!
+                    set_vertical_inputs(world, bobj, v_list);
+                    evidence << "{\"turn\":" << turn << ",\"kind\":\"vertical_expansion\",\"firm_id\":"
+                             << world.actors.ids[buyer] << ",\"upstream_good\":\"" << in2_name
+                             << "\",\"downstream_good\":\"" << world.commodity_name(sec_g) << "\"}\n";
+                }
+            }
+            continue;
+        }
+
+        // Path A: Vertically acquire an upstream corporation producing in_cid
+        auto up_it = by_sector.find(in_cid);
+        bool integrated = false;
+        if (up_it != by_sector.end() && !up_it->second.empty()) {
+            Row target = missing;
+            size_t min_emp = SIZE_MAX;
+            for (Row uf : up_it->second) {
+                if (uf == buyer || !world.actors.alive[uf] || world.actors.business_closed[uf]) continue;
+                const size_t une = world.employee_count(uf);
+                if (une > 0 && une < min_emp) { min_emp = une; target = uf; }
+            }
+            if (target != missing && (input_scarce || best_emp >= min_emp * 2)) {
+                Row tobj = world.actors.objects[target];
+                const double t_cash = std::max(0.0, world.actors.cash[target]);
+                const double t_dep = (bank != missing) ? banks.deposit_balance(bank, tobj) : 0.0;
+                const double t_debt = (bank != missing) ? banks.loan_principal(tobj) : 0.0;
+                const double t_mach = std::max(1.0, number(world, tobj, "machinery_level", 1.0));
+                const Row tib = world.actors.inventory_offsets[target];
+                const Row tie = world.actors.inventory_offsets[target + 1];
+                const double t_inv = (in_cid < tie - tib) ? std::max(0.0, world.actors.inventory[tib + in_cid]) : 0.0;
+                const double in_p = rec_p(in_cid, 1.0);
+                const double nav = std::max(0.0, t_cash + t_dep - t_debt)
+                    + t_mach * equip_unit_val * 0.55 + t_inv * in_p * 0.60;
+                const double offer = std::round(std::max(5.0 * cpi, nav * 1.15) * 100.0) / 100.0;
+                const double b_reserve = std::max(15.0 * cpi, contractual_payroll(world, buyer) * 2.0);
+                double b_avail = std::max(0.0, world.actors.cash[buyer] - b_reserve);
+                if (b_avail < offer && bank != missing && !banks.is_frozen(bank))
+                    b_avail += banks.accessible_deposits(bank, bobj);
+                if (b_avail >= offer) {
+                    Row recipient = missing;
+                    Row town = world.attribute(tobj, "owner");
+                    if (town != missing && !world.source.is_null(town)) {
+                        const Row orow = world.actor_row(world.resolve(town));
+                        if (orow != missing && world.actors.alive[orow]) recipient = world.actors.objects[orow];
+                    }
+                    if (recipient == missing) recipient = gov_agent;
+                    if (recipient != missing) {
+                        double need = std::max(0.0, offer - std::max(0.0, world.actors.cash[buyer] - b_reserve));
+                        if (need > 0.0 && bank != missing && !banks.is_frozen(bank)) {
+                            const double dep = std::min(banks.accessible_deposits(bank, bobj), need);
+                            if (dep > 0.0) banks.withdraw(world, bank, bobj, dep, {region, turn, "vertical_acquisition"});
+                        }
+                        const double paid = std::min(offer, std::max(0.0, world.actors.cash[buyer]));
+                        if (paid + 1e-6 >= offer * 0.90) {
+                            funds.change(funds.bind(bobj), -paid);
+                            funds.change(funds.bind(recipient), paid);
+                            const double rem_tc = std::max(0.0, world.actors.cash[target]);
+                            if (rem_tc > 0.0) { funds.change(funds.bind(tobj), -rem_tc); funds.change(funds.bind(bobj), rem_tc); }
+                            if (bank != missing && t_dep > 0.0)
+                                banks.transfer_deposit(world, bank, tobj, bobj, t_dep, {region, turn, "vertical_acquisition_assets"});
+                            const Row bib = world.actors.inventory_offsets[buyer];
+                            const Row bie = world.actors.inventory_offsets[buyer + 1];
+                            if (t_inv > 0.0 && in_cid < bie - bib) {
+                                world.actors.inventory[tib + in_cid] = 0.0;
+                                world.actors.inventory[bib + in_cid] += t_inv;
+                                world.set_actor_inventory_graph_number(target, uint32_t(in_cid), 0.0);
+                                world.set_actor_inventory_graph_number(buyer, uint32_t(in_cid), world.actors.inventory[bib + in_cid]);
+                            }
+                            const double b_mach = std::max(1.0, number(world, bobj, "machinery_level", 1.0));
+                            world.set_attribute(bobj, "machinery_level", world.source.add_number(std::min(4.5, std::max(b_mach, t_mach) + 0.20)));
+                            // Absorb target's upstream workers
+                            std::vector<Row> t_workers;
+                            const size_t t_ne = world.employee_count(target);
+                            for (size_t i = 0; i < t_ne; ++i) {
+                                const Row wr = world.employee_at(target, i);
+                                if (world.actors.alive[wr] && world.actors.employers[wr] == target) t_workers.push_back(wr);
+                            }
+                            for (Row wr : t_workers) {
+                                Row wobj = world.actors.objects[wr];
+                                world.set_attribute(wobj, "employer", world.reference(bobj));
+                                world.actors.employers[wr] = buyer;
+                                world.actors.actor_state_dirty[wr] |= 1;
+                                bind_employment_agreement(world, wobj, bobj, turn, world.actors.shift_hours[buyer]);
+                                employees_changed = true;
+                            }
+                            // Inherit any upstream divisions target already had, then add in_name
+                            for (const auto& up_g : get_vertical_inputs(world, tobj))
+                                if (!has_vertical_input(v_list, up_g)) v_list.push_back(up_g);
+                            if (!has_vertical_input(v_list, in_name)) v_list.push_back(in_name);
+                            set_vertical_inputs(world, bobj, v_list);
+                            world.actors.business_closed[target] = 1;
+                            world.actors.actor_state_dirty[target] |= 1;
+                            world.set_attribute(tobj, "business_closed", world.source.add_boolean(true));
+                            world.set_attribute(tobj, "max_employees", world.source.add_number(0.0));
+                            if (employees_changed) {
+                                world.actors.employee_index_dirty = true;
+                                world.rebuild_employee_index();
+                                employees_changed = false;
+                            }
+                            evidence << "{\"turn\":" << turn << ",\"kind\":\"vertical_acquisition\",\"buyer_id\":"
+                                     << world.actors.ids[buyer] << ",\"target_id\":" << world.actors.ids[target]
+                                     << ",\"upstream_good\":\"" << in_name
+                                     << "\",\"downstream_good\":\"" << world.commodity_name(sec_g)
+                                     << "\",\"price\":" << paid << "}\n";
+                            integrated = true;
+                        }
+                    }
+                }
+            }
+        }
+
+        // Path B: Organic Backward Integration (open internal upstream division when input is scarce)
+        if (!integrated && input_scarce && best_emp >= 4 && gov_agent != missing) {
+            Row up_in_cid = missing;
+            std::string up_in_name;
+            const double up_num_in = recipe_input_for(world, region, in_cid, up_in_cid, up_in_name);
+            const bool can_extract = (up_num_in > 0.0) || tile_terrain_ok(in_name);
+            const double b_cash = std::max(0.0, world.actors.cash[buyer]);
+            const double b_dep = (bank != missing) ? banks.deposit_balance(bank, bobj) : 0.0;
+            const double charter_fee = std::round(10.0 * cpi * 100.0) / 100.0;
+            if (can_extract && b_cash + b_dep >= std::max(25.0 * cpi, charter_fee * 2.0)) {
+                const double from_c = std::min(b_cash, charter_fee);
+                const double from_d = charter_fee - from_c;
+                if (from_c > 0.0) { funds.change(funds.bind(bobj), -from_c); funds.change(funds.bind(gov_agent), from_c); }
+                if (from_d > 0.0 && bank != missing) banks.transfer_deposit(world, bank, bobj, gov_agent, from_d, {region, turn, "vertical_expansion"});
+                v_list.push_back(in_name);
+                set_vertical_inputs(world, bobj, v_list);
+                evidence << "{\"turn\":" << turn << ",\"kind\":\"vertical_expansion\",\"firm_id\":"
+                         << world.actors.ids[buyer] << ",\"upstream_good\":\"" << in_name
+                         << "\",\"downstream_good\":\"" << world.commodity_name(sec_g) << "\"}\n";
+            }
+        }
+    }
+
     if (employees_changed) {
         world.actors.employee_index_dirty = true;
         world.rebuild_employee_index();
     }
+}
+
+size_t produce_vertical_inputs(World& world, CoreHistories& histories, Row region,
+                               Row firm_row, size_t available_workers,
+                               uint64_t turn, RecordWriter& evidence) {
+    if (available_workers < 2) return 0;
+    Row tile = world.regions.objects.at(region);
+    if (!world.flag(tile, "era1_2_tech_enabled")) return 0;
+    Row fobj = world.actors.objects.at(firm_row);
+    const auto v_goods = get_vertical_inputs(world, fobj);
+    if (v_goods.empty()) return 0;
+
+    const Row ib = world.actors.inventory_offsets[firm_row];
+    const Row ie = world.actors.inventory_offsets[firm_row + 1];
+    const double mach = std::max(0.5, number(world, fobj, "machinery_level", 1.0)
+        - number(world, fobj, "broken_machinery", 0.0));
+    const double mach_mult = mach < 1.0 ? 0.5 : (1.0 + 0.40 * std::min(3.5, mach - 1.0));
+    // Allocate at most 40% of corporate workers to internal upstream stages (leaving >=60% for main output)
+    const size_t max_up_budget = std::max<size_t>(1, size_t(std::floor(double(available_workers) * 0.40)));
+    size_t total_used = 0;
+
+    for (const auto& up_name : v_goods) {
+        if (total_used >= max_up_budget) break;
+        const Row up_cid = world.commodity_id(up_name);
+        if (up_cid == missing || up_cid >= ie - ib) continue;
+        Row rec = world.region_recipe(region, up_cid);
+        if (rec == missing) continue;
+        Row prn = world.dictionary_find(rec, "production");
+        const double base_prod = (prn != missing && !world.source.is_null(prn)) ? std::max(0.0, world.source.numeric(prn)) : 0.0;
+        if (base_prod <= 0.0) continue;
+
+        const double cur_stock = std::max(0.0, world.actors.inventory[ib + up_cid]);
+        const double target_buf = std::max(4.0, double(available_workers) * 1.5);
+        if (cur_stock >= target_buf) continue;
+
+        Row sub_in_cid = missing;
+        std::string sub_in_name;
+        const double sub_num_in = recipe_input_for(world, region, up_cid, sub_in_cid, sub_in_name);
+        size_t slots = std::max<size_t>(1, (max_up_budget - total_used) / std::max<size_t>(1, v_goods.size()));
+        if (sub_num_in > 0.0) {
+            if (sub_in_cid == missing || sub_in_cid >= ie - ib) continue;
+            const double have_sub = std::max(0.0, world.actors.inventory[ib + sub_in_cid]);
+            const size_t max_by_in = size_t(std::floor(have_sub / sub_num_in));
+            if (max_by_in == 0) continue;
+            slots = std::min(slots, max_by_in);
+            const double consumed = double(slots) * sub_num_in;
+            world.actors.inventory[ib + sub_in_cid] -= consumed;
+            world.set_actor_inventory_graph_number(firm_row, uint32_t(sub_in_cid), world.actors.inventory[ib + sub_in_cid]);
+        }
+        const double produced = std::max(1.0, std::nearbyint(double(slots) * base_prod * mach_mult));
+        world.actors.inventory[ib + up_cid] += produced;
+        world.set_actor_inventory_graph_number(firm_row, uint32_t(up_cid), world.actors.inventory[ib + up_cid]);
+        histories.set_production(region, uint32_t(up_cid), produced);
+        total_used += slots;
+        evidence << "{\"turn\":" << turn << ",\"kind\":\"vertical_internal_production\",\"firm_id\":"
+                 << world.actors.ids[firm_row] << ",\"good\":\"" << up_name
+                 << "\",\"units\":" << produced << ",\"workers_used\":" << slots << "}\n";
+    }
+    return total_used;
 }
 
 void issue_artisan_working_capital_loans(World& world, BankSettlement& banks,

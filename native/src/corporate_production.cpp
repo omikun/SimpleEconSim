@@ -1,4 +1,5 @@
 #include "corporate_production.hpp"
+#include "corporate_governance.hpp"
 #include "production_helpers.hpp"
 #include <algorithm>
 #include <cmath>
@@ -88,14 +89,22 @@ void produce_corporation_actor(World& world, RandomCache& random, const WorkAllo
         const uint32_t begin = world.actors.inventory_offsets[firm_row];
         const uint32_t end = world.actors.inventory_offsets[firm_row + 1];
         if (good >= end - begin || world.actors.inventory[begin + good] / capacity >= 1) return;
+        // Vertically integrated firms run their internal upstream divisions first
+        // (e.g. iron_ore -> iron inside a tools corp), consuming real worker slots.
+        const size_t vertical_slots = corporate_governance::produce_vertical_inputs(
+            world, histories, region, firm_row, employees.size(), turn, evidence);
+        const size_t downstream_workers = (vertical_slots < employees.size())
+            ? (employees.size() - vertical_slots) : 0;
+        if (downstream_workers == 0) return;
+
         const Row input = world.dictionary_find(recipe, "input");
         const uint32_t input_good = input == missing || world.source.is_null(input)
             ? missing : enum_id(world, enum_name(world, input));
         if (input_count > 0 && (input_good == missing || input_good >= end - begin
                 || world.actors.inventory[begin + input_good] < input_count)) return;
         const uint32_t active_slots = input_count > 0
-            ? std::min<uint32_t>(employees.size(), uint32_t(world.actors.inventory[begin + input_good] / input_count))
-            : uint32_t(employees.size());
+            ? std::min<uint32_t>(downstream_workers, uint32_t(world.actors.inventory[begin + input_good] / input_count))
+            : uint32_t(downstream_workers);
         if (!active_slots) return;
 
         const uint32_t worker_count = uint32_t(employees.size());
