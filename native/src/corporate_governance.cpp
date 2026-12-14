@@ -1,4 +1,5 @@
 #include "corporate_governance.hpp"
+#include "tool_durability.hpp"
 #include <algorithm>
 #include <cmath>
 #include <string>
@@ -626,7 +627,37 @@ void issue_artisan_working_capital_loans(World& world, BankSettlement& banks,
         if (orec == missing) continue;
         Row nin = world.dictionary_find(orec, "numInput");
         const double num_in = (nin != missing && !world.source.is_null(nin)) ? world.source.numeric(nin) : 0.0;
-        if (num_in <= 0.0) continue; // Only input-dependent artisans need input working capital
+        if (num_in <= 0.0) {
+            // Bare-handed loggers ("wood") & farmers ("food") can finance 1 replacement tool via
+            // working-capital microloan when the efficiency gain easily repays the tool + interest.
+            if (tool_durability::needs_tool_purchase(world, region, arow)) {
+                const Row tools_id = world.commodity_id("tools");
+                const double tools_p = rec_p(tools_id, 10.0);
+                Row aobj = world.actors.objects[arow];
+                const double cash_now = std::max(0.0, world.actors.cash[arow]);
+                const double dep_now = banks.accessible_deposits(bank, aobj);
+                const double need_cost = tools_p * 1.05;
+                if (cash_now + dep_now < need_cost && tools_p > 0.0) {
+                    const double out_p = rec_p(out_g, 1.0);
+                    // 1 tool yields ~50 wood (~32 extra wood) or ~50 farming turns (~25 extra food)
+                    const double expected_gain = (world.actor_output_name(arow) == "wood")
+                        ? (32.0 * out_p) : (25.0 * out_p);
+                    const double loan_need = std::round((need_cost - cash_now) * 100.0) / 100.0;
+                    const double cur_debt = banks.loan_principal(aobj);
+                    if (loan_need >= 0.25 && expected_gain > need_cost * (1.0 + lrate) * 1.25
+                            && cur_debt + loan_need <= 2.5 * need_cost
+                            && banks.lending_capacity(bank) >= loan_need) {
+                        const double issued = banks.issue_loan(world, bank, aobj, loan_need, loan_need, turn, region);
+                        if (issued > 0.0) {
+                            evidence << "{\"turn\":" << turn << ",\"kind\":\"artisan_working_capital_loan\",\"actor_id\":"
+                                     << world.actors.ids[arow] << ",\"amount\":" << issued
+                                     << ",\"purpose\":\"tools\"}\n";
+                        }
+                    }
+                }
+            }
+            continue;
+        }
         Row in_n = world.dictionary_find(orec, "input");
         if (in_n == missing || world.source.is_null(in_n)) continue;
         Row in_r = world.resolve(in_n);

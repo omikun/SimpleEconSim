@@ -232,9 +232,14 @@ std::vector<LocalGoodsOrders> prepare_local_goods(World& world, BankSettlement& 
     double upper = number(world, tile, "ASK_URGENCY_MAX", 1.8);
     const auto transit_stock = in_transit_inventory(world, region);
     std::vector<LocalGoodsOrders> markets;
-    std::vector<std::string> names{"wood", "furniture"};
+    std::vector<std::string> names;
+    if (world.flag(tile, "era1_2_tech_enabled")) {
+        names = {"iron_ore", "iron", "coal", "tools", "wood", "furniture"};
+    } else {
+        names = {"wood", "furniture"};
+    }
     for (const auto& name : rules.market_goods())
-        if (name != "wood" && name != "furniture") names.push_back(name);
+        if (std::find(names.begin(), names.end(), name) == names.end()) names.push_back(name);
     for (const auto& name : names) {
         std::string_view good = name;
         if (good == "food" || good == "transport" || good == "none" || good == "gov") continue;
@@ -381,6 +386,13 @@ std::vector<LocalGoodsOrders> prepare_local_goods(World& world, BankSettlement& 
                         && tool_durability::needs_tool_purchase(world, region, actor)) {
                     bid = 1;
                 }
+                // Smiths & smelters always bid for their core raw input (iron / iron_ore) when affordable
+                if (tech_en && bid == 0 && cash_left >= reference) {
+                    const auto a_out = world.actor_output_name(actor);
+                    if ((good == "iron" && a_out == "tools") || (good == "iron_ore" && a_out == "iron")) {
+                        bid = 1;
+                    }
+                }
             }
             if (bid > 0 && !world.flag(object, "business_closed")) {
                 double reserved = std::max(0.0, cash_left - bid * reference);
@@ -504,6 +516,7 @@ void clear_local_goods(World& world, BankSettlement& banks, const ActorOrder& or
             auto output = world.actor_output_name(buyer.actor);
             Row output_recipe = recipe_for(world, region, output);
             Row input = output_recipe == missing ? missing : world.dictionary_find(output_recipe, "input");
+            double eff_base_limit = market_base_bid_limit(reference, ratio, 0, false);
             if (name_of(world, input) == good && output_recipe != missing) {
                 double units = dict_number(world, output_recipe, "numInput");
                 double output_units = dict_number(world, output_recipe, "production");
@@ -512,10 +525,14 @@ void clear_local_goods(World& world, BankSettlement& banks, const ActorOrder& or
                         world.employee_count(buyer.actor));
                     double ceiling = std::max(0.0, (output_units * dict_number(world, output_recipe, "price") - payroll) / units);
                     buyer.limit = std::min(buyer.limit, ceiling);
+                    // Allow profitable smiths/smelters to bid up scarce inputs (iron, iron_ore) up to +35%
+                    if (tech_en && ceiling > reference * 1.15) {
+                        eff_base_limit = std::max(eff_base_limit, std::min(ceiling * 0.85, reference * 1.35));
+                    }
                 }
             }
             buyer.limit = std::min({buyer.limit, world.actors.cash[buyer.actor] / buyer.quantity,
-                                    market_base_bid_limit(reference, ratio, 0, false)});
+                                    eff_base_limit});
         }
         WorldMarketSettlement settlement(world, market.commodity, false, false, region, trade_sales, &banks);
         auto cleared = clear_local_live(std::move(market.sellers), std::move(market.buyers), total_bids,
@@ -533,7 +550,9 @@ void clear_local_goods(World& world, BankSettlement& banks, const ActorOrder& or
         price.record(turn, cleared.units, cleared.paid);
         record_market_metrics(world, region, good, turn, total_bids, total_asks,
                               cleared.units, cleared.units ? cleared.paid : reference);
-        price.update(turn, ratio, compute_afford_cap());
+        // Under tech_en, if asks were posted but 0 units cleared, lower price so market can clear
+        const double eff_ratio = (tech_en && total_asks > 0 && cleared.units == 0) ? 0.40 : ratio;
+        price.update(turn, eff_ratio, compute_afford_cap());
         price.save();
     }
     clear_transport(world, results, order, region, turn, evidence);

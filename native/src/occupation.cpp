@@ -760,6 +760,18 @@ void OccupationEntry::adjust_wages_and_hire(World& world, BankSettlement& banks,
             }
             return 0.0;
         };
+        // Helper to read last-turn demand & supply for input-availability gating
+        Row dem_log_node = world.attribute(tile, "demand_log");
+        Row sup_log_node = world.attribute(tile, "supply_log");
+        auto last_ds_val = [&](Row log_n, std::string_view gname) -> double {
+            if (log_n == missing || world.source.is_null(log_n)) return -1.0;
+            Row ser = world.dictionary_find(world.resolve(log_n), gname);
+            if (ser == missing || world.source.is_null(ser)) return -1.0;
+            Row items = world.source.field(world.resolve(ser), "items");
+            if (items == missing || world.source.nodes[items].count == 0) return -1.0;
+            Row last = world.source.child(items, world.source.nodes[items].count - 1);
+            return world.source.is_null(last) ? -1.0 : std::max(0.0, world.source.numeric(last));
+        };
         for (const char* gn : {"wood", "furniture", "cloth", "tools", "iron", "porcelain", "wool",
                                "cotton", "sugar", "rum", "tea", "tobacco", "iron_ore", "coal",
                                "nitrates", "fine_textiles", "transport"}) {
@@ -773,18 +785,36 @@ void OccupationEntry::adjust_wages_and_hire(World& world, BankSettlement& banks,
             const double op = recipe_num(cid, "price", 0.0);
             const double prod = std::max(0.5, recipe_num(cid, "production", 1.0));
             double in_cost = 0.0;
+            double in_avail = 1.0;
             if (num_in > 0.0) {
                 Row in_n = world.dictionary_find(rec, "input");
                 if (in_n != missing && !world.source.is_null(in_n)) {
                     Row in_o = world.resolve(in_n);
                     Row in_nm = world.source.nodes[in_o].tag == 's' ? in_o : world.source.field(in_o, "name");
                     if (in_nm != missing && !world.source.is_null(in_nm)) {
-                        Row icid = world.commodity_id(world.source.string(in_nm));
+                        const std::string_view in_sv = world.source.string(in_nm);
+                        Row icid = world.commodity_id(in_sv);
                         in_cost = recipe_num(icid, "price", 0.0) * num_in;
+                        // Discount downstream crafts when their required input is in shortage
+                        const double id = last_ds_val(dem_log_node, in_sv);
+                        const double is = last_ds_val(sup_log_node, in_sv);
+                        if (id >= 0.0 || is >= 0.0) {
+                            in_avail = (id > 0.0) ? std::clamp(std::max(0.0, is) / std::max(1.0, id), 0.05, 1.0)
+                                                  : (is > 0.0 ? 1.0 : 0.10);
+                        }
                     }
                 }
             }
-            const double margin = op * prod * 0.50 - in_cost;
+            // Boost upstream scarcity signal (iron_ore, iron, coal) when demand exceeds supply
+            double scarcity_pull = 1.0;
+            if (std::string_view(gn) == "iron" || std::string_view(gn) == "iron_ore" || std::string_view(gn) == "coal") {
+                const double od = last_ds_val(dem_log_node, gn);
+                const double os = last_ds_val(sup_log_node, gn);
+                if (od > 0.0 && od > os) {
+                    scarcity_pull = std::clamp(od / std::max(1.0, os), 1.0, 2.5);
+                }
+            }
+            const double margin = (op * prod * 0.50 - in_cost) * in_avail * scarcity_pull;
             if (margin > 0.25 * cpi) alts.push_back({cid, gn, margin});
         }
         std::sort(alts.begin(), alts.end(), [](const AltSector& a, const AltSector& b) {
@@ -1423,17 +1453,36 @@ void OccupationEntry::enter(World& world, Row actor, uint64_t turn, RecordWriter
                             double prod = (prod_node != missing && !world.source.is_null(prod_node)) ? world.source.numeric(prod_node) : 1.0;
                             double num_in = (n_in_node != missing && !world.source.is_null(n_in_node)) ? world.source.numeric(n_in_node) : 0.0;
                             double in_cost = 0.0;
+                            double in_avail = 1.0;
                             if (num_in > 0.0) {
                                 Row in_node = world.dictionary_find(rec, "input");
                                 if (in_node != missing && !world.source.is_null(in_node)) {
                                     Row in_obj = world.resolve(in_node);
                                     Row in_name = world.source.find(in_obj, "name");
                                     if (in_name != missing) {
-                                        Row in_cid = world.commodity_id(world.source.string(in_name));
+                                        const std::string_view in_sv = world.source.string(in_name);
+                                        Row in_cid = world.commodity_id(in_sv);
                                         Row in_rec = in_cid != missing ? world.region_recipe(region, in_cid) : missing;
                                         Row in_p = in_rec != missing ? world.dictionary_find(in_rec, "price") : missing;
                                         if (in_p != missing && !world.source.is_null(in_p))
                                             in_cost = num_in * world.source.numeric(in_p);
+                                        // Check input supply availability so youth don't crowd into starved smithies
+                                        Row dl = world.attribute(tile, "demand_log");
+                                        Row sl = world.attribute(tile, "supply_log");
+                                        auto last_v = [&](Row ln) -> double {
+                                            if (ln == missing || world.source.is_null(ln)) return -1.0;
+                                            Row sr = world.dictionary_find(world.resolve(ln), in_sv);
+                                            if (sr == missing || world.source.is_null(sr)) return -1.0;
+                                            Row it = world.source.field(world.resolve(sr), "items");
+                                            if (it == missing || world.source.nodes[it].count == 0) return -1.0;
+                                            Row lv = world.source.child(it, world.source.nodes[it].count - 1);
+                                            return world.source.is_null(lv) ? -1.0 : std::max(0.0, world.source.numeric(lv));
+                                        };
+                                        const double id = last_v(dl), is = last_v(sl);
+                                        if (id >= 0.0 || is >= 0.0) {
+                                            in_avail = (id > 0.0) ? std::clamp(std::max(0.0, is) / std::max(1.0, id), 0.05, 1.0)
+                                                                  : (is > 0.0 ? 1.0 : 0.10);
+                                        }
                                     }
                                 }
                             }
@@ -1448,7 +1497,7 @@ void OccupationEntry::enter(World& world, Row actor, uint64_t turn, RecordWriter
                                 Row a = world.regions.actor_roster[pos];
                                 if (world.actors.alive[a] && world.actors.outputs[a] == cid) ++workers;
                             }
-                            double net = (price * prod * tbonus - in_cost) / (1.0 + 0.05 * double(workers));
+                            double net = ((price * prod * tbonus - in_cost) * in_avail) / (1.0 + 0.05 * double(workers));
                             if (net > best_score) {
                                 best_score = net;
                                 target_name = gn;
