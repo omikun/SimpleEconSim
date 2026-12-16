@@ -44,4 +44,9 @@ size_t produce_vertical_inputs(World& world, CoreHistories& histories, Row regio
                                Row firm_row, size_t available_workers,
                                uint64_t turn, RecordWriter& evidence);
 
+// True if a vertically integrated corporation produces `good` internally at lower
+// marginal unit cost than `market_price` (make-or-buy preference over open market).
+bool prefers_internal_production(const World& world, Row region, Row firm_row,
+                                 std::string_view good, double market_price);
+
 } // namespace coc::corporate_governance

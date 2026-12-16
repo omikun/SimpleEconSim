@@ -1,4 +1,5 @@
 #include "local_goods_market.hpp"
+#include "corporate_governance.hpp"
 #include "tool_durability.hpp"
 #include "graph_helpers.hpp"
 #include "market_clearing.hpp"
@@ -392,6 +393,13 @@ std::vector<LocalGoodsOrders> prepare_local_goods(World& world, BankSettlement& 
                     if ((good == "iron" && a_out == "tools") || (good == "iron_ore" && a_out == "iron")) {
                         bid = 1;
                     }
+                }
+                // Make-or-buy rule: vertically integrated corps skip open-market bids for
+                // upstream inputs they can produce more cheaply in-house (unless stock is empty).
+                if (tech_en && bid > 0 && world.has_actor_role(actor, CorporationRole)
+                        && corporate_governance::prefers_internal_production(world, region, actor, good, reference)) {
+                    const double have_g = world.actors.inventory[world.actors.inventory_offsets[actor] + commodity];
+                    if (have_g >= 1.0) bid = 0;
                 }
             }
             if (bid > 0 && !world.flag(object, "business_closed")) {

@@ -381,6 +381,19 @@ void step_corporate_ma_and_antitrust(World& world, BankSettlement& banks, Funds&
                             const double b_mach = std::max(1.0, number(world, bobj, "machinery_level", 1.0));
                             const double new_mach = std::min(4.5, std::max(b_mach, t_mach) + 0.25);
                             world.set_attribute(bobj, "machinery_level", world.source.add_number(new_mach));
+                            // Inherit any vertical upstream divisions owned by the acquired target
+                            const auto t_vlist = get_vertical_inputs(world, tobj);
+                            if (!t_vlist.empty()) {
+                                auto b_vlist = get_vertical_inputs(world, bobj);
+                                bool changed_v = false;
+                                for (const auto& vg : t_vlist) {
+                                    if (!has_vertical_input(b_vlist, vg)) {
+                                        b_vlist.push_back(vg);
+                                        changed_v = true;
+                                    }
+                                }
+                                if (changed_v) set_vertical_inputs(world, bobj, b_vlist);
+                            }
                             // Natural post-merger headcount capacity via Coasean span + funding + MRPL (no hardcoded cap)
                             const double b_wage = world.actor_wage(buyer, std::max(1.0, cpi * 1.5));
                             const double b_mm = new_mach < 1.0 ? 0.5 : (1.0 + 0.4 * std::min(3.0, new_mach - 1.0));
@@ -858,8 +871,15 @@ size_t produce_vertical_inputs(World& world, CoreHistories& histories, Row regio
     const double mach = std::max(0.5, number(world, fobj, "machinery_level", 1.0)
         - number(world, fobj, "broken_machinery", 0.0));
     const double mach_mult = mach < 1.0 ? 0.5 : (1.0 + 0.40 * std::min(3.5, mach - 1.0));
-    // Allocate at most 40% of corporate workers to internal upstream stages (leaving >=60% for main output)
-    const size_t max_up_budget = std::max<size_t>(1, size_t(std::floor(double(available_workers) * 0.40)));
+    const double firm_wage = world.actor_wage(firm_row, world.region_cpi(region) * 1.25);
+    auto rec_price = [&](Row cid, double fb) -> double {
+        if (cid == missing) return fb;
+        Row rec = world.region_recipe(region, cid);
+        Row pn = rec != missing ? world.dictionary_find(rec, "price") : missing;
+        return (pn != missing && !world.source.is_null(pn)) ? std::max(0.01, world.source.numeric(pn)) : fb;
+    };
+    // Allocate up to 50% of corporate workers to internal upstream stages when make-or-buy favors in-house
+    const size_t max_up_budget = std::max<size_t>(1, size_t(std::floor(double(available_workers) * 0.50)));
     size_t total_used = 0;
 
     for (const auto& up_name : v_goods) {
@@ -872,13 +892,19 @@ size_t produce_vertical_inputs(World& world, CoreHistories& histories, Row regio
         const double base_prod = (prn != missing && !world.source.is_null(prn)) ? std::max(0.0, world.source.numeric(prn)) : 0.0;
         if (base_prod <= 0.0) continue;
 
-        const double cur_stock = std::max(0.0, world.actors.inventory[ib + up_cid]);
-        const double target_buf = std::max(4.0, double(available_workers) * 1.5);
-        if (cur_stock >= target_buf) continue;
-
         Row sub_in_cid = missing;
         std::string sub_in_name;
         const double sub_num_in = recipe_input_for(world, region, up_cid, sub_in_cid, sub_in_name);
+        const double sub_in_cost = (sub_num_in > 0.0 && sub_in_cid != missing) ? (sub_num_in * rec_price(sub_in_cid, 0.0)) : 0.0;
+        const double internal_unit_cost = (firm_wage + sub_in_cost) / std::max(0.1, base_prod * mach_mult);
+        const double mkt_p = rec_price(up_cid, 1.0);
+        const bool make_cheaper = (internal_unit_cost < mkt_p);
+
+        const double cur_stock = std::max(0.0, world.actors.inventory[ib + up_cid]);
+        // Make-or-buy buffer: hold a deeper 3.0x internal buffer when in-house is cheaper than market
+        const double target_buf = std::max(4.0, double(available_workers) * (make_cheaper ? 3.0 : 1.5));
+        if (cur_stock >= target_buf) continue;
+
         size_t slots = std::max<size_t>(1, (max_up_budget - total_used) / std::max<size_t>(1, v_goods.size()));
         if (sub_num_in > 0.0) {
             if (sub_in_cid == missing || sub_in_cid >= ie - ib) continue;
@@ -900,6 +926,38 @@ size_t produce_vertical_inputs(World& world, CoreHistories& histories, Row regio
                  << "\",\"units\":" << produced << ",\"workers_used\":" << slots << "}\n";
     }
     return total_used;
+}
+
+bool prefers_internal_production(const World& world, Row region, Row firm_row,
+                                 std::string_view good, double market_price) {
+    if (region == missing || firm_row == missing) return false;
+    if (!world.has_actor_role(firm_row, CorporationRole) || world.actors.business_closed[firm_row]) return false;
+    Row tile = world.regions.objects.at(region);
+    if (!world.flag(tile, "era1_2_tech_enabled")) return false;
+    Row fobj = world.actors.objects.at(firm_row);
+    const auto v_goods = get_vertical_inputs(world, fobj);
+    if (!has_vertical_input(v_goods, good)) return false;
+    const Row cid = world.commodity_id(good);
+    if (cid == missing) return false;
+    Row rec = world.region_recipe(region, cid);
+    if (rec == missing) return false;
+    Row prn = world.dictionary_find(rec, "production");
+    const double base_prod = (prn != missing && !world.source.is_null(prn)) ? std::max(0.1, world.source.numeric(prn)) : 1.0;
+    const double mach = std::max(0.5, number(world, fobj, "machinery_level", 1.0)
+        - number(world, fobj, "broken_machinery", 0.0));
+    const double mach_mult = mach < 1.0 ? 0.5 : (1.0 + 0.40 * std::min(3.5, mach - 1.0));
+    const double firm_wage = world.actor_wage(firm_row, world.region_cpi(region) * 1.25);
+    Row sub_in_cid = missing;
+    std::string sub_in_name;
+    const double sub_num_in = recipe_input_for(world, region, cid, sub_in_cid, sub_in_name);
+    double sub_in_cost = 0.0;
+    if (sub_num_in > 0.0 && sub_in_cid != missing) {
+        Row srec = world.region_recipe(region, sub_in_cid);
+        Row spn = srec != missing ? world.dictionary_find(srec, "price") : missing;
+        if (spn != missing && !world.source.is_null(spn)) sub_in_cost = sub_num_in * std::max(0.01, world.source.numeric(spn));
+    }
+    const double internal_unit_cost = (firm_wage + sub_in_cost) / std::max(0.1, base_prod * mach_mult);
+    return internal_unit_cost < market_price;
 }
 
 void issue_artisan_working_capital_loans(World& world, BankSettlement& banks,
